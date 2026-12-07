@@ -1,0 +1,370 @@
+"use client";
+
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import CardCanvas from "@/components/CardCanvas";
+import TopBar from "@/components/TopBar";
+import { useToast } from "@/components/Toast";
+import { api, CARDS, cardImage } from "@/lib/api";
+import styles from "./record.module.css";
+
+const newId = () =>
+  typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `r-${Date.now()}-${Math.random()}`;
+
+const isBlank = (r) => !r.response?.trim() && !r.inquiry?.trim() && !r.wholeW && r.marks.length === 0;
+
+// 카드 순서대로, 같은 카드 안에서는 적은 순서대로 정렬한다.
+// 반응 번호는 무엇이든 적은 반응에만 붙인다(미리 만들어 둔 빈 칸은 번호 없음).
+const ordered = (list) => {
+  let n = 0;
+  return list
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => CARDS.indexOf(a.r.card) - CARDS.indexOf(b.r.card) || a.i - b.i)
+    .map(({ r }) => ({ ...r, no: isBlank(r) ? null : ++n }));
+};
+
+const blankFor = (card) => ({ id: newId(), card, response: "", inquiry: "", wholeW: false, marks: [] });
+
+// 반응이 하나도 없는 카드에 빈 반응 칸을 하나씩 미리 만들어 둔다
+const withBlankCards = (list) => {
+  const has = new Set(list.map((r) => r.card));
+  return [...list, ...CARDS.filter((c) => !has.has(c)).map(blankFor)];
+};
+
+const SAVE_LABEL = {
+  saved: { text: "✓ 자동 저장됨", cls: "p-ok" },
+  dirty: { text: "저장 대기", cls: "p-gray" },
+  saving: { text: "저장 중…", cls: "p-gray" },
+  error: { text: "저장 실패 · 다시 시도 중", cls: "p-red" },
+};
+
+export default function RecordPage() {
+  const { id } = useParams();
+  const router = useRouter();
+  const toast = useToast();
+  const [doc, setDoc] = useState(null);
+  const [responses, setResponses] = useState([]);
+  const [card, setCard] = useState("I");
+  const [save, setSave] = useState("saved");
+  const [error, setError] = useState("");
+  const [fresh, setFresh] = useState(null);
+  const latest = useRef(responses);
+  const timer = useRef(null);
+  const saving = useRef(Promise.resolve());
+
+  useEffect(() => {
+    api
+      .getExam(id)
+      .then((d) => {
+        setDoc(d);
+        const saved = d.responses || [];
+        const canEdit = d.state === "WRITING" || d.state === "EXAMINATION";
+        const list = ordered(canEdit ? withBlankCards(saved) : saved);
+        setResponses(list);
+        latest.current = list;
+        const last = saved.length ? ordered(saved)[saved.length - 1] : null;
+        if (last) setCard(last.card);
+      })
+      .catch((e) => setError(e.message));
+  }, [id]);
+
+  const editable = doc && (doc.state === "WRITING" || doc.state === "EXAMINATION");
+
+  const flush = useCallback(() => {
+    clearTimeout(timer.current);
+    saving.current = saving.current.then(async () => {
+      setSave("saving");
+      try {
+        // 빈 칸은 저장하지 않는다. 번호는 서버가 다시 붙인다.
+        await api.saveResponses(id, latest.current.filter((r) => !isBlank(r)));
+        setSave("saved");
+        return true;
+      } catch (e) {
+        setSave("error");
+        toast(e.message, "error");
+        timer.current = setTimeout(flush, 4000);
+        return false;
+      }
+    });
+    return saving.current;
+  }, [id, toast]);
+
+  const update = (next) => {
+    const list = ordered(next);
+    latest.current = list;
+    setResponses(list);
+    setSave("dirty");
+    clearTimeout(timer.current);
+    timer.current = setTimeout(flush, 700);
+  };
+
+  // 화면을 떠날 때 저장하지 않은 내용이 있으면 알려 준다
+  useEffect(() => {
+    const warn = (e) => {
+      if (save !== "saved") {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [save]);
+
+  const cardResponses = useMemo(() => responses.filter((r) => r.card === card), [responses, card]);
+  const filledCount = useMemo(() => responses.filter((r) => !isBlank(r)).length, [responses]);
+  const cardsWithResponses = useMemo(
+    () => new Set(responses.filter((r) => !isBlank(r)).map((r) => r.card)),
+    [responses],
+  );
+
+  const change = (rid, patch) => update(responses.map((r) => (r.id === rid ? { ...r, ...patch } : r)));
+
+  const addResponse = () => {
+    const blank = blankFor(card);
+    update([...responses, blank]);
+    setFresh(blank.id);
+  };
+
+  const removeResponse = (r) => {
+    if (!isBlank(r) && !window.confirm(`반응 ${r.no}을(를) 지울까요?`)) return;
+    update(responses.filter((x) => x.id !== r.id));
+  };
+
+  const draw = (r, shape) => {
+    // 같은 카드 안에서 표시한 순서. 부호화 때 조직화 판단에 쓴다.
+    const order = Math.max(0, ...cardResponses.flatMap((x) => x.marks.map((m) => m.order || 0))) + 1;
+    change(r.id, { wholeW: false, marks: [...r.marks, { order, ...shape }] });
+  };
+
+  const removeLastMark = (r) => {
+    if (r.wholeW) {
+      change(r.id, { wholeW: false });
+      return;
+    }
+    change(r.id, { marks: r.marks.slice(0, -1) });
+  };
+
+  // 앞(-1) 또는 뒤(+1) 카드로 옮긴다
+  const move = useCallback(
+    (step) => {
+      const i = CARDS.indexOf(card) + step;
+      if (i >= 0 && i < CARDS.length) {
+        setCard(CARDS[i]);
+        window.scrollTo({ top: 0 });
+      }
+    },
+    [card],
+  );
+
+  // 글을 적는 중이 아닐 때 키보드 ←, →로도 카드를 옮긴다
+  useEffect(() => {
+    const onKey = (e) => {
+      const tag = e.target?.tagName;
+      if (tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT" || e.target?.isContentEditable) return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.key === "ArrowLeft") move(-1);
+      if (e.key === "ArrowRight") move(1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [move]);
+
+  const complete = async () => {
+    const filled = responses.filter((r) => !isBlank(r));
+    if (filled.length === 0) {
+      toast("적은 반응이 없습니다. 반응을 하나 이상 적어 주세요.", "error");
+      return;
+    }
+    const noText = filled.filter((r) => !r.response?.trim());
+    if (noText.length > 0) {
+      toast(`반응 칸이 비어 있는 반응이 있습니다: ${noText.map((r) => r.no).join(", ")}번`, "error");
+      return;
+    }
+    const msg =
+      `반응 ${filled.length}개로 검사를 완료할까요? 완료 후에도 결과지 분석 전까지는 기록을 고칠 수 있습니다.`;
+    if (!window.confirm(msg)) return;
+    latest.current = ordered(filled);
+    setResponses(latest.current);
+    const ok = await flush();
+    if (!ok) return;
+    try {
+      await api.completeExam(id);
+      toast("검사를 완료했습니다.");
+      router.push("/");
+    } catch (e) {
+      toast(e.message, "error");
+    }
+  };
+
+  if (error) {
+    return (
+      <>
+        <TopBar />
+        <main className="wrap">
+          <div className="error">{error}</div>
+        </main>
+      </>
+    );
+  }
+  if (!doc) return <TopBar />;
+
+  const status = SAVE_LABEL[save];
+  const cardIndex = CARDS.indexOf(card);
+
+  return (
+    <>
+      <TopBar client={doc.clientCode}>{editable && <span className={`pill ${status.cls}`}>{status.text}</span>}</TopBar>
+      <main className="wrap">
+        {!editable && (
+          <div className={styles.notice}>
+            결과지 분석이 시작되어 검사 기록은 읽기만 할 수 있습니다.{" "}
+            <Link href={`/exams/${id}/analysis`} className="btn sm pri">
+              결과지 분석으로
+            </Link>
+          </div>
+        )}
+
+        <div className={styles.cards}>
+          <button
+            className={styles.arrow}
+            onClick={() => move(-1)}
+            disabled={cardIndex === 0}
+            aria-label="이전 카드"
+            title="이전 카드 (←)"
+          >
+            ‹
+          </button>
+          {CARDS.map((c) => (
+            <button
+              key={c}
+              className={`${styles.c} ${c === card ? styles.on : cardsWithResponses.has(c) ? styles.done : ""}`}
+              onClick={() => setCard(c)}
+            >
+              {c}
+            </button>
+          ))}
+          <button
+            className={styles.arrow}
+            onClick={() => move(1)}
+            disabled={cardIndex === CARDS.length - 1}
+            aria-label="다음 카드"
+            title="다음 카드 (→)"
+          >
+            ›
+          </button>
+          <span className="sp" />
+          <span className="ex">
+            카드 {card} · 반응 {cardResponses.filter((r) => !isBlank(r)).length}개 · 전체 {filledCount}개
+          </span>
+        </div>
+
+        {cardResponses.length === 0 && (
+          <div className={styles.emptyCard}>
+            카드 {card}에 적은 반응이 없습니다. 내담자가 반응하면 [+ 반응 추가]를 누르세요.
+          </div>
+        )}
+
+        {cardResponses.map((r) => (
+          <div key={r.id} className={`${styles.rblock} ${r.id === fresh ? styles.fresh : ""}`}>
+            <div>
+              <CardCanvas
+                src={cardImage(card)}
+                alt={`카드 ${card}`}
+                width={320}
+                editable={editable}
+                marks={r.marks.map((m, i) => ({ ...m, label: i + 1 }))}
+                wholeLabel={r.wholeW ? `W : ${r.no}` : null}
+                onDraw={(shape) => draw(r, shape)}
+              />
+              {editable && (
+                <div className={styles.tools}>
+                  <button
+                    className={`btn sm ${r.wholeW ? "pri" : ""}`}
+                    onClick={() => change(r.id, { wholeW: !r.wholeW, marks: r.wholeW ? r.marks : [] })}
+                  >
+                    전체(W)
+                  </button>
+                  <button className="btn sm" onClick={() => removeLastMark(r)} disabled={!r.wholeW && r.marks.length === 0}>
+                    마지막 표시 지우기
+                  </button>
+                </div>
+              )}
+            </div>
+            <div>
+              <h4 className={styles.h4}>
+                <span className={`pill ${r.no ? "p-blue" : "p-gray"}`}>{r.no ? `반응 ${r.no}` : "새 반응"}</span>
+                카드 {card}
+                {r.id === fresh && <span className="ex">· 새로 추가됨</span>}
+                <span className="sp" />
+                {editable && !(isBlank(r) && cardResponses.length === 1) && (
+                  <button className="btn sm danger" onClick={() => removeResponse(r)}>
+                    반응 지우기
+                  </button>
+                )}
+              </h4>
+              <label className={styles.field}>
+                <span>반응</span>
+                <textarea
+                  className="input"
+                  rows={2}
+                  value={r.response || ""}
+                  readOnly={!editable}
+                  onChange={(e) => change(r.id, { response: e.target.value })}
+                  placeholder="내담자가 말한 그대로 적습니다"
+                  autoFocus={r.id === fresh}
+                />
+              </label>
+              <label className={styles.field}>
+                <span>질문 단계</span>
+                <textarea
+                  className="input"
+                  rows={3}
+                  value={r.inquiry || ""}
+                  readOnly={!editable}
+                  onChange={(e) => change(r.id, { inquiry: e.target.value })}
+                  placeholder="어디에서, 무엇 때문에 그렇게 보였는지"
+                />
+              </label>
+            </div>
+          </div>
+        ))}
+
+        {editable && (
+          <>
+            <div className={styles.addrow}>
+              <button className="btn" onClick={addResponse}>
+                + 반응 추가
+              </button>
+            </div>
+            <p className={`ex ${styles.help}`}>
+              그림 위를 마우스로 끌어 동그라미를 그리면 그린 순서대로 1, 2, 3 번호가 붙습니다. 카드 전체를 보고 말했다면 [전체(W)]를 누릅니다.
+              적은 내용은 자동 저장됩니다.
+            </p>
+          </>
+        )}
+      </main>
+      {editable && (
+        <footer className={styles.footer}>
+          <span className="ex">[검사 완료]를 누르면 기록이 저장됩니다. 이때 AI 분석은 실행되지 않습니다.</span>
+          <span className="sp" />
+          <button className="btn" onClick={() => move(-1)} disabled={cardIndex === 0}>
+            ‹ 이전 카드
+          </button>
+          <button className="btn" onClick={() => move(1)} disabled={cardIndex === CARDS.length - 1}>
+            다음 카드 ›
+          </button>
+          {doc.state === "WRITING" ? (
+            <button className="btn pri" onClick={complete}>
+              검사 완료
+            </button>
+          ) : (
+            <Link href={`/exams/${id}/analysis`} className="btn pri">
+              결과지 분석
+            </Link>
+          )}
+        </footer>
+      )}
+    </>
+  );
+}

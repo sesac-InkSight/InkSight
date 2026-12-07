@@ -1,0 +1,154 @@
+package com.inksight.exam;
+
+import com.inksight.common.ApiException;
+import com.inksight.exam.ExamDtos.CreateExamRequest;
+import com.inksight.exam.ExamDtos.ExamListItem;
+import com.inksight.exam.ExamDtos.PageResult;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class ExamService {
+    public static final List<String> CARDS = List.of("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X");
+
+    private final ExamFileRepository repository;
+    private final ExamStorage storage;
+
+    public ExamService(ExamFileRepository repository, ExamStorage storage) {
+        this.repository = repository;
+        this.storage = storage;
+    }
+
+    @Transactional
+    public ExamDocument create(CreateExamRequest req) {
+        ExamFile file = new ExamFile();
+        file.setClientCode(req.clientCode().trim());
+        file.setClientName(req.clientName() == null || req.clientName().isBlank() ? null : req.clientName().trim());
+        file.setExamDate(LocalDate.parse(req.examDate()));
+        repository.save(file);
+        file.setFileName(ExamStorage.fileNameOf(file.getClientName(), file.getClientCode(), file.getId()));
+
+        ExamDocument doc = new ExamDocument();
+        doc.setId(file.getId());
+        doc.setClientCode(file.getClientCode());
+        doc.setClientName(file.getClientName());
+        doc.setExamDate(req.examDate());
+        doc.setState(ExamState.WRITING);
+        storage.write(file.getFileName(), doc);
+        return doc;
+    }
+
+    /** 목록: DB 메타데이터 중 로컬에 파일이 있는 것만 보여준다(정책정의서 1장). 검사일 내림차순, 같은 날은 파일 ID 역순. */
+    @Transactional(readOnly = true)
+    public PageResult<ExamListItem> list(String q, ExamState state, int page, int size) {
+        String query = q == null || q.isBlank() ? null : q.trim();
+        Page<ExamFile> result = repository.search(query, state,
+                PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50),
+                        Sort.by(Sort.Order.desc("examDate"), Sort.Order.desc("id"))));
+        List<ExamListItem> items = new ArrayList<>();
+        for (ExamFile f : result.getContent()) {
+            if (!storage.exists(f.getFileName())) {
+                continue;
+            }
+            int count = storage.read(f.getFileName()).getResponses().size();
+            items.add(new ExamListItem(f.getId(), f.getClientCode(), f.getClientName(), f.getExamDate().toString(),
+                    f.getState(), f.getState().getLabel(), count,
+                    f.getUpdatedAt() == null ? null : f.getUpdatedAt().withNano(0).toString()));
+        }
+        return new PageResult<>(items, result.getNumber(), result.getSize(), result.getTotalElements(),
+                result.getTotalPages());
+    }
+
+    @Transactional(readOnly = true)
+    public ExamDocument get(long id) {
+        ExamFile f = file(id);
+        if (!storage.exists(f.getFileName())) {
+            throw ApiException.notFound("검사 파일을 찾을 수 없습니다. 로컬 데이터 폴더를 확인해 주세요.");
+        }
+        return storage.read(f.getFileName());
+    }
+
+    /** 자동 저장. 기록 중이거나 검사 완료 상태에서만 기록을 고칠 수 있다. */
+    @Transactional
+    public ExamDocument saveResponses(long id, List<ExamDocument.Response> responses) {
+        ExamDocument doc = get(id);
+        if (doc.getState().atLeast(ExamState.ENCODING)) {
+            throw ApiException.conflict("결과지 분석을 시작한 검사는 기록을 고칠 수 없습니다.");
+        }
+        Set<String> ids = new HashSet<>();
+        for (ExamDocument.Response r : responses) {
+            if (!CARDS.contains(r.getCard())) {
+                throw ApiException.badRequest("카드 번호가 올바르지 않습니다.");
+            }
+            if (r.getId() == null || r.getId().isBlank() || !ids.add(r.getId())) {
+                r.setId(UUID.randomUUID().toString());
+                ids.add(r.getId());
+            }
+            r.setCoding(null);
+            for (ExamDocument.Mark m : r.getMarks()) {
+                m.setCx(clamp(m.getCx()));
+                m.setCy(clamp(m.getCy()));
+                m.setRx(Math.min(Math.abs(m.getRx()), 1));
+                m.setRy(Math.min(Math.abs(m.getRy()), 1));
+            }
+        }
+        List<ExamDocument.Response> sorted = new ArrayList<>(responses);
+        // 카드 순서대로 정렬하되 같은 카드 안에서는 입력 순서를 유지한다
+        sorted.sort((a, b) -> CARDS.indexOf(a.getCard()) - CARDS.indexOf(b.getCard()));
+        for (int i = 0; i < sorted.size(); i++) {
+            sorted.get(i).setNo(i + 1);
+        }
+        doc.setResponses(sorted);
+        save(doc);
+        return doc;
+    }
+
+    @Transactional
+    public ExamDocument complete(long id) {
+        ExamDocument doc = get(id);
+        if (doc.getState() != ExamState.WRITING) {
+            return doc;
+        }
+        if (doc.getResponses().isEmpty()) {
+            throw ApiException.badRequest("기록된 반응이 없습니다.");
+        }
+        doc.setState(ExamState.EXAMINATION);
+        save(doc);
+        return doc;
+    }
+
+    @Transactional
+    public void delete(long id) {
+        ExamFile f = file(id);
+        storage.delete(f.getFileName());
+        repository.delete(f);
+    }
+
+    /** 문서와 DB 상태를 함께 저장한다. */
+    @Transactional
+    public void save(ExamDocument doc) {
+        ExamFile f = file(doc.getId());
+        f.setState(doc.getState());
+        f.setUpdatedAt(LocalDateTime.now());
+        repository.save(f);
+        storage.write(f.getFileName(), doc);
+    }
+
+    private ExamFile file(long id) {
+        return repository.findById(id).orElseThrow(() -> ApiException.notFound("검사를 찾을 수 없습니다."));
+    }
+
+    private static double clamp(double v) {
+        return Math.max(0, Math.min(1, v));
+    }
+}

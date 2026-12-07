@@ -1,0 +1,74 @@
+.box {
+  display: inline-block;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  padding: 8px;
+}
+
+.stage {
+  position: relative;
+  user-select: none;
+  touch-action: none;
+}
+
+.editable {
+  cursor: crosshair;
+}
+
+.img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+
+.svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ellipse {
+  fill: rgba(212, 63, 58, 0.06);
+  stroke: var(--red);
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.draft {
+  stroke-dasharray: 6 4;
+}
+
+.num {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--red);
+  color: var(--red);
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.whole {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  background: #fff;
+  border: 2px solid var(--red);
+  color: var(--red);
+  border-radius: 8px;
+  padding: 2px 8px;
+  font-weight: 700;
+  font-size: 13px;
+  pointer-events: none;
+}

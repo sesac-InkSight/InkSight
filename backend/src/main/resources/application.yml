@@ -1,0 +1,47 @@
+spring:
+  application:
+    name: inksight
+  profiles:
+    # 개발 중에는 H2 내장 DB(h2), MySQL을 쓸 때는 SPRING_PROFILES_ACTIVE=mysql
+    default: h2
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+
+server:
+  port: 8080
+
+inksight:
+  # 내담자 검사 기록(JSON)을 저장하는 폴더
+  storage-path: ./data
+  # 저작권 자료(형태질 표, 평범반응, Z값, 영역 지도, 요약 계산표). 저장소에 올리지 않는 비공개 폴더
+  private-data-path: ../private-data
+  cors-origins: http://localhost:3000
+  ai:
+    # dummy: 실제 호출 없이 규칙 기반 가짜 응답. 실제 AI는 AI 담당자가 연결
+    provider: dummy
+    api-key: ${AI_API_KEY:}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: h2
+  datasource:
+    url: jdbc:h2:file:./data/db/inksight;MODE=MySQL
+    username: sa
+    password:
+  h2:
+    console:
+      enabled: true
+
+---
+spring:
+  config:
+    activate:
+      on-profile: mysql
+  datasource:
+    url: jdbc:mysql://localhost:3306/inksight?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}

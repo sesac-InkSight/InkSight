@@ -1,0 +1,81 @@
+package com.inksight.coding;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import org.junit.jupiter.api.Test;
+
+/** 부호 규칙 시험. 근거는 로르샤하 워크북 쪽수로 적는다. */
+class CodeLineTest {
+
+    private static void ok(String card, String code) {
+        assertDoesNotThrow(() -> CodeLine.parse(code).validateFor(card), code);
+    }
+
+    private static void bad(String card, String code) {
+        assertThrows(CodeLine.CodeFormatException.class, () -> CodeLine.parse(code).validateFor(card), code);
+    }
+
+    @Test
+    void ghrPhrFollowsTable7_1() {
+        // 워크북 111쪽의 예
+        assertEquals("PHR", CodeLine.parse("D+ Ma.FYo 2 H,Cg P 3.0 FABCOM1").expectedHumanCode("III"));
+        assertEquals("GHR", CodeLine.parse("DSo FC'o (Hd)").expectedHumanCode("IX"));
+        assertEquals("PHR", CodeLine.parse("W+ FMa.FCo 2 A,Bt 4.5 COP ALOG").expectedHumanCode("VIII"));
+        assertEquals("GHR", CodeLine.parse("D+ Ma.mpo 2 Hd,Art P 3.0 DV1").expectedHumanCode("VII"));
+        assertEquals("GHR", CodeLine.parse("Do Fo H").expectedHumanCode("I"));
+        assertEquals("PHR", CodeLine.parse("Do Fo Hd").expectedHumanCode("I"));
+        // 인간표상 반응이 아니면 둘 다 붙이지 않는다
+        assertNull(CodeLine.parse("Wo Fo A 1.0").expectedHumanCode("I"));
+        assertEquals("GHR", CodeLine.parse("D+ FMao 2 A P 3.0 COP").expectedHumanCode("II"));
+    }
+
+    @Test
+    void humanCodeRequiredAndOnlyForHumanResponses() {
+        ok("I", "Do Fo H GHR");
+        bad("I", "Do Fo H");
+        bad("I", "Do Fo H PHR");
+        bad("I", "Wo Fo A 1.0 GHR");
+    }
+
+    @Test
+    void pairNotWithReflection() { // 71쪽
+        ok("VIII", "W+ FMa.Fro A,Na P 4.5");
+        bad("VIII", "W+ FMa.Fro 2 A,Na P 4.5");
+    }
+
+    @Test
+    void agCopNeedMovement() { // 108쪽
+        ok("III", "D+ Mao 2 H P 3.0 COP GHR");
+        bad("III", "D+ Fo 2 H P 3.0 COP GHR");
+    }
+
+    @Test
+    void zRules() { // 92쪽
+        bad("II", "Dv C Bl 3.0");          // 형태 없는 반응
+        bad("I", "Wv Fu Cl 1.0");          // Wv
+        bad("I", "Wo Fo A");               // v 아닌 W에는 ZW
+        ok("IV", "Wv TFu Na");             // Wv에는 Z 없음
+    }
+
+    @Test
+    void movementActivePassiveWrittenAsAp() { // 61쪽
+        bad("III", "D+ Ma.Mpo 2 H P 3.0 GHR");
+        ok("III", "D+ Ma-po 2 H P 3.0 GHR");
+    }
+
+    @Test
+    void noChromaticColorOnAchromaticCards() {
+        bad("I", "Do FCo A");
+        ok("II", "Do FCo A");
+        ok("I", "Do FC'o A");
+    }
+
+    @Test
+    void popularMayHaveMinusFormQuality() {
+        // 교육용 매뉴얼 정답 부호에 P이면서 형태질 -인 예가 있어 막지 않는다
+        ok("III", "D+ Mp- 2 H,Cg P 3.0 PHR");
+    }
+}

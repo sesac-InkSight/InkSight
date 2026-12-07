@@ -1,0 +1,91 @@
+"use client";
+
+import { useRef, useState } from "react";
+import styles from "./CardCanvas.module.css";
+
+// 카드 그림 위에 타원(동그라미)을 그린다. 좌표는 그림 크기 기준 0~1 값으로 주고받는다.
+// marks: [{ cx, cy, rx, ry, label }], wholeLabel: 전체(W)일 때 표시할 글자
+export default function CardCanvas({ src, alt, width = 300, marks = [], wholeLabel = null, editable = false, onDraw }) {
+  const boxRef = useRef(null);
+  const [start, setStart] = useState(null);
+  const [draft, setDraft] = useState(null);
+
+  const point = (e) => {
+    const r = boxRef.current.getBoundingClientRect();
+    return {
+      x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)),
+      y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)),
+    };
+  };
+
+  const toEllipse = (a, b) => ({
+    cx: (a.x + b.x) / 2,
+    cy: (a.y + b.y) / 2,
+    rx: Math.abs(b.x - a.x) / 2,
+    ry: Math.abs(b.y - a.y) / 2,
+  });
+
+  const onPointerDown = (e) => {
+    if (!editable) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const p = point(e);
+    setStart(p);
+    setDraft(toEllipse(p, p));
+  };
+
+  const onPointerMove = (e) => {
+    if (!start) return;
+    setDraft(toEllipse(start, point(e)));
+  };
+
+  const onPointerUp = (e) => {
+    if (!start) return;
+    const shape = toEllipse(start, point(e));
+    setStart(null);
+    setDraft(null);
+    // 너무 작은 동그라미는 실수로 누른 것으로 본다
+    if (shape.rx > 0.015 && shape.ry > 0.015 && onDraw) {
+      onDraw(shape);
+    }
+  };
+
+  return (
+    <div className={styles.box} style={{ width }}>
+      <div
+        ref={boxRef}
+        className={`${styles.stage} ${editable ? styles.editable : ""}`}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => {
+          setStart(null);
+          setDraft(null);
+        }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt={alt} draggable={false} className={styles.img} />
+        <svg className={styles.svg} viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+          {marks.map((m, i) => (
+            <ellipse key={i} cx={m.cx} cy={m.cy} rx={m.rx} ry={m.ry} className={styles.ellipse} />
+          ))}
+          {draft && (
+            <ellipse cx={draft.cx} cy={draft.cy} rx={draft.rx} ry={draft.ry} className={`${styles.ellipse} ${styles.draft}`} />
+          )}
+        </svg>
+        {marks.map((m, i) =>
+          m.label ? (
+            <span
+              key={i}
+              className={styles.num}
+              style={{ left: `${Math.min(96, (m.cx + m.rx * 0.75) * 100)}%`, top: `${Math.min(94, (m.cy + m.ry * 0.75) * 100)}%` }}
+            >
+              {m.label}
+            </span>
+          ) : null,
+        )}
+        {wholeLabel && <span className={styles.whole}>{wholeLabel}</span>}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,264 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import TopBar from "@/components/TopBar";
+import { useToast } from "@/components/Toast";
+import { api, STATES, stateIndex } from "@/lib/api";
+import styles from "./page.module.css";
+
+const today = () => {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
+function Steps({ state }) {
+  const now = stateIndex(state);
+  const done = state === "COMPLETE";
+  return (
+    <div className={styles.steps}>
+      {STATES.map((s, i) => {
+        let cls = styles.stp;
+        if (i < now) cls += ` ${styles.d}`;
+        else if (i === now) cls += ` ${done ? styles.fin : styles.n}`;
+        return (
+          <span key={s.key} className={styles.stepItem}>
+            {i > 0 && <span className="arrow">›</span>}
+            <span className={cls}>
+              {i < now ? "✓ " : ""}
+              {s.label}
+            </span>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+function action(item) {
+  switch (item.state) {
+    case "WRITING":
+      return { label: "이어서 기록", href: `/exams/${item.id}/record` };
+    case "EXAMINATION":
+      return { label: "결과지 분석", href: `/exams/${item.id}/analysis`, primary: true };
+    case "COMPLETE":
+      return { label: "결과지 보기", href: `/exams/${item.id}/analysis` };
+    default:
+      return { label: "이어서 검토", href: `/exams/${item.id}/analysis` };
+  }
+}
+
+export default function ClientListPage() {
+  const router = useRouter();
+  const toast = useToast();
+  const [q, setQ] = useState("");
+  const [query, setQuery] = useState("");
+  const [state, setState] = useState("");
+  const [page, setPage] = useState(0);
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const [form, setForm] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setData(await api.listExams({ q: query, state, page }));
+      setError("");
+    } catch (e) {
+      setError(e.message);
+    }
+  }, [query, state, page]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const create = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const doc = await api.createExam({
+        clientCode: form.clientCode.trim(),
+        clientName: form.clientName.trim() || null,
+        examDate: form.examDate,
+      });
+      router.push(`/exams/${doc.id}/record`);
+    } catch (err) {
+      toast(err.message, "error");
+      setSaving(false);
+    }
+  };
+
+  const remove = async (item) => {
+    if (!window.confirm(`${item.clientCode} (${item.examDate}) 검사 기록을 지울까요? 지운 기록은 되살릴 수 없습니다.`)) return;
+    try {
+      await api.deleteExam(item.id);
+      toast("검사 기록을 지웠습니다.");
+      load();
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  };
+
+  return (
+    <>
+      <TopBar showListLink={false}>
+        <button className="btn pri sm" onClick={() => setForm({ clientCode: "", clientName: "", examDate: today() })}>
+          + 새 검사
+        </button>
+      </TopBar>
+      <main className="wrap">
+        {form && (
+          <form className={`sec ${styles.newForm}`} onSubmit={create}>
+            <h2 className={styles.formTitle}>새 검사 시작</h2>
+            <label className={styles.field}>
+              <span>내담자 코드</span>
+              <input
+                className="input"
+                required
+                maxLength={45}
+                placeholder="예: C-0010"
+                value={form.clientCode}
+                onChange={(e) => setForm({ ...form, clientCode: e.target.value })}
+                autoFocus
+              />
+            </label>
+            <label className={styles.field}>
+              <span>내담자 이름 (선택)</span>
+              <input
+                className="input"
+                maxLength={45}
+                value={form.clientName}
+                onChange={(e) => setForm({ ...form, clientName: e.target.value })}
+              />
+            </label>
+            <label className={styles.field}>
+              <span>검사일</span>
+              <input
+                className="input"
+                type="date"
+                required
+                value={form.examDate}
+                onChange={(e) => setForm({ ...form, examDate: e.target.value })}
+              />
+            </label>
+            <div className={styles.formButtons}>
+              <button type="button" className="btn" onClick={() => setForm(null)}>
+                취소
+              </button>
+              <button type="submit" className="btn pri" disabled={saving}>
+                검사 기록 시작
+              </button>
+            </div>
+          </form>
+        )}
+
+        <div className={styles.filters}>
+          <form
+            className={styles.search}
+            onSubmit={(e) => {
+              e.preventDefault();
+              setPage(0);
+              setQuery(q.trim());
+            }}
+          >
+            <input className="input" placeholder="내담자 코드 또는 이름" value={q} onChange={(e) => setQ(e.target.value)} />
+            <button className="btn">검색</button>
+          </form>
+          <select
+            className={`input ${styles.select}`}
+            value={state}
+            onChange={(e) => {
+              setPage(0);
+              setState(e.target.value);
+            }}
+          >
+            <option value="">전체 단계</option>
+            {STATES.map((s) => (
+              <option key={s.key} value={s.key}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {error && <div className="error">{error}</div>}
+
+        <div className="sec">
+          <table>
+            <thead>
+              <tr>
+                <th style={{ width: 120 }}>내담자 코드</th>
+                <th style={{ width: 110 }}>이름</th>
+                <th style={{ width: 110 }}>검사일</th>
+                <th style={{ width: 130 }}>작업</th>
+                <th style={{ textAlign: "right" }}>진행도</th>
+                <th style={{ width: 60 }} />
+              </tr>
+            </thead>
+            <tbody>
+              {data?.items.map((item) => {
+                const act = action(item);
+                return (
+                  <tr key={item.id}>
+                    <td>{item.clientCode}</td>
+                    <td>{item.clientName || <span className="ex">-</span>}</td>
+                    <td>{item.examDate}</td>
+                    <td>
+                      <Link href={act.href} className={`btn sm ${act.primary ? "pri" : ""}`}>
+                        {act.label}
+                      </Link>
+                    </td>
+                    <td>
+                      <div className={styles.rt}>
+                        {item.state === "COMPLETE" && (
+                          <a href={api.docxUrl(item.id)} className="btn sm">
+                            ⤓ Word (.docx)
+                          </a>
+                        )}
+                        <Steps state={item.state} />
+                      </div>
+                    </td>
+                    <td>
+                      <button className="btn sm danger" onClick={() => remove(item)} title="검사 기록 지우기">
+                        삭제
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+              {data && data.items.length === 0 && (
+                <tr>
+                  <td colSpan={6} className={styles.empty}>
+                    {query || state ? "찾는 검사 기록이 없습니다." : "아직 검사 기록이 없습니다. [+ 새 검사]로 시작하세요."}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {data && data.totalPages > 1 && (
+          <div className={styles.pager}>
+            <button className="btn sm" disabled={page === 0} onClick={() => setPage(page - 1)}>
+              ‹ 이전
+            </button>
+            <span className="ex">
+              {page + 1} / {data.totalPages}
+            </span>
+            <button className="btn sm" disabled={page + 1 >= data.totalPages} onClick={() => setPage(page + 1)}>
+              다음 ›
+            </button>
+          </div>
+        )}
+
+        <p className="ex">
+          &apos;검사 완료&apos; 상태인 내담자부터 [결과지 분석]을 시작할 수 있습니다. 작성 완료된 결과지는 Word(.docx)로
+          내려받습니다.
+        </p>
+      </main>
+    </>
+  );
+}

@@ -1,0 +1,129 @@
+/* 상단 단계 표시 */
+.stSteps { display: flex; gap: 6px; align-items: center; }
+.stItem { display: inline-flex; align-items: center; gap: 6px; }
+.st {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #eef0f3;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.now { background: var(--accent); color: #fff; }
+.done .num { background: var(--ok); }
+.st.done { background: var(--ok-bg); color: var(--ok); }
+
+.meta { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+.metaLink { color: var(--accent); font-weight: 600; }
+
+/* 구역 */
+.secH {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.secH h2 { margin: 0; font-size: 16px; }
+.num {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.lock { opacity: 0.6; }
+.lock .num { background: #c0c4cc; }
+.secB { padding: 16px 20px; }
+.secF {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: flex-end;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+  background: #fafbfc;
+}
+.note { margin-right: auto; font-size: 12px; color: var(--muted); }
+.locked {
+  border: 1px dashed #cfd3da;
+  border-radius: 10px;
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  background: #fff;
+}
+.foldLine { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--muted); }
+
+/* 부호 검토 표 */
+.tableWrap { overflow-x: auto; }
+.ctable td { font-size: 13.5px; }
+.low td { background: #fffaf0; }
+.openRow td { background: #f7f7ff; }
+.respBtn {
+  color: var(--accent);
+  font-weight: 600;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+.tw { font-size: 10px; color: var(--muted); margin-top: 3px; }
+.inquiry { color: #374151; font-size: 13px; }
+.sug { display: flex; align-items: center; gap: 6px; }
+.codeInput { min-height: 32px; padding: 5px 9px; }
+.undo { margin-top: 6px; display: flex; }
+.expRow td { background: #fbfbff; padding: 14px 18px 18px; }
+.expIn { display: flex; gap: 20px; align-items: flex-start; }
+.expText p { margin: 0 0 6px; }
+.expTitle { font-weight: 600; }
+.issues { margin: 6px 0 0; padding-left: 18px; font-size: 12px; color: var(--warn); }
+.issueRow td { border-bottom: 1px solid var(--line); padding-top: 0; background: #fffaf0; }
+
+/* 구조적 요약 */
+.notes { margin: 0 0 12px; padding: 10px 14px 10px 30px; background: var(--warn-bg); color: var(--warn); border-radius: 8px; font-size: 12.5px; }
+.keyRow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.kbox { border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.kbox h5 { margin: 0 0 8px; font-size: 12px; color: var(--muted); }
+.kv { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; }
+.v { font-family: Consolas, monospace; font-weight: 600; border-radius: 4px; padding: 0 4px; }
+.yes { color: var(--red); font-weight: 700; }
+.edited { background: #fff3c4; }
+.vInput {
+  width: 78px;
+  font-family: Consolas, monospace;
+  font-size: 12.5px;
+  text-align: right;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+.vInput:focus { outline: none; border-color: var(--accent); }
+.upper { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.sb { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.sb h6 { margin: 0 0 6px; font-size: 12px; color: var(--accent); }
+.p { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12.5px; padding: 1.5px 0; }
+.pairGrid { display: grid; gap: 2px 14px; }
+.ftab td, .ftab th { padding: 3px 6px; font-size: 12.5px; border: none; background: none; text-align: right; }
+.ftab th:first-child, .ftab td:first-child { text-align: left; }
+
+/* 보고서 */
+.repGrid { display: grid; grid-template-columns: 1fr 300px; gap: 20px; align-items: start; }
+.docTitle { margin: 0 0 10px; font-size: 14px; color: var(--muted); }
+.docText { line-height: 1.85; padding: 14px 16px; }
+.docRead { border: 1px solid var(--line); border-radius: 10px; padding: 18px; line-height: 1.85; white-space: pre-wrap; background: #fff; }
+.side { border: 1px solid var(--line); border-radius: 10px; padding: 14px; background: #fff; }
+.side h5 { margin: 0 0 8px; font-size: 13px; }
+.side td { padding: 6px; font-size: 13px; }

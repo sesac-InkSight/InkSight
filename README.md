@@ -1,0 +1,89 @@
+# 로르샤흐 검사 결과지 작성 서비스 — 개발
+
+검사 기록 → 내담자 리스트 → AI 부호 제안·검토 → 구조적 요약 → 보고서 초안·Word 내려받기까지의 핵심 흐름을 구현했다.
+관리자 로그인, 공지, 문의, 한글(.hwp) 출력, 실제 AI 연결은 다음 단계에서 한다.
+
+| 폴더 | 내용 |
+|---|---|
+| `backend/` | Spring Boot 4.2, Java 21, Gradle. 포트 8080 |
+| `frontend/` | Next.js 15.5, JavaScript, CSS Modules. 포트 3000 |
+| `private-data/` | 워크북에서 옮긴 표(저작권 자료). **git에 올리지 않는다** |
+
+## 실행 방법
+
+### 한 번에 실행: `실행.bat`
+`4_개발/실행.bat`을 더블클릭한다.
+- 백엔드 창과 프런트엔드 창이 따로 열리고, 둘 다 준비되면 브라우저에서 http://localhost:3000 이 열린다.
+- 처음 실행할 때는 `.env.local`을 만들고 프런트엔드 패키지를 설치하므로 몇 분 걸릴 수 있다.
+
+아래는 직접 하나씩 실행하는 방법이다.
+
+### 0. 준비물
+- JDK 21, Node.js 20 이상
+- `private-data/`에 아래 4개 파일. 저작권 자료라 저장소에는 없으므로 따로 전달받아 넣는다.
+  - `area-map.json`: 카드별 영역 다각형(대략)
+  - `fq-table.json`: 표 A 형태질 목록
+  - `card-tables.json`: 카드별 Z값, 평범반응, 영역 번호
+  - `score-tables.json`: Zest, D 점수 환산표, 특수지표 조건(+ 공식 명세 `score-spec.md`)
+  - (시험용) `samples/workbook-sample.json`: 워크북 예시 프로토콜과 기대값. 없으면 해당 시험만 건너뛴다.
+- 파일이 없어도 서버는 뜬다. 다만 해당 기능(영역 판정, 형태질·P·Z 재확인, Zest·D 점수·특수지표)이 빠진다.
+  상태는 `GET http://localhost:8080/api/reference/status`로 확인한다.
+
+### 1. 백엔드
+```powershell
+cd 4_개발/backend
+./gradlew bootRun
+```
+- 기본 DB는 H2 파일 DB(`backend/data/db`)다. 내담자 기록 JSON은 `backend/data/exams/`에 저장된다. 두 폴더 모두 git에 올리지 않는다.
+- MySQL을 쓸 때: 환경 변수 `DB_USERNAME`, `DB_PASSWORD`를 설정하고 `./gradlew bootRun --args='--spring.profiles.active=mysql'`
+- 인증서 오류(PKIX)로 Gradle 내려받기가 실패하면 `JAVA_TOOL_OPTIONS=-Djavax.net.ssl.trustStoreType=Windows-ROOT`를 설정한다.
+
+### 2. 프런트엔드
+```powershell
+cd 4_개발/frontend
+copy .env.example .env.local
+npm install
+npm run dev
+```
+브라우저에서 http://localhost:3000 을 연다.
+
+### 3. 테스트
+```powershell
+cd 4_개발/backend
+./gradlew test
+```
+- 구조적 요약 계산을 손으로 채점한 표본 2개(프로젝트 표본, 워크북 예시)와 비교한다. `score-tables.json`이 없으면 이 시험은 건너뛴다.
+
+## 흐름과 역할 나누기
+
+| 단계 | 누가 정하나 | 화면 |
+|---|---|---|
+| 반응영역(W/D/Dd) | 프로그램: 그린 타원과 영역 다각형이 겹치는 정도(IoU) | 검사 기록 |
+| DQ, 결정인, 내용, 특수점수 | AI 제안(지금은 더미) → 임상심리사가 반응마다 확정 | 부호 검토 |
+| 형태질, P, Z | 프로그램이 표로 다시 확인. AI와 다르면 "규칙 불일치" | 부호 검토 |
+| 구조적 요약 | 프로그램만 계산(AI 사용 안 함). 임상심리사가 값을 고칠 수 있음 | 구조적 요약 |
+| 보고서 | AI 초안(가설 형태, 진단명 없음) → 임상심리사가 고쳐서 확정 | 보고서 작성 |
+
+- 한꺼번에 수락하는 버튼은 두지 않는다. 반응마다 [수락] 또는 [고쳐서 확정]을 누른다.
+- AI에는 내담자 이름을 보내지 않는다.
+- AI 정확도 기록: `backend/data/accuracy-log.jsonl`에 AI 초안과 확정 부호만 남긴다(반응 원문은 남기지 않음).
+
+## 실제 AI 연결(다음 단계)
+- `coding/CodingAi`, `report/ReportAi` 인터페이스를 구현하는 클래스를 추가하고 `application.yml`의 `inksight.ai.provider`를 바꾼다.
+- API 키는 환경 변수 `AI_API_KEY`로만 넣는다. 파일이나 채팅에 적지 않는다.
+
+## 주요 API
+
+| 메서드 | 경로 | 설명 |
+|---|---|---|
+| GET | `/api/exams?q=&state=&page=&size=` | 내담자 리스트 |
+| POST | `/api/exams` | 새 검사 |
+| GET / DELETE | `/api/exams/{id}` | 검사 읽기 / 지우기 |
+| PUT | `/api/exams/{id}/responses` | 반응 저장(자동 저장) |
+| POST | `/api/exams/{id}/complete` | 검사 완료 |
+| POST | `/api/exams/{id}/analysis?force=` | AI 부호 제안 받기 |
+| PUT / POST | `/api/exams/{id}/responses/{rid}/code`, `/accept`, `/unconfirm` | 부호 고치기·확정·확정 취소 |
+| POST | `/api/exams/{id}/coding/confirm`, `/coding/reopen` | 부호 확정(요약 계산) / 다시 고치기 |
+| PUT / POST | `/api/exams/{id}/summary`, `/summary/confirm`, `/summary/reopen` | 요약 값 고치기 / 점수 확정(보고서 초안) / 다시 고치기 |
+| PUT / POST | `/api/exams/{id}/report`, `/report/confirm`, `/report/reopen` | 보고서 저장 / 확정 / 다시 고치기 |
+| GET | `/api/exams/{id}/report.docx` | Word 내려받기(작성 완료만) |

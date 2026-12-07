@@ -1,0 +1,66 @@
+package com.inksight.exam;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+/**
+ * 검사 파일 메타데이터(테이블 정의서의 FILE). 검사 내용은 로컬 JSON 파일에 있고,
+ * 여기에는 목록 조회와 상태 관리에 필요한 값만 둔다.
+ */
+@Entity
+@Table(name = "file")
+@Getter
+@Setter
+@NoArgsConstructor
+public class ExamFile {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "file_id")
+    private Long id;
+
+    @Column(name = "client_code", nullable = false, length = 45)
+    private String clientCode;
+
+    @Column(name = "client_name", length = 45)
+    private String clientName;
+
+    @Column(name = "exam_date", nullable = false)
+    private LocalDate examDate;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private ExamState state = ExamState.WRITING;
+
+    @Column(name = "file_name", length = 200)
+    private String fileName;
+
+    @Column(name = "created_at", nullable = false)
+    private LocalDateTime createdAt;
+
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
+
+    @PrePersist
+    void onCreate() {
+        createdAt = LocalDateTime.now();
+        updatedAt = createdAt;
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        updatedAt = LocalDateTime.now();
+    }
+}

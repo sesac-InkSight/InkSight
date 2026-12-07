@@ -1,0 +1,28 @@
+# 저작권 자료(워크북에서 옮긴 표·규준·영역 지도)는 공개 저장소에 올리지 않는다
+private-data/
+
+# 내담자 검사 데이터와 AI 정확도 기록(로컬 저장)
+backend/data/
+data/
+
+# 비밀 값
+.env
+.env.local
+.env.*.local
+application-local.yml
+
+# 빌드 산출물
+node_modules/
+.next/
+out/
+build/
+.gradle/
+*.class
+*.log
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

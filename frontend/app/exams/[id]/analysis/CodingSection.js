@@ -1,0 +1,279 @@
+"use client";
+
+import { Fragment, useEffect, useState } from "react";
+import CardCanvas from "@/components/CardCanvas";
+import { useToast } from "@/components/Toast";
+import { api, cardImage } from "@/lib/api";
+import styles from "./analysis.module.css";
+
+const STATUS_CLASS = {
+  확정: "p-ok",
+  "확정 대기": "p-blue",
+  "확신 낮음": "p-warn",
+  "규칙 불일치": "p-warn",
+  "확인 필요": "p-warn",
+  "AI 제안 없음": "p-red",
+};
+
+// ① 부호 검토. AI가 제안한 부호를 반응마다 확인하고 확정한다(한꺼번에 수락하는 버튼은 두지 않는다).
+export default function CodingSection({ doc, setDoc, busy, run }) {
+  const toast = useToast();
+  const [drafts, setDrafts] = useState({});
+  const [open, setOpen] = useState(() => new Set());
+  const [folded, setFolded] = useState(true);
+
+  const id = doc.id;
+  const analyzed = doc.responses.some((r) => r.coding);
+  const editing = doc.state === "ENCODING";
+  const passed = doc.state !== "ENCODING" && doc.state !== "EXAMINATION" && doc.state !== "WRITING";
+  const confirmedCount = doc.responses.filter((r) => r.coding?.confirmed).length;
+  const total = doc.responses.length;
+
+  useEffect(() => {
+    const next = {};
+    doc.responses.forEach((r) => {
+      next[r.id] = r.coding?.code || "";
+    });
+    setDrafts(next);
+  }, [doc]);
+
+  const toggle = (rid) => {
+    const next = new Set(open);
+    next.has(rid) ? next.delete(rid) : next.add(rid);
+    setOpen(next);
+  };
+
+  const analyze = (force) =>
+    run(async () => {
+      try {
+        setDoc(await api.analyze(id, force));
+        toast("AI 부호 제안을 받았습니다. 반응마다 확인해 주세요.");
+      } catch (e) {
+        if (e.status === 409 && !force && window.confirm(e.message)) {
+          setDoc(await api.analyze(id, true));
+          toast("다시 분석했습니다.");
+        } else if (e.status !== 409) {
+          throw e;
+        }
+      }
+    });
+
+  const accept = (r) =>
+    run(async () => {
+      const draft = (drafts[r.id] || "").trim();
+      if (draft && draft !== r.coding?.code) {
+        setDoc(await api.updateCode(id, r.id, draft));
+      } else {
+        setDoc(await api.acceptCode(id, r.id));
+      }
+    });
+
+  const unconfirm = (r) => run(async () => setDoc(await api.unconfirmCode(id, r.id)));
+
+  const confirmAll = () =>
+    run(async () => {
+      setDoc(await api.confirmCoding(id));
+      toast("부호를 확정했습니다. 구조적 요약을 계산했습니다.");
+    });
+
+  const reopen = () => {
+    const extra = doc.state === "SUMMARY" ? "" : " 지금 쓰고 있는 보고서는 점수를 다시 확정할 때 새 초안으로 바뀝니다.";
+    if (!window.confirm(`부호를 다시 고치면 구조적 요약을 다시 계산합니다.${extra} 계속할까요?`)) return;
+    run(async () => setDoc(await api.reopenCoding(id)));
+  };
+
+  return (
+    <section className={`sec ${passed ? styles.done : ""}`}>
+      <div className={styles.secH}>
+        <span className={styles.num}>1</span>
+        <h2>부호 검토</h2>
+        <span className="pill p-ai">AI 부호 제안</span>
+        <span className="sp" />
+        {editing && (
+          <>
+            <span className="ex">
+              확정 {confirmedCount} / {total}
+            </span>
+            <button className="btn sm" onClick={() => setOpen(new Set(doc.responses.map((r) => r.id)))}>
+              모두 펼치기
+            </button>
+            <button className="btn sm" onClick={() => setOpen(new Set())}>
+              모두 접기
+            </button>
+          </>
+        )}
+      </div>
+
+      {doc.state === "EXAMINATION" && !analyzed && (
+        <div className={styles.secB}>
+          <div className={styles.locked}>
+            반응 {total}개가 기록되어 있습니다. [AI 분석 시작]을 누르면 프로그램이 표시 위치로 반응영역을 판정하고, AI가 나머지
+            부호를 제안합니다.
+            <div style={{ marginTop: 12 }}>
+              <button className="btn pri" disabled={busy} onClick={() => analyze(false)}>
+                AI 분석 시작
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {passed && folded && (
+        <div className={styles.secB}>
+          <div className={styles.foldLine}>
+            <span className="pill p-ok">✓ 부호 {total}개 확정</span>
+            접어 두었습니다. 다시 고치면 아래 점수가 다시 계산됩니다.
+            <span className="sp" />
+            <button className="btn sm" onClick={() => setFolded(false)}>
+              펼치기
+            </button>
+          </div>
+        </div>
+      )}
+
+      {analyzed && (editing || !folded) && (
+        <>
+          <div className={styles.tableWrap}>
+            <table className={styles.ctable}>
+              <thead>
+                <tr>
+                  <th style={{ width: 52 }}>카드</th>
+                  <th style={{ width: 48 }}>반응</th>
+                  <th style={{ width: 160 }}>자유반응</th>
+                  <th>질문 단계</th>
+                  <th style={{ width: 330 }}>부호화 (직접 고칠 수 있음)</th>
+                  <th style={{ width: 130 }}>상태</th>
+                </tr>
+              </thead>
+              <tbody>
+                {doc.responses.map((r) => {
+                  const c = r.coding || {};
+                  const isOpen = open.has(r.id);
+                  const warn = !c.confirmed && c.status && c.status !== "확정 대기";
+                  const changed = (drafts[r.id] || "").trim() !== (c.code || "");
+                  return (
+                    <Fragment key={r.id}>
+                      <tr className={`${warn ? styles.low : ""} ${isOpen ? styles.openRow : ""}`}>
+                        <td>{r.card}</td>
+                        <td>{r.no}</td>
+                        <td>
+                          <button className={styles.respBtn} onClick={() => toggle(r.id)}>
+                            <span className={styles.tw}>{isOpen ? "▼" : "▶"}</span>
+                            {r.response}
+                          </button>
+                        </td>
+                        <td className={styles.inquiry}>{r.inquiry}</td>
+                        <td>
+                          {editing && !c.confirmed ? (
+                            <div className={styles.sug}>
+                              <input
+                                className={`input code ${styles.codeInput}`}
+                                value={drafts[r.id] ?? ""}
+                                placeholder="예: W+ Mpo (H) Cg 1.0 GHR"
+                                onChange={(e) => setDrafts({ ...drafts, [r.id]: e.target.value })}
+                                onKeyDown={(e) => e.key === "Enter" && accept(r)}
+                              />
+                              <button className="btn sm pri" disabled={busy || !(drafts[r.id] || "").trim()} onClick={() => accept(r)}>
+                                {changed ? "고쳐서 확정" : "수락"}
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="code">{c.code || "-"}</span>
+                          )}
+                          {c.aiCode && c.code !== c.aiCode && <div className="ex">AI 제안: <span className="code">{c.aiCode}</span></div>}
+                        </td>
+                        <td>
+                          <span className={`pill ${STATUS_CLASS[c.status] || "p-gray"}`}>
+                            {c.confirmed ? "✓ 확정" : c.status || "-"}
+                          </span>
+                          {editing && c.confirmed && (
+                            <button className={`btn sm ${styles.undo}`} disabled={busy} onClick={() => unconfirm(r)}>
+                              확정 취소
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                      {isOpen && (
+                        <tr className={styles.expRow}>
+                          <td colSpan={6}>
+                            <div className={styles.expIn}>
+                              <CardCanvas
+                                src={cardImage(r.card)}
+                                alt={`카드 ${r.card}`}
+                                width={280}
+                                marks={r.marks.map((m, i) => ({ ...m, label: i === r.marks.length - 1 ? r.no : null }))}
+                                wholeLabel={r.wholeW ? `W : ${r.no}` : null}
+                              />
+                              <div className={styles.expText}>
+                                <p className={styles.expTitle}>
+                                  카드 {r.card} · 반응 {r.no} 위치
+                                </p>
+                                <p className="ex">
+                                  프로그램 판정: <b>{c.location || "판정 못 함"}</b>
+                                  {c.areaCodes?.length > 0 && ` (${c.areaCodes.join(", ")})`}
+                                  {c.spaceCandidate && " · 흰 공간(S) 후보"}
+                                  {c.locationUncertain && " · 확인 필요"}
+                                </p>
+                                {c.evidence && (
+                                  <p className="ex">
+                                    AI 근거: {c.evidence} {c.confidence && `(확신 ${c.confidence})`}
+                                  </p>
+                                )}
+                                {c.ruleIssues?.length > 0 && (
+                                  <ul className={styles.issues}>
+                                    {c.ruleIssues.map((t, i) => (
+                                      <li key={i}>{t}</li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                      {!isOpen && !c.confirmed && c.ruleIssues?.length > 0 && (
+                        <tr className={styles.issueRow}>
+                          <td colSpan={2} />
+                          <td colSpan={4}>
+                            <span className="ex">⚠ {c.ruleIssues.join(" · ")}</span>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className={styles.secF}>
+            {editing ? (
+              <>
+                <span className={styles.note}>
+                  반응을 누르면 검사 기록 때 표시한 위치가 펼쳐집니다. 모든 부호를 확정하면 아래 구조적 요약으로 이동합니다.
+                </span>
+                <button className="btn sm" disabled={busy} onClick={() => analyze(false)}>
+                  다시 분석
+                </button>
+                <button className="btn pri" disabled={busy || confirmedCount < total} onClick={confirmAll}>
+                  부호 확정
+                </button>
+              </>
+            ) : (
+              <>
+                <span className={styles.note}>확정한 부호입니다.</span>
+                <button className="btn sm" onClick={() => setFolded(true)}>
+                  접기
+                </button>
+                {doc.state !== "COMPLETE" && (
+                  <button className="btn sm" disabled={busy} onClick={reopen}>
+                    부호 다시 고치기
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
