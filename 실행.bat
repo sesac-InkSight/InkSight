@@ -15,7 +15,7 @@ if not defined JAVA_HOME (
 )
 if not defined JAVA_HOME (
   where java >nul 2>nul || (
-    echo [오류] Java 21을 찾지 못했습니다. JDK 21을 설치하거나 JAVA_HOME을 설정해 주세요.
+    echo [오류] Java를 찾지 못했습니다. JDK 21을 설치하거나 JAVA_HOME을 설정해 주세요.
     pause
     exit /b 1
   )

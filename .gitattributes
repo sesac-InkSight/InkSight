@@ -1,0 +1,8 @@
+# 윈도우 배치 파일은 줄바꿈이 CRLF여야 제대로 실행된다
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.sh text eol=lf
+*.jar binary
+*.jpg binary
+*.png binary
+*.ico binary
