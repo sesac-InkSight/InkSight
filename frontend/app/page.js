@@ -14,25 +14,25 @@ const today = () => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
-function Steps({ state }) {
+// 진행도: 여섯 단계를 다 늘어놓지 않고, 한 블록에 지금 단계와 막대만 보인다.
+function Progress({ state }) {
   const now = stateIndex(state);
   const done = state === "COMPLETE";
+  const total = STATES.length;
+  const tip = STATES.map((s, i) => `${i < now || done ? "✓" : i === now ? "▶" : "·"} ${s.label}`).join("\n");
   return (
-    <div className={styles.steps}>
-      {STATES.map((s, i) => {
-        let cls = styles.stp;
-        if (i < now) cls += ` ${styles.d}`;
-        else if (i === now) cls += ` ${done ? styles.fin : styles.n}`;
-        return (
-          <span key={s.key} className={styles.stepItem}>
-            {i > 0 && <span className="arrow">›</span>}
-            <span className={cls}>
-              {i < now ? "✓ " : ""}
-              {s.label}
-            </span>
-          </span>
-        );
-      })}
+    <div className={`${styles.prog} ${done ? styles.progDone : ""}`} title={tip}>
+      <div className={styles.progHead}>
+        <span className={styles.progLabel}>{done ? "✓ 작성 완료" : STATES[now]?.label}</span>
+        <span className={styles.progCount}>
+          {now + 1}/{total}단계
+        </span>
+      </div>
+      <div className={styles.bar} aria-hidden="true">
+        {STATES.map((s, i) => (
+          <span key={s.key} className={i < now || done ? styles.segDone : i === now ? styles.segNow : styles.seg} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -218,7 +218,7 @@ export default function ClientListPage() {
                             ⤓ Word (.docx)
                           </a>
                         )}
-                        <Steps state={item.state} />
+                        <Progress state={item.state} />
                       </div>
                     </td>
                     <td>

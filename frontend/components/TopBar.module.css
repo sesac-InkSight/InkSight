@@ -14,3 +14,15 @@
   font-weight: 700;
   color: var(--accent);
 }
+
+.links {
+  display: flex;
+  gap: 14px;
+  padding-left: 14px;
+  border-left: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+.links a:hover {
+  color: var(--accent);
+}

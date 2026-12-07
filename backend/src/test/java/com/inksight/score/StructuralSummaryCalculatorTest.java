@@ -16,7 +16,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 구조적 요약 계산을 손으로 채점한 두 표본과 비교한다.
- * 계산표(private-data/score-tables.json)가 없으면 건너뛴다(저작권 자료라 저장소에 없다).
+ * 계산표(private-data/score-tables.json)가 없으면 건너뛴다.
  */
 class StructuralSummaryCalculatorTest {
     private static JsonNode tables;

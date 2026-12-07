@@ -7,7 +7,7 @@
 |---|---|
 | `backend/` | Spring Boot 4.2, Java 21, Gradle. 포트 8080 |
 | `frontend/` | Next.js 15.5, JavaScript, CSS Modules. 포트 3000 |
-| `private-data/` | 워크북에서 옮긴 표(저작권 자료). **git에 올리지 않는다** |
+| `private-data/` | 워크북에서 옮긴 표(저작권 자료). 저장소가 비공개라 함께 올린다. **저장소를 공개로 바꾸면 빼야 한다** |
 
 ## 실행 방법
 
@@ -15,19 +15,19 @@
 `4_개발/실행.bat`을 더블클릭한다.
 - 백엔드 창과 프런트엔드 창이 따로 열리고, 둘 다 준비되면 브라우저에서 http://localhost:3000 이 열린다.
 - 처음 실행할 때는 `.env.local`을 만들고 프런트엔드 패키지를 설치하므로 몇 분 걸릴 수 있다.
-- 다른 PC에서 처음 받을 때는 아래 "0. 준비물"(Java, Node.js, `private-data/`)을 먼저 갖춘다.
+- 다른 PC에서 처음 받을 때는 아래 "0. 준비물"(Java, Node.js)을 먼저 갖춘다.
 
 아래는 직접 하나씩 실행하는 방법이다.
 
 ### 0. 준비물
 - JDK 21(권장), Node.js 20 이상
   - Gradle은 Java 17 이상이면 돌아가고, JDK 21이 없으면 처음 실행할 때 자동으로 내려받는다.
-- `private-data/`에 아래 4개 파일. 저작권 자료라 저장소에는 없으므로 따로 전달받아 넣는다.
+- `private-data/`의 기준 자료(저장소에 함께 있다). 없으면 영역 판정, 형태질 확인, 특수지표 계산이 빠진다.
   - `area-map.json`: 카드별 영역 다각형(대략)
   - `fq-table.json`: 표 A 형태질 목록
   - `card-tables.json`: 카드별 Z값, 평범반응, 영역 번호
   - `score-tables.json`: Zest, D 점수 환산표, 특수지표 조건(+ 공식 명세 `score-spec.md`)
-  - (시험용) `samples/workbook-sample.json`: 워크북 예시 프로토콜과 기대값. 없으면 해당 시험만 건너뛴다.
+  - (시험용) `samples/workbook-sample.json`: 워크북 예시 프로토콜과 기대값
 - 파일이 없어도 서버는 뜬다. 다만 해당 기능(영역 판정, 형태질·P·Z 재확인, Zest·D 점수·특수지표)이 빠진다.
   상태는 `GET http://localhost:8080/api/reference/status`로 확인한다.
 
@@ -89,3 +89,21 @@ cd 4_개발/backend
 | PUT / POST | `/api/exams/{id}/summary`, `/summary/confirm`, `/summary/reopen` | 요약 값 고치기 / 점수 확정(보고서 초안) / 다시 고치기 |
 | PUT / POST | `/api/exams/{id}/report`, `/report/confirm`, `/report/reopen` | 보고서 저장 / 확정 / 다시 고치기 |
 | GET | `/api/exams/{id}/report.docx` | Word 내려받기(작성 완료만) |
+
+### 공지·문의·관리자
+
+| 메서드 | 경로 | 누가 | 설명 |
+|---|---|---|---|
+| GET | `/api/notices?page=&size=` | 누구나 | 공지 목록(중요도 1 긴급 → 4 참고, 같은 중요도는 최근 것부터) |
+| GET | `/api/inquiries/options` | 누구나 | 문의 종류·관련 기능 목록 |
+| GET | `/api/hospitals?q=&limit=` | 누구나 | 소속 병원 찾기(지금은 임시 병원 100곳, `hospital/HospitalDirectory`를 외부 API로 바꿀 자리) |
+| POST | `/api/inquiries` | 누구나 | 문의 쓰기. 병원을 비우면 "익명" |
+| GET | `/api/auth/csrf`, `/me`, `/signup-open` | 누구나 | CSRF 토큰 / 로그인 상태 / 첫 관리자 만들기가 열려 있는지 |
+| POST | `/api/auth/signup`, `/login`, `/logout` | - | 첫 관리자 만들기(관리자가 없을 때만) / 로그인 / 로그아웃 |
+| GET / PATCH | `/api/admin/inquiries`, `/counts`, `/{id}` | 관리자 | 문의 목록 / 상태별 개수 / 상태 바꾸기(대기·처리 중·해결) |
+| POST / PUT / DELETE | `/api/admin/notices[/{id}]` | 관리자 | 공지 쓰기·고치기·지우기 |
+| GET / POST | `/api/admin/users` | 관리자 | 관리자 목록 / 관리자 추가 |
+
+- 관리자 화면은 `http://localhost:3000/admin`. 관리자가 한 명도 없으면 로그인 화면에 [첫 관리자 만들기]가 보인다. 그 뒤로는 로그인한 관리자만 다른 관리자를 추가한다.
+- 로그인은 서버 세션(쿠키) 방식. 비밀번호는 bcrypt로 저장하고, 5번 틀리면 5분 동안 막는다.
+- `/api/auth/**`, `/api/admin/**`의 POST·PUT·PATCH·DELETE는 `X-CSRF-TOKEN` 헤더가 필요하다(프런트 `lib/api.js`가 알아서 붙인다).

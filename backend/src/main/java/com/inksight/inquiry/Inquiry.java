@@ -1,0 +1,59 @@
+package com.inksight.inquiry;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+import java.time.LocalDateTime;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+/** 문의 사항(테이블 정의서의 REQUEST). 자바에서는 HTTP 요청과 헷갈리지 않게 Inquiry로 부른다. */
+@Entity
+@Table(name = "request")
+@Getter
+@Setter
+@NoArgsConstructor
+public class Inquiry {
+    public static final String ANONYMOUS = "익명";
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "request_id")
+    private Long id;
+
+    @Column(nullable = false, length = 4000)
+    private String text;
+
+    /** 버그, 건의, 추가기능, 기타 */
+    @Column(nullable = false, length = 45)
+    private String category = "기타";
+
+    /** 문의와 관련된 기능(선택) */
+    @Column(name = "target_func", length = 100)
+    private String targetFunc;
+
+    /** 작성자 소속 병원. 고르지 않으면 익명 */
+    @Column(nullable = false, length = 45)
+    private String writer = ANONYMOUS;
+
+    @Column(name = "created_at", nullable = false)
+    private LocalDateTime createdAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 45)
+    private InquiryState state = InquiryState.WAITING;
+
+    @PrePersist
+    void onCreate() {
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now();
+        }
+    }
+}

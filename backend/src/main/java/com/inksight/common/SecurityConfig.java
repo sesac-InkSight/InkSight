@@ -1,0 +1,92 @@
+package com.inksight.common;
+
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.List;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+/**
+ * 보안 설정. 임상심리사 기능은 로그인 없이 쓰고, 관리자 경로(/api/admin/**)만 관리자 로그인이 필요하다.
+ *
+ * <ul>
+ *   <li>로그인 상태는 서버 세션(JSESSIONID 쿠키)으로 유지한다. 토큰을 브라우저 저장소에 두지 않는다.</li>
+ *   <li>CSRF: 쿠키로 로그인하는 관리자·로그인 요청에만 적용한다. 프런트는 GET /api/auth/csrf로 토큰을 받아
+ *       X-CSRF-TOKEN 헤더에 담는다.</li>
+ *   <li>비밀번호는 bcrypt 해시로 저장한다.</li>
+ * </ul>
+ */
+@Configuration
+@EnableWebSecurity
+public class SecurityConfig {
+    private final AppProperties props;
+
+    public SecurityConfig(AppProperties props) {
+        this.props = props;
+    }
+
+    @Bean
+    SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        http
+                .cors(Customizer.withDefaults())
+                .csrf(c -> c.ignoringRequestMatchers("/api/exams/**", "/api/notices/**", "/api/inquiries/**",
+                        "/api/hospitals/**", "/api/reference/**", "/h2-console/**"))
+                .authorizeHttpRequests(a -> a
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .anyRequest().permitAll())
+                .securityContext(s -> s.securityContextRepository(securityContextRepository()))
+                .headers(h -> h.frameOptions(f -> f.sameOrigin()))
+                .formLogin(f -> f.disable())
+                .httpBasic(b -> b.disable())
+                .logout(l -> l.disable())
+                .exceptionHandling(e -> e
+                        .authenticationEntryPoint((req, res, ex) ->
+                                writeJson(res, HttpServletResponse.SC_UNAUTHORIZED, "관리자 로그인이 필요합니다."))
+                        .accessDeniedHandler((req, res, ex) ->
+                                writeJson(res, HttpServletResponse.SC_FORBIDDEN,
+                                        "요청이 거부되었습니다. 페이지를 새로 고친 뒤 다시 시도해 주세요.")));
+        return http.build();
+    }
+
+    @Bean
+    SecurityContextRepository securityContextRepository() {
+        return new HttpSessionSecurityContextRepository();
+    }
+
+    @Bean
+    PasswordEncoder passwordEncoder() {
+        return PasswordEncoderFactories.createDelegatingPasswordEncoder();
+    }
+
+    @Bean
+    CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration c = new CorsConfiguration();
+        c.setAllowedOrigins(Arrays.stream(props.corsOrigins().split(",")).map(String::trim).toList());
+        c.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        c.setAllowedHeaders(List.of("*"));
+        c.setExposedHeaders(List.of("Content-Disposition"));
+        // 관리자 세션 쿠키를 주고받는다
+        c.setAllowCredentials(true);
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", c);
+        return source;
+    }
+
+    private static void writeJson(HttpServletResponse res, int status, String message) throws IOException {
+        res.setStatus(status);
+        res.setContentType("application/json;charset=UTF-8");
+        res.getWriter().write("{\"message\":\"" + message + "\"}");
+    }
+}

@@ -1,0 +1,98 @@
+package com.inksight.admin;
+
+import com.inksight.common.ApiException;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** 관리자 계정: 첫 관리자 가입, 로그인 확인, 관리자 추가 */
+@Service
+public class AdminService {
+    private static final int MAX_FAILURES = 5;
+    private static final Duration LOCK = Duration.ofMinutes(5);
+    private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
+    private final AdminUserRepository users;
+    private final PasswordEncoder encoder;
+    /** 아이디별 로그인 실패 기록. 5번 틀리면 5분 동안 막는다(서버를 다시 켜면 초기화). */
+    private final Map<String, Failures> failures = new ConcurrentHashMap<>();
+    /** 아이디가 없을 때도 비밀번호 비교 시간을 비슷하게 맞추려는 값 */
+    private final String dummyHash;
+
+    public AdminService(AdminUserRepository users, PasswordEncoder encoder) {
+        this.users = users;
+        this.encoder = encoder;
+        this.dummyHash = encoder.encode("timing-equalizer");
+    }
+
+    /** 관리자가 한 명도 없을 때만 가입 화면을 연다 */
+    public boolean signupOpen() {
+        return users.count() == 0;
+    }
+
+    /** 첫 관리자 가입. 이미 관리자가 있으면 막는다(동시에 두 명이 가입하지 못하게 synchronized). */
+    @Transactional
+    public synchronized AdminUser signupFirst(String loginId, String password) {
+        if (!signupOpen()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "이미 관리자가 있습니다. 기존 관리자에게 계정 추가를 요청해 주세요.");
+        }
+        return create(loginId, password);
+    }
+
+    /** 로그인한 관리자가 새 관리자를 추가한다 */
+    @Transactional
+    public synchronized AdminUser add(String loginId, String password) {
+        return create(loginId, password);
+    }
+
+    private AdminUser create(String loginId, String password) {
+        if (users.existsByLoginId(loginId)) {
+            throw ApiException.conflict("이미 쓰고 있는 아이디입니다.");
+        }
+        AdminUser u = new AdminUser();
+        u.setLoginId(loginId);
+        u.setPassword(encoder.encode(password));
+        return users.save(u);
+    }
+
+    /** 아이디와 비밀번호가 맞으면 계정을 돌려준다. 틀리면 이유를 구분하지 않고 같은 문구로 알린다. */
+    public AdminUser authenticate(String loginId, String password) {
+        Failures f = failures.get(loginId);
+        if (f != null && f.lockedUntil != null && Instant.now().isBefore(f.lockedUntil)) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "로그인을 여러 번 실패했습니다. 5분 뒤에 다시 시도해 주세요.");
+        }
+        AdminUser u = users.findByLoginId(loginId).orElse(null);
+        boolean ok = encoder.matches(password, u == null ? dummyHash : u.getPassword());
+        if (u == null || !ok) {
+            failures.compute(loginId, (k, old) -> {
+                Failures n = old == null || old.lockedUntil != null ? new Failures() : old;
+                n.count++;
+                if (n.count >= MAX_FAILURES) {
+                    n.lockedUntil = Instant.now().plus(LOCK);
+                }
+                return n;
+            });
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "아이디 또는 비밀번호가 맞지 않습니다.");
+        }
+        failures.remove(loginId);
+        return u;
+    }
+
+    public List<AdminDtos.AdminItem> list() {
+        return users.findAllByOrderByIdAsc().stream()
+                .map(u -> new AdminDtos.AdminItem(u.getId(), u.getLoginId(), u.getRole(), FMT.format(u.getEnrollAt())))
+                .toList();
+    }
+
+    private static final class Failures {
+        int count;
+        Instant lockedUntil;
+    }
+}

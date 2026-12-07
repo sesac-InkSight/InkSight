@@ -15,7 +15,7 @@ server:
 inksight:
   # 내담자 검사 기록(JSON)을 저장하는 폴더
   storage-path: ./data
-  # 저작권 자료(형태질 표, 평범반응, Z값, 영역 지도, 요약 계산표). 저장소에 올리지 않는 비공개 폴더
+  # 저작권 자료(형태질 표, 평범반응, Z값, 영역 지도, 요약 계산표). 저작권 자료라 비공개 저장소에만 둔다
   private-data-path: ../private-data
   cors-origins: http://localhost:3000
   ai:
@@ -35,6 +35,9 @@ spring:
   h2:
     console:
       enabled: true
+inksight:
+  # 공지·문의 표가 비어 있으면 시연용 더미 15개씩 넣는다(개발용 h2에서만)
+  demo-data: true
 
 ---
 spring:

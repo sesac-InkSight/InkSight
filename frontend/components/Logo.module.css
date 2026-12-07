@@ -1,0 +1,23 @@
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.mark {
+  display: block;
+  flex: none;
+}
+
+.word {
+  font-family: "Segoe UI", "Inter", system-ui, sans-serif;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  color: #1f2329;
+}
+
+.word b {
+  font-weight: 700;
+  color: var(--accent);
+}

@@ -1,0 +1,29 @@
+{
+  "description": "워크북 예시 프로토콜(19세, R=17). 저작권 자료라 저장소에 올리지 않는다.",
+  "items": [
+    ["I", "Wo Fo A P 1.0"],
+    ["I", "D+ Mao (2) H,Id 4.0 GHR"],
+    ["I", "WSo Mau (Hd) 3.5 GHR"],
+    ["II", "WSo Mp.CF- Hd 4.5 MOR AB PHR"],
+    ["III", "D+ Mao (2) H,Hh P 3.0 COP GHR"],
+    ["III", "WSo F- Hd 5.5 PHR"],
+    ["IV", "Wo FDo (A) 2.0"],
+    ["V", "Wo Fo A P 1.0"],
+    ["V", "Do Fu (A)"],
+    ["VI", "Wo Fo (A) 2.5 MOR DV1"],
+    ["VII", "D+ Ma.FYo (2) Hd P 3.0 AG GHR"],
+    ["VIII", "W+ FMa.Fr.FCo A,Na P 4.5 INCOM1"],
+    ["VIII", "Dv/+ FC.FVo Ls 3.0"],
+    ["VIII", "DdSo FC- Ad 4.0 PER"],
+    ["IX", "Wv Ma.C Hx AB PHR"],
+    ["X", "W+ Mpu (H),Art 5.5 GHR"],
+    ["X", "DdS+ F- Hd,Id 4.0 PHR"]
+  ],
+  "expected": {
+    "L": 0.55, "EB": "7:4", "EA": "11", "EBPer": "1.75", "eb": "1:2", "D": "+3", "Adj D": "+3",
+    "a:p": "6:2", "Ma:Mp": "5:2", "2AB+Art+Ay": 5, "WSum6": 3, "M-": 1, "Mnone": 1,
+    "FC:CF+C": "3:2", "Afr": 0.55, "S": 5, "Blends:R": "5:17", "XA%": 0.71, "WDA%": 0.8,
+    "S-": 4, "P": 5, "Zd": "+2", "GHR:PHR": "5:4", "Human Cont": 8, "3r+(2)/R": 0.35,
+    "DEPI": "5 (해당)", "CDI": "1", "S-CON": "3", "HVI": "해당", "OBS": "해당 없음"
+  }
+}

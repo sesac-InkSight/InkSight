@@ -1,0 +1,174 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import AdminFrame from "@/components/AdminFrame";
+import Pager from "@/components/Pager";
+import { useToast } from "@/components/Toast";
+import { api, PRIORITIES, priorityOf } from "@/lib/api";
+import styles from "@/components/Board.module.css";
+
+const EMPTY = { id: null, title: "", text: "", priority: 2 };
+
+// 공지 관리: 쓰기·고치기·지우기. 중요도 1(긴급)이 가장 위에 보인다.
+export default function AdminNoticesPage() {
+  const toast = useToast();
+  const [page, setPage] = useState(0);
+  const [data, setData] = useState(null);
+  const [form, setForm] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      setData(await api.listNotices(page));
+      setError("");
+    } catch (e) {
+      setError(e.message);
+    }
+  }, [page]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const save = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    const body = { title: form.title.trim(), text: form.text.trim(), priority: Number(form.priority) };
+    try {
+      if (form.id) await api.updateNotice(form.id, body);
+      else await api.createNotice(body);
+      toast(form.id ? "공지를 고쳤습니다." : "공지를 올렸습니다.");
+      setForm(null);
+      load();
+    } catch (err) {
+      toast(err.message, "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async (n) => {
+    if (!window.confirm(`'${n.title}' 공지를 지울까요? 지운 공지는 되살릴 수 없습니다.`)) return;
+    try {
+      await api.deleteNotice(n.id);
+      toast("공지를 지웠습니다.");
+      load();
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  };
+
+  return (
+    <AdminFrame>
+      <div className={styles.head}>
+        <h1>공지 관리</h1>
+        <span className="sp" />
+        <button className="btn pri sm" onClick={() => setForm(EMPTY)}>
+          + 새 공지
+        </button>
+      </div>
+      {form && (
+        <form className={`sec ${styles.form}`} onSubmit={save}>
+          <div className={styles.row} style={{ gridTemplateColumns: "1fr 160px" }}>
+            <label className={styles.field}>
+              <span>제목</span>
+              <input
+                className="input"
+                required
+                maxLength={200}
+                value={form.title}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+                autoFocus
+              />
+            </label>
+            <label className={styles.field}>
+              <span>중요도</span>
+              <select
+                className="input"
+                value={form.priority}
+                onChange={(e) => setForm({ ...form, priority: Number(e.target.value) })}
+              >
+                {PRIORITIES.map((p) => (
+                  <option key={p.value} value={p.value}>
+                    {p.value} · {p.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label className={styles.field}>
+            <span>내용</span>
+            <textarea
+              className="input"
+              rows={7}
+              required
+              maxLength={4000}
+              value={form.text}
+              onChange={(e) => setForm({ ...form, text: e.target.value })}
+            />
+          </label>
+          <div className={styles.buttons}>
+            <button type="button" className="btn" onClick={() => setForm(null)}>
+              취소
+            </button>
+            <button className="btn pri" disabled={saving}>
+              {form.id ? "고친 내용 저장" : "공지 올리기"}
+            </button>
+          </div>
+        </form>
+      )}
+      {error && <div className="error">{error}</div>}
+      <div className="sec">
+        <table>
+          <thead>
+            <tr>
+              <th style={{ width: 80 }}>중요도</th>
+              <th>제목</th>
+              <th style={{ width: 150 }}>올린 날</th>
+              <th style={{ width: 130 }} />
+            </tr>
+          </thead>
+          <tbody>
+            {data?.items.map((n) => {
+              const p = priorityOf(n.priority);
+              return (
+                <tr key={n.id}>
+                  <td>
+                    <span className={`pill ${p.pill}`}>{p.label}</span>
+                  </td>
+                  <td>
+                    <b>{n.title}</b>
+                    <div className={`ex ${styles.cell}`}>{n.text}</div>
+                  </td>
+                  <td className="ex">
+                    {n.createdAt}
+                    {n.updatedAt && n.updatedAt !== n.createdAt && <div>고침 {n.updatedAt}</div>}
+                  </td>
+                  <td>
+                    <div className={styles.buttons}>
+                      <button className="btn sm" onClick={() => setForm({ ...n })}>
+                        고치기
+                      </button>
+                      <button className="btn sm danger" onClick={() => remove(n)}>
+                        삭제
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+            {data && data.items.length === 0 && (
+              <tr>
+                <td colSpan={4} className={styles.empty}>
+                  아직 공지가 없습니다. [+ 새 공지]로 올리세요.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      <Pager data={data} page={page} setPage={setPage} />
+    </AdminFrame>
+  );
+}

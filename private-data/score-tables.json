@@ -1,0 +1,1665 @@
+{
+  "_meta": {
+    "source": "Exner Comprehensive System, 로르샤하 워크북 (5판 번역) ch.7 & ch.9; printed page = PDF page - 1",
+    "tables": {
+      "zest": "표 9-1, p.126 (PDF 127), image-verified",
+      "dScore": "표 9-2, p.130 (PDF 131), image-verified",
+      "wsum6Weights": "p.128 formula + p.125 sample-sheet multipliers, image-verified",
+      "indices": "Constellation Worksheet p.137 (PDF 138), image-verified",
+      "ageAdjusted": "p.136 (PDF 137), image-verified"
+    },
+    "spec": "score-spec.md (same folder) defines response fields and every helper (countDet, hasM ...)",
+    "privacy": "private team demo data; gitignored"
+  },
+  "zest": {
+    "1": null,
+    "2": 2.5,
+    "3": 6.0,
+    "4": 10.0,
+    "5": 13.5,
+    "6": 17.0,
+    "7": 20.5,
+    "8": 24.0,
+    "9": 27.5,
+    "10": 31.0,
+    "11": 34.5,
+    "12": 38.0,
+    "13": 41.5,
+    "14": 45.5,
+    "15": 49.0,
+    "16": 52.5,
+    "17": 56.0,
+    "18": 59.5,
+    "19": 63.0,
+    "20": 66.5,
+    "21": 70.0,
+    "22": 73.5,
+    "23": 77.0,
+    "24": 81.0,
+    "25": 84.5,
+    "26": 88.0,
+    "27": 91.5,
+    "28": 95.0,
+    "29": 98.5,
+    "30": 102.5,
+    "31": 105.5,
+    "32": 109.5,
+    "33": 112.5,
+    "34": 116.5,
+    "35": 120.0,
+    "36": 123.5,
+    "37": 127.0,
+    "38": 130.5,
+    "39": 134.0,
+    "40": 137.5,
+    "41": 141.0,
+    "42": 144.5,
+    "43": 148.0,
+    "44": 152.0,
+    "45": 155.5,
+    "46": 159.0,
+    "47": 162.5,
+    "48": 166.0,
+    "49": 169.5,
+    "50": 173.0
+  },
+  "dScore": [
+    {
+      "min": 13.0,
+      "max": 15.0,
+      "d": 5
+    },
+    {
+      "min": 10.5,
+      "max": 12.5,
+      "d": 4
+    },
+    {
+      "min": 8.0,
+      "max": 10.0,
+      "d": 3
+    },
+    {
+      "min": 5.5,
+      "max": 7.5,
+      "d": 2
+    },
+    {
+      "min": 3.0,
+      "max": 5.0,
+      "d": 1
+    },
+    {
+      "min": -2.5,
+      "max": 2.5,
+      "d": 0
+    },
+    {
+      "min": -5.0,
+      "max": -3.0,
+      "d": -1
+    },
+    {
+      "min": -7.5,
+      "max": -5.5,
+      "d": -2
+    },
+    {
+      "min": -10.0,
+      "max": -8.0,
+      "d": -3
+    },
+    {
+      "min": -12.5,
+      "max": -10.5,
+      "d": -4
+    },
+    {
+      "min": -15.0,
+      "max": -13.0,
+      "d": -5
+    }
+  ],
+  "dScoreRule": "Table covers -15.0..+15.0 (inclusive bounds). EA-es is always a multiple of 0.5, so printed gaps (e.g. 2.5..3.0) contain no possible value. Outside the table extrapolate per text p.130: d = sign(x)*ceil((|x|-2.5)/2.5) for |x|>2.5 else 0 (reproduces the table exactly). Same table for AdjD with EA - AdjEs.",
+  "wsum6Weights": {
+    "DV1": 1,
+    "DV2": 2,
+    "INCOM1": 2,
+    "INCOM2": 4,
+    "DR1": 3,
+    "DR2": 6,
+    "FABCOM1": 4,
+    "FABCOM2": 7,
+    "ALOG": 5,
+    "CONTAM": 7
+  },
+  "wsumcWeights": {
+    "FC": 0.5,
+    "CF": 1.0,
+    "C": 1.5,
+    "Cn": 0
+  },
+  "isolateWeights": {
+    "Bt": 1,
+    "Cl": 2,
+    "Ge": 1,
+    "Ls": 1,
+    "Na": 2
+  },
+  "ageAdjusted": {
+    "egocentricity": {
+      "source": "workbook p.136 (PDF 137), image-verified",
+      "meaning": "low: '3r+(2)/R가 아래보다 작을 경우 유의미'; high: '클 경우 유의미'",
+      "table": {
+        "5": {
+          "low": 0.55,
+          "high": 0.83
+        },
+        "6": {
+          "low": 0.52,
+          "high": 0.82
+        },
+        "7": {
+          "low": 0.52,
+          "high": 0.77
+        },
+        "8": {
+          "low": 0.48,
+          "high": 0.74
+        },
+        "9": {
+          "low": 0.45,
+          "high": 0.69
+        },
+        "10": {
+          "low": 0.45,
+          "high": 0.63
+        },
+        "11": {
+          "low": 0.45,
+          "high": 0.58
+        },
+        "12": {
+          "low": 0.38,
+          "high": 0.58
+        },
+        "13": {
+          "low": 0.38,
+          "high": 0.56
+        },
+        "14": {
+          "low": 0.37,
+          "high": 0.54
+        },
+        "15": {
+          "low": 0.33,
+          "high": 0.5
+        },
+        "16": {
+          "low": 0.33,
+          "high": 0.48
+        }
+      },
+      "adult": {
+        "low": 0.33,
+        "high": 0.44,
+        "note": "age >= 17 or unknown: worksheet (DEPI item 3) values"
+      }
+    },
+    "wsum6": {
+      "source": "workbook p.136, image-verified",
+      "RatLeast17": [
+        {
+          "ageMin": 5,
+          "ageMax": 7,
+          "gt": 20
+        },
+        {
+          "ageMin": 8,
+          "ageMax": 10,
+          "gt": 19
+        },
+        {
+          "ageMin": 11,
+          "ageMax": 13,
+          "gt": 18
+        }
+      ],
+      "RLessThan17": [
+        {
+          "ageMin": 5,
+          "ageMax": 7,
+          "gt": 16
+        },
+        {
+          "ageMin": 8,
+          "ageMax": 10,
+          "gt": 15
+        },
+        {
+          "ageMin": 11,
+          "ageMax": 13,
+          "gt": 14
+        }
+      ],
+      "adult": {
+        "RLessThan17": {
+          "gt": 12
+        },
+        "RatLeast17": {
+          "gt": 17
+        },
+        "note": "age >= 14 or unknown; worksheet prints R<17 / R>16"
+      }
+    },
+    "afr": {
+      "source": "workbook p.136, image-verified",
+      "table": [
+        {
+          "ageMin": 5,
+          "ageMax": 6,
+          "lt": 0.57
+        },
+        {
+          "ageMin": 7,
+          "ageMax": 9,
+          "lt": 0.55
+        },
+        {
+          "ageMin": 10,
+          "ageMax": 13,
+          "lt": 0.53
+        }
+      ],
+      "adult": {
+        "lt": 0.46,
+        "note": "age >= 14 or unknown"
+      }
+    }
+  },
+  "indices": {
+    "_conventions": {
+      "comparisons": "strict as printed. Recommended: compare ratios/percentages after rounding to 2 decimals (book prints 2-decimal values on sheet; book is silent) - see spec.",
+      "ageUnknown": "Treat as adult (book gives no rule for unknown age; adult cutoffs are the worksheet defaults).",
+      "childAdjusted": "Items marked ageAdjusted use the ageAdjusted tables (ego: ages 5-16; WSum6 & Afr: ages 5-13). Age < 5: no values in book.",
+      "nullHandling": "Any comparison involving an undefined value (Zd with Zest null, Afr with 0 denominator, etc.) evaluates to false (spec decision, not from book)."
+    },
+    "PTI": {
+      "label": "Perceptual-Thinking Index",
+      "conditions": [
+        {
+          "id": 1,
+          "expr": "XAperc < .70 and WDAperc < .75",
+          "note": "printed 'XA% < .70) and WDA% < .75' (stray parenthesis in book)"
+        },
+        {
+          "id": 2,
+          "expr": "XminusPerc > .29"
+        },
+        {
+          "id": 3,
+          "expr": "Lvl2 > 2 and ss_FABCOM2 > 0",
+          "note": "printed LVL2 > 2 and FAB2 > 0"
+        },
+        {
+          "id": 4,
+          "expr": "(R < 17 and WSum6 > 12) or (R > 16 and WSum6 > 17)",
+          "ageAdjusted": true,
+          "childExpr": "age 5-7: (R>=17 and WSum6>20) or (R<17 and WSum6>16); age 8-10: (R>=17 and WSum6>19) or (R<17 and WSum6>15); age 11-13: (R>=17 and WSum6>18) or (R<17 and WSum6>14)"
+        },
+        {
+          "id": 5,
+          "expr": "Mminus > 1 or XminusPerc > .40"
+        }
+      ],
+      "result": "PTI = number of true conditions (0-5). Book prints only 'Sum PTI' (sample: PTI=0); no positive cutoff given."
+    },
+    "DEPI": {
+      "label": "Depression Index",
+      "conditions": [
+        {
+          "id": 1,
+          "expr": "SumV > 0 or FD > 2",
+          "note": "printed (FV+VF+V > 0) OR (FD > 2)"
+        },
+        {
+          "id": 2,
+          "expr": "ColShdBlends > 0 or S > 2"
+        },
+        {
+          "id": 3,
+          "expr": "(EgoIndex > .44 and FrrF == 0) or EgoIndex < .33",
+          "ageAdjusted": true,
+          "childExpr": "(EgoIndex > ego[age].high and FrrF == 0) or EgoIndex < ego[age].low  (ages 5-16)"
+        },
+        {
+          "id": 4,
+          "expr": "Afr < .46 or Blends < 4",
+          "ageAdjusted": true,
+          "childExpr": "Afr < afr[age].lt or Blends < 4 (ages 5-13)"
+        },
+        {
+          "id": 5,
+          "expr": "SumShading > FM + m or SumCp > 2"
+        },
+        {
+          "id": 6,
+          "expr": "MOR > 2 or Intellect > 3"
+        },
+        {
+          "id": 7,
+          "expr": "COP < 2 or IsoIndex > .24",
+          "note": "printed (COP<2) OR ([Bt+2xCl+Ge+Ls+2xNa]/R > .24)"
+        }
+      ],
+      "positive": "count >= 5",
+      "result": "DEPI value = count (0-7); checked when >= 5"
+    },
+    "CDI": {
+      "label": "Coping Deficit Index",
+      "conditions": [
+        {
+          "id": 1,
+          "expr": "EA < 6 or AdjD < 0"
+        },
+        {
+          "id": 2,
+          "expr": "COP < 2 and AG < 2"
+        },
+        {
+          "id": 3,
+          "expr": "WSumC < 2.5 or Afr < .46",
+          "ageAdjusted": true,
+          "childExpr": "WSumC < 2.5 or Afr < afr[age].lt (ages 5-13)"
+        },
+        {
+          "id": 4,
+          "expr": "p > a + 1 or PureH < 2",
+          "note": "printed (Passive > Active+1) Or (Pure H < 2)"
+        },
+        {
+          "id": 5,
+          "expr": "SumT > 1 or IsoIndex > .24 or Food > 0"
+        }
+      ],
+      "positive": "count >= 4",
+      "result": "CDI value = count (0-5); checked when 4 or 5"
+    },
+    "SCON": {
+      "label": "S-Constellation (Suicide Potential)",
+      "applicability": "Book: '14세 이상의 수검자에게만 적용' (age >= 14 only). The book does NOT state an R>=17 restriction; 'R < 17' is itself item 12. Unknown age -> treat as adult (applicable).",
+      "conditions": [
+        {
+          "id": 1,
+          "expr": "SumV + FD > 2",
+          "note": "printed FV+VF+V+FD > 2"
+        },
+        {
+          "id": 2,
+          "expr": "ColShdBlends > 0"
+        },
+        {
+          "id": 3,
+          "expr": "EgoIndex < .31 or EgoIndex > .44",
+          "note": "not starred -> not age-adjusted"
+        },
+        {
+          "id": 4,
+          "expr": "MOR > 3"
+        },
+        {
+          "id": 5,
+          "expr": "Zd > 3.5 or Zd < -3.5"
+        },
+        {
+          "id": 6,
+          "expr": "es > EA"
+        },
+        {
+          "id": 7,
+          "expr": "countDet('CF') + countDet('C') > countDet('FC')",
+          "note": "printed CF+C > FC; Cn not included"
+        },
+        {
+          "id": 8,
+          "expr": "XplusPerc < .70"
+        },
+        {
+          "id": 9,
+          "expr": "S > 3"
+        },
+        {
+          "id": 10,
+          "expr": "P < 3 or P > 8"
+        },
+        {
+          "id": 11,
+          "expr": "PureH < 2"
+        },
+        {
+          "id": 12,
+          "expr": "R < 17"
+        }
+      ],
+      "positive": "count >= 8",
+      "result": "S-CON value = count (0-12)"
+    },
+    "HVI": {
+      "label": "Hypervigilance Index",
+      "required": {
+        "id": 1,
+        "expr": "SumT == 0",
+        "note": "printed FT+TF+T=0"
+      },
+      "conditions": [
+        {
+          "id": 2,
+          "expr": "Zf > 12"
+        },
+        {
+          "id": 3,
+          "expr": "Zd > 3.5"
+        },
+        {
+          "id": 4,
+          "expr": "S > 3"
+        },
+        {
+          "id": 5,
+          "expr": "cont_H + cont_pH + cont_Hd + cont_pHd > 6"
+        },
+        {
+          "id": 6,
+          "expr": "cont_pH + cont_pA + cont_pHd + cont_pAd > 3"
+        },
+        {
+          "id": 7,
+          "expr": "(cont_Hd + cont_Ad) > 0 and (cont_H + cont_A) < 4 * (cont_Hd + cont_Ad)",
+          "note": "printed 'H+A : Hd+Ad < 4:1'; pure H and A only (parenthesized categories are item 6). Hd+Ad==0 -> false (spec decision)."
+        },
+        {
+          "id": 8,
+          "expr": "cont_Cg > 3"
+        }
+      ],
+      "positive": "required(1) true AND count(conditions 2..8 true) >= 4",
+      "result": "Yes/No"
+    },
+    "OBS": {
+      "label": "Obsessive Style Index",
+      "conditions": [
+        {
+          "id": 1,
+          "expr": "Dd > 3"
+        },
+        {
+          "id": 2,
+          "expr": "Zf > 12"
+        },
+        {
+          "id": 3,
+          "expr": "Zd > 3.0"
+        },
+        {
+          "id": 4,
+          "expr": "P > 7",
+          "note": "printed 'Populars > 7'"
+        },
+        {
+          "id": 5,
+          "expr": "FQx_plus > 1",
+          "note": "printed 'FQ+ > 1'"
+        }
+      ],
+      "positiveRules": [
+        {
+          "id": "a",
+          "expr": "c1 and c2 and c3 and c4 and c5",
+          "label": "(1)~(5) 모두 해당"
+        },
+        {
+          "id": "b",
+          "expr": "count_true(c1..c4) >= 2 and FQx_plus > 3",
+          "label": "(1)~(4) 중 2개 이상 해당되고 FQ+ > 3"
+        },
+        {
+          "id": "c",
+          "expr": "count_true(c1..c5) >= 3 and XplusPerc > .89",
+          "label": "(1)~(5) 중 3개 이상 해당되고 X+% > .89"
+        },
+        {
+          "id": "d",
+          "expr": "FQx_plus > 3 and XplusPerc > .89",
+          "label": "FQ+ > 3 AND X+% > .89"
+        }
+      ],
+      "positive": "any positiveRule true ('한 가지 이상 해당될 경우 체크')",
+      "result": "Yes/No"
+    }
+  },
+  "variables": [
+    {
+      "section": "upper.location",
+      "name": "Zf",
+      "label": "Zf",
+      "formula": "count(r : r.z != null)"
+    },
+    {
+      "section": "upper.location",
+      "name": "ZSum",
+      "label": "Zsum",
+      "formula": "sum(r.z for r : r.z != null)"
+    },
+    {
+      "section": "upper.location",
+      "name": "Zest",
+      "label": "ZEst",
+      "formula": "zest[Zf]",
+      "note": "Zf=1 -> null ('-' in table); Zf>50 -> null (book table ends at 50); Zf=0 -> null"
+    },
+    {
+      "section": "upper.location",
+      "name": "W",
+      "label": "W",
+      "formula": "count(r : r.loc == 'W')"
+    },
+    {
+      "section": "upper.location",
+      "name": "D",
+      "label": "D",
+      "formula": "count(r : r.loc == 'D')"
+    },
+    {
+      "section": "upper.location",
+      "name": "WplusD",
+      "label": "W+D",
+      "formula": "W + D"
+    },
+    {
+      "section": "upper.location",
+      "name": "Dd",
+      "label": "Dd",
+      "formula": "count(r : r.loc == 'Dd')"
+    },
+    {
+      "section": "upper.location",
+      "name": "S",
+      "label": "S",
+      "formula": "count(r : r.s == true)",
+      "note": "S counted separately from W/D/Dd (a WS response counts in W and in S)"
+    },
+    {
+      "section": "upper.dq",
+      "name": "DQ_plus",
+      "label": "DQ +",
+      "formula": "count(r : r.dq == '+')"
+    },
+    {
+      "section": "upper.dq",
+      "name": "DQ_o",
+      "label": "DQ o",
+      "formula": "count(r : r.dq == 'o')"
+    },
+    {
+      "section": "upper.dq",
+      "name": "DQ_vplus",
+      "label": "DQ v/+",
+      "formula": "count(r : r.dq == 'v/+')"
+    },
+    {
+      "section": "upper.dq",
+      "name": "DQ_v",
+      "label": "DQ v",
+      "formula": "count(r : r.dq == 'v')"
+    },
+    {
+      "section": "upper.formQuality",
+      "name": "FQx_plus",
+      "label": "FQx +",
+      "formula": "count(r : r.fq == '+')"
+    },
+    {
+      "section": "upper.formQuality",
+      "name": "FQx_o",
+      "label": "FQx o",
+      "formula": "count(r : r.fq == 'o')"
+    },
+    {
+      "section": "upper.formQuality",
+      "name": "FQx_u",
+      "label": "FQx u",
+      "formula": "count(r : r.fq == 'u')"
+    },
+    {
+      "section": "upper.formQuality",
+      "name": "FQx_minus",
+      "label": "FQx -",
+      "formula": "count(r : r.fq == '-')"
+    },
+    {
+      "section": "upper.formQuality",
+      "name": "FQx_none",
+      "label": "FQx none",
+      "formula": "count(r : r.fq == 'none')"
+    },
+    {
+      "section": "upper.formQuality",
+      "name": "MQ_plus",
+      "label": "MQual +",
+      "formula": "count(r : hasM(r) and r.fq == '+')",
+      "note": "per response containing >=1 M determinant"
+    },
+    {
+      "section": "upper.formQuality",
+      "name": "MQ_o",
+      "label": "MQual o",
+      "formula": "count(r : hasM(r) and r.fq == 'o')",
+      "note": "per response containing >=1 M determinant"
+    },
+    {
+      "section": "upper.formQuality",
+      "name": "MQ_u",
+      "label": "MQual u",
+      "formula": "count(r : hasM(r) and r.fq == 'u')",
+      "note": "per response containing >=1 M determinant"
+    },
+    {
+      "section": "upper.formQuality",
+      "name": "MQ_minus",
+      "label": "MQual -",
+      "formula": "count(r : hasM(r) and r.fq == '-')",
+      "note": "per response containing >=1 M determinant"
+    },
+    {
+      "section": "upper.formQuality",
+      "name": "MQ_none",
+      "label": "MQual none",
+      "formula": "count(r : hasM(r) and r.fq == 'none')",
+      "note": "per response containing >=1 M determinant"
+    },
+    {
+      "section": "upper.formQuality",
+      "name": "WDQ_plus",
+      "label": "W+D +",
+      "formula": "count(r : r.loc in ('W','D') and r.fq == '+')"
+    },
+    {
+      "section": "upper.formQuality",
+      "name": "WDQ_o",
+      "label": "W+D o",
+      "formula": "count(r : r.loc in ('W','D') and r.fq == 'o')"
+    },
+    {
+      "section": "upper.formQuality",
+      "name": "WDQ_u",
+      "label": "W+D u",
+      "formula": "count(r : r.loc in ('W','D') and r.fq == 'u')"
+    },
+    {
+      "section": "upper.formQuality",
+      "name": "WDQ_minus",
+      "label": "W+D -",
+      "formula": "count(r : r.loc in ('W','D') and r.fq == '-')"
+    },
+    {
+      "section": "upper.formQuality",
+      "name": "WDQ_none",
+      "label": "W+D none",
+      "formula": "count(r : r.loc in ('W','D') and r.fq == 'none')"
+    },
+    {
+      "section": "upper.determinants",
+      "name": "Blends",
+      "label": "혼합 (list)",
+      "formula": "count(r : len(r.dets) >= 2); list each as '.'.join(r.dets)",
+      "note": "blend = response with 2+ determinants (FD, Fr, rF count as determinants; pair (2) does not)"
+    },
+    {
+      "section": "upper.determinants.single",
+      "name": "single_M",
+      "label": "단일 M",
+      "formula": "count(r : r.dets == ['M'])",
+      "note": "upper single column: blend responses NOT counted (book p.127)"
+    },
+    {
+      "section": "upper.determinants.single",
+      "name": "single_FM",
+      "label": "단일 FM",
+      "formula": "count(r : r.dets == ['FM'])",
+      "note": "upper single column: blend responses NOT counted (book p.127)"
+    },
+    {
+      "section": "upper.determinants.single",
+      "name": "single_m",
+      "label": "단일 m",
+      "formula": "count(r : r.dets == ['m'])",
+      "note": "upper single column: blend responses NOT counted (book p.127)"
+    },
+    {
+      "section": "upper.determinants.single",
+      "name": "single_FC",
+      "label": "단일 FC",
+      "formula": "count(r : r.dets == ['FC'])",
+      "note": "upper single column: blend responses NOT counted (book p.127)"
+    },
+    {
+      "section": "upper.determinants.single",
+      "name": "single_CF",
+      "label": "단일 CF",
+      "formula": "count(r : r.dets == ['CF'])",
+      "note": "upper single column: blend responses NOT counted (book p.127)"
+    },
+    {
+      "section": "upper.determinants.single",
+      "name": "single_C",
+      "label": "단일 C",
+      "formula": "count(r : r.dets == ['C'])",
+      "note": "upper single column: blend responses NOT counted (book p.127)"
+    },
+    {
+      "section": "upper.determinants.single",
+      "name": "single_Cn",
+      "label": "단일 Cn",
+      "formula": "count(r : r.dets == ['Cn'])",
+      "note": "upper single column: blend responses NOT counted (book p.127)"
+    },
+    {
+      "section": "upper.determinants.single",
+      "name": "single_FCp",
+      "label": "단일 FC'",
+      "formula": "count(r : r.dets == ['FC''])",
+      "note": "upper single column: blend responses NOT counted (book p.127)"
+    },
+    {
+      "section": "upper.determinants.single",
+      "name": "single_CpF",
+      "label": "단일 C'F",
+      "formula": "count(r : r.dets == ['C'F'])",
+      "note": "upper single column: blend responses NOT counted (book p.127)"
+    },
+    {
+      "section": "upper.determinants.single",
+      "name": "single_Cp",
+      "label": "단일 C'",
+      "formula": "count(r : r.dets == ['C''])",
+      "note": "upper single column: blend responses NOT counted (book p.127)"
+    },
+    {
+      "section": "upper.determinants.single",
+      "name": "single_FT",
+      "label": "단일 FT",
+      "formula": "count(r : r.dets == ['FT'])",
+      "note": "upper single column: blend responses NOT counted (book p.127)"
+    },
+    {
+      "section": "upper.determinants.single",
+      "name": "single_TF",
+      "label": "단일 TF",
+      "formula": "count(r : r.dets == ['TF'])",
+      "note": "upper single column: blend responses NOT counted (book p.127)"
+    },
+    {
+      "section": "upper.determinants.single",
+      "name": "single_T",
+      "label": "단일 T",
+      "formula": "count(r : r.dets == ['T'])",
+      "note": "upper single column: blend responses NOT counted (book p.127)"
+    },
+    {
+      "section": "upper.determinants.single",
+      "name": "single_FV",
+      "label": "단일 FV",
+      "formula": "count(r : r.dets == ['FV'])",
+      "note": "upper single column: blend responses NOT counted (book p.127)"
+    },
+    {
+      "section": "upper.determinants.single",
+      "name": "single_VF",
+      "label": "단일 VF",
+      "formula": "count(r : r.dets == ['VF'])",
+      "note": "upper single column: blend responses NOT counted (book p.127)"
+    },
+    {
+      "section": "upper.determinants.single",
+      "name": "single_V",
+      "label": "단일 V",
+      "formula": "count(r : r.dets == ['V'])",
+      "note": "upper single column: blend responses NOT counted (book p.127)"
+    },
+    {
+      "section": "upper.determinants.single",
+      "name": "single_FY",
+      "label": "단일 FY",
+      "formula": "count(r : r.dets == ['FY'])",
+      "note": "upper single column: blend responses NOT counted (book p.127)"
+    },
+    {
+      "section": "upper.determinants.single",
+      "name": "single_YF",
+      "label": "단일 YF",
+      "formula": "count(r : r.dets == ['YF'])",
+      "note": "upper single column: blend responses NOT counted (book p.127)"
+    },
+    {
+      "section": "upper.determinants.single",
+      "name": "single_Y",
+      "label": "단일 Y",
+      "formula": "count(r : r.dets == ['Y'])",
+      "note": "upper single column: blend responses NOT counted (book p.127)"
+    },
+    {
+      "section": "upper.determinants.single",
+      "name": "single_Fr",
+      "label": "단일 Fr",
+      "formula": "count(r : r.dets == ['Fr'])",
+      "note": "upper single column: blend responses NOT counted (book p.127)"
+    },
+    {
+      "section": "upper.determinants.single",
+      "name": "single_rF",
+      "label": "단일 rF",
+      "formula": "count(r : r.dets == ['rF'])",
+      "note": "upper single column: blend responses NOT counted (book p.127)"
+    },
+    {
+      "section": "upper.determinants.single",
+      "name": "single_FD",
+      "label": "단일 FD",
+      "formula": "count(r : r.dets == ['FD'])",
+      "note": "upper single column: blend responses NOT counted (book p.127)"
+    },
+    {
+      "section": "upper.determinants.single",
+      "name": "single_F",
+      "label": "단일 F",
+      "formula": "count(r : r.dets == ['F'])",
+      "note": "upper single column: blend responses NOT counted (book p.127)"
+    },
+    {
+      "section": "upper.determinants",
+      "name": "Pair",
+      "label": "(2)",
+      "formula": "count(r : r.pair == true)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_H",
+      "label": "H",
+      "formula": "count(r : 'H' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_pH",
+      "label": "(H)",
+      "formula": "count(r : '(H)' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_Hd",
+      "label": "Hd",
+      "formula": "count(r : 'Hd' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_pHd",
+      "label": "(Hd)",
+      "formula": "count(r : '(Hd)' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_Hx",
+      "label": "Hx",
+      "formula": "count(r : 'Hx' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_A",
+      "label": "A",
+      "formula": "count(r : 'A' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_pA",
+      "label": "(A)",
+      "formula": "count(r : '(A)' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_Ad",
+      "label": "Ad",
+      "formula": "count(r : 'Ad' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_pAd",
+      "label": "(Ad)",
+      "formula": "count(r : '(Ad)' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_An",
+      "label": "An",
+      "formula": "count(r : 'An' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_Art",
+      "label": "Art",
+      "formula": "count(r : 'Art' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_Ay",
+      "label": "Ay",
+      "formula": "count(r : 'Ay' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_Bl",
+      "label": "Bl",
+      "formula": "count(r : 'Bl' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_Bt",
+      "label": "Bt",
+      "formula": "count(r : 'Bt' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_Cg",
+      "label": "Cg",
+      "formula": "count(r : 'Cg' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_Cl",
+      "label": "Cl",
+      "formula": "count(r : 'Cl' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_Ex",
+      "label": "Ex",
+      "formula": "count(r : 'Ex' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_Fd",
+      "label": "Fd",
+      "formula": "count(r : 'Fd' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_Fi",
+      "label": "Fi",
+      "formula": "count(r : 'Fi' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_Ge",
+      "label": "Ge",
+      "formula": "count(r : 'Ge' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_Hh",
+      "label": "Hh",
+      "formula": "count(r : 'Hh' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_Ls",
+      "label": "Ls",
+      "formula": "count(r : 'Ls' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_Na",
+      "label": "Na",
+      "formula": "count(r : 'Na' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_Sc",
+      "label": "Sc",
+      "formula": "count(r : 'Sc' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_Sx",
+      "label": "Sx",
+      "formula": "count(r : 'Sx' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_Xy",
+      "label": "Xy",
+      "formula": "count(r : 'Xy' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.contents",
+      "name": "cont_Id",
+      "label": "Id",
+      "formula": "count(r : 'Id' in r.contents)",
+      "note": "primary and secondary contents both count (book p.127)"
+    },
+    {
+      "section": "upper.approach",
+      "name": "Approach",
+      "label": "접근방식",
+      "formula": "for card in I..X: [r.loc + ('S' if r.s else '') for r in responses of card, in order]",
+      "note": "requires card number + response order"
+    },
+    {
+      "section": "upper.specialScores",
+      "name": "ss_DV1",
+      "label": "DV1",
+      "formula": "count(r : 'DV1' in r.special)"
+    },
+    {
+      "section": "upper.specialScores",
+      "name": "ss_DV2",
+      "label": "DV2",
+      "formula": "count(r : 'DV2' in r.special)"
+    },
+    {
+      "section": "upper.specialScores",
+      "name": "ss_INCOM1",
+      "label": "INCOM1",
+      "formula": "count(r : 'INCOM1' in r.special)"
+    },
+    {
+      "section": "upper.specialScores",
+      "name": "ss_INCOM2",
+      "label": "INCOM2",
+      "formula": "count(r : 'INCOM2' in r.special)"
+    },
+    {
+      "section": "upper.specialScores",
+      "name": "ss_DR1",
+      "label": "DR1",
+      "formula": "count(r : 'DR1' in r.special)"
+    },
+    {
+      "section": "upper.specialScores",
+      "name": "ss_DR2",
+      "label": "DR2",
+      "formula": "count(r : 'DR2' in r.special)"
+    },
+    {
+      "section": "upper.specialScores",
+      "name": "ss_FABCOM1",
+      "label": "FABCOM1",
+      "formula": "count(r : 'FABCOM1' in r.special)"
+    },
+    {
+      "section": "upper.specialScores",
+      "name": "ss_FABCOM2",
+      "label": "FABCOM2",
+      "formula": "count(r : 'FABCOM2' in r.special)"
+    },
+    {
+      "section": "upper.specialScores",
+      "name": "ss_ALOG",
+      "label": "ALOG",
+      "formula": "count(r : 'ALOG' in r.special)"
+    },
+    {
+      "section": "upper.specialScores",
+      "name": "ss_CONTAM",
+      "label": "CONTAM",
+      "formula": "count(r : 'CONTAM' in r.special)"
+    },
+    {
+      "section": "upper.specialScores",
+      "name": "ss_AB",
+      "label": "AB",
+      "formula": "count(r : 'AB' in r.special)"
+    },
+    {
+      "section": "upper.specialScores",
+      "name": "ss_AG",
+      "label": "AG",
+      "formula": "count(r : 'AG' in r.special)"
+    },
+    {
+      "section": "upper.specialScores",
+      "name": "ss_COP",
+      "label": "COP",
+      "formula": "count(r : 'COP' in r.special)"
+    },
+    {
+      "section": "upper.specialScores",
+      "name": "ss_CP",
+      "label": "CP",
+      "formula": "count(r : 'CP' in r.special)"
+    },
+    {
+      "section": "upper.specialScores",
+      "name": "ss_GHR",
+      "label": "GHR",
+      "formula": "count(r : 'GHR' in r.special)"
+    },
+    {
+      "section": "upper.specialScores",
+      "name": "ss_PHR",
+      "label": "PHR",
+      "formula": "count(r : 'PHR' in r.special)"
+    },
+    {
+      "section": "upper.specialScores",
+      "name": "ss_MOR",
+      "label": "MOR",
+      "formula": "count(r : 'MOR' in r.special)"
+    },
+    {
+      "section": "upper.specialScores",
+      "name": "ss_PER",
+      "label": "PER",
+      "formula": "count(r : 'PER' in r.special)"
+    },
+    {
+      "section": "upper.specialScores",
+      "name": "ss_PSV",
+      "label": "PSV",
+      "formula": "count(r : 'PSV' in r.special)"
+    },
+    {
+      "section": "upper.specialScores",
+      "name": "Sum6",
+      "label": "Raw Sum6",
+      "formula": "ss_DV1+ss_DV2+ss_INCOM1+ss_INCOM2+ss_DR1+ss_DR2+ss_FABCOM1+ss_FABCOM2+ss_ALOG+ss_CONTAM"
+    },
+    {
+      "section": "upper.specialScores",
+      "name": "WSum6",
+      "label": "Wgtd Sum6",
+      "formula": "1*ss_DV1+2*ss_DV2+2*ss_INCOM1+4*ss_INCOM2+3*ss_DR1+6*ss_DR2+4*ss_FABCOM1+7*ss_FABCOM2+5*ss_ALOG+7*ss_CONTAM"
+    },
+    {
+      "section": "lower.core",
+      "name": "R",
+      "label": "R",
+      "formula": "count(r)"
+    },
+    {
+      "section": "lower.core",
+      "name": "F_pure",
+      "label": "F",
+      "formula": "count(r : r.dets == ['F'])"
+    },
+    {
+      "section": "lower.core",
+      "name": "Lambda",
+      "label": "L",
+      "formula": "F_pure / (R - F_pure)",
+      "note": "R - F_pure == 0 -> undefined (book silent)"
+    },
+    {
+      "section": "lower.core",
+      "name": "SumM",
+      "label": "Sum M",
+      "formula": "countDet('M')",
+      "note": "countDet(x) = number of determinant occurrences x over ALL responses incl. blends"
+    },
+    {
+      "section": "lower.core",
+      "name": "WSumC",
+      "label": "WSumC",
+      "formula": "0.5*countDet('FC') + 1.0*countDet('CF') + 1.5*countDet('C')",
+      "note": "Cn excluded (book p.129)"
+    },
+    {
+      "section": "lower.core",
+      "name": "EB",
+      "label": "EB",
+      "formula": "SumM : WSumC"
+    },
+    {
+      "section": "lower.core",
+      "name": "EA",
+      "label": "EA",
+      "formula": "SumM + WSumC"
+    },
+    {
+      "section": "lower.core",
+      "name": "EBPer",
+      "label": "EBPer",
+      "formula": "if EA >= 4.0 and Lambda < 1.0 and ((EA <= 10.0 and |SumM-WSumC| >= 2.0) or (EA > 10.0 and |SumM-WSumC| >= 2.5)) then max(SumM,WSumC)/min(SumM,WSumC) else N/A",
+      "note": "book: '4.0과 10.0 사이' vs '10.0 이상' overlap at EA=10.0 -> spec uses 2.0 at 10.0 (Exner convention). min==0 -> undefined"
+    },
+    {
+      "section": "lower.core",
+      "name": "FM",
+      "label": "FM",
+      "formula": "countDet('FM')"
+    },
+    {
+      "section": "lower.core",
+      "name": "m",
+      "label": "m",
+      "formula": "countDet('m')"
+    },
+    {
+      "section": "lower.core",
+      "name": "SumCp",
+      "label": "SumC'",
+      "formula": "countDet(\"FC'\")+countDet(\"C'F\")+countDet(\"C'\")"
+    },
+    {
+      "section": "lower.core",
+      "name": "SumT",
+      "label": "SumT",
+      "formula": "countDet('FT')+countDet('TF')+countDet('T')"
+    },
+    {
+      "section": "lower.core",
+      "name": "SumV",
+      "label": "SumV",
+      "formula": "countDet('FV')+countDet('VF')+countDet('V')"
+    },
+    {
+      "section": "lower.core",
+      "name": "SumY",
+      "label": "SumY",
+      "formula": "countDet('FY')+countDet('YF')+countDet('Y')"
+    },
+    {
+      "section": "lower.core",
+      "name": "eb",
+      "label": "eb",
+      "formula": "(FM + m) : (SumCp + SumT + SumY + SumV)"
+    },
+    {
+      "section": "lower.core",
+      "name": "es",
+      "label": "es",
+      "formula": "FM + m + SumCp + SumT + SumY + SumV"
+    },
+    {
+      "section": "lower.core",
+      "name": "Dscore",
+      "label": "D",
+      "formula": "dScore(EA - es)"
+    },
+    {
+      "section": "lower.core",
+      "name": "AdjEs",
+      "label": "Adj es",
+      "formula": "es - max(m - 1, 0) - max(SumY - 1, 0)"
+    },
+    {
+      "section": "lower.core",
+      "name": "AdjD",
+      "label": "Adj D",
+      "formula": "dScore(EA - AdjEs)"
+    },
+    {
+      "section": "lower.ideation",
+      "name": "a",
+      "label": "a (active)",
+      "formula": "count of M/FM/m occurrences with sup in ('a','a-p')",
+      "note": "a-p counts on both sides"
+    },
+    {
+      "section": "lower.ideation",
+      "name": "p",
+      "label": "p (passive)",
+      "formula": "count of M/FM/m occurrences with sup in ('p','a-p')"
+    },
+    {
+      "section": "lower.ideation",
+      "name": "a_p",
+      "label": "a:p",
+      "formula": "a : p"
+    },
+    {
+      "section": "lower.ideation",
+      "name": "Ma",
+      "label": "Ma",
+      "formula": "count of M occurrences with sup in ('a','a-p')"
+    },
+    {
+      "section": "lower.ideation",
+      "name": "Mp",
+      "label": "Mp",
+      "formula": "count of M occurrences with sup in ('p','a-p')"
+    },
+    {
+      "section": "lower.ideation",
+      "name": "Ma_Mp",
+      "label": "Ma:Mp",
+      "formula": "Ma : Mp"
+    },
+    {
+      "section": "lower.ideation",
+      "name": "Intellect",
+      "label": "2AB+Art+Ay",
+      "formula": "2*ss_AB + cont_Art + cont_Ay"
+    },
+    {
+      "section": "lower.ideation",
+      "name": "MOR",
+      "label": "MOR",
+      "formula": "ss_MOR"
+    },
+    {
+      "section": "lower.ideation",
+      "name": "Sum6",
+      "label": "Sum6",
+      "formula": "Sum6"
+    },
+    {
+      "section": "lower.ideation",
+      "name": "Lvl2",
+      "label": "Lv2",
+      "formula": "ss_DV2 + ss_INCOM2 + ss_DR2 + ss_FABCOM2"
+    },
+    {
+      "section": "lower.ideation",
+      "name": "WSum6",
+      "label": "WSum6",
+      "formula": "WSum6"
+    },
+    {
+      "section": "lower.ideation",
+      "name": "Mminus",
+      "label": "M-",
+      "formula": "MQ_minus"
+    },
+    {
+      "section": "lower.ideation",
+      "name": "Mnone",
+      "label": "Mnone",
+      "formula": "MQ_none"
+    },
+    {
+      "section": "lower.affect",
+      "name": "FC_CFC",
+      "label": "FC:CF+C",
+      "formula": "countDet('FC') : (countDet('CF') + countDet('C') + countDet('Cn'))",
+      "note": "book p.132: right side = CF+C+Cn, unweighted"
+    },
+    {
+      "section": "lower.affect",
+      "name": "PureC",
+      "label": "Pure C",
+      "formula": "countDet('C')",
+      "note": "UNCONFIRMED whether Cn is added; book only says it is an upper-section frequency"
+    },
+    {
+      "section": "lower.affect",
+      "name": "SumCp_WSumC",
+      "label": "SumC':WSumC",
+      "formula": "SumCp : WSumC"
+    },
+    {
+      "section": "lower.affect",
+      "name": "Afr",
+      "label": "Afr",
+      "formula": "count(r : r.card in VIII..X) / count(r : r.card in I..VII)",
+      "note": "denominator 0 -> undefined"
+    },
+    {
+      "section": "lower.affect",
+      "name": "S",
+      "label": "S",
+      "formula": "S"
+    },
+    {
+      "section": "lower.affect",
+      "name": "Blends_R",
+      "label": "Blends:R",
+      "formula": "Blends : R"
+    },
+    {
+      "section": "lower.affect",
+      "name": "CP",
+      "label": "CP",
+      "formula": "ss_CP"
+    },
+    {
+      "section": "lower.affect",
+      "name": "ColShdBlends",
+      "label": "Col-Shd Blends",
+      "formula": "count(r : len(r.dets)>=2 and any(d in CHROM) and any(d in SHADE))",
+      "note": "CHROM={FC,CF,C}; SHADE={FC',C'F,C',FT,TF,T,FV,VF,V,FY,YF,Y}. Not on book sheet; used by DEPI/S-CON. Definition: 해석 입문 15단계",
+      "onBookSheet": false
+    },
+    {
+      "section": "lower.affect",
+      "name": "ShadingBlends",
+      "label": "Shading Blends",
+      "formula": "count(r : count(d in SHADE) >= 2)",
+      "note": "Not on book sheet; 해석 입문 16단계 (e.g. FT.FC', FV.FY)",
+      "onBookSheet": false
+    },
+    {
+      "section": "lower.mediation",
+      "name": "XAperc",
+      "label": "XA%",
+      "formula": "(FQx_plus + FQx_o + FQx_u) / R"
+    },
+    {
+      "section": "lower.mediation",
+      "name": "WDAperc",
+      "label": "WDA%",
+      "formula": "(WDQ_plus + WDQ_o + WDQ_u) / WplusD",
+      "note": "W+D == 0 -> undefined"
+    },
+    {
+      "section": "lower.mediation",
+      "name": "XminusPerc",
+      "label": "X-%",
+      "formula": "FQx_minus / R"
+    },
+    {
+      "section": "lower.mediation",
+      "name": "Sminus",
+      "label": "S-",
+      "formula": "count(r : r.s and r.fq == '-')",
+      "note": "sample sheet prints '4.00' but it is a count"
+    },
+    {
+      "section": "lower.mediation",
+      "name": "P",
+      "label": "P",
+      "formula": "count(r : r.popular)"
+    },
+    {
+      "section": "lower.mediation",
+      "name": "XplusPerc",
+      "label": "X+%",
+      "formula": "(FQx_plus + FQx_o) / R"
+    },
+    {
+      "section": "lower.mediation",
+      "name": "XuPerc",
+      "label": "Xu%",
+      "formula": "FQx_u / R"
+    },
+    {
+      "section": "lower.processing",
+      "name": "Zf",
+      "label": "Zf",
+      "formula": "Zf"
+    },
+    {
+      "section": "lower.processing",
+      "name": "W_D_Dd",
+      "label": "W:D:Dd",
+      "formula": "W : D : Dd"
+    },
+    {
+      "section": "lower.processing",
+      "name": "W_M",
+      "label": "W:M",
+      "formula": "W : SumM"
+    },
+    {
+      "section": "lower.processing",
+      "name": "Zd",
+      "label": "Zd",
+      "formula": "ZSum - Zest",
+      "note": "Zest null -> null"
+    },
+    {
+      "section": "lower.processing",
+      "name": "PSV",
+      "label": "PSV",
+      "formula": "ss_PSV"
+    },
+    {
+      "section": "lower.processing",
+      "name": "DQplus",
+      "label": "DQ+",
+      "formula": "DQ_plus"
+    },
+    {
+      "section": "lower.processing",
+      "name": "DQv",
+      "label": "DQv",
+      "formula": "DQ_v",
+      "note": "v/+ NOT included"
+    },
+    {
+      "section": "lower.interpersonal",
+      "name": "COP",
+      "label": "COP",
+      "formula": "ss_COP"
+    },
+    {
+      "section": "lower.interpersonal",
+      "name": "AG",
+      "label": "AG",
+      "formula": "ss_AG"
+    },
+    {
+      "section": "lower.interpersonal",
+      "name": "GHR_PHR",
+      "label": "GHR:PHR",
+      "formula": "ss_GHR : ss_PHR"
+    },
+    {
+      "section": "lower.interpersonal",
+      "name": "a_p",
+      "label": "a:p",
+      "formula": "a : p"
+    },
+    {
+      "section": "lower.interpersonal",
+      "name": "Food",
+      "label": "Food",
+      "formula": "cont_Fd"
+    },
+    {
+      "section": "lower.interpersonal",
+      "name": "SumT",
+      "label": "SumT",
+      "formula": "SumT"
+    },
+    {
+      "section": "lower.interpersonal",
+      "name": "HumanCont",
+      "label": "Human Cont",
+      "formula": "cont_H + cont_pH + cont_Hd + cont_pHd",
+      "note": "Hx excluded (book p.134)"
+    },
+    {
+      "section": "lower.interpersonal",
+      "name": "PureH",
+      "label": "Pure H",
+      "formula": "cont_H"
+    },
+    {
+      "section": "lower.interpersonal",
+      "name": "PER",
+      "label": "PER",
+      "formula": "ss_PER"
+    },
+    {
+      "section": "lower.interpersonal",
+      "name": "IsoIndex",
+      "label": "Iso Index (Isolate/R)",
+      "formula": "(cont_Bt + 2*cont_Cl + cont_Ge + cont_Ls + 2*cont_Na) / R"
+    },
+    {
+      "section": "lower.selfPerception",
+      "name": "EgoIndex",
+      "label": "3r+(2)/R",
+      "formula": "(3*FrrF + Pair) / R"
+    },
+    {
+      "section": "lower.selfPerception",
+      "name": "FrrF",
+      "label": "Fr+rF",
+      "formula": "count(r : 'Fr' in r.dets or 'rF' in r.dets)"
+    },
+    {
+      "section": "lower.selfPerception",
+      "name": "SumV",
+      "label": "SumV",
+      "formula": "SumV"
+    },
+    {
+      "section": "lower.selfPerception",
+      "name": "FD",
+      "label": "FD",
+      "formula": "countDet('FD')"
+    },
+    {
+      "section": "lower.selfPerception",
+      "name": "AnXy",
+      "label": "An+Xy",
+      "formula": "count(r : 'An' in r.contents or 'Xy' in r.contents)",
+      "note": "book p.135: number of responses containing An or Xy"
+    },
+    {
+      "section": "lower.selfPerception",
+      "name": "MOR",
+      "label": "MOR",
+      "formula": "ss_MOR"
+    },
+    {
+      "section": "lower.selfPerception",
+      "name": "H_ratio",
+      "label": "H:(H)+Hd+(Hd)",
+      "formula": "cont_H : (cont_pH + cont_Hd + cont_pHd)"
+    },
+    {
+      "section": "lower.derived",
+      "name": "SumShading",
+      "label": "Sum Shading",
+      "formula": "SumCp + SumT + SumV + SumY",
+      "note": "used in DEPI",
+      "onBookSheet": false
+    }
+  ]
+}

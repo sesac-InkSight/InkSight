@@ -8,14 +8,46 @@ export class ApiError extends Error {
   }
 }
 
+// 관리자 API(/api/auth, /api/admin)는 로그인 세션 쿠키와 CSRF 토큰이 필요하다.
+let csrf = null;
+const needsCsrf = (method, path) => method !== "GET" && /^\/api\/(auth|admin)\//.test(path);
+
+async function csrfToken() {
+  if (!csrf) {
+    const res = await fetch(API_BASE + "/api/auth/csrf", { credentials: "include" });
+    csrf = await res.json();
+  }
+  return csrf;
+}
+
+export const resetCsrf = () => {
+  csrf = null;
+};
+
+async function send(method, path, body) {
+  const headers = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (needsCsrf(method, path)) {
+    const t = await csrfToken();
+    headers[t.headerName] = t.token;
+  }
+  return fetch(API_BASE + path, {
+    method,
+    credentials: "include",
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
 async function request(method, path, body) {
   let res;
   try {
-    res = await fetch(API_BASE + path, {
-      method,
-      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    res = await send(method, path, body);
+    // 세션이 바뀌어 토큰이 낡았으면 한 번만 새 토큰으로 다시 보낸다
+    if (res.status === 403 && needsCsrf(method, path)) {
+      resetCsrf();
+      res = await send(method, path, body);
+    }
   } catch {
     throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
   }
@@ -32,6 +64,14 @@ async function request(method, path, body) {
   const type = res.headers.get("Content-Type") || "";
   return type.includes("json") ? res.json() : null;
 }
+
+const qs = (obj) => {
+  const p = new URLSearchParams();
+  Object.entries(obj).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== "") p.set(k, String(v));
+  });
+  return p.toString();
+};
 
 export const api = {
   listExams: ({ q = "", state = "", page = 0, size = 10 } = {}) => {
@@ -60,7 +100,56 @@ export const api = {
   confirmReport: (id) => request("POST", `/api/exams/${id}/report/confirm`),
   reopenReport: (id) => request("POST", `/api/exams/${id}/report/reopen`),
   docxUrl: (id) => `${API_BASE}/api/exams/${id}/report.docx`,
+
+  // 공지·문의(누구나)
+  listNotices: (page = 0, size = 10) => request("GET", `/api/notices?${qs({ page, size })}`),
+  inquiryOptions: () => request("GET", "/api/inquiries/options"),
+  searchHospitals: (q, limit = 20) => request("GET", `/api/hospitals?${qs({ q, limit })}`),
+  createInquiry: (body) => request("POST", "/api/inquiries", body),
+
+  // 관리자 로그인
+  me: () => request("GET", "/api/auth/me"),
+  signupOpen: () => request("GET", "/api/auth/signup-open"),
+  signup: async (body) => {
+    const r = await request("POST", "/api/auth/signup", body);
+    resetCsrf();
+    return r;
+  },
+  login: async (body) => {
+    const r = await request("POST", "/api/auth/login", body);
+    resetCsrf();
+    return r;
+  },
+  logout: async () => {
+    await request("POST", "/api/auth/logout");
+    resetCsrf();
+  },
+
+  // 관리자 전용
+  adminInquiries: ({ state, category, page = 0, size = 10 } = {}) =>
+    request("GET", `/api/admin/inquiries?${qs({ state, category, page, size })}`),
+  inquiryCounts: () => request("GET", "/api/admin/inquiries/counts"),
+  changeInquiryState: (id, state) => request("PATCH", `/api/admin/inquiries/${id}`, { state }),
+  createNotice: (body) => request("POST", "/api/admin/notices", body),
+  updateNotice: (id, body) => request("PUT", `/api/admin/notices/${id}`, body),
+  deleteNotice: (id) => request("DELETE", `/api/admin/notices/${id}`),
+  adminUsers: () => request("GET", "/api/admin/users"),
+  addAdmin: (body) => request("POST", "/api/admin/users", body),
 };
+
+export const PRIORITIES = [
+  { value: 1, label: "긴급", pill: "p-red" },
+  { value: 2, label: "중요", pill: "p-warn" },
+  { value: 3, label: "일반", pill: "p-blue" },
+  { value: 4, label: "참고", pill: "p-gray" },
+];
+export const priorityOf = (v) => PRIORITIES.find((p) => p.value === v) || PRIORITIES[1];
+
+export const INQUIRY_STATES = [
+  { key: "WAITING", label: "대기", pill: "p-warn" },
+  { key: "IN_PROGRESS", label: "처리 중", pill: "p-prog" },
+  { key: "RESOLVED", label: "해결", pill: "p-ok" },
+];
 
 export const CARDS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 
