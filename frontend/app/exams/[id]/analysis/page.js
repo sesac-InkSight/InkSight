@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import ExamSteps from "@/components/ExamSteps";
 import TopBar from "@/components/TopBar";
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
@@ -11,7 +12,7 @@ import ReportSection from "./ReportSection";
 import SummarySection from "./SummarySection";
 import styles from "./analysis.module.css";
 
-const STEP_OF = { EXAMINATION: 1, ENCODING: 1, SUMMARY: 2, REPORT: 3, COMPLETE: 4 };
+const SECTIONS = ["coding", "summary", "report"];
 
 // 결과지 분석: 부호 검토 → 구조적 요약 → 보고서 작성이 한 페이지에 위에서 아래로 이어진다.
 export default function AnalysisPage() {
@@ -20,10 +21,52 @@ export default function AnalysisPage() {
   const [doc, setDoc] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [current, setCurrent] = useState("coding");
+  const jumping = useRef(0);
 
   useEffect(() => {
     api.getExam(id).then(setDoc).catch((e) => setError(e.message));
   }, [id]);
+
+  // 스크롤 위치로 지금 보고 있는 구역을 정한다(위쪽 단계 막대에 표시)
+  useEffect(() => {
+    if (!doc) return;
+    const onScroll = () => {
+      // 단계 막대를 눌러 옮기는 중이면 누른 단계를 그대로 둔다
+      if (Date.now() < jumping.current) return;
+      const open = SECTIONS.filter((key) => {
+        const el = document.getElementById(key);
+        return el && !el.dataset.locked;
+      });
+      let now = "coding";
+      for (const key of open) {
+        if (document.getElementById(key).getBoundingClientRect().top <= 160) now = key;
+      }
+      // 맨 아래까지 내리면 마지막 구역이 위로 올라오지 못하므로 마지막 열린 구역으로 본다
+      const bottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4;
+      if (bottom && window.scrollY > 0 && open.length) now = open[open.length - 1];
+      setCurrent(now);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [doc]);
+
+  // 다른 화면에서 #summary처럼 구역을 정해 들어오면 그 구역으로 옮긴다
+  const loaded = doc !== null;
+  useEffect(() => {
+    if (!loaded) return;
+    const key = window.location.hash.slice(1);
+    if (SECTIONS.includes(key)) document.getElementById(key)?.scrollIntoView();
+  }, [loaded]);
+
+  const goSection = (key) => {
+    window.history.replaceState(null, "", `#${key}`);
+    setCurrent(key);
+    jumping.current = Date.now() + 900;
+    if (key === "coding") window.scrollTo({ top: 0, behavior: "smooth" });
+    else document.getElementById(key)?.scrollIntoView({ behavior: "smooth" });
+  };
 
   // 버튼 동작을 한 번에 하나만 실행하고, 실패하면 서버 문구를 알림으로 보여 준다
   const run = useCallback(
@@ -52,24 +95,10 @@ export default function AnalysisPage() {
   }
   if (!doc) return <TopBar />;
 
-  const step = STEP_OF[doc.state] || 0;
-  const stepCls = (n) => (step > n ? "done" : step === n ? "now" : "");
-
   return (
     <>
-      <TopBar client={doc.clientCode}>
-        <div className={styles.stSteps}>
-          {["부호 검토", "구조적 요약", "보고서 작성"].map((label, i) => (
-            <span key={label} className={styles.stItem}>
-              {i > 0 && <span className="arrow">›</span>}
-              <span className={`${styles.st} ${styles[stepCls(i + 1)] || ""}`}>
-                {step > i + 1 ? "✓ " : `${"①②③"[i]} `}
-                {label}
-              </span>
-            </span>
-          ))}
-        </div>
-      </TopBar>
+      <TopBar client={doc.clientCode} />
+      <ExamSteps id={id} state={doc.state} current={doc.state === "WRITING" ? "record" : current} onGo={goSection} />
       <main className="wrap">
         {doc.state === "WRITING" ? (
           <div className={styles.locked}>

@@ -53,6 +53,12 @@ public class ExamController {
         return service.complete(id);
     }
 
+    /** 결과지 분석 뒤 검사 기록으로 되돌린다. 부호·요약·보고서가 지워진다(화면에서 먼저 경고한다). */
+    @PostMapping("/{id}/record/reopen")
+    public ExamDocument reopenRecord(@PathVariable long id) {
+        return service.reopenRecord(id);
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable long id) {
         service.delete(id);

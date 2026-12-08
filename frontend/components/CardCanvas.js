@@ -5,7 +5,8 @@ import styles from "./CardCanvas.module.css";
 
 // 카드 그림 위에 타원(동그라미)을 그린다. 좌표는 그림 크기 기준 0~1 값으로 주고받는다.
 // marks: [{ cx, cy, rx, ry, label }], wholeLabel: 전체(W)일 때 표시할 글자
-export default function CardCanvas({ src, alt, width = 300, marks = [], wholeLabel = null, editable = false, onDraw }) {
+// compact: 표 안의 작은 그림. 테두리 여백과 번호 크기를 줄인다.
+export default function CardCanvas({ src, alt, width = 300, marks = [], wholeLabel = null, editable = false, compact = false, onDraw }) {
   const boxRef = useRef(null);
   const [start, setStart] = useState(null);
   const [draft, setDraft] = useState(null);
@@ -51,7 +52,7 @@ export default function CardCanvas({ src, alt, width = 300, marks = [], wholeLab
   };
 
   return (
-    <div className={styles.box} style={{ width }}>
+    <div className={`${styles.box} ${compact ? styles.compact : ""}`} style={{ width }}>
       <div
         ref={boxRef}
         className={`${styles.stage} ${editable ? styles.editable : ""}`}

@@ -55,7 +55,11 @@ export default function ReportSection({ doc, setDoc, busy, run }) {
   const reached = report && (doc.state === "REPORT" || doc.state === "COMPLETE");
 
   return (
-    <section className={`sec ${!reached ? styles.lock : doc.state === "COMPLETE" ? styles.done : ""}`}>
+    <section
+      id="report"
+      data-locked={reached ? undefined : "1"}
+      className={`sec ${styles.anchor} ${!reached ? styles.lock : doc.state === "COMPLETE" ? styles.done : ""}`}
+    >
       <div className={styles.secH}>
         <span className={styles.num}>3</span>
         <h2>보고서 작성</h2>

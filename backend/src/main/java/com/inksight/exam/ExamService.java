@@ -127,6 +127,24 @@ public class ExamService {
         return doc;
     }
 
+    /**
+     * 결과지 분석을 시작한 뒤 검사 기록으로 돌아가 고칠 때 쓴다.
+     * 기록이 바뀌면 AI 분석이 맞지 않으므로 부호·구조적 요약·보고서를 지우고 '검사 완료' 단계로 되돌린다.
+     */
+    @Transactional
+    public ExamDocument reopenRecord(long id) {
+        ExamDocument doc = get(id);
+        if (!doc.getState().atLeast(ExamState.ENCODING)) {
+            return doc;
+        }
+        doc.getResponses().forEach(r -> r.setCoding(null));
+        doc.setSummary(null);
+        doc.setReport(null);
+        doc.setState(ExamState.EXAMINATION);
+        save(doc);
+        return doc;
+    }
+
     @Transactional
     public void delete(long id) {
         ExamFile f = file(id);

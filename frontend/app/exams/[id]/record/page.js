@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CardCanvas from "@/components/CardCanvas";
+import ExamSteps from "@/components/ExamSteps";
 import TopBar from "@/components/TopBar";
 import { useToast } from "@/components/Toast";
 import { api, CARDS, cardImage } from "@/lib/api";
@@ -53,21 +54,38 @@ export default function RecordPage() {
   const timer = useRef(null);
   const saving = useRef(Promise.resolve());
 
+  // 서버에서 받은 검사로 화면을 채운다. 고칠 수 있는 단계면 반응이 없는 카드에 빈 칸을 만든다.
+  const applyDoc = useCallback((d, keepCard) => {
+    setDoc(d);
+    const saved = d.responses || [];
+    const canEdit = d.state === "WRITING" || d.state === "EXAMINATION";
+    const list = ordered(canEdit ? withBlankCards(saved) : saved);
+    setResponses(list);
+    latest.current = list;
+    const last = saved.length ? ordered(saved)[saved.length - 1] : null;
+    if (last && !keepCard) setCard(last.card);
+  }, []);
+
   useEffect(() => {
     api
       .getExam(id)
-      .then((d) => {
-        setDoc(d);
-        const saved = d.responses || [];
-        const canEdit = d.state === "WRITING" || d.state === "EXAMINATION";
-        const list = ordered(canEdit ? withBlankCards(saved) : saved);
-        setResponses(list);
-        latest.current = list;
-        const last = saved.length ? ordered(saved)[saved.length - 1] : null;
-        if (last) setCard(last.card);
-      })
+      .then((d) => applyDoc(d, false))
       .catch((e) => setError(e.message));
-  }, [id]);
+  }, [id, applyDoc]);
+
+  // 결과지 분석을 시작한 뒤 기록을 고치려면 경고하고, 동의하면 분석 결과를 지우고 다시 고칠 수 있게 연다
+  const reopen = async () => {
+    const msg =
+      "이미 AI 분석이 된 검사입니다.\n\n검사 기록을 고치면 AI 부호 제안, 확정한 부호, 구조적 요약, 보고서가 모두 지워집니다. " +
+      "기록을 고친 뒤 [결과지 분석]에서 AI 분석을 다시 해야 합니다.\n\n계속할까요?";
+    if (!window.confirm(msg)) return;
+    try {
+      applyDoc(await api.reopenRecord(id), true);
+      toast("검사 기록을 고칠 수 있게 열었습니다. 이전 분석 결과는 지웠습니다.");
+    } catch (e) {
+      toast(e.message, "error");
+    }
+  };
 
   const editable = doc && (doc.state === "WRITING" || doc.state === "EXAMINATION");
 
@@ -215,10 +233,15 @@ export default function RecordPage() {
   return (
     <>
       <TopBar client={doc.clientCode}>{editable && <span className={`pill ${status.cls}`}>{status.text}</span>}</TopBar>
+      <ExamSteps id={id} state={doc.state} current="record" />
       <main className="wrap">
         {!editable && (
           <div className={styles.notice}>
-            결과지 분석이 시작되어 검사 기록은 읽기만 할 수 있습니다.{" "}
+            결과지 분석이 시작되어 검사 기록은 읽기만 할 수 있습니다.
+            <span className="sp" />
+            <button className="btn sm" onClick={reopen}>
+              기록 고치기
+            </button>
             <Link href={`/exams/${id}/analysis`} className="btn sm pri">
               결과지 분석으로
             </Link>

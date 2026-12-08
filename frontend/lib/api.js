@@ -84,6 +84,7 @@ export const api = {
   getExam: (id) => request("GET", `/api/exams/${id}`),
   saveResponses: (id, responses) => request("PUT", `/api/exams/${id}/responses`, { responses }),
   completeExam: (id) => request("POST", `/api/exams/${id}/complete`),
+  reopenRecord: (id) => request("POST", `/api/exams/${id}/record/reopen`),
   deleteExam: (id) => request("DELETE", `/api/exams/${id}`),
 
   analyze: (id, force = false) => request("POST", `/api/exams/${id}/analysis${force ? "?force=true" : ""}`),

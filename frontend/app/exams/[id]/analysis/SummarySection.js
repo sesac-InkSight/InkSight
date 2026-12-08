@@ -56,7 +56,9 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
     });
 
   const reopen = () => {
-    if (!window.confirm("점수를 다시 고칩니다. 점수를 다시 확정하면 보고서 초안을 새로 만들고, 지금 고친 보고서 글은 바뀝니다. 계속할까요?")) return;
+    if (!window.confirm("점수를 다시 고칩니다. 점수를 다시 확정하면 보고서 초안을 새로 만들고, 지금 고친 보고서 글은 바뀝니다." +
+          (doc.state === "COMPLETE" ? " 작성 완료도 취소됩니다." : "") +
+          " 계속할까요?")) return;
     run(async () => setDoc(await api.reopenSummary(doc.id)));
   };
 
@@ -87,7 +89,11 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
   };
 
   return (
-    <section className={`sec ${!reached ? styles.lock : doc.state !== "SUMMARY" ? styles.done : ""}`}>
+    <section
+      id="summary"
+      data-locked={reached ? undefined : "1"}
+      className={`sec ${styles.anchor} ${!reached ? styles.lock : doc.state !== "SUMMARY" ? styles.done : ""}`}
+    >
       <div className={styles.secH}>
         <span className={styles.num}>2</span>
         <h2>구조적 요약</h2>
@@ -176,7 +182,7 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
           ) : (
             <>
               <span className={styles.note}>✓ 점수 확정됨 · 보고서를 쓰는 동안 위 점수를 계속 볼 수 있습니다.</span>
-              {doc.state === "REPORT" && (
+              {(doc.state === "REPORT" || doc.state === "COMPLETE") && (
                 <button className="btn sm" disabled={busy} onClick={reopen}>
                   점수 다시 고치기
                 </button>

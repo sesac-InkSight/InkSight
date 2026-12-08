@@ -77,13 +77,16 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
     });
 
   const reopen = () => {
-    const extra = doc.state === "SUMMARY" ? "" : " 지금 쓰고 있는 보고서는 점수를 다시 확정할 때 새 초안으로 바뀝니다.";
+    const extra =
+      doc.state === "SUMMARY"
+        ? ""
+        : ` 지금 쓰고 있는 보고서는 점수를 다시 확정할 때 새 초안으로 바뀝니다.${doc.state === "COMPLETE" ? " 작성 완료도 취소됩니다." : ""}`;
     if (!window.confirm(`부호를 다시 고치면 구조적 요약을 다시 계산합니다.${extra} 계속할까요?`)) return;
     run(async () => setDoc(await api.reopenCoding(id)));
   };
 
   return (
-    <section className={`sec ${passed ? styles.done : ""}`}>
+    <section id="coding" className={`sec ${styles.anchor} ${passed ? styles.done : ""}`}>
       <div className={styles.secH}>
         <span className={styles.num}>1</span>
         <h2>부호 검토</h2>
@@ -139,6 +142,7 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                 <tr>
                   <th style={{ width: 52 }}>카드</th>
                   <th style={{ width: 48 }}>반응</th>
+                  <th style={{ width: 92 }}>표시 위치</th>
                   <th style={{ width: 160 }}>자유반응</th>
                   <th>질문 단계</th>
                   <th style={{ width: 330 }}>부호화 (직접 고칠 수 있음)</th>
@@ -156,6 +160,27 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                       <tr className={`${warn ? styles.low : ""} ${isOpen ? styles.openRow : ""}`}>
                         <td>{r.card}</td>
                         <td>{r.no}</td>
+                        <td>
+                          <button
+                            className={styles.thumb}
+                            onClick={() => toggle(r.id)}
+                            title="눌러서 크게 보기"
+                            aria-label={`반응 ${r.no} 표시 위치 크게 보기`}
+                          >
+                            <CardCanvas
+                              src={cardImage(r.card)}
+                              alt=""
+                              width={78}
+                              compact
+                              marks={r.marks.map((m, i) => ({ ...m, label: i + 1 }))}
+                              wholeLabel={r.wholeW ? "W" : null}
+                            />
+                          </button>
+                          <div className={styles.locLine}>
+                            {c.location || (r.wholeW ? "W" : "-")}
+                            {c.areaCodes?.length > 0 && ` ${c.areaCodes.join(",")}`}
+                          </div>
+                        </td>
                         <td>
                           <button className={styles.respBtn} onClick={() => toggle(r.id)}>
                             <span className={styles.tw}>{isOpen ? "▼" : "▶"}</span>
@@ -195,13 +220,13 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                       </tr>
                       {isOpen && (
                         <tr className={styles.expRow}>
-                          <td colSpan={6}>
+                          <td colSpan={7}>
                             <div className={styles.expIn}>
                               <CardCanvas
                                 src={cardImage(r.card)}
                                 alt={`카드 ${r.card}`}
                                 width={280}
-                                marks={r.marks.map((m, i) => ({ ...m, label: i === r.marks.length - 1 ? r.no : null }))}
+                                marks={r.marks.map((m, i) => ({ ...m, label: i + 1 }))}
                                 wholeLabel={r.wholeW ? `W : ${r.no}` : null}
                               />
                               <div className={styles.expText}>
@@ -213,6 +238,11 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                                   {c.areaCodes?.length > 0 && ` (${c.areaCodes.join(", ")})`}
                                   {c.spaceCandidate && " · 흰 공간(S) 후보"}
                                   {c.locationUncertain && " · 확인 필요"}
+                                </p>
+                                <p className="ex">
+                                  {r.wholeW
+                                    ? "검사 기록 때 [전체(W)]로 표시했습니다."
+                                    : `검사 기록 때 그린 표시 ${r.marks.length}개 (그린 순서대로 1, 2, 3 …)`}
                                 </p>
                                 {c.evidence && (
                                   <p className="ex">
@@ -233,7 +263,7 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                       )}
                       {!isOpen && !c.confirmed && c.ruleIssues?.length > 0 && (
                         <tr className={styles.issueRow}>
-                          <td colSpan={2} />
+                          <td colSpan={3} />
                           <td colSpan={4}>
                             <span className="ex">⚠ {c.ruleIssues.join(" · ")}</span>
                           </td>
@@ -249,7 +279,7 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
             {editing ? (
               <>
                 <span className={styles.note}>
-                  반응을 누르면 검사 기록 때 표시한 위치가 펼쳐집니다. 모든 부호를 확정하면 아래 구조적 요약으로 이동합니다.
+                  반응이나 카드 그림을 누르면 검사 기록 때 표시한 위치를 크게 볼 수 있습니다. 모든 부호를 확정하면 아래 구조적 요약으로 이동합니다.
                 </span>
                 <button className="btn sm" disabled={busy} onClick={() => analyze(false)}>
                   다시 분석
@@ -264,11 +294,9 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                 <button className="btn sm" onClick={() => setFolded(true)}>
                   접기
                 </button>
-                {doc.state !== "COMPLETE" && (
-                  <button className="btn sm" disabled={busy} onClick={reopen}>
-                    부호 다시 고치기
-                  </button>
-                )}
+                <button className="btn sm" disabled={busy} onClick={reopen}>
+                  부호 다시 고치기
+                </button>
               </>
             )}
           </div>

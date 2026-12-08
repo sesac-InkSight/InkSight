@@ -18,6 +18,7 @@ export default function AdminInquiriesPage() {
   const [data, setData] = useState(null);
   const [counts, setCounts] = useState(null);
   const [error, setError] = useState("");
+  const [detail, setDetail] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -38,6 +39,7 @@ export default function AdminInquiriesPage() {
     try {
       await api.changeInquiryState(item.id, next);
       toast(`${item.id}번 문의를 '${INQUIRY_STATES.find((s) => s.key === next).label}'(으)로 바꿨습니다.`);
+      if (detail?.id === item.id) setDetail({ ...detail, state: next });
       load();
     } catch (e) {
       toast(e.message, "error");
@@ -101,7 +103,11 @@ export default function AdminInquiriesPage() {
                   <td>{i.id}</td>
                   <td>{i.category}</td>
                   <td>{i.targetFunc || <span className="ex">-</span>}</td>
-                  <td className={styles.cell}>{i.text}</td>
+                  <td>
+                    <button className={styles.preview} onClick={() => setDetail(i)} title="눌러서 문의 전체 보기">
+                      {i.text}
+                    </button>
+                  </td>
                   <td>
                     {i.writer}
                     <div className="ex">{i.createdAt}</div>
@@ -134,6 +140,62 @@ export default function AdminInquiriesPage() {
         </table>
       </div>
       <Pager data={data} page={page} setPage={setPage} />
+      {detail && <InquiryDetail item={detail} onClose={() => setDetail(null)} onChange={change} />}
     </AdminFrame>
+  );
+}
+
+// 문의 상세보기. 긴 글도 끝까지 읽을 수 있게 따로 띄운다. Esc나 바깥을 누르면 닫힌다.
+function InquiryDetail({ item, onClose, onChange }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const st = INQUIRY_STATES.find((s) => s.key === item.state);
+  return (
+    <div className={styles.backdrop} onClick={onClose}>
+      <div
+        className={styles.dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="inquiry-detail-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className={styles.dialogHead}>
+          <h2 id="inquiry-detail-title">{item.id}번 문의</h2>
+          <span className="sp" />
+          <button className="btn sm" onClick={onClose} aria-label="닫기">
+            닫기
+          </button>
+        </div>
+        <dl className={styles.meta}>
+          <dt>종류</dt>
+          <dd>{item.category}</dd>
+          <dt>관련 기능</dt>
+          <dd>{item.targetFunc || "-"}</dd>
+          <dt>작성</dt>
+          <dd>{item.writer}</dd>
+          <dt>작성일</dt>
+          <dd>{item.createdAt}</dd>
+          <dt>상태</dt>
+          <dd>
+            <select
+              className={`input pill ${st.pill}`}
+              value={item.state}
+              onChange={(e) => onChange(item, e.target.value)}
+              aria-label={`${item.id}번 문의 상태`}
+            >
+              {INQUIRY_STATES.map((s) => (
+                <option key={s.key} value={s.key}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </dd>
+        </dl>
+        <div className={styles.fullText}>{item.text}</div>
+      </div>
+    </div>
   );
 }

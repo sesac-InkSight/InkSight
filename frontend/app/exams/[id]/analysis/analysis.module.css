@@ -1,18 +1,5 @@
-/* 상단 단계 표시 */
-.stSteps { display: flex; gap: 6px; align-items: center; }
-.stItem { display: inline-flex; align-items: center; gap: 6px; }
-.st {
-  padding: 5px 12px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  background: #eef0f3;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.now { background: var(--accent); color: #fff; }
-.done .num { background: var(--ok); }
-.st.done { background: var(--ok-bg); color: var(--ok); }
+/* 단계 막대에서 구역으로 옮길 때 위쪽 막대에 가리지 않게 */
+.anchor { scroll-margin-top: 120px; }
 
 .meta { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
 .metaLink { color: var(--accent); font-weight: 600; }
@@ -40,6 +27,7 @@
 }
 .lock { opacity: 0.6; }
 .lock .num { background: #c0c4cc; }
+.done .num { background: var(--ok); }
 .secB { padding: 16px 20px; }
 .secF {
   display: flex;
@@ -89,6 +77,9 @@
 .expText p { margin: 0 0 6px; }
 .expTitle { font-weight: 600; }
 .issues { margin: 6px 0 0; padding-left: 18px; font-size: 12px; color: var(--warn); }
+.thumb { display: block; padding: 0; border: none; background: none; cursor: zoom-in; }
+.thumb:hover > * { border-color: var(--accent); }
+.locLine { margin-top: 3px; font-family: Consolas, monospace; font-size: 11.5px; color: var(--muted); text-align: center; }
 .issueRow td { border-bottom: 1px solid var(--line); padding-top: 0; background: #fffaf0; }
 
 /* 구조적 요약 */
