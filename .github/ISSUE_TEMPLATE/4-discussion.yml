@@ -1,0 +1,45 @@
+name: 논의
+description: 팀원 간 결정이 필요한 사항
+title: "[논의] "
+labels: ["논의"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: 정할 것
+      placeholder: 예) 확정한 보고서를 나중에 고칠 수 있게 할지
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: 선택지와 장단점
+      value: |
+        1.
+        2.
+  - type: input
+    id: due
+    attributes:
+      label: 언제까지 정해야 하나요
+      placeholder: 예) 12/15 회의
+  - type: dropdown
+    id: priority
+    attributes:
+      label: 우선순위
+      options:
+        - 높음
+        - 보통
+        - 낮음
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        결정이 나면 결정 내용을 댓글로 남기고 이슈를 닫습니다. 필요하면 회의록에도 적습니다.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 확인
+      options:
+        - label: 실제 내담자 정보, 응답 원문, API 키를 적지 않았습니다. (필요하면 C-0001 같은 가상 코드를 씁니다)
+          required: true

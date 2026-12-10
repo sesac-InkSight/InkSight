@@ -1,0 +1,46 @@
+name: 문서
+description: 기획서, API 명세서, 데이터 구조 설계 등 문서 작성 또는 수정
+title: "[문서] "
+labels: ["문서"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        담당자는 오른쪽 **Assignees**에서 지정합니다.
+        저장소 문서를 고치면 브랜치 이름: `docs/<이슈번호>-<작업내용>`
+  - type: input
+    id: target
+    attributes:
+      label: 대상 문서
+      description: 문서 이름이나 링크
+      placeholder: 예) 노션 API 명세서
+    validations:
+      required: true
+  - type: textarea
+    id: content
+    attributes:
+      label: 쓰거나 고칠 내용
+      placeholder: 예) 상태 코드 401과 403 설명을 나눈다.
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: 이유
+  - type: dropdown
+    id: priority
+    attributes:
+      label: 우선순위
+      options:
+        - 높음
+        - 보통
+        - 낮음
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 확인
+      options:
+        - label: 실제 내담자 정보, 응답 원문, API 키를 적지 않았습니다. (필요하면 C-0001 같은 가상 코드를 씁니다)
+          required: true
