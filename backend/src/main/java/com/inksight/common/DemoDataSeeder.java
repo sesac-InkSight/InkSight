@@ -1,21 +1,31 @@
 package com.inksight.common;
 
+import com.inksight.exam.ExamDocument;
+import com.inksight.exam.ExamDtos.CreateExamRequest;
+import com.inksight.exam.ExamFileRepository;
+import com.inksight.exam.ExamService;
 import com.inksight.inquiry.Inquiry;
 import com.inksight.inquiry.InquiryRepository;
 import com.inksight.inquiry.InquiryState;
 import com.inksight.notice.Notice;
 import com.inksight.notice.NoticeRepository;
+import java.io.InputStream;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 시연용 더미 공지 15개와 문의 15개. 표가 비어 있을 때만 한 번 넣는다.
+ * 시연용 검사 10건(C-0101~C-0110, 검사 완료·부호화 전)도 넣는다. 이 내담자 코드가 하나도 없을 때만 넣는다.
  * application.yml의 inksight.demo-data가 true일 때만 동작한다(개발용 h2 프로필에서만 켬).
  */
 @Component
@@ -61,13 +71,23 @@ public class DemoDataSeeder implements ApplicationRunner {
         {"추가기능", "구조적 요약", "익명", InquiryState.IN_PROGRESS, 20, "이전 검사와 구조적 요약을 나란히 비교하는 화면이 필요합니다."},
     };
 
+    /** 시연용 검사. 반응·질문 단계는 팀이 직접 지은 문장이고, 표시 위치는 카드 영역 지도로 계산했다 */
+    private static final String DEMO_EXAMS = "data/demo-exams.json";
+
     private final NoticeRepository notices;
     private final InquiryRepository inquiries;
+    private final ExamFileRepository examFiles;
+    private final ExamService exams;
 
-    public DemoDataSeeder(NoticeRepository notices, InquiryRepository inquiries) {
+    public DemoDataSeeder(NoticeRepository notices, InquiryRepository inquiries,
+                          ExamFileRepository examFiles, ExamService exams) {
         this.notices = notices;
         this.inquiries = inquiries;
+        this.examFiles = examFiles;
+        this.exams = exams;
     }
+
+    record DemoExam(String clientCode, String examDate, List<ExamDocument.Response> responses) {}
 
     @Override
     @Transactional
@@ -98,6 +118,26 @@ public class DemoDataSeeder implements ApplicationRunner {
                 inquiries.save(i);
             }
             log.info("시연용 문의 {}개를 넣었습니다.", INQUIRIES.length);
+        }
+        seedExams();
+    }
+
+    /** 검사를 만들고 반응을 저장한 뒤 [검사 완료]까지 눌러 '검사 완료(부호화 전)' 상태로 둔다 */
+    private void seedExams() {
+        try (InputStream in = new ClassPathResource(DEMO_EXAMS).getInputStream()) {
+            List<DemoExam> list = JsonMapper.builder().build().readValue(in, new TypeReference<List<DemoExam>>() {});
+            if (list.stream().anyMatch(e -> examFiles.existsByClientCode(e.clientCode()))) {
+                return;
+            }
+            for (DemoExam e : list) {
+                ExamDocument doc = exams.create(new CreateExamRequest(e.clientCode(), null, e.examDate()));
+                exams.saveResponses(doc.getId(), e.responses());
+                exams.complete(doc.getId());
+            }
+            log.info("시연용 검사 {}건을 넣었습니다.", list.size());
+        } catch (Exception ex) {
+            // 시연용 검사가 없어도 서비스는 켜져야 한다
+            log.warn("시연용 검사를 넣지 못했습니다: {}", ex.getMessage());
         }
     }
 }
