@@ -2,7 +2,6 @@ package com.inksight.inquiry;
 
 import com.inksight.common.ApiException;
 import com.inksight.exam.ExamDtos.PageResult;
-import com.inksight.hospital.HospitalDirectory;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -37,11 +36,9 @@ public class InquiryService {
     public record Options(List<String> categories, List<String> targetFuncs) {}
 
     private final InquiryRepository inquiries;
-    private final HospitalDirectory hospitals;
 
-    public InquiryService(InquiryRepository inquiries, HospitalDirectory hospitals) {
+    public InquiryService(InquiryRepository inquiries) {
         this.inquiries = inquiries;
-        this.hospitals = hospitals;
     }
 
     public Options options() {
@@ -59,9 +56,6 @@ public class InquiryService {
             throw ApiException.badRequest("관련 기능을 목록에서 골라 주세요.");
         }
         String writer = body.writer() == null || body.writer().isBlank() ? Inquiry.ANONYMOUS : body.writer().trim();
-        if (!Inquiry.ANONYMOUS.equals(writer) && !hospitals.contains(writer)) {
-            throw ApiException.badRequest("소속 병원을 목록에서 골라 주세요. 없으면 비워 두면 익명으로 보냅니다.");
-        }
         Inquiry i = new Inquiry();
         i.setText(body.text().trim());
         i.setCategory(category);

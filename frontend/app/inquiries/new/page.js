@@ -8,7 +8,7 @@ import styles from "@/components/Board.module.css";
 
 const EMPTY = { category: "기타", targetFunc: "", writer: "", text: "" };
 
-// 문의하기(로그인 없이). 소속 병원은 목록에서 고르고, 비워 두면 익명으로 보낸다.
+// 문의하기(로그인 없이). 소속 병원은 직접 쓰거나 추천 목록에서 고르고, 비워 두면 익명으로 보낸다.
 export default function NewInquiryPage() {
   const toast = useToast();
   const [options, setOptions] = useState(null);
@@ -94,7 +94,7 @@ export default function NewInquiryPage() {
             />
             <datalist id="hospital-list">
               {hospitals.map((h) => (
-                <option key={h.name} value={h.name}>
+                <option key={h.name + h.region} value={h.name}>
                   {h.region}
                 </option>
               ))}

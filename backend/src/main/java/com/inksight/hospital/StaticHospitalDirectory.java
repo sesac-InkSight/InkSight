@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 임시 병원 목록(resources/data/hospitals.json, 100곳). 외부 병원 API를 연결하기 전까지 쓴다. */
+/** 병원 목록(resources/data/hospitals.json, 정신건강의학과 2393곳). 외부 병원 API를 연결하기 전까지 쓴다. */
 @Component
 public class StaticHospitalDirectory implements HospitalDirectory {
     private final List<Hospital> hospitals = new ArrayList<>();
@@ -30,10 +30,5 @@ public class StaticHospitalDirectory implements HospitalDirectory {
                 .filter(h -> q.isEmpty() || h.name().replace(" ", "").contains(q) || h.region().contains(q))
                 .limit(limit)
                 .toList();
-    }
-
-    @Override
-    public boolean contains(String name) {
-        return hospitals.stream().anyMatch(h -> h.name().equals(name));
     }
 }
