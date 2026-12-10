@@ -234,7 +234,7 @@ export default function RecordPage() {
     <>
       <TopBar client={doc.clientCode}>{editable && <span className={`pill ${status.cls}`}>{status.text}</span>}</TopBar>
       <ExamSteps id={id} state={doc.state} current="record" />
-      <main className="wrap">
+      <main className="wrap" style={editable ? { paddingBottom: 80 } : undefined}>
         {!editable && (
           <div className={styles.notice}>
             결과지 분석이 시작되어 검사 기록은 읽기만 할 수 있습니다.
