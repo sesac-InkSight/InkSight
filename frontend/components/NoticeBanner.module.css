@@ -1,0 +1,72 @@
+/* 중요도별 색: 1 긴급(빨강), 2 중요(주황), 3 일반(보라), 4 참고(회색) */
+.band {
+  --tone: var(--accent);
+  --tone-bg: var(--accent-bg);
+  background: var(--tone-bg);
+  border-bottom: 1px solid color-mix(in srgb, var(--tone) 20%, transparent);
+}
+
+.p1 {
+  --tone: var(--red);
+  --tone-bg: var(--red-bg);
+}
+
+.p2 {
+  --tone: var(--warn);
+  --tone-bg: var(--warn-bg);
+}
+
+.p3 {
+  --tone: var(--accent);
+  --tone-bg: var(--accent-bg);
+}
+
+.p4 {
+  --tone: var(--muted);
+  --tone-bg: #eef0f3;
+}
+
+.inner {
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.badge {
+  flex: none;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--tone);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.date {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.more {
+  flex: none;
+  margin-left: auto;
+  color: var(--tone);
+  font-weight: 600;
+}
+
+.inner:hover .title {
+  text-decoration: underline;
+}

@@ -37,6 +37,11 @@ public class NoticeService {
                 p.getSize(), p.getTotalElements(), p.getTotalPages());
     }
 
+    /** 가장 최근에 쓴 공지. 없으면 비어 있다. */
+    public java.util.Optional<NoticeItem> latest() {
+        return notices.findFirstByOrderByCreatedAtDescIdDesc().map(NoticeService::toItem);
+    }
+
     public NoticeItem get(long id) {
         return toItem(find(id));
     }
