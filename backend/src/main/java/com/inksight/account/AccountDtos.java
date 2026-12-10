@@ -1,0 +1,44 @@
+package com.inksight.account;
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+/** 임상심리사 계정 요청·응답. 이메일이 곧 로그인 아이디다. */
+public final class AccountDtos {
+    private AccountDtos() {}
+
+    /** 영문과 숫자를 모두 넣은 8~72자(72자는 bcrypt 한도) */
+    static final String PASSWORD_RULE = "^(?=.*[A-Za-z])(?=.*\\d).{8,72}$";
+    static final String PASSWORD_MESSAGE = "비밀번호는 영문과 숫자를 모두 넣어 8자 이상으로 입력해 주세요.";
+    static final String EMAIL_MESSAGE = "올바른 이메일 주소를 입력해 주세요.";
+
+    public record SignupRequest(
+            @NotBlank(message = EMAIL_MESSAGE) @Email(message = EMAIL_MESSAGE)
+            @Size(max = 45, message = "이메일은 45자 이하로 입력해 주세요.") String email,
+            @NotBlank(message = PASSWORD_MESSAGE) @Pattern(regexp = PASSWORD_RULE, message = PASSWORD_MESSAGE)
+            String password,
+            @Size(max = 100, message = "소속 병원은 100자 이하로 입력해 주세요.") String work) {}
+
+    public record LoginRequest(
+            @NotBlank(message = EMAIL_MESSAGE) String email,
+            @NotBlank(message = "비밀번호를 입력해 주세요.") String password) {}
+
+    public record ResetRequest(
+            @NotBlank(message = EMAIL_MESSAGE) @Email(message = EMAIL_MESSAGE) String email) {}
+
+    public record ChangePasswordRequest(
+            @NotBlank(message = "지금 비밀번호를 입력해 주세요.") String currentPassword,
+            @NotBlank(message = PASSWORD_MESSAGE) @Pattern(regexp = PASSWORD_RULE, message = PASSWORD_MESSAGE)
+            String newPassword) {}
+
+    /** tempPassword: 임시 비밀번호로 로그인한 상태라 비밀번호를 바꿔야 한다 */
+    public record Me(boolean loggedIn, String email, String work, boolean tempPassword) {
+        static Me out() {
+            return new Me(false, null, null, false);
+        }
+    }
+
+    public record Message(String message) {}
+}

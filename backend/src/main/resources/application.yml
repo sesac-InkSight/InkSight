@@ -22,6 +22,12 @@ inksight:
     # dummy: 실제 호출 없이 규칙 기반 가짜 응답. 실제 AI는 AI 담당자가 연결
     provider: dummy
     api-key: ${AI_API_KEY:}
+  # 비밀번호 찾기 메일의 보내는 사람. 비우면 SPRING_MAIL_USERNAME을 쓴다.
+  # 메일 서버는 환경 변수로만 넣는다: SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME, SPRING_MAIL_PASSWORD
+  # (예: Gmail은 smtp.gmail.com, 587, 앱 비밀번호, SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true)
+  mail-from: ${MAIL_FROM:}
+  # 메일 서버 설정이 없을 때 임시 비밀번호를 서버 로그에 남길지. 개발용(h2)에서만 true
+  mail-log-fallback: false
 
 ---
 spring:
@@ -38,6 +44,8 @@ spring:
 inksight:
   # 공지·문의 표가 비어 있으면 시연용 더미 15개씩 넣는다(개발용 h2에서만)
   demo-data: true
+  # 메일 서버 없이 개발할 때 임시 비밀번호를 서버 로그로 확인한다
+  mail-log-fallback: true
 
 ---
 spring:

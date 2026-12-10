@@ -8,9 +8,9 @@ export class ApiError extends Error {
   }
 }
 
-// 관리자 API(/api/auth, /api/admin)는 로그인 세션 쿠키와 CSRF 토큰이 필요하다.
+// 로그인 API(/api/auth, /api/account)와 관리자 API(/api/admin)는 로그인 세션 쿠키와 CSRF 토큰이 필요하다.
 let csrf = null;
-const needsCsrf = (method, path) => method !== "GET" && /^\/api\/(auth|admin)\//.test(path);
+const needsCsrf = (method, path) => method !== "GET" && /^\/api\/(auth|admin|account)\//.test(path);
 
 async function csrfToken() {
   if (!csrf) {
@@ -101,12 +101,56 @@ export const api = {
   confirmReport: (id) => request("POST", `/api/exams/${id}/report/confirm`),
   reopenReport: (id) => request("POST", `/api/exams/${id}/report/reopen`),
   docxUrl: (id) => `${API_BASE}/api/exams/${id}/report.docx`,
+  // Word 파일을 받아 바로 저장한다(화면을 옮기기 전에 끝까지 받아야 할 때)
+  downloadDocx: async (id) => {
+    let res;
+    try {
+      res = await fetch(`${API_BASE}/api/exams/${id}/report.docx`, { credentials: "include" });
+    } catch {
+      throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
+    }
+    if (!res.ok) throw new ApiError(res.status, "Word 파일을 만들지 못했습니다.");
+    const blob = await res.blob();
+    const cd = res.headers.get("Content-Disposition") || "";
+    const m = /filename\*=UTF-8''([^;]+)/i.exec(cd);
+    const name = m ? decodeURIComponent(m[1]) : `결과지_${id}.docx`;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
 
   // 공지·문의(누구나)
   listNotices: (page = 0, size = 10) => request("GET", `/api/notices?${qs({ page, size })}`),
+  // 가장 최근에 쓴 공지 1개. 공지가 없으면 null
+  latestNotice: () => request("GET", "/api/notices/latest"),
+  getNotice: (id) => request("GET", `/api/notices/${id}`),
   inquiryOptions: () => request("GET", "/api/inquiries/options"),
   searchHospitals: (q, limit = 20) => request("GET", `/api/hospitals?${qs({ q, limit })}`),
   createInquiry: (body) => request("POST", "/api/inquiries", body),
+
+  // 임상심리사 계정(이메일이 곧 아이디)
+  accountMe: () => request("GET", "/api/account/me"),
+  accountSignup: async (body) => {
+    const r = await request("POST", "/api/account/signup", body);
+    resetCsrf();
+    return r;
+  },
+  accountLogin: async (body) => {
+    const r = await request("POST", "/api/account/login", body);
+    resetCsrf();
+    return r;
+  },
+  accountLogout: async () => {
+    await request("POST", "/api/account/logout");
+    resetCsrf();
+  },
+  resetPassword: (email) => request("POST", "/api/account/password/reset", { email }),
+  changePassword: (body) => request("POST", "/api/account/password", body),
 
   // 관리자 로그인
   me: () => request("GET", "/api/auth/me"),
@@ -151,6 +195,10 @@ export const INQUIRY_STATES = [
   { key: "IN_PROGRESS", label: "처리 중", pill: "p-prog" },
   { key: "RESOLVED", label: "해결", pill: "p-ok" },
 ];
+
+// 임상심리사 비밀번호 규칙(서버와 같다): 영문과 숫자를 모두 넣어 8~72자
+export const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d).{8,72}$/;
+export const PASSWORD_HINT = "영문과 숫자를 모두 넣어 8자 이상";
 
 export const CARDS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 

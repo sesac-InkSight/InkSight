@@ -26,3 +26,22 @@
 .links a:hover {
   color: var(--accent);
 }
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 14px;
+  border-left: 1px solid var(--line);
+}
+.email {
+  font-size: 13px;
+  color: var(--muted);
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.email:hover {
+  color: var(--accent);
+}

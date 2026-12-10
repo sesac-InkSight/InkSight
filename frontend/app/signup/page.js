@@ -1,0 +1,123 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import AuthCard, { AuthField, authStyles as s } from "@/components/AuthCard";
+import { api, PASSWORD_HINT, PASSWORD_RULE } from "@/lib/api";
+
+const EMAIL_RULE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// 임상심리사 회원가입. 가입하면 바로 로그인되고 처음 화면으로 간다.
+export default function SignupPage() {
+  const router = useRouter();
+  const [form, setForm] = useState({ email: "", password: "", confirm: "", work: "" });
+  const [touched, setTouched] = useState({});
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const email = form.email.trim();
+  const problems = {
+    email: !EMAIL_RULE.test(email)
+      ? "올바른 이메일 주소를 입력해 주세요."
+      : email.length > 45
+        ? "이메일은 45자 이하로 입력해 주세요."
+        : "",
+    password: PASSWORD_RULE.test(form.password) ? "" : `비밀번호는 ${PASSWORD_HINT}로 입력해 주세요.`,
+    confirm: form.confirm === form.password ? "" : "비밀번호가 서로 다릅니다.",
+  };
+  const valid = !problems.email && !problems.password && !problems.confirm;
+  const show = (k) => (touched[k] ? problems[k] : "");
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const touch = (k) => () => setTouched((t) => ({ ...t, [k]: true }));
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setTouched({ email: true, password: true, confirm: true });
+    if (!valid) return;
+    setError("");
+    setBusy(true);
+    try {
+      await api.accountSignup({ email, password: form.password, work: form.work.trim() });
+      router.replace("/");
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <AuthCard
+      title="회원가입"
+      subtitle="InkSight를 쓰는 임상심리사 계정을 만듭니다. 비밀번호를 잊으면 이 이메일로 임시 비밀번호를 보내 드립니다."
+      footer={
+        <>
+          이미 계정이 있나요?
+          <Link href="/login">로그인</Link>
+        </>
+      }
+    >
+      <form className={s.form} onSubmit={submit} noValidate>
+        {error && (
+          <div className={s.error} role="alert">
+            {error}
+          </div>
+        )}
+        <AuthField label="이메일" error={show("email")} hint="로그인 아이디로 씁니다.">
+          <input
+            className={s.input}
+            type="email"
+            autoComplete="email"
+            placeholder="name@hospital.com"
+            autoFocus
+            aria-invalid={!!show("email")}
+            value={form.email}
+            onChange={set("email")}
+            onBlur={touch("email")}
+          />
+        </AuthField>
+        <AuthField label="비밀번호" error={show("password")} hint={PASSWORD_HINT}>
+          <input
+            className={s.input}
+            type="password"
+            autoComplete="new-password"
+            aria-invalid={!!show("password")}
+            value={form.password}
+            onChange={set("password")}
+            onBlur={touch("password")}
+          />
+        </AuthField>
+        <AuthField label="비밀번호 확인" error={show("confirm")}>
+          <input
+            className={s.input}
+            type="password"
+            autoComplete="new-password"
+            aria-invalid={!!show("confirm")}
+            value={form.confirm}
+            onChange={set("confirm")}
+            onBlur={touch("confirm")}
+          />
+        </AuthField>
+        <AuthField
+          label={
+            <>
+              소속 병원<small>(선택)</small>
+            </>
+          }
+        >
+          <input
+            className={s.input}
+            autoComplete="organization"
+            placeholder="예: OO대학교병원 정신건강의학과"
+            maxLength={100}
+            value={form.work}
+            onChange={set("work")}
+          />
+        </AuthField>
+        <button className={s.submit} disabled={busy}>
+          {busy ? "가입하는 중…" : "가입하기"}
+        </button>
+      </form>
+    </AuthCard>
+  );
+}
