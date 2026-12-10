@@ -1,0 +1,196 @@
+/* 공지사항: 위쪽은 가운데 정렬 큰 제목(흰 바탕, 넓은 여백), 아래는 공지 목록 */
+.hero {
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+  padding: 72px 16px 56px;
+  text-align: center;
+}
+
+.eyebrow {
+  margin: 0 0 12px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  color: var(--accent);
+}
+
+.hero h1 {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: -1px;
+  color: #2b2f36;
+}
+
+.lead {
+  margin: 20px 0 0;
+  font-size: 19px;
+  color: #3a3f47;
+}
+
+.sub {
+  margin: 10px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.legend {
+  list-style: none;
+  display: inline-flex;
+  gap: 18px;
+  margin: 28px 0 0;
+  padding: 8px 18px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+
+.wrap {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 36px 16px 64px;
+  display: grid;
+  gap: 16px;
+}
+
+.list {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.item + .item {
+  border-top: 1px solid var(--line);
+}
+
+.itemHead {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 22px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.itemHead:hover {
+  background: #fafbfc;
+}
+
+.badge {
+  flex: none;
+  min-width: 44px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--tone-bg);
+  color: var(--tone);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.title {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.date {
+  flex: none;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.chev {
+  flex: none;
+  color: var(--muted);
+  font-size: 18px;
+  transition: transform 0.15s;
+}
+
+.open .chev {
+  transform: rotate(90deg);
+}
+
+.open .itemHead {
+  background: #fafbfc;
+}
+
+.body {
+  padding: 4px 22px 22px 80px;
+  background: #fafbfc;
+}
+
+.body p {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.75;
+  font-size: 14px;
+}
+
+.meta {
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.empty {
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* 중요도별 색: 1 긴급, 2 중요, 3 일반, 4 참고 (처음 화면 공지 띠와 같다) */
+.p1 {
+  --tone: var(--red);
+  --tone-bg: var(--red-bg);
+}
+
+.p2 {
+  --tone: var(--warn);
+  --tone-bg: var(--warn-bg);
+}
+
+.p3 {
+  --tone: var(--accent);
+  --tone-bg: var(--accent-bg);
+}
+
+.p4 {
+  --tone: var(--muted);
+  --tone-bg: #eef0f3;
+}
+
+@media (max-width: 640px) {
+  .hero h1 {
+    font-size: 30px;
+  }
+
+  .lead {
+    font-size: 16px;
+  }
+
+  .body {
+    padding-left: 22px;
+  }
+}

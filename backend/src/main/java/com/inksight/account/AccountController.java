@@ -1,0 +1,115 @@
+package com.inksight.account;
+
+import com.inksight.admin.AdminUser;
+import com.inksight.common.ApiException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 임상심리사 회원가입·로그인·비밀번호 찾기·비밀번호 변경. 로그인 상태는 관리자와 같은 서버 세션을 쓴다.
+ * 요청에는 CSRF 토큰(GET /api/auth/csrf)이 필요하다.
+ */
+@RestController
+@RequestMapping("/api/account")
+public class AccountController {
+    private static final String ROLE = "ROLE_" + AdminUser.ROLE_USER;
+
+    private final AccountService accounts;
+    private final SecurityContextRepository contextRepository;
+
+    public AccountController(AccountService accounts, SecurityContextRepository contextRepository) {
+        this.accounts = accounts;
+        this.contextRepository = contextRepository;
+    }
+
+    @GetMapping("/me")
+    public AccountDtos.Me me(Authentication auth) {
+        if (!isUser(auth)) {
+            return AccountDtos.Me.out();
+        }
+        try {
+            return toMe(accounts.find(auth.getName()));
+        } catch (ApiException e) {
+            return AccountDtos.Me.out();
+        }
+    }
+
+    /** 가입하면 바로 로그인된다 */
+    @PostMapping("/signup")
+    public AccountDtos.Me signup(@Valid @RequestBody AccountDtos.SignupRequest body, HttpServletRequest req,
+                                 HttpServletResponse res) {
+        AdminUser u = accounts.signup(body.email(), body.password(), body.work());
+        return logIn(u, req, res);
+    }
+
+    @PostMapping("/login")
+    public AccountDtos.Me login(@Valid @RequestBody AccountDtos.LoginRequest body, HttpServletRequest req,
+                                HttpServletResponse res) {
+        AdminUser u = accounts.login(body.email(), body.password());
+        return logIn(u, req, res);
+    }
+
+    @PostMapping("/logout")
+    public AccountDtos.Me logout(HttpServletRequest req) {
+        SecurityContextHolder.clearContext();
+        HttpSession session = req.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+        return AccountDtos.Me.out();
+    }
+
+    /** 비밀번호 찾기: 가입 여부와 상관없이 같은 문구로 답한다 */
+    @PostMapping("/password/reset")
+    public AccountDtos.Message reset(@Valid @RequestBody AccountDtos.ResetRequest body) {
+        accounts.resetPassword(body.email());
+        return new AccountDtos.Message("가입한 이메일이면 임시 비밀번호를 보냈습니다. 메일함(스팸함 포함)을 확인해 주세요.");
+    }
+
+    /** 로그인한 임상심리사의 비밀번호 변경 */
+    @PostMapping("/password")
+    public AccountDtos.Me changePassword(@Valid @RequestBody AccountDtos.ChangePasswordRequest body,
+                                         Authentication auth) {
+        if (!isUser(auth)) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다.");
+        }
+        return toMe(accounts.changePassword(auth.getName(), body.currentPassword(), body.newPassword()));
+    }
+
+    private static boolean isUser(Authentication auth) {
+        return auth != null && auth.isAuthenticated()
+                && auth.getAuthorities().stream().anyMatch(a -> ROLE.equals(a.getAuthority()));
+    }
+
+    private static AccountDtos.Me toMe(AdminUser u) {
+        return new AccountDtos.Me(true, u.getLoginId(), u.getWork(), u.isUsingTempPassword());
+    }
+
+    private AccountDtos.Me logIn(AdminUser u, HttpServletRequest req, HttpServletResponse res) {
+        var auth = UsernamePasswordAuthenticationToken.authenticated(u.getLoginId(), null,
+                List.of(new SimpleGrantedAuthority(ROLE)));
+        SecurityContext ctx = SecurityContextHolder.createEmptyContext();
+        ctx.setAuthentication(auth);
+        SecurityContextHolder.setContext(ctx);
+        // 세션 고정 공격을 막으려고 로그인할 때 세션 번호를 바꾼다
+        req.getSession(true);
+        req.changeSessionId();
+        contextRepository.saveContext(ctx, req, res);
+        return toMe(u);
+    }
+}

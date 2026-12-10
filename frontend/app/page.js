@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import NoticeBanner from "@/components/NoticeBanner";
 import TopBar from "@/components/TopBar";
 import { useToast } from "@/components/Toast";
 import { api, STATES, stateIndex } from "@/lib/api";
@@ -109,6 +110,7 @@ export default function ClientListPage() {
           + 새 검사
         </button>
       </TopBar>
+      <NoticeBanner />
       <main className="wrap">
         {form && (
           <form className={`sec ${styles.newForm}`} onSubmit={create}>
@@ -213,11 +215,17 @@ export default function ClientListPage() {
                     </td>
                     <td>
                       <div className={styles.rt}>
-                        {item.state === "COMPLETE" && (
-                          <a href={api.docxUrl(item.id)} className="btn sm">
-                            ⤓ Word (.docx)
-                          </a>
-                        )}
+                        <a
+                          href={api.docxUrl(item.id)}
+                          className="btn sm"
+                          title={
+                            item.state === "COMPLETE"
+                              ? "작성 완료된 결과지를 Word로 내려받습니다."
+                              : "지금까지 작성한 내용을 Word로 내려받습니다. 아직 없는 부분은 비어 있습니다."
+                          }
+                        >
+                          ⤓ Word (.docx)
+                        </a>
                         <Progress state={item.state} />
                       </div>
                     </td>
@@ -255,8 +263,8 @@ export default function ClientListPage() {
         )}
 
         <p className="ex">
-          &apos;검사 완료&apos; 상태인 내담자부터 [결과지 분석]을 시작할 수 있습니다. 작성 완료된 결과지는 Word(.docx)로
-          내려받습니다.
+          &apos;검사 완료&apos; 상태인 내담자부터 [결과지 분석]을 시작할 수 있습니다. Word(.docx)는 어느 단계에서든
+          지금까지 작성한 내용으로 내려받을 수 있습니다.
         </p>
       </main>
     </>

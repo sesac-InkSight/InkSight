@@ -9,5 +9,7 @@ public interface AdminUserRepository extends JpaRepository<AdminUser, Long> {
 
     boolean existsByLoginId(String loginId);
 
-    List<AdminUser> findAllByOrderByIdAsc();
+    List<AdminUser> findAllByRoleOrderByIdAsc(String role);
+
+    long countByRole(String role);
 }

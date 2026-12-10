@@ -1,6 +1,7 @@
 package com.inksight.report;
 
 import com.inksight.exam.ExamDocument;
+import com.inksight.exam.ExamState;
 import com.inksight.score.ScoreService;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
@@ -66,8 +67,9 @@ public class ReportController {
 
     @GetMapping("/report.docx")
     public ResponseEntity<byte[]> download(@PathVariable long id) {
-        ExamDocument doc = reports.completed(id);
-        String name = "결과지_" + doc.getClientCode() + "_" + doc.getExamDate() + ".docx";
+        ExamDocument doc = reports.forDownload(id);
+        String suffix = doc.getState() == ExamState.COMPLETE ? "" : "_" + doc.getState().getLabel().replace(" ", "");
+        String name = "결과지_" + doc.getClientCode() + "_" + doc.getExamDate() + suffix + ".docx";
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.attachment().filename(name, StandardCharsets.UTF_8).build().toString())

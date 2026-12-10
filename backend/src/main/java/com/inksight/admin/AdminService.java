@@ -34,7 +34,7 @@ public class AdminService {
 
     /** 관리자가 한 명도 없을 때만 가입 화면을 연다 */
     public boolean signupOpen() {
-        return users.count() == 0;
+        return users.countByRole(AdminUser.ROLE_ADMIN) == 0;
     }
 
     /** 첫 관리자 가입. 이미 관리자가 있으면 막는다(동시에 두 명이 가입하지 못하게 synchronized). */
@@ -57,21 +57,31 @@ public class AdminService {
             throw ApiException.conflict("이미 쓰고 있는 아이디입니다.");
         }
         AdminUser u = new AdminUser();
+        u.setRole(AdminUser.ROLE_ADMIN);
         u.setLoginId(loginId);
         u.setPassword(encoder.encode(password));
         return users.save(u);
     }
 
-    /** 아이디와 비밀번호가 맞으면 계정을 돌려준다. 틀리면 이유를 구분하지 않고 같은 문구로 알린다. */
+    /** 관리자 로그인 */
     public AdminUser authenticate(String loginId, String password) {
-        Failures f = failures.get(loginId);
+        return authenticate(loginId, password, AdminUser.ROLE_ADMIN);
+    }
+
+    /**
+     * 아이디와 비밀번호가 맞고 역할이 같으면 계정을 돌려준다. 틀리면 이유를 구분하지 않고 같은 문구로 알린다.
+     * 같은 아이디로 5번 틀리면 5분 동안 막는다.
+     */
+    public AdminUser authenticate(String loginId, String password, String role) {
+        String key = role + ":" + loginId;
+        Failures f = failures.get(key);
         if (f != null && f.lockedUntil != null && Instant.now().isBefore(f.lockedUntil)) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "로그인을 여러 번 실패했습니다. 5분 뒤에 다시 시도해 주세요.");
         }
-        AdminUser u = users.findByLoginId(loginId).orElse(null);
+        AdminUser u = users.findByLoginId(loginId).filter(x -> role.equals(x.getRole())).orElse(null);
         boolean ok = encoder.matches(password, u == null ? dummyHash : u.getPassword());
         if (u == null || !ok) {
-            failures.compute(loginId, (k, old) -> {
+            failures.compute(key, (k, old) -> {
                 Failures n = old == null || old.lockedUntil != null ? new Failures() : old;
                 n.count++;
                 if (n.count >= MAX_FAILURES) {
@@ -79,14 +89,15 @@ public class AdminService {
                 }
                 return n;
             });
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "아이디 또는 비밀번호가 맞지 않습니다.");
+            throw new ApiException(HttpStatus.UNAUTHORIZED,
+                    AdminUser.ROLE_USER.equals(role) ? "이메일 또는 비밀번호가 맞지 않습니다." : "아이디 또는 비밀번호가 맞지 않습니다.");
         }
-        failures.remove(loginId);
+        failures.remove(key);
         return u;
     }
 
     public List<AdminDtos.AdminItem> list() {
-        return users.findAllByOrderByIdAsc().stream()
+        return users.findAllByRoleOrderByIdAsc(AdminUser.ROLE_ADMIN).stream()
                 .map(u -> new AdminDtos.AdminItem(u.getId(), u.getLoginId(), u.getRole(), FMT.format(u.getEnrollAt())))
                 .toList();
     }

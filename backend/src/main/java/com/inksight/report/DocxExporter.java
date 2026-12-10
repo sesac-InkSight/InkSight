@@ -1,6 +1,7 @@
 package com.inksight.report;
 
 import com.inksight.exam.ExamDocument;
+import com.inksight.exam.ExamState;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -14,10 +15,13 @@ import org.apache.poi.xwpf.usermodel.XWPFRun;
 import org.apache.poi.xwpf.usermodel.XWPFTable;
 import org.springframework.stereotype.Component;
 
-/** 작성 완료된 결과지를 Word(.docx)로 만든다. */
+/**
+ * 검사를 Word(.docx)로 만든다. 어느 단계에서든 내려받을 수 있고, 아직 없는 부분은 "아직 작성되지 않음"으로 적는다.
+ */
 @Component
 public class DocxExporter {
     private static final String FONT = "맑은 고딕";
+    private static final String NOT_YET = "아직 작성되지 않음";
 
     public byte[] export(ExamDocument doc) {
         try (XWPFDocument d = new XWPFDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
@@ -28,24 +32,34 @@ public class DocxExporter {
             XWPFParagraph info = d.createParagraph();
             run(info, "내담자 코드: " + doc.getClientCode()
                     + (doc.getClientName() == null ? "" : "    내담자: " + doc.getClientName())
-                    + "    검사일: " + doc.getExamDate(), 10, false);
+                    + "    검사일: " + doc.getExamDate()
+                    + "    진행 단계: " + doc.getState().getLabel(), 10, false);
+            if (doc.getState() != ExamState.COMPLETE) {
+                run(d.createParagraph(), "※ 작성 중인 결과지입니다. 확정되지 않은 내용이 있을 수 있습니다.", 9, false);
+            }
 
-            heading(d, "1. 반응별 부호");
-            XWPFTable codes = d.createTable(doc.getResponses().size() + 1, 4);
-            cell(codes, 0, 0, "번호", true);
-            cell(codes, 0, 1, "카드", true);
-            cell(codes, 0, 2, "반응", true);
-            cell(codes, 0, 3, "부호", true);
-            for (int i = 0; i < doc.getResponses().size(); i++) {
-                ExamDocument.Response r = doc.getResponses().get(i);
-                cell(codes, i + 1, 0, String.valueOf(r.getNo()), false);
-                cell(codes, i + 1, 1, r.getCard(), false);
-                cell(codes, i + 1, 2, r.getResponse(), false);
-                cell(codes, i + 1, 3, r.getCoding() == null ? "" : r.getCoding().getCode(), false);
+            heading(d, "1. 반응과 부호");
+            if (doc.getResponses().isEmpty()) {
+                run(d.createParagraph(), NOT_YET, 10, false);
+            } else {
+                XWPFTable codes = d.createTable(doc.getResponses().size() + 1, 5);
+                cell(codes, 0, 0, "번호", true);
+                cell(codes, 0, 1, "카드", true);
+                cell(codes, 0, 2, "반응", true);
+                cell(codes, 0, 3, "질문 단계", true);
+                cell(codes, 0, 4, "부호", true);
+                for (int i = 0; i < doc.getResponses().size(); i++) {
+                    ExamDocument.Response r = doc.getResponses().get(i);
+                    cell(codes, i + 1, 0, String.valueOf(r.getNo()), false);
+                    cell(codes, i + 1, 1, r.getCard(), false);
+                    cell(codes, i + 1, 2, r.getResponse(), false);
+                    cell(codes, i + 1, 3, r.getInquiry(), false);
+                    cell(codes, i + 1, 4, codeText(r.getCoding()), false);
+                }
             }
 
             heading(d, "2. 구조적 요약 (주요 값)");
-            Map<String, Object> summary = ReportService.effectiveSummary(doc);
+            Map<String, Object> summary = doc.getSummary() == null ? Map.of() : ReportService.effectiveSummary(doc);
             List<Map.Entry<String, Object>> rows = new ArrayList<>();
             for (Map.Entry<String, Object> e : summary.entrySet()) {
                 if (!(e.getValue() instanceof Map) && !(e.getValue() instanceof List)) {
@@ -60,11 +74,18 @@ public class DocxExporter {
                     cell(t, i / perRow, (i % perRow) * 2, rows.get(i).getKey(), true);
                     cell(t, i / perRow, (i % perRow) * 2 + 1, String.valueOf(rows.get(i).getValue()), false);
                 }
+            } else {
+                run(d.createParagraph(), NOT_YET, 10, false);
             }
 
             heading(d, "3. 해석");
-            for (String para : doc.getReport().getText().split("\\n+")) {
-                run(d.createParagraph(), para, 11, false);
+            String text = doc.getReport() == null ? null : doc.getReport().getText();
+            if (text == null || text.isBlank()) {
+                run(d.createParagraph(), NOT_YET, 10, false);
+            } else {
+                for (String para : text.split("\\n+")) {
+                    run(d.createParagraph(), para, 11, false);
+                }
             }
             XWPFParagraph note = d.createParagraph();
             run(note, "※ 이 결과지의 해석은 가설이며, 다른 검사 결과와 임상 면담을 종합하여 판단해야 합니다.", 9, false);
@@ -74,6 +95,18 @@ public class DocxExporter {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** 확정된 부호, 없으면 AI 제안(확정 전), 둘 다 없으면 빈칸 */
+    private static String codeText(ExamDocument.Coding c) {
+        if (c == null) {
+            return "";
+        }
+        if (c.isConfirmed() && c.getCode() != null) {
+            return c.getCode();
+        }
+        String draft = c.getCode() != null ? c.getCode() : c.getAiCode();
+        return draft == null || draft.isBlank() ? "" : draft + " (확정 전)";
     }
 
     private static void heading(XWPFDocument d, String text) {

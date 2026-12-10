@@ -1,5 +1,6 @@
 package com.inksight.notice;
 
+import org.springframework.http.ResponseEntity;
 import com.inksight.exam.ExamDtos.PageResult;
 import com.inksight.notice.NoticeService.NoticeItem;
 import com.inksight.notice.NoticeService.NoticeRequest;
@@ -28,6 +29,12 @@ public class NoticeController {
     public PageResult<NoticeItem> list(@RequestParam(defaultValue = "0") int page,
                                        @RequestParam(defaultValue = "10") int size) {
         return notices.list(page, size);
+    }
+
+    /** 가장 최근에 쓴 공지 1개. 공지가 없으면 204 */
+    @GetMapping("/api/notices/latest")
+    public ResponseEntity<NoticeItem> latest() {
+        return notices.latest().map(ResponseEntity::ok).orElse(ResponseEntity.noContent().build());
     }
 
     @GetMapping("/api/notices/{id}")

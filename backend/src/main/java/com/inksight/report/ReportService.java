@@ -105,11 +105,8 @@ public class ReportService {
         return doc;
     }
 
-    public ExamDocument completed(long examId) {
-        ExamDocument doc = exams.get(examId);
-        if (doc.getState() != ExamState.COMPLETE) {
-            throw ApiException.conflict("작성 완료된 검사만 내려받을 수 있습니다.");
-        }
-        return doc;
+    /** Word로 내려받을 검사. 어느 단계든 내려받을 수 있다(아직 없는 부분은 비워 둔다). */
+    public ExamDocument forDownload(long examId) {
+        return exams.get(examId);
     }
 }
