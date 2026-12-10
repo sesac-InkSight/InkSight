@@ -1,0 +1,56 @@
+name: 변경 요청
+description: 기존 기획이나 기능을 바꾸자는 요청
+title: "[변경 요청] "
+labels: ["변경 요청"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        담당자는 오른쪽 **Assignees**에서 지정합니다.
+        기획이 바뀌면 노션 문서(정책정의서, API 명세서, 화면 설계서, ERD)도 함께 고칩니다.
+  - type: textarea
+    id: current
+    attributes:
+      label: 지금은 어떤가요
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: 어떻게 바꾸나요
+      placeholder: 예) 내담자 리스트에 검사 삭제 기능을 추가한다.
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: 왜 바꾸나요
+    validations:
+      required: true
+  - type: checkboxes
+    id: impact
+    attributes:
+      label: 영향을 받는 곳
+      options:
+        - label: 화면
+        - label: API
+        - label: DB 표
+        - label: AI 서버
+        - label: 노션 문서
+  - type: dropdown
+    id: priority
+    attributes:
+      label: 우선순위
+      options:
+        - 높음
+        - 보통
+        - 낮음
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 확인
+      options:
+        - label: 실제 내담자 정보, 응답 원문, API 키를 적지 않았습니다. (필요하면 C-0001 같은 가상 코드를 씁니다)
+          required: true

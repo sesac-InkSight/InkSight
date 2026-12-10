@@ -1,0 +1,67 @@
+name: 버그
+description: 의도한 대로 동작하지 않는 오류
+title: "[버그] "
+labels: ["버그"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        담당자는 오른쪽 **Assignees**에서 지정합니다.
+        브랜치 이름: `fix/<이슈번호>-<작업내용>` (예: `fix/27-score-calc-null`). `main`의 긴급 수정은 `hotfix/`
+  - type: textarea
+    id: situation
+    attributes:
+      label: 어떤 문제인가요
+      placeholder: 예) 기호를 고쳐도 점수가 다시 계산되지 않는다.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 다시 만드는 방법
+      value: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 기대한 결과
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 실제 결과
+      description: 오류 메시지나 로그가 있으면 붙입니다. 내담자 정보가 보이면 가린 뒤 붙입니다.
+    validations:
+      required: true
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: 스크린샷
+      description: 가상 데이터 화면만 올립니다.
+  - type: input
+    id: environment
+    attributes:
+      label: 환경
+      placeholder: 예) Windows 11, Chrome, develop 브랜치 / 커밋 번호
+  - type: dropdown
+    id: priority
+    attributes:
+      label: 우선순위
+      options:
+        - 높음
+        - 보통
+        - 낮음
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 확인
+      options:
+        - label: 실제 내담자 정보, 응답 원문, API 키를 적지 않았습니다. (필요하면 C-0001 같은 가상 코드를 씁니다)
+          required: true

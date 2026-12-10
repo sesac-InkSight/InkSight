@@ -1,0 +1,50 @@
+name: 작업
+description: 새로 구현해야 하는 기능이나 작업
+title: "[작업] "
+labels: ["작업"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        이슈 하나에는 일 하나만 적습니다. 담당자는 오른쪽 **Assignees**에서 지정합니다.
+        브랜치 이름: `feature/<이슈번호>-<작업내용>` (예: `feature/12-record-autosave`)
+  - type: textarea
+    id: description
+    attributes:
+      label: 할 일
+      description: 무엇을 왜 만드는지 적습니다.
+      placeholder: 예) 검사 기록 화면에서 반응을 입력하면 자동 저장되게 한다.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: 완료 조건
+      description: 이것이 되면 끝난 것으로 봅니다.
+      value: |
+        - [ ]
+        - [ ]
+    validations:
+      required: true
+  - type: input
+    id: docs
+    attributes:
+      label: 관련 문서
+      description: 노션 기획서, 정책정의서, API 명세서 등의 링크
+  - type: dropdown
+    id: priority
+    attributes:
+      label: 우선순위
+      options:
+        - 높음
+        - 보통
+        - 낮음
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 확인
+      options:
+        - label: 실제 내담자 정보, 응답 원문, API 키를 적지 않았습니다. (필요하면 C-0001 같은 가상 코드를 씁니다)
+          required: true
