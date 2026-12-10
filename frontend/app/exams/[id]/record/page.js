@@ -258,6 +258,9 @@ export default function RecordPage() {
           >
             ‹
           </button>
+          <span className={styles.slider} style={{ "--i": cardIndex }}>
+            {card}
+          </span>
           {CARDS.map((c) => (
             <button
               key={c}
