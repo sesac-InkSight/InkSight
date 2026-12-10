@@ -7,26 +7,31 @@ body:
     attributes:
       value: |
         담당자는 오른쪽 **Assignees**에서 지정합니다.
+        제목 예: `[문서] API 명세서 401·403 설명 나누기`
         저장소 문서를 고치면 브랜치 이름: `docs/<이슈번호>-<작업내용>`
   - type: input
     id: target
     attributes:
       label: 대상 문서
       description: 문서 이름이나 링크
-      placeholder: 예) 노션 API 명세서
+      placeholder: 예) 노션 API 명세서 (링크 붙여넣기)
     validations:
       required: true
   - type: textarea
     id: content
     attributes:
       label: 쓰거나 고칠 내용
-      placeholder: 예) 상태 코드 401과 403 설명을 나눈다.
+      placeholder: |
+        예)
+        상태 코드 401(로그인 안 됨)과 403(권한 없음) 설명을 나눠 적는다.
+        각 코드가 나오는 API를 표로 정리한다.
     validations:
       required: true
   - type: textarea
     id: reason
     attributes:
       label: 이유
+      placeholder: 예) 화면에서 "다시 로그인"과 "접근할 수 없음" 안내를 다르게 보여 줘야 하는데, 지금 문서에는 둘이 한 줄로 적혀 있다.
   - type: dropdown
     id: priority
     attributes:
