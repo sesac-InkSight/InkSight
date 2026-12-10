@@ -88,13 +88,18 @@ cd 4_개발/backend
 | POST | `/api/exams/{id}/coding/confirm`, `/coding/reopen` | 부호 확정(요약 계산) / 다시 고치기 |
 | PUT / POST | `/api/exams/{id}/summary`, `/summary/confirm`, `/summary/reopen` | 요약 값 고치기 / 점수 확정(보고서 초안) / 다시 고치기 |
 | PUT / POST | `/api/exams/{id}/report`, `/report/confirm`, `/report/reopen` | 보고서 저장 / 확정 / 다시 고치기 |
-| GET | `/api/exams/{id}/report.docx` | Word 내려받기(작성 완료만) |
+| GET | `/api/exams/{id}/report.docx` | Word 내려받기(어느 단계든. 아직 없는 부분은 "아직 작성되지 않음". [검사 완료]를 누르면 자동으로 저장) |
 
 ### 공지·문의·관리자
 
 | 메서드 | 경로 | 누가 | 설명 |
 |---|---|---|---|
 | GET | `/api/notices?page=&size=` | 누구나 | 공지 목록(중요도 1 긴급 → 4 참고, 같은 중요도는 최근 것부터) |
+| GET | `/api/notices/latest`, `/api/notices/{id}` | 누구나 | 가장 최근에 쓴 공지 1개(없으면 204, 처음 화면 공지 띠) / 공지 하나 |
+| GET | `/api/account/me` | 누구나 | 임상심리사 로그인 상태(이메일, 소속 병원, 임시 비밀번호 여부) |
+| POST | `/api/account/signup`, `/login`, `/logout` | - | 임상심리사 회원가입(이메일이 아이디, 비밀번호 영문+숫자 8자 이상, 소속 병원 선택) / 로그인 / 로그아웃 |
+| POST | `/api/account/password/reset` | - | 비밀번호 찾기: 가입한 이메일이면 임시 비밀번호를 메일로 보낸다(가입 여부와 상관없이 같은 답, 같은 이메일은 1분에 한 번) |
+| POST | `/api/account/password` | 임상심리사 | 비밀번호 변경. 임시 비밀번호로 로그인하면 화면이 이리로 보낸다 |
 | GET | `/api/inquiries/options` | 누구나 | 문의 종류·관련 기능 목록 |
 | GET | `/api/hospitals?q=&limit=` | 누구나 | 소속 병원 찾기(지금은 임시 병원 100곳, `hospital/HospitalDirectory`를 외부 API로 바꿀 자리) |
 | POST | `/api/inquiries` | 누구나 | 문의 쓰기. 병원을 비우면 "익명" |
@@ -106,4 +111,7 @@ cd 4_개발/backend
 
 - 관리자 화면은 `http://localhost:3000/admin`. 관리자가 한 명도 없으면 로그인 화면에 [첫 관리자 만들기]가 보인다. 그 뒤로는 로그인한 관리자만 다른 관리자를 추가한다.
 - 로그인은 서버 세션(쿠키) 방식. 비밀번호는 bcrypt로 저장하고, 5번 틀리면 5분 동안 막는다.
-- `/api/auth/**`, `/api/admin/**`의 POST·PUT·PATCH·DELETE는 `X-CSRF-TOKEN` 헤더가 필요하다(프런트 `lib/api.js`가 알아서 붙인다).
+- `/api/auth/**`, `/api/account/**`, `/api/admin/**`의 POST·PUT·PATCH·DELETE는 `X-CSRF-TOKEN` 헤더가 필요하다(프런트 `lib/api.js`가 알아서 붙인다).
+- 임상심리사 계정은 관리자와 같은 `users` 표에 role `USER`로 들어간다(테이블 정의서의 USER/ADMIN). 지금은 로그인하지 않아도 검사 기능을 쓸 수 있다. "본인 검사만 보기"는 다음 작업이다.
+- 비밀번호 찾기 메일은 SMTP로 보낸다. 메일 서버는 환경 변수로만 넣는다: `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`(Gmail이면 앱 비밀번호), `SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH=true`, `SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true`, 보내는 사람을 따로 쓰려면 `MAIL_FROM`.
+- 메일 서버 설정이 없으면: 개발용(h2)은 임시 비밀번호를 서버 로그에만 남기고, 그 밖(mysql)에서는 "지금은 메일을 보낼 수 없습니다"로 알린다. 메일이 안 가면 기존 비밀번호는 그대로다.
