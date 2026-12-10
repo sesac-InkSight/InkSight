@@ -7,30 +7,34 @@ body:
     attributes:
       value: |
         담당자는 오른쪽 **Assignees**에서 지정합니다.
+        제목 예: `[변경 요청] 내담자 리스트에 검사 삭제 기능 추가`
         기획이 바뀌면 노션 문서(정책정의서, API 명세서, 화면 설계서, ERD)도 함께 고칩니다.
   - type: textarea
     id: current
     attributes:
       label: 지금은 어떤가요
+      placeholder: 예) 내담자 리스트에서는 검사를 열어 볼 수만 있고 지울 수 없다.
     validations:
       required: true
   - type: textarea
     id: change
     attributes:
       label: 어떻게 바꾸나요
-      placeholder: 예) 내담자 리스트에 검사 삭제 기능을 추가한다.
+      placeholder: 예) 내담자 리스트에 검사 삭제 기능을 추가한다. 지우기 전에 확인 창을 띄운다.
     validations:
       required: true
   - type: textarea
     id: reason
     attributes:
       label: 왜 바꾸나요
+      placeholder: 예) 잘못 만든 검사가 리스트에 계속 남아 있어 헷갈린다.
     validations:
       required: true
   - type: checkboxes
     id: impact
     attributes:
       label: 영향을 받는 곳
+      description: 바꾸면 같이 고쳐야 하는 곳을 모두 고릅니다.
       options:
         - label: 화면
         - label: API

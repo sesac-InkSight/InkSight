@@ -7,23 +7,29 @@ body:
     attributes:
       value: |
         이슈 하나에는 일 하나만 적습니다. 담당자는 오른쪽 **Assignees**에서 지정합니다.
+        제목 예: `[작업] 검사 기록 자동 저장`
         브랜치 이름: `feature/<이슈번호>-<작업내용>` (예: `feature/12-record-autosave`)
   - type: textarea
     id: description
     attributes:
       label: 할 일
       description: 무엇을 왜 만드는지 적습니다.
-      placeholder: 예) 검사 기록 화면에서 반응을 입력하면 자동 저장되게 한다.
+      placeholder: |
+        예)
+        검사 기록 화면에서 반응을 입력하면 저장 버튼을 누르지 않아도 서버에 저장되게 한다.
+        지금은 저장 버튼을 눌러야 저장되어, 창을 닫으면 입력한 내용이 사라질 수 있다.
     validations:
       required: true
   - type: textarea
     id: done
     attributes:
       label: 완료 조건
-      description: 이것이 되면 끝난 것으로 봅니다.
-      value: |
-        - [ ]
-        - [ ]
+      description: 이것이 되면 끝난 것으로 봅니다. 한 줄에 하나씩 `- [ ]`로 적습니다.
+      placeholder: |
+        예)
+        - [ ] 반응을 입력하면 저장 버튼 없이 저장된다
+        - [ ] 새로고침해도 입력한 내용이 남아 있다
+        - [ ] 저장에 실패하면 화면에 알림이 뜬다
     validations:
       required: true
   - type: input
@@ -31,6 +37,7 @@ body:
     attributes:
       label: 관련 문서
       description: 노션 기획서, 정책정의서, API 명세서 등의 링크
+      placeholder: 예) 노션 정책정의서 > 검사 기록 (링크 붙여넣기)
   - type: dropdown
     id: priority
     attributes:

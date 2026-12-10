@@ -3,20 +3,25 @@ description: 팀원 간 결정이 필요한 사항
 title: "[논의] "
 labels: ["논의"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        제목 예: `[논의] 확정한 보고서 수정 허용 여부`
   - type: textarea
     id: question
     attributes:
       label: 정할 것
-      placeholder: 예) 확정한 보고서를 나중에 고칠 수 있게 할지
+      placeholder: 예) 작성 완료(확정)한 보고서를 나중에 고칠 수 있게 할지
     validations:
       required: true
   - type: textarea
     id: options
     attributes:
       label: 선택지와 장단점
-      value: |
-        1.
-        2.
+      placeholder: |
+        예)
+        1. 고칠 수 있게 한다 — 장점: 오타를 바로 고칠 수 있다 / 단점: 확정한 뒤에도 내용이 바뀔 수 있다
+        2. 고칠 수 없게 한다 — 장점: 확정한 내용이 그대로 남는다 / 단점: 고치려면 새로 작성해야 한다
   - type: input
     id: due
     attributes:

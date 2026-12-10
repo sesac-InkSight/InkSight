@@ -7,28 +7,32 @@ body:
     attributes:
       value: |
         담당자는 오른쪽 **Assignees**에서 지정합니다.
+        제목 예: `[버그] 기호를 고쳐도 점수가 다시 계산되지 않음`
         브랜치 이름: `fix/<이슈번호>-<작업내용>` (예: `fix/27-score-calc-null`). `main`의 긴급 수정은 `hotfix/`
   - type: textarea
     id: situation
     attributes:
       label: 어떤 문제인가요
-      placeholder: 예) 기호를 고쳐도 점수가 다시 계산되지 않는다.
+      placeholder: 예) 부호 검토 화면에서 기호를 고쳐도 구조적 요약의 점수가 다시 계산되지 않는다.
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
       label: 다시 만드는 방법
-      value: |
-        1.
-        2.
-        3.
+      description: 다른 사람이 그대로 따라 하면 같은 문제가 나오도록 순서대로 적습니다.
+      placeholder: |
+        예)
+        1. 가상 내담자 C-0001의 검사를 연다
+        2. 부호 검토 화면에서 1번 반응의 기호를 바꾼다
+        3. 구조적 요약 화면으로 이동한다
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
       label: 기대한 결과
+      placeholder: 예) 바꾼 기호가 반영된 점수가 보인다.
     validations:
       required: true
   - type: textarea
@@ -36,6 +40,7 @@ body:
     attributes:
       label: 실제 결과
       description: 오류 메시지나 로그가 있으면 붙입니다. 내담자 정보가 보이면 가린 뒤 붙입니다.
+      placeholder: 예) 바꾸기 전 점수가 그대로 보인다. 브라우저 콘솔에 500 오류가 찍힌다.
     validations:
       required: true
   - type: textarea
@@ -43,6 +48,7 @@ body:
     attributes:
       label: 스크린샷
       description: 가상 데이터 화면만 올립니다.
+      placeholder: 예) 이미지 파일을 이 칸에 끌어다 놓으면 올라갑니다.
   - type: input
     id: environment
     attributes:
