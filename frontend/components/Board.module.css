@@ -177,3 +177,13 @@
   line-height: 1.7;
   font-size: 14px;
 }
+
+.combo { position: relative; }
+.suggest {
+  position: absolute; z-index: 10; left: 0; right: 0; top: 100%;
+  max-height: 240px; overflow-y: auto; margin: 2px 0 0; padding: 4px 0; list-style: none;
+  background: #fff; border: 1px solid #d0d5dd; border-radius: 6px;
+}
+.suggest li { padding: 6px 10px; cursor: pointer; }
+.suggest li:hover, .suggest li.sel { background: #f2f4f7; }
+.suggest li span { color: #667085; font-size: 0.85em; margin-left: 6px; }

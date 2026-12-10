@@ -14,6 +14,8 @@ export default function NewInquiryPage() {
   const [options, setOptions] = useState(null);
   const [form, setForm] = useState(EMPTY);
   const [hospitals, setHospitals] = useState([]);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -31,6 +33,28 @@ export default function NewInquiryPage() {
     }, 200);
     return () => clearTimeout(t);
   }, [form.writer]);
+
+  const showList = open && form.writer.trim() && hospitals.length > 0;
+
+  const pick = (h) => {
+    setForm({ ...form, writer: h.name });
+    setOpen(false);
+  };
+
+  const onKeyDown = (e) => {
+    // 한글 조합 중 방향키는 키 이벤트가 두 번 와서 한 칸을 건너뛰므로, 조합 중 이벤트는 무시한다
+    if (!showList || e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const d = e.key === "ArrowDown" ? 1 : -1;
+      setActive((i) => (i + d + hospitals.length) % hospitals.length);
+    } else if (e.key === "Enter" && active >= 0) {
+      e.preventDefault(); // 고른 항목이 있을 때만 폼 전송을 막는다
+      pick(hospitals[active]);
+    } else if (e.key === "Escape") {
+      setOpen(false);
+    }
+  };
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
@@ -84,21 +108,40 @@ export default function NewInquiryPage() {
           </div>
           <label className={styles.field}>
             <span>소속 병원 (선택, 비워 두면 익명)</span>
-            <input
-              className="input"
-              list="hospital-list"
-              maxLength={45}
-              placeholder="병원 이름이나 지역으로 찾기"
-              value={form.writer}
-              onChange={set("writer")}
-            />
-            <datalist id="hospital-list">
-              {hospitals.map((h) => (
-                <option key={h.name + h.region} value={h.name}>
-                  {h.region}
-                </option>
-              ))}
-            </datalist>
+            <div className={styles.combo}>
+              <input
+                className="input"
+                maxLength={45}
+                autoComplete="off"
+                placeholder="병원 이름이나 지역으로 찾기"
+                value={form.writer}
+                onChange={(e) => {
+                  set("writer")(e);
+                  setOpen(true);
+                  setActive(-1);
+                }}
+                onKeyDown={onKeyDown}
+                onBlur={() => setOpen(false)}
+              />
+              {/* 글자를 친 뒤에만 추천을 보여 준다(클릭만으로는 안 뜸) */}
+              {showList && (
+                <ul className={styles.suggest}>
+                  {hospitals.map((h, i) => (
+                    <li
+                      key={h.name + h.region}
+                      ref={(el) => i === active && el?.scrollIntoView({ block: "nearest" })}
+                      className={i === active ? styles.sel : ""}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        pick(h);
+                      }}
+                    >
+                      {h.name} <span>{h.region}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </label>
           <label className={styles.field}>
             <span>내용</span>
