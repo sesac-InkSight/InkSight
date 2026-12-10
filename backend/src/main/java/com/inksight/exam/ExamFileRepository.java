@@ -8,6 +8,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface ExamFileRepository extends JpaRepository<ExamFile, Long> {
 
+    boolean existsByClientCode(String clientCode);
+
     @Query("""
             select f from ExamFile f
             where (:q is null or lower(f.clientCode) like lower(concat('%', :q, '%'))
