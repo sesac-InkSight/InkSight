@@ -200,7 +200,7 @@ export default function RecordPage() {
       return;
     }
     const msg =
-      `반응 ${filled.length}개로 검사를 완료할까요? 완료 후에도 결과지 분석 전까지는 기록을 고칠 수 있습니다.`;
+      `반응 ${filled.length}개로 검사를 완료할까요? 완료하면 기록이 Word 파일로 저장됩니다. 완료 후에도 결과지 분석 전까지는 기록을 고칠 수 있습니다.`;
     if (!window.confirm(msg)) return;
     latest.current = ordered(filled);
     setResponses(latest.current);
@@ -208,11 +208,18 @@ export default function RecordPage() {
     if (!ok) return;
     try {
       await api.completeExam(id);
-      toast("검사를 완료했습니다.");
-      router.push("/");
     } catch (e) {
       toast(e.message, "error");
+      return;
     }
+    // 검사를 마치면 지금까지 기록한 반응을 Word로 자동 저장한다
+    try {
+      await api.downloadDocx(id);
+      toast("검사를 완료했습니다. 기록을 Word 파일로 저장했습니다.");
+    } catch (e) {
+      toast(`검사는 완료했지만 Word 파일을 저장하지 못했습니다. 내담자 리스트에서 다시 내려받아 주세요. (${e.message})`, "error");
+    }
+    router.push("/");
   };
 
   if (error) {
