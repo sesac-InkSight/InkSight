@@ -1,5 +1,6 @@
 import "./globals.css";
 import { ToastProvider } from "@/components/Toast";
+import InquiryWidget from "@/components/InquiryWidget";
 
 export const metadata = {
   title: "InkSight · 로르샤흐 검사 결과지 작성",
@@ -10,7 +11,10 @@ export default function RootLayout({ children }) {
   return (
     <html lang="ko">
       <body>
-        <ToastProvider>{children}</ToastProvider>
+        <ToastProvider>
+          {children}
+          <InquiryWidget />
+        </ToastProvider>
       </body>
     </html>
   );

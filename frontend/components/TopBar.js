@@ -23,7 +23,6 @@ export default function TopBar({ client, children, showListLink = true }) {
       )}
       <nav className={styles.links}>
         <Link href="/notices">공지사항</Link>
-        <Link href="/inquiries/new">문의하기</Link>
         <Link href="/admin">관리자</Link>
       </nav>
     </header>
