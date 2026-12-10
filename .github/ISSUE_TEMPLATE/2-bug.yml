@@ -1,4 +1,4 @@
-name: 버그
+name: 버그 신고
 description: 의도한 대로 동작하지 않는 오류
 title: "[버그] "
 labels: ["버그"]

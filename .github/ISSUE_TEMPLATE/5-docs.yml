@@ -1,4 +1,4 @@
-name: 문서
+name: 문서 작업
 description: 기획서, API 명세서, 데이터 구조 설계 등 문서 작성 또는 수정
 title: "[문서] "
 labels: ["문서"]

@@ -1,4 +1,4 @@
-name: 논의
+name: 논의 안건
 description: 팀원 간 결정이 필요한 사항
 title: "[논의] "
 labels: ["논의"]
