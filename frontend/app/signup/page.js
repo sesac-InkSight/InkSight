@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import AuthCard, { AuthField, authStyles as s } from "@/components/AuthCard";
+import HospitalInput from "@/components/HospitalInput";
 import { api, PASSWORD_HINT, PASSWORD_RULE } from "@/lib/api";
 
 const EMAIL_RULE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -105,13 +106,12 @@ export default function SignupPage() {
             </>
           }
         >
-          <input
+          <HospitalInput
             className={s.input}
-            autoComplete="organization"
             placeholder="예: OO대학교병원 정신건강의학과"
             maxLength={100}
             value={form.work}
-            onChange={set("work")}
+            onChange={(v) => setForm({ ...form, work: v })}
           />
         </AuthField>
         <button className={s.submit} disabled={busy}>
