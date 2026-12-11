@@ -19,7 +19,7 @@ const DONE = { WRITING: -1, EXAMINATION: 0, ENCODING: 0, SUMMARY: 1, REPORT: 2, 
 
 export const stepHref = (id, key) => (key === "record" ? `/exams/${id}/record` : `/exams/${id}/analysis#${key}`);
 
-export default function ExamSteps({ id, state, current, onGo }) {
+export default function ExamSteps({ id, state, current, onGo, beforeGo }) {
   const opened = OPENED[state] ?? 0;
   const done = DONE[state] ?? -1;
   const i = EXAM_STEPS.findIndex((s) => s.key === current);
@@ -28,6 +28,7 @@ export default function ExamSteps({ id, state, current, onGo }) {
 
   // 같은 화면 안의 구역이면 부드럽게 옮기고, 다른 화면이면 링크로 이동한다
   const go = (e, key) => {
+    if (beforeGo && key !== current) return beforeGo(e, stepHref(id, key)); // 떠나기 전에 할 일이 있는 화면
     if (onGo && key !== "record" && current !== "record") {
       e.preventDefault();
       onGo(key);

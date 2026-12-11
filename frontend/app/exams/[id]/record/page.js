@@ -222,6 +222,21 @@ export default function RecordPage() {
     router.push("/");
   };
 
+  // 다음 단계로 넘어가기 직전에 기록을 Word로 저장한다. 저장에 실패해도 화면은 옮긴다
+  const leaving = useRef(false);
+  const saveWordThenGo = async (e, href) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; // 새 탭으로 여는 클릭은 그대로 둔다
+    e.preventDefault();
+    if (leaving.current) return;
+    leaving.current = true;
+    try {
+      await api.downloadDocx(id);
+    } catch (err) {
+      toast(`Word 파일을 저장하지 못했습니다. 내담자 리스트에서 내려받아 주세요. (${err.message})`, "error");
+    }
+    router.push(href);
+  };
+
   if (error) {
     return (
       <>
@@ -240,7 +255,7 @@ export default function RecordPage() {
   return (
     <>
       <TopBar client={doc.clientCode}>{editable && <span className={`pill ${status.cls}`}>{status.text}</span>}</TopBar>
-      <ExamSteps id={id} state={doc.state} current="record" />
+      <ExamSteps id={id} state={doc.state} current="record" beforeGo={saveWordThenGo} />
       <main className="wrap" style={editable ? { paddingBottom: 80 } : undefined}>
         {!editable && (
           <div className={styles.notice}>
@@ -249,7 +264,7 @@ export default function RecordPage() {
             <button className="btn sm" onClick={reopen}>
               기록 고치기
             </button>
-            <Link href={`/exams/${id}/analysis`} className="btn sm pri">
+            <Link href={`/exams/${id}/analysis`} className="btn sm pri" onClick={(e) => saveWordThenGo(e, `/exams/${id}/analysis`)}>
               결과지 분석으로
             </Link>
           </div>
@@ -392,7 +407,7 @@ export default function RecordPage() {
               검사 완료
             </button>
           ) : (
-            <Link href={`/exams/${id}/analysis`} className="btn pri">
+            <Link href={`/exams/${id}/analysis`} className="btn pri" onClick={(e) => saveWordThenGo(e, `/exams/${id}/analysis`)}>
               결과지 분석
             </Link>
           )}
