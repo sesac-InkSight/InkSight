@@ -1,11 +1,14 @@
 package com.inksight.inquiry;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -38,5 +41,25 @@ class InquiryControllerTest {
     void blankTextIsRejected() throws Exception {
         mvc.perform(post("/api/inquiries").contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"  \"}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminPatchChangesState() throws Exception {
+        Inquiry i = new Inquiry();
+        i.setText("상태 변경 테스트");
+        long id = inquiries.save(i).getId();
+        mvc.perform(patch("/api/admin/inquiries/" + id).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"state\":\"RESOLVED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("RESOLVED"));
+        assertEquals(InquiryState.RESOLVED, inquiries.findById(id).orElseThrow().getState());
+    }
+
+    @Test
+    void patchWithoutAdminIsRejected() throws Exception {
+        mvc.perform(patch("/api/admin/inquiries/1").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"state\":\"RESOLVED\"}"))
+                .andExpect(status().is4xxClientError());
     }
 }
