@@ -124,6 +124,9 @@ export const api = {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
 
+  // 검사지에서 대체할 단어 목록: [{ from, to }]
+  saveReplaceWords: (examId, words) => request("PATCH", "/api/record/words", { examId, words }),
+
   // 공지·문의(누구나)
   listNotices: (page = 0, size = 10) => request("GET", `/api/notices?${qs({ page, size })}`),
   // 가장 최근에 쓴 공지 1개. 공지가 없으면 null
