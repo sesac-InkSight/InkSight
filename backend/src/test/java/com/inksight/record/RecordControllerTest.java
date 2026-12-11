@@ -10,6 +10,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.Objects;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -109,14 +111,14 @@ class RecordControllerTest {
     void sensitiveColumnsAreEncryptedInDatabase() throws Exception {
         long id = exams.create(new CreateExamRequest("T-" + System.nanoTime(), null, "2026-12-11")).getId();
         mvc.perform(post("/api/record").contentType(MediaType.APPLICATION_JSON).content("{\"examId\":" + id
-                + ",\"responses\":[{\"card\":\"I\",\"response\":\"비밀나비\",\"inquiry\":\"비밀이유\"}]}"))
+                        + ",\"responses\":[{\"card\":\"I\",\"response\":\"비밀나비\",\"inquiry\":\"비밀이유\"}]}"))
                 .andExpect(status().isOk());
         var raw = jdbc.queryForMap("select response, reason, area from exam_coding where exam_id = ?", id);
         for (Object v : raw.values()) {
-            org.junit.jupiter.api.Assertions.assertTrue(v.toString().startsWith("enc:v1:"), "평문이 저장됨: " + v);
+            org.junit.jupiter.api.Assertions.assertTrue(Objects.requireNonNull(v).toString().startsWith("enc:v1:"), "평문이 저장됨: " + v);
             org.junit.jupiter.api.Assertions.assertFalse(v.toString().contains("비밀"));
         }
-        var r = exams.get(id).getResponses().get(0);
+        var r = exams.get(id).getResponses().getFirst();
         org.junit.jupiter.api.Assertions.assertEquals("비밀나비", r.getResponse());
         org.junit.jupiter.api.Assertions.assertEquals("비밀이유", r.getInquiry());
     }
