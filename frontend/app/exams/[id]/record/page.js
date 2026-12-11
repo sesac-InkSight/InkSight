@@ -50,6 +50,8 @@ export default function RecordPage() {
   const [save, setSave] = useState("saved");
   const [error, setError] = useState("");
   const [fresh, setFresh] = useState(null);
+  const [askWords, setAskWords] = useState(false); // 저장 안내 다음에 뜨는 '대체할 단어 입력' 창
+  const [words, setWords] = useState([{ from: "", to: "" }]);
   const [savedTo, setSavedTo] = useState(null); // Word 저장 안내 창이 열려 있으면 확인 뒤에 갈 주소
   const latest = useRef(responses);
   const timer = useRef(null);
@@ -263,7 +265,46 @@ export default function RecordPage() {
         <div className={styles.backdrop} role="dialog" aria-modal="true">
           <div className={styles.modal}>
             <p>검사지 원본 파일이 다운로드되었습니다. 확인하신 다음, 검사지에서 대체할 단어를 입력해주세요.</p>
-            <button className="btn pri" autoFocus onClick={() => router.push(savedTo)}>
+            <button className="btn pri" autoFocus onClick={() => setAskWords(true)}>
+              확인
+            </button>
+          </div>
+        </div>
+      )}
+      {savedTo && askWords && (
+        <div className={styles.backdrop} role="dialog" aria-modal="true" aria-label="대체할 단어 입력">
+          <div className={styles.modal}>
+            <h2>대체할 단어 입력</h2>
+            <ul className={styles.words}>
+              {words.map((w, i) => (
+                <li key={i}>
+                  <input
+                    className="input"
+                    value={w.from}
+                    onChange={(e) => setWords(words.map((x, j) => (j === i ? { ...x, from: e.target.value } : x)))}
+                  />
+                  <span>을(를)</span>
+                  <input
+                    className="input"
+                    value={w.to}
+                    onChange={(e) => setWords(words.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)))}
+                  />
+                  <span>(으)로 바꿔주세요.</span>
+                  <button
+                    className="btn sm"
+                    aria-label="이 줄 지우기"
+                    disabled={words.length === 1}
+                    onClick={() => setWords(words.filter((_, j) => j !== i))}
+                  >
+                    ✕
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button className="btn sm" onClick={() => setWords([...words, { from: "", to: "" }])}>
+              + 추가
+            </button>
+            <button className="btn pri" onClick={() => router.push(savedTo)}>
               확인
             </button>
           </div>
