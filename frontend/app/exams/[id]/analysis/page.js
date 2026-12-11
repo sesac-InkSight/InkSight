@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ExamSteps from "@/components/ExamSteps";
+import ReplaceWordsModal from "@/components/ReplaceWordsModal";
 import TopBar from "@/components/TopBar";
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
@@ -22,6 +23,7 @@ export default function AnalysisPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [current, setCurrent] = useState("coding");
+  const [askWords, setAskWords] = useState(false); // 대체할 단어 입력 창
   const jumping = useRef(0);
 
   useEffect(() => {
@@ -99,6 +101,17 @@ export default function AnalysisPage() {
     <>
       <TopBar client={doc.clientCode} />
       <ExamSteps id={id} state={doc.state} current={doc.state === "WRITING" ? "record" : current} onGo={goSection} />
+      {askWords && (
+        <ReplaceWordsModal
+          examId={id}
+          onClose={() => setAskWords(false)}
+          onDone={async (n) => {
+            setAskWords(false);
+            toast(n > 0 ? `반응 ${n}개의 단어를 바꿨습니다.` : "바꿀 단어가 들어 있는 반응이 없습니다.");
+            if (n > 0) setDoc(await api.getAnalysis(id)); // 바뀐 반응을 다시 불러온다
+          }}
+        />
+      )}
       <main className="wrap">
         {doc.state === "WRITING" ? (
           <div className={styles.locked}>
@@ -119,6 +132,10 @@ export default function AnalysisPage() {
                   <Link href={`/exams/${id}/record`} className={styles.metaLink}>
                     검사 기록 고치기
                   </Link>
+                  {" · "}
+                  <button type="button" className={styles.metaLink} onClick={() => setAskWords(true)}>
+                    단어 대체
+                  </button>
                 </>
               )}
             </p>
