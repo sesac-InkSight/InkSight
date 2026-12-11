@@ -6,14 +6,26 @@ import { useToast } from "@/components/Toast";
 import { api, cardImage } from "@/lib/api";
 import styles from "./analysis.module.css";
 
+// 반응별 상태 코드(서버가 계산해서 보낸다) → 알약 색과 화면에 보일 한국어
 const STATUS_CLASS = {
-  확정: "p-ok",
-  "확정 대기": "p-blue",
-  "확신 낮음": "p-warn",
-  "규칙 불일치": "p-warn",
-  "확인 필요": "p-warn",
-  "AI 제안 없음": "p-red",
+  CONFIRMED: "p-ok",
+  PENDING: "p-blue",
+  LOW_CONFIDENCE: "p-warn",
+  RULE_MISMATCH: "p-warn",
+  NEEDS_CHECK: "p-warn",
+  NO_AI_SUGGESTION: "p-red",
 };
+const STATUS_LABEL = {
+  CONFIRMED: "확정",
+  PENDING: "확정 대기",
+  LOW_CONFIDENCE: "확신 낮음",
+  RULE_MISMATCH: "규칙 불일치",
+  NEEDS_CHECK: "확인 필요",
+  NO_AI_SUGGESTION: "AI 제안 없음",
+};
+// 상태 코드를 영어로 바꾸기 전에 저장된 검사 파일은 한국어 상태가 들어 있다
+const LEGACY_STATUS = Object.fromEntries(Object.entries(STATUS_LABEL).map(([code, ko]) => [ko, code]));
+const statusOf = (c) => (c.status ? LEGACY_STATUS[c.status] || c.status : "");
 
 // ① 부호 검토. AI가 제안한 부호를 반응마다 확인하고 확정한다(한꺼번에 수락하는 버튼은 두지 않는다).
 export default function CodingSection({ doc, setDoc, busy, run }) {
@@ -159,7 +171,8 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                 {doc.responses.map((r) => {
                   const c = r.coding || {};
                   const isOpen = open.has(r.id);
-                  const warn = !c.confirmed && c.status && c.status !== "확정 대기";
+                  const status = statusOf(c);
+                  const warn = !c.confirmed && status && status !== "PENDING";
                   const changed = (drafts[r.id] || "").trim() !== (c.code || "");
                   return (
                     <Fragment key={r.id}>
@@ -214,8 +227,8 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                           {c.aiCode && c.code !== c.aiCode && <div className="ex">AI 제안: <span className="code">{c.aiCode}</span></div>}
                         </td>
                         <td>
-                          <span className={`pill ${STATUS_CLASS[c.status] || "p-gray"}`}>
-                            {c.confirmed ? "✓ 확정" : c.status || "-"}
+                          <span className={`pill ${STATUS_CLASS[status] || "p-gray"}`}>
+                            {c.confirmed ? "✓ 확정" : STATUS_LABEL[status] || status || "-"}
                           </span>
                           {editing && c.confirmed && (
                             <button className={`btn sm ${styles.undo}`} disabled={busy} onClick={() => unconfirm(r)}>
