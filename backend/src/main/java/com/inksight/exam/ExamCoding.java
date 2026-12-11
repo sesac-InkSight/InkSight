@@ -1,6 +1,8 @@
 package com.inksight.exam;
 
+import com.inksight.common.CryptoConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -43,15 +45,20 @@ public class ExamCoding {
     @Column(name = "response_no", nullable = false)
     private int responseNo;
 
-    @Column(nullable = false, length = 200)
+    /** 암호화해서 저장한다(CryptoConverter). 글자 수 제한(200자)은 서비스에서 평문으로 검사한다. */
+    @Convert(converter = CryptoConverter.class)
+    @Lob
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String response = "";
 
     /** 질문 단계 답변 */
+    @Convert(converter = CryptoConverter.class)
     @Lob
     @Column(columnDefinition = "TEXT")
     private String reason;
 
     /** 선택 영역(선택 순서대로) JSON 배열 */
+    @Convert(converter = CryptoConverter.class)
     @Lob
     @Column(columnDefinition = "TEXT")
     private String area;
