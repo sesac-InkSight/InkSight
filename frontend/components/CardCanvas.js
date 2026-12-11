@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import styles from "./CardCanvas.module.css";
 
 // 카드 그림 위에 타원(동그라미)을 그린다. 좌표는 그림 크기 기준 0~1 값으로 주고받는다.
-// marks: [{ cx, cy, rx, ry, label }], wholeLabel: 전체(W)일 때 표시할 글자
+// marks: [{ center_x, center_y, radius_x, radius_y, label }], wholeLabel: 전체(W)일 때 표시할 글자
 // compact: 표 안의 작은 그림. 테두리 여백과 번호 크기를 줄인다.
 export default function CardCanvas({ src, alt, width = 300, marks = [], wholeLabel = null, editable = false, compact = false, onDraw }) {
   const boxRef = useRef(null);
@@ -20,10 +20,10 @@ export default function CardCanvas({ src, alt, width = 300, marks = [], wholeLab
   };
 
   const toEllipse = (a, b) => ({
-    cx: (a.x + b.x) / 2,
-    cy: (a.y + b.y) / 2,
-    rx: Math.abs(b.x - a.x) / 2,
-    ry: Math.abs(b.y - a.y) / 2,
+    center_x: (a.x + b.x) / 2,
+    center_y: (a.y + b.y) / 2,
+    radius_x: Math.abs(b.x - a.x) / 2,
+    radius_y: Math.abs(b.y - a.y) / 2,
   });
 
   const onPointerDown = (e) => {
@@ -46,7 +46,7 @@ export default function CardCanvas({ src, alt, width = 300, marks = [], wholeLab
     setStart(null);
     setDraft(null);
     // 너무 작은 동그라미는 실수로 누른 것으로 본다
-    if (shape.rx > 0.015 && shape.ry > 0.015 && onDraw) {
+    if (shape.radius_x > 0.015 && shape.radius_y > 0.015 && onDraw) {
       onDraw(shape);
     }
   };
@@ -68,10 +68,10 @@ export default function CardCanvas({ src, alt, width = 300, marks = [], wholeLab
         <img src={src} alt={alt} draggable={false} className={styles.img} />
         <svg className={styles.svg} viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
           {marks.map((m, i) => (
-            <ellipse key={i} cx={m.cx} cy={m.cy} rx={m.rx} ry={m.ry} className={styles.ellipse} />
+            <ellipse key={i} cx={m.center_x} cy={m.center_y} rx={m.radius_x} ry={m.radius_y} className={styles.ellipse} />
           ))}
           {draft && (
-            <ellipse cx={draft.cx} cy={draft.cy} rx={draft.rx} ry={draft.ry} className={`${styles.ellipse} ${styles.draft}`} />
+            <ellipse cx={draft.center_x} cy={draft.center_y} rx={draft.radius_x} ry={draft.radius_y} className={`${styles.ellipse} ${styles.draft}`} />
           )}
         </svg>
         {marks.map((m, i) =>
@@ -79,7 +79,7 @@ export default function CardCanvas({ src, alt, width = 300, marks = [], wholeLab
             <span
               key={i}
               className={styles.num}
-              style={{ left: `${Math.min(96, (m.cx + m.rx * 0.75) * 100)}%`, top: `${Math.min(94, (m.cy + m.ry * 0.75) * 100)}%` }}
+              style={{ left: `${Math.min(96, (m.center_x + m.radius_x * 0.75) * 100)}%`, top: `${Math.min(94, (m.center_y + m.radius_y * 0.75) * 100)}%` }}
             >
               {m.label}
             </span>

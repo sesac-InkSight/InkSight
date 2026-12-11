@@ -134,10 +134,10 @@ public class ExamService {
             }
             r.setCoding(null);
             for (ExamDocument.Mark m : r.getMarks()) {
-                m.setCx(clamp(m.getCx()));
-                m.setCy(clamp(m.getCy()));
-                m.setRx(Math.min(Math.abs(m.getRx()), 1));
-                m.setRy(Math.min(Math.abs(m.getRy()), 1));
+                m.setCenterX(clamp(m.getCenterX()));
+                m.setCenterY(clamp(m.getCenterY()));
+                m.setRadiusX(Math.min(Math.abs(m.getRadiusX()), 1));
+                m.setRadiusY(Math.min(Math.abs(m.getRadiusY()), 1));
             }
         }
         List<ExamDocument.Response> sorted = new ArrayList<>(responses);

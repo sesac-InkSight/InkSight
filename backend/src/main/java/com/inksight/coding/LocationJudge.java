@@ -115,14 +115,14 @@ public class LocationJudge {
     private Overlap overlap(ExamDocument.Mark m, Area a) {
         int inEllipse = 0;
         int inBoth = 0;
-        double rx = Math.max(m.getRx(), 0.005);
-        double ry = Math.max(m.getRy(), 0.005);
+        double rx = Math.max(m.getRadiusX(), 0.005);
+        double ry = Math.max(m.getRadiusY(), 0.005);
         for (int i = 0; i < GRID; i++) {
             for (int j = 0; j < GRID; j++) {
-                double x = m.getCx() - rx + (2 * rx) * (i + 0.5) / GRID;
-                double y = m.getCy() - ry + (2 * ry) * (j + 0.5) / GRID;
-                double dx = (x - m.getCx()) / rx;
-                double dy = (y - m.getCy()) / ry;
+                double x = m.getCenterX() - rx + (2 * rx) * (i + 0.5) / GRID;
+                double y = m.getCenterY() - ry + (2 * ry) * (j + 0.5) / GRID;
+                double dx = (x - m.getCenterX()) / rx;
+                double dy = (y - m.getCenterY()) / ry;
                 if (dx * dx + dy * dy > 1) {
                     continue;
                 }

@@ -44,4 +44,17 @@ class RecordControllerTest {
         org.junit.jupiter.api.Assertions.assertEquals(1, codings.countByExamId(id));
         org.junit.jupiter.api.Assertions.assertEquals("나비", exams.get(id).getResponses().get(0).getResponse());
     }
+
+    @Test
+    void marksUseCenterAndRadiusNames() throws Exception {
+        long id = exams.create(new CreateExamRequest("T-" + System.nanoTime(), null, "2026-12-11")).getId();
+        String marks = "[{\"order\":1,\"center_x\":0.5,\"center_y\":0.4,\"radius_x\":0.2,\"radius_y\":0.1}]";
+        mvc.perform(post("/api/record").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"examId\":" + id + ",\"responses\":[{\"card\":\"I\",\"response\":\"나비\",\"marks\":" + marks + "}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.responses[0].marks[0].center_x").value(0.5))
+                .andExpect(jsonPath("$.responses[0].marks[0].radius_y").value(0.1));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/exams/" + id))
+                .andExpect(jsonPath("$.responses[0].marks[0].center_y").value(0.4));
+    }
 }

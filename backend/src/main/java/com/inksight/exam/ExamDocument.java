@@ -1,5 +1,7 @@
 package com.inksight.exam;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,10 +38,18 @@ public class ExamDocument {
     @Data
     public static class Mark {
         private int order;
-        private double cx;
-        private double cy;
-        private double rx;
-        private double ry;
+        @JsonProperty("center_x")
+        @JsonAlias("cx")
+        private double centerX;
+        @JsonProperty("center_y")
+        @JsonAlias("cy")
+        private double centerY;
+        @JsonProperty("radius_x")
+        @JsonAlias("rx")
+        private double radiusX;
+        @JsonProperty("radius_y")
+        @JsonAlias("ry")
+        private double radiusY;
     }
 
     /** 반응 1개의 부호 제안과 확정 상태 */
