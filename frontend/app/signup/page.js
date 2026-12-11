@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import AuthCard, { AuthField, authStyles as s } from "@/components/AuthCard";
 import HospitalInput from "@/components/HospitalInput";
 import { api, PASSWORD_HINT, PASSWORD_RULE } from "@/lib/api";
@@ -16,6 +16,18 @@ export default function SignupPage() {
   const [touched, setTouched] = useState({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // 입력 칸·버튼·링크가 아닌 곳을 누르면 포커스와 경고 문구를 걷는다(라벨 빈 곳을 눌러도 입력 칸으로 포커스가 가지 않게)
+  useEffect(() => {
+    const onDown = (e) => {
+      if (e.target.closest("input, button, a, select, textarea")) return;
+      e.preventDefault();
+      document.activeElement?.blur();
+      setTouched({}); // blur로 막 뜬 경고 문구도 함께 걷는다(가입하기를 누르면 다시 뜬다)
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, []);
 
   const email = form.email.trim();
   const problems = {
