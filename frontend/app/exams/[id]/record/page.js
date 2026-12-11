@@ -409,7 +409,7 @@ export default function RecordPage() {
               <CardCanvas
                 src={cardImage(card)}
                 alt={`카드 ${card}`}
-                width={320}
+                width={480}
                 editable={editable}
                 marks={r.marks.map((m, i) => ({ ...m, label: i + 1 }))}
                 wholeLabel={r.wholeW ? `W : ${r.no}` : null}

@@ -52,7 +52,7 @@ export default function CardCanvas({ src, alt, width = 300, marks = [], wholeLab
   };
 
   return (
-    <div className={`${styles.box} ${compact ? styles.compact : ""}`} style={{ width }}>
+    <div className={`${styles.box} ${compact ? styles.compact : ""}`} style={{ width, maxWidth: "100%" }}>
       <div
         ref={boxRef}
         className={`${styles.stage} ${editable ? styles.editable : ""}`}
