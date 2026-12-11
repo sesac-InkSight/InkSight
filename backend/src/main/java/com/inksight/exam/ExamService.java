@@ -84,6 +84,7 @@ public class ExamService {
             throw ApiException.notFound("검사 파일을 찾을 수 없습니다. 로컬 데이터 폴더를 확인해 주세요.");
         }
         ExamDocument doc = storage.read(f.getFileName());
+        doc.setState(f.getState()); // 상태는 DB가 기준이다(JSON 파일은 늦게 갱신될 수 있다)
         if (!f.getState().atLeast(ExamState.ENCODING)) {
             // 부호화 전에는 자동 저장한 반응이 H2(EXAM_CODING)에 있다. 부호화가 시작되면 JSON 파일이 기준이 된다.
             doc.setResponses(codings.findByExamIdOrderByCardNoAscResponseNoAsc(id).stream().map(this::toResponse).toList());
@@ -157,6 +158,25 @@ public class ExamService {
             sorted.get(i).setId(String.valueOf(rows.get(i).getId()));
         }
         doc.setResponses(sorted);
+        return doc;
+    }
+
+    /**
+     * 반응 전체를 한 번에 받아 H2에 저장하고, 기록 중이면 검사 완료로 넘긴다.
+     * JSON 파일에는 쓰지 않는다(부호화를 시작할 때 JSON 파일이 만들어진다).
+     */
+    @Transactional
+    public ExamDocument submitRecord(long id, List<ExamDocument.Response> responses) {
+        ExamDocument doc = saveResponses(id, responses);
+        if (doc.getState() == ExamState.WRITING) {
+            if (doc.getResponses().isEmpty()) {
+                throw ApiException.badRequest("기록된 반응이 없습니다.");
+            }
+            ExamFile f = file(id);
+            f.setState(ExamState.EXAMINATION);
+            repository.save(f);
+            doc.setState(ExamState.EXAMINATION);
+        }
         return doc;
     }
 

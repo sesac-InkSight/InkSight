@@ -57,4 +57,18 @@ class RecordControllerTest {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/exams/" + id))
                 .andExpect(jsonPath("$.responses[0].marks[0].center_y").value(0.4));
     }
+
+    @Test
+    void submitSavesAndCompletesInOneRequest() throws Exception {
+        long id = exams.create(new CreateExamRequest("T-" + System.nanoTime(), null, "2026-12-11")).getId();
+        mvc.perform(post("/api/record/submit").contentType(MediaType.APPLICATION_JSON).content(body(id, "나비")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("EXAMINATION"))
+                .andExpect(jsonPath("$.responses[0].response").value("나비"));
+        // 검사 완료 뒤에도 같은 요청으로 다시 보내면 상태는 그대로 두고 내용만 덮어쓴다
+        mvc.perform(post("/api/record/submit").contentType(MediaType.APPLICATION_JSON).content(body(id, "박쥐")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("EXAMINATION"))
+                .andExpect(jsonPath("$.responses[0].response").value("박쥐"));
+    }
 }

@@ -194,6 +194,23 @@ export default function RecordPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [move]);
 
+  // 반응 전체를 한 번에 보낸다(저장 + JSON 기록 + 기록 중이면 검사 완료). 보내지 못하면 false
+  const submit = async () => {
+    clearTimeout(timer.current);
+    timer.current = null;
+    await saving.current; // 이미 나간 자동 저장이 끝난 뒤에 보낸다
+    setSave("saving");
+    try {
+      setDoc(await api.submitRecord(id, latest.current.filter((r) => !isBlank(r))));
+      setSave("saved");
+      return true;
+    } catch (e) {
+      setSave("error");
+      toast(e.message, "error");
+      return false;
+    }
+  };
+
   const complete = async () => {
     const filled = responses.filter((r) => !isBlank(r));
     if (filled.length === 0) {
@@ -210,14 +227,8 @@ export default function RecordPage() {
     if (!window.confirm(msg)) return;
     latest.current = ordered(filled);
     setResponses(latest.current);
-    const ok = await flush();
-    if (!ok) return;
-    try {
-      await api.completeExam(id);
-    } catch (e) {
-      toast(e.message, "error");
-      return;
-    }
+    // 5초 자동 저장은 멈추고, 반응 전체를 한 번에 보내 저장과 검사 완료를 함께 처리한다
+    if (!(await submit())) return;
     // 검사를 마치면 지금까지 기록한 반응을 Word로 자동 저장한다
     try {
       await api.downloadDocx(id);
@@ -236,7 +247,10 @@ export default function RecordPage() {
     e.preventDefault();
     if (leaving.current) return;
     leaving.current = true;
-    if (save !== "saved") await flush(); // 5초 안에 바뀐 내용이 남아 있으면 먼저 저장한다
+    if (editable && !(await submit())) {
+      leaving.current = false;
+      return;
+    }
     try {
       await api.downloadDocx(id);
       setSavedTo(href); // 안내 창에서 확인을 누르면 그때 화면을 옮긴다

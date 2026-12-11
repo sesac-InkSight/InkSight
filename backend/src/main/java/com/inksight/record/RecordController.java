@@ -27,4 +27,13 @@ public class RecordController {
     public ExamDocument record(@Valid @RequestBody RecordRequest body) {
         return exams.saveResponses(body.examId(), body.responses());
     }
+
+    /**
+     * [검사 완료]·[결과지 분석]을 누를 때 반응 전체를 한 번에 보낸다.
+     * 반응을 H2에 저장하고, 기록 중이면 검사 완료로 넘긴다(JSON 파일에는 쓰지 않는다).
+     */
+    @PostMapping("/api/record/submit")
+    public ExamDocument submit(@Valid @RequestBody RecordRequest body) {
+        return exams.submitRecord(body.examId(), body.responses());
+    }
 }
