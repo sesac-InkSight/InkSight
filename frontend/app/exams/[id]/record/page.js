@@ -50,6 +50,7 @@ export default function RecordPage() {
   const [save, setSave] = useState("saved");
   const [error, setError] = useState("");
   const [fresh, setFresh] = useState(null);
+  const [savedTo, setSavedTo] = useState(null); // Word 저장 안내 창이 열려 있으면 확인 뒤에 갈 주소
   const latest = useRef(responses);
   const timer = useRef(null);
   const saving = useRef(Promise.resolve());
@@ -215,7 +216,8 @@ export default function RecordPage() {
     // 검사를 마치면 지금까지 기록한 반응을 Word로 자동 저장한다
     try {
       await api.downloadDocx(id);
-      toast("검사를 완료했습니다. 기록을 Word 파일로 저장했습니다.");
+      setSavedTo("/"); // 안내 창에서 확인을 누르면 내담자 리스트로 간다
+      return;
     } catch (e) {
       toast(`검사는 완료했지만 Word 파일을 저장하지 못했습니다. 내담자 리스트에서 다시 내려받아 주세요. (${e.message})`, "error");
     }
@@ -231,6 +233,8 @@ export default function RecordPage() {
     leaving.current = true;
     try {
       await api.downloadDocx(id);
+      setSavedTo(href); // 안내 창에서 확인을 누르면 그때 화면을 옮긴다
+      return;
     } catch (err) {
       toast(`Word 파일을 저장하지 못했습니다. 내담자 리스트에서 내려받아 주세요. (${err.message})`, "error");
     }
@@ -255,6 +259,16 @@ export default function RecordPage() {
   return (
     <>
       <TopBar client={doc.clientCode}>{editable && <span className={`pill ${status.cls}`}>{status.text}</span>}</TopBar>
+      {savedTo && (
+        <div className={styles.backdrop} role="dialog" aria-modal="true">
+          <div className={styles.modal}>
+            <p>검사지 원본 파일이 다운로드되었습니다. 확인하신 다음, 검사지에서 대체할 단어를 입력해주세요.</p>
+            <button className="btn pri" autoFocus onClick={() => router.push(savedTo)}>
+              확인
+            </button>
+          </div>
+        </div>
+      )}
       <ExamSteps id={id} state={doc.state} current="record" beforeGo={saveWordThenGo} />
       <main className="wrap" style={editable ? { paddingBottom: 80 } : undefined}>
         {!editable && (
