@@ -5,15 +5,7 @@ import com.inksight.exam.ExamDtos.ExamListItem;
 import com.inksight.exam.ExamDtos.PageResult;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/exams")
@@ -37,7 +29,9 @@ public class ExamController {
         return service.create(req);
     }
 
-    /** 결과지 분석 뒤 검사 기록으로 되돌린다. 부호·요약·보고서가 지워진다(화면에서 먼저 경고한다). */
+    /**
+     * 결과지 분석 뒤 검사 기록으로 되돌린다. 부호·요약·보고서가 지워진다(화면에서 먼저 경고한다).
+     */
     @PostMapping("/{id}/record/reopen")
     public ExamDocument reopenRecord(@PathVariable long id) {
         return service.reopenRecord(id);

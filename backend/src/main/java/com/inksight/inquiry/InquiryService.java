@@ -5,40 +5,34 @@ import com.inksight.exam.ExamDtos.PageResult;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import java.time.format.DateTimeFormatter;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 문의: 임상심리사는 로그인 없이 쓰고, 관리자만 보고 해결 상태를 바꾼다 */
+import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 문의: 임상심리사는 로그인 없이 쓰고, 관리자만 보고 해결 상태를 바꾼다
+ */
 @Service
 public class InquiryService {
     public static final List<String> CATEGORIES = List.of("버그", "건의", "추가기능", "기타");
     public static final List<String> TARGET_FUNCS = List.of("검사 기록", "내담자 리스트", "부호 검토", "구조적 요약",
             "보고서 작성", "Word 내려받기", "공지·문의", "기타");
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-
-    public record InquiryRequest(
-            @NotBlank @Size(max = 4000) String text,
-            String category,
-            String targetFunc,
-            @Size(max = 100) String writer) {}
-
-    public record StateRequest(@NotNull InquiryState state) {}
-
-    public record InquiryItem(Long id, String text, String category, String targetFunc, String writer,
-                              String createdAt, InquiryState state, String stateLabel) {}
-
-    public record Options(List<String> categories, List<String> targetFuncs) {}
-
     private final InquiryRepository inquiries;
 
     public InquiryService(InquiryRepository inquiries) {
         this.inquiries = inquiries;
+    }
+
+    private static InquiryItem toItem(Inquiry i) {
+        return new InquiryItem(i.getId(), i.getText(), i.getCategory(), i.getTargetFunc(), i.getWriter(),
+                FMT.format(i.getCreatedAt()), i.getState(), i.getState().label());
     }
 
     public Options options() {
@@ -66,12 +60,14 @@ public class InquiryService {
 
     public PageResult<InquiryItem> list(InquiryState state, String category, int page, int size) {
         Page<Inquiry> p = inquiries.search(state, category == null || category.isBlank() ? null : category,
-                PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), 50)));
+                PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 50)));
         return new PageResult<>(p.getContent().stream().map(InquiryService::toItem).toList(), p.getNumber(),
                 p.getSize(), p.getTotalElements(), p.getTotalPages());
     }
 
-    /** 상태별 개수(관리자 화면 위쪽 숫자) */
+    /**
+     * 상태별 개수(관리자 화면 위쪽 숫자)
+     */
     public Map<String, Long> counts() {
         Map<String, Long> m = new LinkedHashMap<>();
         for (InquiryState s : InquiryState.values()) {
@@ -87,8 +83,20 @@ public class InquiryService {
         return toItem(inquiries.save(i));
     }
 
-    private static InquiryItem toItem(Inquiry i) {
-        return new InquiryItem(i.getId(), i.getText(), i.getCategory(), i.getTargetFunc(), i.getWriter(),
-                FMT.format(i.getCreatedAt()), i.getState(), i.getState().label());
+    public record InquiryRequest(
+            @NotBlank @Size(max = 4000) String text,
+            String category,
+            String targetFunc,
+            @Size(max = 100) String writer) {
+    }
+
+    public record StateRequest(@NotNull InquiryState state) {
+    }
+
+    public record InquiryItem(Long id, String text, String category, String targetFunc, String writer,
+                              String createdAt, InquiryState state, String stateLabel) {
+    }
+
+    public record Options(List<String> categories, List<String> targetFuncs) {
     }
 }

@@ -4,13 +4,6 @@ import com.inksight.common.ApiException;
 import com.inksight.exam.ExamDtos.CreateExamRequest;
 import com.inksight.exam.ExamDtos.ExamListItem;
 import com.inksight.exam.ExamDtos.PageResult;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -19,6 +12,10 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.*;
 
 @Service
 public class ExamService {
@@ -33,6 +30,10 @@ public class ExamService {
         this.repository = repository;
         this.storage = storage;
         this.codings = codings;
+    }
+
+    private static double clamp(double v) {
+        return Math.clamp(v, 0, 1);
     }
 
     @Transactional
@@ -54,12 +55,14 @@ public class ExamService {
         return doc;
     }
 
-    /** 목록: DB 메타데이터 중 로컬에 파일이 있는 것만 보여준다(정책정의서 1장). 검사일 내림차순, 같은 날은 파일 ID 역순. */
+    /**
+     * 목록: DB 메타데이터 중 로컬에 파일이 있는 것만 보여준다(정책정의서 1장). 검사일 내림차순, 같은 날은 파일 ID 역순.
+     */
     @Transactional(readOnly = true)
     public PageResult<ExamListItem> list(String q, ExamState state, int page, int size) {
         String query = q == null || q.isBlank() ? null : q.trim();
         Page<ExamFile> result = repository.search(query, state,
-                PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50),
+                PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 50),
                         Sort.by(Sort.Order.desc("examDate"), Sort.Order.desc("id"))));
         List<ExamListItem> items = new ArrayList<>();
         for (ExamFile f : result.getContent()) {
@@ -101,7 +104,8 @@ public class ExamService {
         r.setInquiry(c.getReason() == null ? "" : c.getReason());
         r.setWholeW(c.isWide());
         r.setMarks(c.getArea() == null ? new ArrayList<>()
-                : mapper.readValue(c.getArea(), new TypeReference<List<ExamDocument.Mark>>() {}));
+                : mapper.readValue(c.getArea(), new TypeReference<>() {
+        }));
         return r;
     }
 
@@ -117,7 +121,9 @@ public class ExamService {
         return c;
     }
 
-    /** 자동 저장. 기록 중이거나 검사 완료 상태에서만 기록을 고칠 수 있다. */
+    /**
+     * 자동 저장. 기록 중이거나 검사 완료 상태에서만 기록을 고칠 수 있다.
+     */
     @Transactional
     public ExamDocument saveResponses(long id, List<ExamDocument.Response> responses) {
         ExamDocument doc = get(id);
@@ -143,7 +149,7 @@ public class ExamService {
         }
         List<ExamDocument.Response> sorted = new ArrayList<>(responses);
         // 카드 순서대로 정렬하되 같은 카드 안에서는 입력 순서를 유지한다
-        sorted.sort((a, b) -> CARDS.indexOf(a.getCard()) - CARDS.indexOf(b.getCard()));
+        sorted.sort(Comparator.comparingInt(a -> CARDS.indexOf(a.getCard())));
         for (int i = 0; i < sorted.size(); i++) {
             sorted.get(i).setNo(i + 1);
         }
@@ -161,7 +167,9 @@ public class ExamService {
         return doc;
     }
 
-    /** EXAM_CODING의 response·reason에서 from을 모두 to로 바꾼다(목록 순서대로). 바뀐 행 수를 돌려준다. */
+    /**
+     * EXAM_CODING의 response·reason에서 from을 모두 to로 바꾼다(목록 순서대로). 바뀐 행 수를 돌려준다.
+     */
     @Transactional
     public int replaceWords(long id, List<String[]> pairs) {
         ExamFile f = file(id);
@@ -214,17 +222,16 @@ public class ExamService {
     }
 
     @Transactional
-    public ExamDocument complete(long id) {
+    public void complete(long id) {
         ExamDocument doc = get(id);
         if (doc.getState() != ExamState.WRITING) {
-            return doc;
+            return;
         }
         if (doc.getResponses().isEmpty()) {
             throw ApiException.badRequest("기록된 반응이 없습니다.");
         }
         doc.setState(ExamState.EXAMINATION);
         save(doc);
-        return doc;
     }
 
     /**
@@ -252,7 +259,9 @@ public class ExamService {
         repository.delete(f);
     }
 
-    /** 문서와 DB 상태를 함께 저장한다. */
+    /**
+     * 문서와 DB 상태를 함께 저장한다.
+     */
     @Transactional
     public void save(ExamDocument doc) {
         ExamFile f = file(doc.getId());
@@ -264,9 +273,5 @@ public class ExamService {
 
     private ExamFile file(long id) {
         return repository.findById(id).orElseThrow(() -> ApiException.notFound("검사를 찾을 수 없습니다."));
-    }
-
-    private static double clamp(double v) {
-        return Math.max(0, Math.min(1, v));
     }
 }

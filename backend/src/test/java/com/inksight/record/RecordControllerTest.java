@@ -1,11 +1,7 @@
 package com.inksight.record;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
-import com.inksight.exam.ExamDtos.CreateExamRequest;
 import com.inksight.exam.ExamCodingRepository;
+import com.inksight.exam.ExamDtos.CreateExamRequest;
 import com.inksight.exam.ExamService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,12 +10,19 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:recordtest;MODE=MySQL")
 @AutoConfigureMockMvc
 class RecordControllerTest {
-    @Autowired MockMvc mvc;
-    @Autowired ExamService exams;
-    @Autowired ExamCodingRepository codings;
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    ExamService exams;
+    @Autowired
+    ExamCodingRepository codings;
 
     private String body(long examId, String text) {
         return "{\"examId\":" + examId + ",\"responses\":[{\"card\":\"I\",\"response\":\"" + text + "\"}]}";
@@ -42,7 +45,7 @@ class RecordControllerTest {
         mvc.perform(post("/api/record").contentType(MediaType.APPLICATION_JSON).content(body(id, "나비")))
                 .andExpect(status().isOk());
         org.junit.jupiter.api.Assertions.assertEquals(1, codings.countByExamId(id));
-        org.junit.jupiter.api.Assertions.assertEquals("나비", exams.get(id).getResponses().get(0).getResponse());
+        org.junit.jupiter.api.Assertions.assertEquals("나비", exams.get(id).getResponses().getFirst().getResponse());
     }
 
     @Test
@@ -76,14 +79,14 @@ class RecordControllerTest {
     void patchWordsReplacesInResponseAndReason() throws Exception {
         long id = exams.create(new CreateExamRequest("T-" + System.nanoTime(), null, "2026-12-11")).getId();
         mvc.perform(post("/api/record").contentType(MediaType.APPLICATION_JSON).content("{\"examId\":" + id
-                + ",\"responses\":[{\"card\":\"I\",\"response\":\"나비 나비\",\"inquiry\":\"날개가 나비 같다\"}]}"))
+                        + ",\"responses\":[{\"card\":\"I\",\"response\":\"나비 나비\",\"inquiry\":\"날개가 나비 같다\"}]}"))
                 .andExpect(status().isOk());
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/record/words")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"examId\":" + id + ",\"words\":[{\"from\":\"나비\",\"to\":\"곤충\"}]}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.replaced").value(1));
-        var r = exams.get(id).getResponses().get(0);
+        var r = exams.get(id).getResponses().getFirst();
         org.junit.jupiter.api.Assertions.assertEquals("곤충 곤충", r.getResponse());
         org.junit.jupiter.api.Assertions.assertEquals("날개가 곤충 같다", r.getInquiry());
     }
@@ -93,7 +96,7 @@ class RecordControllerTest {
         long id = exams.create(new CreateExamRequest("T-" + System.nanoTime(), null, "2026-12-11")).getId();
         mvc.perform(post("/api/record").contentType(MediaType.APPLICATION_JSON).content(body(id, "나비")))
                 .andExpect(status().isOk());
-        for (String path : new String[] {"/api/record", "/api/analysis"}) {
+        for (String path : new String[]{"/api/record", "/api/analysis"}) {
             mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path).param("examId", String.valueOf(id)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.responses[0].response").value("나비"));
