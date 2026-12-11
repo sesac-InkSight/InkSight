@@ -16,6 +16,9 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class ExamService {
@@ -23,10 +26,13 @@ public class ExamService {
 
     private final ExamFileRepository repository;
     private final ExamStorage storage;
+    private final ExamCodingRepository codings;
+    private final ObjectMapper mapper = JsonMapper.builder().build();
 
-    public ExamService(ExamFileRepository repository, ExamStorage storage) {
+    public ExamService(ExamFileRepository repository, ExamStorage storage, ExamCodingRepository codings) {
         this.repository = repository;
         this.storage = storage;
+        this.codings = codings;
     }
 
     @Transactional
@@ -60,7 +66,9 @@ public class ExamService {
             if (!storage.exists(f.getFileName())) {
                 continue;
             }
-            int count = storage.read(f.getFileName()).getResponses().size();
+            int count = f.getState().atLeast(ExamState.ENCODING)
+                    ? storage.read(f.getFileName()).getResponses().size()
+                    : (int) codings.countByExamId(f.getId());
             items.add(new ExamListItem(f.getId(), f.getClientCode(), f.getClientName(), f.getExamDate().toString(),
                     f.getState(), f.getState().getLabel(), count,
                     f.getUpdatedAt() == null ? null : f.getUpdatedAt().withNano(0).toString()));
@@ -75,7 +83,37 @@ public class ExamService {
         if (!storage.exists(f.getFileName())) {
             throw ApiException.notFound("검사 파일을 찾을 수 없습니다. 로컬 데이터 폴더를 확인해 주세요.");
         }
-        return storage.read(f.getFileName());
+        ExamDocument doc = storage.read(f.getFileName());
+        if (!f.getState().atLeast(ExamState.ENCODING)) {
+            // 부호화 전에는 자동 저장한 반응이 H2(EXAM_CODING)에 있다. 부호화가 시작되면 JSON 파일이 기준이 된다.
+            doc.setResponses(codings.findByExamIdOrderByCardNoAscResponseNoAsc(id).stream().map(this::toResponse).toList());
+        }
+        return doc;
+    }
+
+    private ExamDocument.Response toResponse(ExamCoding c) {
+        ExamDocument.Response r = new ExamDocument.Response();
+        r.setId(String.valueOf(c.getId()));
+        r.setNo(c.getResponseNo());
+        r.setCard(CARDS.get(c.getCardNo() - 1));
+        r.setResponse(c.getResponse());
+        r.setInquiry(c.getReason() == null ? "" : c.getReason());
+        r.setWholeW(c.isWide());
+        r.setMarks(c.getArea() == null ? new ArrayList<>()
+                : mapper.readValue(c.getArea(), new TypeReference<List<ExamDocument.Mark>>() {}));
+        return r;
+    }
+
+    private ExamCoding toEntity(ExamFile exam, ExamDocument.Response r) {
+        ExamCoding c = new ExamCoding();
+        c.setExam(exam);
+        c.setCardNo(CARDS.indexOf(r.getCard()) + 1);
+        c.setResponseNo(r.getNo());
+        c.setResponse(r.getResponse() == null ? "" : r.getResponse());
+        c.setReason(r.getInquiry());
+        c.setWide(r.isWholeW());
+        c.setArea(mapper.writeValueAsString(r.getMarks()));
+        return c;
     }
 
     /** 자동 저장. 기록 중이거나 검사 완료 상태에서만 기록을 고칠 수 있다. */
@@ -108,8 +146,17 @@ public class ExamService {
         for (int i = 0; i < sorted.size(); i++) {
             sorted.get(i).setNo(i + 1);
         }
+        // 반응 전체를 H2에 통째로 덮어쓴다. JSON 파일에는 검사 완료·부호화 단계로 넘어갈 때 함께 기록한다.
+        ExamFile f = file(id);
+        codings.deleteByExamId(id);
+        List<ExamCoding> rows = sorted.stream().map(r -> toEntity(f, r)).toList();
+        codings.saveAll(rows);
+        f.setUpdatedAt(LocalDateTime.now());
+        repository.save(f);
+        for (int i = 0; i < rows.size(); i++) {
+            sorted.get(i).setId(String.valueOf(rows.get(i).getId()));
+        }
         doc.setResponses(sorted);
-        save(doc);
         return doc;
     }
 
