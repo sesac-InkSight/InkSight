@@ -129,7 +129,7 @@ export const api = {
   autoSave: (examId, responses) => request("POST", "/api/record", { examId: Number(examId), responses }),
 
   // 검사지에서 대체할 단어 목록: [{ from, to }]
-  saveReplaceWords: (examId, words) => request("PATCH", "/api/record/words", { examId, words }),
+  saveReplaceWords: (examId, words) => request("PATCH", "/api/record/words", { examId: Number(examId), words }),
 
   // 공지·문의(누구나)
   listNotices: (page = 0, size = 10) => request("GET", `/api/notices?${qs({ page, size })}`),

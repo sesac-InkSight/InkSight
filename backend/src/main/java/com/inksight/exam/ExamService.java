@@ -161,6 +161,39 @@ public class ExamService {
         return doc;
     }
 
+    /** EXAM_CODING의 response·reason에서 from을 모두 to로 바꾼다(목록 순서대로). 바뀐 행 수를 돌려준다. */
+    @Transactional
+    public int replaceWords(long id, List<String[]> pairs) {
+        ExamFile f = file(id);
+        if (f.getState().atLeast(ExamState.ENCODING)) {
+            throw ApiException.conflict("결과지 분석을 시작한 검사는 기록을 고칠 수 없습니다.");
+        }
+        int changed = 0;
+        for (ExamCoding c : codings.findByExamIdOrderByCardNoAscResponseNoAsc(id)) {
+            String response = c.getResponse();
+            String reason = c.getReason();
+            for (String[] p : pairs) {
+                if (p[0].isEmpty()) {
+                    continue;
+                }
+                response = response.replace(p[0], p[1]);
+                reason = reason == null ? null : reason.replace(p[0], p[1]);
+            }
+            if (response.length() > 200) {
+                throw ApiException.badRequest("바꾼 반응이 200자를 넘습니다.");
+            }
+            if (!response.equals(c.getResponse()) || !java.util.Objects.equals(reason, c.getReason())) {
+                c.setResponse(response);
+                c.setReason(reason);
+                changed++;
+            }
+        }
+        if (changed > 0) {
+            f.setUpdatedAt(LocalDateTime.now());
+        }
+        return changed;
+    }
+
     /**
      * 반응 전체를 한 번에 받아 H2에 저장하고, 기록 중이면 검사 완료로 넘긴다.
      * JSON 파일에는 쓰지 않는다(부호화를 시작할 때 JSON 파일이 만들어진다).
