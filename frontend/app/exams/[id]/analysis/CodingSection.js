@@ -107,7 +107,13 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
         )}
       </div>
 
-      {doc.state === "EXAMINATION" && !analyzed && (
+      {total === 0 && (
+        <div className={styles.secB}>
+          <div className={styles.locked}>검토할 데이터가 없습니다.</div>
+        </div>
+      )}
+
+      {total > 0 && doc.state === "EXAMINATION" && !analyzed && (
         <div className={styles.secB}>
           <div className={styles.locked}>
             반응 {total}개가 기록되어 있습니다. [AI 분석 시작]을 누르면 프로그램이 표시 위치로 반응영역을 판정하고, AI가 나머지
@@ -121,7 +127,7 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
         </div>
       )}
 
-      {passed && folded && (
+      {total > 0 && passed && folded && (
         <div className={styles.secB}>
           <div className={styles.foldLine}>
             <span className="pill p-ok">✓ 부호 {total}개 확정</span>
