@@ -124,6 +124,9 @@ export const api = {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
 
+  // 검사 기록 자동 저장: 반응 전체를 보내 서버의 기록을 덮어쓴다
+  autoSave: (examId, responses) => request("POST", "/api/record", { examId: Number(examId), responses }),
+
   // 검사지에서 대체할 단어 목록: [{ from, to }]
   saveReplaceWords: (examId, words) => request("PATCH", "/api/record/words", { examId, words }),
 

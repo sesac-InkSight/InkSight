@@ -40,6 +40,8 @@ const SAVE_LABEL = {
   error: { text: "저장 실패 · 다시 시도 중", cls: "p-red" },
 };
 
+const AUTOSAVE_MS = 5000;
+
 export default function RecordPage() {
   const { id } = useParams();
   const router = useRouter();
@@ -57,7 +59,6 @@ export default function RecordPage() {
   const latest = useRef(responses);
   const timer = useRef(null);
   const saving = useRef(Promise.resolve());
-
   // 서버에서 받은 검사로 화면을 채운다. 고칠 수 있는 단계면 반응이 없는 카드에 빈 칸을 만든다.
   const applyDoc = useCallback((d, keepCard) => {
     setDoc(d);
@@ -95,11 +96,12 @@ export default function RecordPage() {
 
   const flush = useCallback(() => {
     clearTimeout(timer.current);
+    timer.current = null;
     saving.current = saving.current.then(async () => {
       setSave("saving");
       try {
         // 빈 칸은 저장하지 않는다. 번호는 서버가 다시 붙인다.
-        await api.saveResponses(id, latest.current.filter((r) => !isBlank(r)));
+        await api.autoSave(id, latest.current.filter((r) => !isBlank(r)));
         setSave("saved");
         return true;
       } catch (e) {
@@ -117,8 +119,8 @@ export default function RecordPage() {
     latest.current = list;
     setResponses(list);
     setSave("dirty");
-    clearTimeout(timer.current);
-    timer.current = setTimeout(flush, 700);
+    // 5초마다 한 번, 그때까지 바뀐 반응 전체를 보내 서버의 기록을 덮어쓴다(계속 쓰는 중에도 미뤄지지 않는다)
+    if (!timer.current) timer.current = setTimeout(flush, AUTOSAVE_MS);
   };
 
   // 화면을 떠날 때 저장하지 않은 내용이 있으면 알려 준다
@@ -234,6 +236,7 @@ export default function RecordPage() {
     e.preventDefault();
     if (leaving.current) return;
     leaving.current = true;
+    if (save !== "saved") await flush(); // 5초 안에 바뀐 내용이 남아 있으면 먼저 저장한다
     try {
       await api.downloadDocx(id);
       setSavedTo(href); // 안내 창에서 확인을 누르면 그때 화면을 옮긴다
