@@ -26,7 +26,7 @@ public class InquiryService {
             @NotBlank @Size(max = 4000) String text,
             String category,
             String targetFunc,
-            @Size(max = 45) String writer) {}
+            @Size(max = 100) String writer) {}
 
     public record StateRequest(@NotNull InquiryState state) {}
 

@@ -95,7 +95,7 @@ export default function InquiryWidget() {
               <span>소속 병원 (선택, 비워 두면 익명)</span>
               <HospitalInput
                 className="input"
-                maxLength={45}
+                maxLength={100}
                 placeholder="병원 이름이나 지역으로 찾기"
                 value={form.writer}
                 onChange={(v) => setForm({ ...form, writer: v })}

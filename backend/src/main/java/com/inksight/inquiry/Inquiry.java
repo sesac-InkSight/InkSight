@@ -7,6 +7,8 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.Lob;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
@@ -14,9 +16,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** 문의 사항(테이블 정의서의 REQUEST). 자바에서는 HTTP 요청과 헷갈리지 않게 Inquiry로 부른다. */
+/** 문의 사항(테이블 정의서의 INQUIRY). 자바에서는 HTTP 요청과 헷갈리지 않게 Inquiry로 부른다. */
 @Entity
-@Table(name = "request")
+@Table(name = "inquiry", indexes = @Index(name = "idx_inquiry_category", columnList = "category"))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -25,10 +27,12 @@ public class Inquiry {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "request_id")
+    @Column(name = "inquiry_id")
     private Long id;
 
-    @Column(nullable = false, length = 4000)
+    /** 본문 */
+    @Lob
+    @Column(name = "content", nullable = false, columnDefinition = "TEXT")
     private String text;
 
     /** 버그, 건의, 추가기능, 기타 */
@@ -40,14 +44,14 @@ public class Inquiry {
     private String targetFunc;
 
     /** 작성자 소속 병원. 고르지 않으면 익명 */
-    @Column(nullable = false, length = 45)
+    @Column(name = "affiliation", nullable = false, length = 100)
     private String writer = ANONYMOUS;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 45)
+    @Column(nullable = false, length = 20)
     private InquiryState state = InquiryState.WAITING;
 
     @PrePersist
