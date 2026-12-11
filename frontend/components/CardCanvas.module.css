@@ -59,6 +59,16 @@
   pointer-events: none;
 }
 
+/* 전체(W)를 고르면 그림 전체를 일부 영역 표시와 같은 빨간 선으로 두른다 */
+.wholeOn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2.5px solid var(--red);
+  background: rgba(212, 63, 58, 0.06);
+  pointer-events: none;
+}
+
 .whole {
   position: absolute;
   top: 4px;
