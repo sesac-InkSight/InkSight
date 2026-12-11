@@ -1,5 +1,6 @@
 package com.inksight.exam;
 
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -7,6 +8,20 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ExamFileRepository extends JpaRepository<ExamFile, Long> {
+
+    @Query("""
+            select distinct f.clientCode from ExamFile f
+            where lower(f.clientCode) like lower(concat('%', :q, '%'))
+            order by f.clientCode
+            """)
+    List<String> suggestCodes(@Param("q") String q, Pageable pageable);
+
+    @Query("""
+            select distinct f.clientName from ExamFile f
+            where f.clientName is not null and lower(f.clientName) like lower(concat('%', :q, '%'))
+            order by f.clientName
+            """)
+    List<String> suggestNames(@Param("q") String q, Pageable pageable);
 
     boolean existsByClientCode(String clientCode);
 

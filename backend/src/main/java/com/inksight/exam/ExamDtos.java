@@ -18,5 +18,8 @@ public final class ExamDtos {
             Long id, String clientCode, String clientName, String examDate, ExamState state, String stateLabel,
             int responseCount, String updatedAt) {}
 
+    /** 검색 자동 완성 추천어. kind는 code(내담자 코드) 또는 name(이름) */
+    public record Suggestion(String text, String kind) {}
+
     public record PageResult<T>(List<T> items, int page, int size, long totalItems, int totalPages) {}
 }

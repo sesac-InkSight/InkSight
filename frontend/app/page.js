@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import ExamSearchInput from "@/components/ExamSearchInput";
 import NoticeBanner from "@/components/NoticeBanner";
 import TopBar from "@/components/TopBar";
 import { useToast } from "@/components/Toast";
@@ -166,7 +167,16 @@ export default function ClientListPage() {
               setQuery(q.trim());
             }}
           >
-            <input className="input" placeholder="내담자 코드 또는 이름" value={q} onChange={(e) => setQ(e.target.value)} />
+            <ExamSearchInput
+              className="input"
+              placeholder="내담자 코드 또는 이름"
+              value={q}
+              onChange={setQ}
+              onPick={(text) => {
+                setPage(0);
+                setQuery(text);
+              }}
+            />
             <button className="btn">검색</button>
           </form>
           <select

@@ -80,6 +80,24 @@ public class ExamService {
                 result.getTotalPages());
     }
 
+    /** 검색창 추천어: 저장된 내담자 코드와 이름 중 입력한 글자가 든 것. 글자로 시작하는 것을 앞에 둔다. */
+    @Transactional(readOnly = true)
+    public List<ExamDtos.Suggestion> suggest(String q, int limit) {
+        String key = q == null ? "" : q.trim();
+        if (key.isEmpty()) {
+            return List.of();
+        }
+        int max = Math.min(Math.max(limit, 1), 20);
+        PageRequest page = PageRequest.of(0, max);
+        List<ExamDtos.Suggestion> all = new ArrayList<>();
+        repository.suggestCodes(key, page).forEach(t -> all.add(new ExamDtos.Suggestion(t, "code")));
+        repository.suggestNames(key, page).forEach(t -> all.add(new ExamDtos.Suggestion(t, "name")));
+        String lower = key.toLowerCase();
+        // 글자로 시작하는 것이 먼저, 그다음 가나다·알파벳 순(정렬은 안정적이라 코드가 이름보다 앞에 온다)
+        all.sort((a, c) -> Boolean.compare(!a.text().toLowerCase().startsWith(lower), !c.text().toLowerCase().startsWith(lower)));
+        return all.stream().limit(max).toList();
+    }
+
     @Transactional(readOnly = true)
     public ExamDocument get(long id) {
         ExamFile f = file(id);
