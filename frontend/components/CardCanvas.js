@@ -55,7 +55,7 @@ export default function CardCanvas({ src, alt, width = 300, marks = [], wholeLab
     <div className={`${styles.box} ${compact ? styles.compact : ""} ${wholeLabel ? styles.wholeOn : ""}`} style={{ width, maxWidth: "100%" }}>
       <div
         ref={boxRef}
-        className={`${styles.stage} ${editable ? styles.editable : ""}`}
+        className={`${styles.stage} ${editable ? styles.editable : ""} ${wholeLabel ? styles.tint : ""}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
