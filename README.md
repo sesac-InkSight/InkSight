@@ -80,9 +80,12 @@ cd 4_개발/backend
 |---|---|---|
 | GET | `/api/exams?q=&state=&page=&size=` | 내담자 리스트 |
 | POST | `/api/exams` | 새 검사 |
-| GET / DELETE | `/api/exams/{id}` | 검사 읽기 / 지우기 |
-| PUT | `/api/exams/{id}/responses` | 반응 저장(자동 저장) |
-| POST | `/api/exams/{id}/complete` | 검사 완료 |
+| DELETE | `/api/exams/{id}` | 검사 지우기 |
+| GET | `/api/record?examId=` | 검사 기록 화면용 검사 읽기 |
+| GET | `/api/analysis?examId=` | 결과지 분석 화면용 검사 읽기 |
+| POST | `/api/record` | 반응 전체 자동 저장(5초마다) |
+| POST | `/api/record/submit` | 반응 전체 최종 저장(+ 기록 중이면 검사 완료) |
+| PATCH | `/api/record/words` | 대체 단어로 반응·질문 답변 바꾸기 |
 | POST | `/api/exams/{id}/analysis?force=` | AI 부호 제안 받기 |
 | PUT / POST | `/api/exams/{id}/responses/{rid}/code`, `/accept`, `/unconfirm` | 부호 고치기·확정·확정 취소 |
 | POST | `/api/exams/{id}/coding/confirm`, `/coding/reopen` | 부호 확정(요약 계산) / 다시 고치기 |

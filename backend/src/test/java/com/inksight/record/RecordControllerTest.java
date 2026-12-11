@@ -54,7 +54,7 @@ class RecordControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.responses[0].marks[0].center_x").value(0.5))
                 .andExpect(jsonPath("$.responses[0].marks[0].radius_y").value(0.1));
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/exams/" + id))
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/record").param("examId", String.valueOf(id)))
                 .andExpect(jsonPath("$.responses[0].marks[0].center_y").value(0.4));
     }
 
@@ -86,5 +86,17 @@ class RecordControllerTest {
         var r = exams.get(id).getResponses().get(0);
         org.junit.jupiter.api.Assertions.assertEquals("곤충 곤충", r.getResponse());
         org.junit.jupiter.api.Assertions.assertEquals("날개가 곤충 같다", r.getInquiry());
+    }
+
+    @Test
+    void getRecordAndAnalysisTakeExamIdQuery() throws Exception {
+        long id = exams.create(new CreateExamRequest("T-" + System.nanoTime(), null, "2026-12-11")).getId();
+        mvc.perform(post("/api/record").contentType(MediaType.APPLICATION_JSON).content(body(id, "나비")))
+                .andExpect(status().isOk());
+        for (String path : new String[] {"/api/record", "/api/analysis"}) {
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path).param("examId", String.valueOf(id)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.responses[0].response").value("나비"));
+        }
     }
 }

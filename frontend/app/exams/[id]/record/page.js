@@ -73,7 +73,7 @@ export default function RecordPage() {
 
   useEffect(() => {
     api
-      .getExam(id)
+      .getRecord(id)
       .then((d) => applyDoc(d, false))
       .catch((e) => setError(e.message));
   }, [id, applyDoc]);

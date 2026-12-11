@@ -3,7 +3,6 @@ package com.inksight.exam;
 import com.inksight.exam.ExamDtos.CreateExamRequest;
 import com.inksight.exam.ExamDtos.ExamListItem;
 import com.inksight.exam.ExamDtos.PageResult;
-import com.inksight.exam.ExamDtos.SaveResponsesRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -36,21 +35,6 @@ public class ExamController {
     @PostMapping
     public ExamDocument create(@Valid @RequestBody CreateExamRequest req) {
         return service.create(req);
-    }
-
-    @GetMapping("/{id}")
-    public ExamDocument get(@PathVariable long id) {
-        return service.get(id);
-    }
-
-    @PutMapping("/{id}/responses")
-    public ExamDocument saveResponses(@PathVariable long id, @Valid @RequestBody SaveResponsesRequest req) {
-        return service.saveResponses(id, req.responses());
-    }
-
-    @PostMapping("/{id}/complete")
-    public ExamDocument complete(@PathVariable long id) {
-        return service.complete(id);
     }
 
     /** 결과지 분석 뒤 검사 기록으로 되돌린다. 부호·요약·보고서가 지워진다(화면에서 먼저 경고한다). */

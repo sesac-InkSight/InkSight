@@ -81,9 +81,9 @@ export const api = {
     return request("GET", `/api/exams?${params}`);
   },
   createExam: (body) => request("POST", "/api/exams", body),
-  getExam: (id) => request("GET", `/api/exams/${id}`),
-  saveResponses: (id, responses) => request("PUT", `/api/exams/${id}/responses`, { responses }),
-  completeExam: (id) => request("POST", `/api/exams/${id}/complete`),
+  // 검사 기록 화면, 결과지 분석 화면이 각각 쓰는 조회
+  getRecord: (examId) => request("GET", `/api/record?${qs({ examId })}`),
+  getAnalysis: (examId) => request("GET", `/api/analysis?${qs({ examId })}`),
   reopenRecord: (id) => request("POST", `/api/exams/${id}/record/reopen`),
   deleteExam: (id) => request("DELETE", `/api/exams/${id}`),
 

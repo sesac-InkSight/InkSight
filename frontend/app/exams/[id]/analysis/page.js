@@ -25,7 +25,7 @@ export default function AnalysisPage() {
   const jumping = useRef(0);
 
   useEffect(() => {
-    api.getExam(id).then(setDoc).catch((e) => setError(e.message));
+    api.getAnalysis(id).then(setDoc).catch((e) => setError(e.message));
   }, [id]);
 
   // 스크롤 위치로 지금 보고 있는 구역을 정한다(위쪽 단계 막대에 표시)
