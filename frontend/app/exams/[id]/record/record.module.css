@@ -59,6 +59,9 @@
 
 .h4 {
   margin: 0 0 12px;
+  /* [반응 지우기] 버튼은 반응에 무언가 적히면(전체(W) 선택 포함) 나타난다. 그때 머리줄이 커져
+     아래 입력 칸이 밀려 내려가지 않도록 버튼 높이만큼 미리 잡아 둔다 */
+  min-height: 32px;
   font-size: 13px;
   display: flex;
   align-items: center;
