@@ -64,6 +64,8 @@
 .wholeOn {
   border-color: var(--red);
   box-shadow: inset 0 0 0 1.5px var(--red);
+  /* 그림 둘레 여백(패딩)까지 같은 음영으로 채운다. 그림 위 음영(.tint)과 같은 색이라 이음매가 없다 */
+  background-image: linear-gradient(rgba(212, 63, 58, 0.06), rgba(212, 63, 58, 0.06));
 }
 
 /* 전체(W)를 고르면 그림 전체에 일부 영역 표시와 같은 옅은 붉은 음영을 깐다 */
