@@ -4,6 +4,7 @@ import com.inksight.exam.ExamDtos.CreateExamRequest;
 import com.inksight.exam.ExamDtos.ExamListItem;
 import com.inksight.exam.ExamDtos.PageResult;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,6 +23,12 @@ public class ExamController {
                                          @RequestParam(defaultValue = "0") int page,
                                          @RequestParam(defaultValue = "10") int size) {
         return service.list(q, state, page, size);
+    }
+
+    /** 검색창 자동 완성: 내담자 코드와 이름 추천어 */
+    @GetMapping("/suggest")
+    public List<ExamDtos.Suggestion> suggest(@RequestParam String q, @RequestParam(defaultValue = "10") int limit) {
+        return service.suggest(q, limit);
     }
 
     @PostMapping

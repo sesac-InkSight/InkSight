@@ -136,6 +136,32 @@
   background: #fafbfc;
 }
 
+/* 아코디언: grid 행 높이를 0fr ↔ 1fr로 바꿔 내용 높이만큼 부드럽게 펼친다 */
+.panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden; /* 닫힌 동안 안의 글을 읽거나 탭으로 고를 수 없게 한다 */
+  transition: grid-template-rows 0.3s ease-out, visibility 0s linear 0.3s;
+}
+
+.open .panel {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition: grid-template-rows 0.3s ease-out, visibility 0s;
+}
+
+.panelInner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .open .panel {
+    transition: none;
+  }
+}
+
 .body {
   padding: 4px 22px 22px 80px;
   background: #fafbfc;

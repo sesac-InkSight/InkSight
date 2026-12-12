@@ -80,6 +80,7 @@ export const api = {
     if (state) params.set("state", state);
     return request("GET", `/api/exams?${params}`);
   },
+  suggestExams: (q, limit = 10) => request("GET", `/api/exams/suggest?${qs({ q, limit })}`),
   createExam: (body) => request("POST", "/api/exams", body),
   // 검사 기록 화면, 결과지 분석 화면이 각각 쓰는 조회
   getRecord: (examId) => request("GET", `/api/record?${qs({ examId })}`),

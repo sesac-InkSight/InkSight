@@ -28,12 +28,13 @@ public class CodingService {
     private static final Logger log = LoggerFactory.getLogger(CodingService.class);
     static final String AI_DOWN = "분석하지 못했습니다. 잠시 후 다시 시도해 주세요.";
 
-    public static final String READY = "확정 대기";
-    public static final String LOW = "확신 낮음";
-    public static final String MISMATCH = "규칙 불일치";
-    public static final String CHECK = "확인 필요";
-    public static final String NO_AI = "AI 제안 없음";
-    public static final String DONE = "확정";
+    // 반응별 상태 코드. 화면에 보이는 한국어는 프론트(CodingSection.js의 STATUS_LABEL)가 붙인다.
+    public static final String READY = "PENDING"; // 확정 대기
+    public static final String LOW = "LOW_CONFIDENCE"; // 확신 낮음
+    public static final String MISMATCH = "RULE_MISMATCH"; // 규칙 불일치
+    public static final String CHECK = "NEEDS_CHECK"; // 확인 필요
+    public static final String NO_AI = "NO_AI_SUGGESTION"; // AI 제안 없음
+    public static final String DONE = "CONFIRMED"; // 확정
 
     private final ExamService exams;
     private final LocationJudge judge;

@@ -20,15 +20,18 @@ function NoticeRow({ n, open, onToggle }) {
           ›
         </span>
       </button>
-      {open && (
-        <div className={styles.body}>
-          <p>{n.text}</p>
-          <div className={styles.meta}>
-            작성 {n.createdAt}
-            {edited && ` · 수정 ${n.updatedAt}`}
+      {/* 항상 그려 두고 높이만 0 ↔ 내용 높이로 ease-out 전환한다(아코디언) */}
+      <div className={styles.panel} aria-hidden={!open}>
+        <div className={styles.panelInner}>
+          <div className={styles.body}>
+            <p>{n.text}</p>
+            <div className={styles.meta}>
+              작성 {n.createdAt}
+              {edited && ` · 수정 ${n.updatedAt}`}
+            </div>
           </div>
         </div>
-      )}
+      </div>
     </article>
   );
 }
