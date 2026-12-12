@@ -5,6 +5,7 @@ import com.inksight.exam.ExamState;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -13,6 +14,16 @@ import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
 import org.apache.poi.xwpf.usermodel.XWPFRun;
 import org.apache.poi.xwpf.usermodel.XWPFTable;
+import org.apache.poi.xwpf.usermodel.XWPFTableRow;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPageMar;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPageSz;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTSectPr;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTblGrid;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTblPr;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTblWidth;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTcPr;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STTblLayoutType;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STTblWidth;
 import org.springframework.stereotype.Component;
 
 /**
@@ -21,10 +32,14 @@ import org.springframework.stereotype.Component;
 @Component
 public class DocxExporter {
     private static final String FONT = "맑은 고딕";
+    private static final int PAGE_WIDTH = 11906; // A4 너비(twip, 1/20pt)
+    private static final int MARGIN = 1134; // 2cm
+    private static final int CONTENT_WIDTH = PAGE_WIDTH - 2 * MARGIN;
     private static final String NOT_YET = "아직 작성되지 않음";
 
     public byte[] export(ExamDocument doc) {
         try (XWPFDocument d = new XWPFDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            a4Page(d);
             XWPFParagraph title = d.createParagraph();
             title.setAlignment(ParagraphAlignment.CENTER);
             run(title, "로르샤흐 검사 결과지", 18, true);
@@ -43,6 +58,7 @@ public class DocxExporter {
                 run(d.createParagraph(), NOT_YET, 10, false);
             } else {
                 XWPFTable codes = d.createTable(doc.getResponses().size() + 1, 5);
+                fullWidth(codes, 7, 7, 28, 38, 20);
                 cell(codes, 0, 0, "번호", true);
                 cell(codes, 0, 1, "카드", true);
                 cell(codes, 0, 2, "반응", true);
@@ -70,6 +86,7 @@ public class DocxExporter {
             int lines = (rows.size() + perRow - 1) / perRow;
             if (lines > 0) {
                 XWPFTable t = d.createTable(lines, perRow * 2);
+                fullWidth(t, 18, 15, 18, 15, 18, 16);
                 for (int i = 0; i < rows.size(); i++) {
                     cell(t, i / perRow, (i % perRow) * 2, rows.get(i).getKey(), true);
                     cell(t, i / perRow, (i % perRow) * 2 + 1, String.valueOf(rows.get(i).getValue()), false);
@@ -121,6 +138,58 @@ public class DocxExporter {
         r.setFontSize(size);
         r.setBold(bold);
         r.setText(text == null ? "" : text);
+    }
+
+    /**
+     * 표를 쪽 본문 너비 전체로 펴고 열 너비를 비율로 나눈다.
+     * 비율(%) 너비는 Word만 알아보고 Pages·미리보기·LibreOffice는 무시해서 표가 왼쪽에 몰리므로,
+     * 표 너비·열 격자·칸 너비를 모두 고정 값(twip)으로 적고 레이아웃도 고정으로 한다.
+     */
+    private static void fullWidth(XWPFTable t, int... percents) {
+        int total = 0;
+        for (int p : percents) {
+            total += p;
+        }
+        int[] widths = new int[percents.length];
+        int used = 0;
+        for (int i = 0; i < widths.length; i++) {
+            widths[i] = i == widths.length - 1 ? CONTENT_WIDTH - used : CONTENT_WIDTH * percents[i] / total;
+            used += widths[i];
+        }
+        CTTblPr pr = t.getCTTbl().getTblPr() == null ? t.getCTTbl().addNewTblPr() : t.getCTTbl().getTblPr();
+        CTTblWidth tblW = pr.isSetTblW() ? pr.getTblW() : pr.addNewTblW();
+        tblW.setType(STTblWidth.DXA);
+        tblW.setW(BigInteger.valueOf(CONTENT_WIDTH));
+        (pr.isSetTblLayout() ? pr.getTblLayout() : pr.addNewTblLayout()).setType(STTblLayoutType.FIXED);
+
+        CTTblGrid grid = t.getCTTbl().getTblGrid() == null ? t.getCTTbl().addNewTblGrid() : t.getCTTbl().getTblGrid();
+        while (grid.sizeOfGridColArray() > 0) {
+            grid.removeGridCol(0);
+        }
+        for (int w : widths) {
+            grid.addNewGridCol().setW(BigInteger.valueOf(w));
+        }
+        for (XWPFTableRow row : t.getRows()) {
+            for (int i = 0; i < widths.length && i < row.getTableCells().size(); i++) {
+                CTTcPr tcPr = row.getCell(i).getCTTc().isSetTcPr() ? row.getCell(i).getCTTc().getTcPr() : row.getCell(i).getCTTc().addNewTcPr();
+                CTTblWidth tcW = tcPr.isSetTcW() ? tcPr.getTcW() : tcPr.addNewTcW();
+                tcW.setType(STTblWidth.DXA);
+                tcW.setW(BigInteger.valueOf(widths[i]));
+            }
+        }
+    }
+
+    /** A4 세로, 좌우 여백 2cm. 표 너비를 이 본문 너비에 맞춘다. */
+    private static void a4Page(XWPFDocument d) {
+        CTSectPr sect = d.getDocument().getBody().isSetSectPr() ? d.getDocument().getBody().getSectPr() : d.getDocument().getBody().addNewSectPr();
+        CTPageSz size = sect.isSetPgSz() ? sect.getPgSz() : sect.addNewPgSz();
+        size.setW(BigInteger.valueOf(PAGE_WIDTH));
+        size.setH(BigInteger.valueOf(16838));
+        CTPageMar mar = sect.isSetPgMar() ? sect.getPgMar() : sect.addNewPgMar();
+        mar.setLeft(BigInteger.valueOf(MARGIN));
+        mar.setRight(BigInteger.valueOf(MARGIN));
+        mar.setTop(BigInteger.valueOf(1134));
+        mar.setBottom(BigInteger.valueOf(1134));
     }
 
     private static void cell(XWPFTable t, int row, int col, String text, boolean bold) {

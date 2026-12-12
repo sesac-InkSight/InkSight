@@ -1,0 +1,46 @@
+package com.inksight.report;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.inksight.exam.ExamDocument;
+import java.io.ByteArrayInputStream;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.apache.poi.xwpf.usermodel.XWPFTable;
+import org.junit.jupiter.api.Test;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STTblLayoutType;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STTblWidth;
+
+class DocxExporterTest {
+    @Test
+    void tablesSpanFullPageWidth() throws Exception {
+        ExamDocument doc = new ExamDocument();
+        doc.setClientCode("C-1");
+        doc.setExamDate("2026-12-13");
+        ExamDocument.Response r = new ExamDocument.Response();
+        r.setNo(1);
+        r.setCard("I");
+        r.setResponse("나비");
+        doc.getResponses().add(r);
+
+        try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(new DocxExporter().export(doc)))) {
+            assertTrue(out.getTables().size() >= 1);
+            var pg = out.getDocument().getBody().getSectPr();
+            int content = ((Number) pg.getPgSz().getW()).intValue() - ((Number) pg.getPgMar().getLeft()).intValue()
+                    - ((Number) pg.getPgMar().getRight()).intValue();
+            for (XWPFTable t : out.getTables()) {
+                var w = t.getCTTbl().getTblPr().getTblW();
+                // 비율(%) 너비는 Pages·미리보기가 무시하므로 고정 값이어야 한다
+                assertEquals(STTblWidth.DXA, w.getType());
+                assertEquals(content, ((Number) w.getW()).intValue(), "표가 본문 너비 전체를 차지해야 합니다");
+                int grid = 0;
+                for (var col : t.getCTTbl().getTblGrid().getGridColList()) {
+                    grid += ((Number) col.getW()).intValue();
+                }
+                assertEquals(content, grid, "열 너비의 합이 본문 너비와 같아야 합니다");
+                assertEquals(STTblLayoutType.FIXED, t.getCTTbl().getTblPr().getTblLayout().getType());
+                assertTrue(((Number) t.getRow(0).getCell(0).getCTTc().getTcPr().getTcW().getW()).intValue() > 0);
+            }
+        }
+    }
+}
