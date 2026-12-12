@@ -2,6 +2,7 @@ package com.inksight.report;
 
 import com.inksight.exam.ExamDocument;
 import com.inksight.exam.ExamState;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -9,6 +10,8 @@ import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.apache.poi.openxml4j.exceptions.InvalidFormatException;
+import org.apache.poi.util.Units;
 import org.apache.poi.xwpf.usermodel.ParagraphAlignment;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
@@ -33,6 +36,13 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class DocxExporter {
+    private static final double IMAGE_CM = 3.6; // 표 안에 넣는 카드 그림의 가로
+    private final CardImageRenderer cards;
+
+    public DocxExporter(CardImageRenderer cards) {
+        this.cards = cards;
+    }
+
     private static final String FONT = "맑은 고딕";
     private static final int PAGE_WIDTH = 11906; // A4 너비(twip, 1/20pt)
     private static final int MARGIN = 1134; // 2cm
@@ -60,20 +70,22 @@ public class DocxExporter {
             if (doc.getResponses().isEmpty()) {
                 run(d.createParagraph(), NOT_YET, 10, false);
             } else {
-                XWPFTable codes = d.createTable(doc.getResponses().size() + 1, 5);
-                fullWidth(codes, 7, 7, 28, 38, 20);
+                XWPFTable codes = d.createTable(doc.getResponses().size() + 1, 6);
+                fullWidth(codes, 6, 6, 24, 18, 27, 19);
                 cell(codes, 0, 0, "번호", true);
                 cell(codes, 0, 1, "카드", true);
-                cell(codes, 0, 2, "반응", true);
-                cell(codes, 0, 3, "질문 단계", true);
-                cell(codes, 0, 4, "부호", true);
+                cell(codes, 0, 2, "표시 위치", true);
+                cell(codes, 0, 3, "반응", true);
+                cell(codes, 0, 4, "질문 단계", true);
+                cell(codes, 0, 5, "부호", true);
                 for (int i = 0; i < doc.getResponses().size(); i++) {
                     ExamDocument.Response r = doc.getResponses().get(i);
                     cell(codes, i + 1, 0, String.valueOf(r.getNo()), false);
                     cell(codes, i + 1, 1, r.getCard(), false);
-                    cell(codes, i + 1, 2, r.getResponse(), false);
-                    cell(codes, i + 1, 3, r.getInquiry(), false);
-                    cell(codes, i + 1, 4, codeText(r.getCoding()), false);
+                    picture(codes, i + 1, 2, r);
+                    cell(codes, i + 1, 3, r.getResponse(), false);
+                    cell(codes, i + 1, 4, r.getInquiry(), false);
+                    cell(codes, i + 1, 5, codeText(r.getCoding()), false);
                 }
             }
 
@@ -212,6 +224,23 @@ public class DocxExporter {
         mar.setRight(BigInteger.valueOf(MARGIN));
         mar.setTop(BigInteger.valueOf(1134));
         mar.setBottom(BigInteger.valueOf(1134));
+    }
+
+    /** 카드 그림에 표시 영역을 합친 그림을 칸에 넣는다. 그림 파일이 없으면 빈칸. */
+    private void picture(XWPFTable t, int row, int col, ExamDocument.Response r) {
+        byte[] png = cards.render(r);
+        double aspect = cards.aspect(r);
+        if (png == null || aspect <= 0) {
+            return;
+        }
+        double w = IMAGE_CM / 2.54 * 72; // pt
+        try {
+            t.getRow(row).getCell(col).getParagraphs().get(0).createRun().addPicture(new ByteArrayInputStream(png),
+                    XWPFDocument.PICTURE_TYPE_PNG, "card-" + r.getCard() + "-" + r.getNo() + ".png",
+                    Units.toEMU(w), Units.toEMU(w / aspect));
+        } catch (InvalidFormatException | IOException e) {
+            throw new IllegalStateException("카드 그림을 문서에 넣지 못했습니다.", e);
+        }
     }
 
     private static void cell(XWPFTable t, int row, int col, String text, boolean bold) {

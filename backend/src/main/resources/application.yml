@@ -18,6 +18,8 @@ inksight:
   # 저작권 자료(형태질 표, 평범반응, Z값, 영역 지도, 요약 계산표). 저작권 자료라 비공개 저장소에만 둔다
   private-data-path: ../private-data
   cors-origins: http://localhost:3000
+  # 결과지(docx)에 넣을 카드 그림(card1.jpg ~ card10.jpg)이 있는 폴더. 화면이 쓰는 그림과 같은 파일이다
+  card-image-path: ../frontend/public/cards
   # 검사 반응(EXAM_CODING)을 암호화하는 AES-256 키(Base64 32바이트). 환경 변수로만 넣는다: openssl rand -base64 32
   # 키를 잃어버리면 저장된 반응을 읽을 수 없고, 키를 바꾸면 기존 데이터를 읽을 수 없다.
   crypto-key: ${INKSIGHT_CRYPTO_KEY:}

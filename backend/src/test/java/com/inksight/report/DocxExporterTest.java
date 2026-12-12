@@ -23,7 +23,7 @@ class DocxExporterTest {
         r.setResponse("나비");
         doc.getResponses().add(r);
 
-        try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(new DocxExporter().export(doc)))) {
+        try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(new DocxExporter(new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards"))).export(doc)))) {
             assertTrue(out.getTables().size() >= 1);
             var pg = out.getDocument().getBody().getSectPr();
             int content = ((Number) pg.getPgSz().getW()).intValue() - ((Number) pg.getPgMar().getLeft()).intValue()
@@ -49,12 +49,57 @@ class DocxExporterTest {
         ExamDocument doc = new ExamDocument();
         doc.setClientCode("C-1");
         doc.setExamDate("2026-12-13");
-        try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(new DocxExporter().export(doc)))) {
+        try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(new DocxExporter(new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards"))).export(doc)))) {
             var f = out.getParagraphs().get(0).getRuns().get(0).getCTR().getRPr().getRFontsArray(0);
             assertEquals("맑은 고딕", f.getEastAsia(), "한글 글꼴이 지정되어야 합니다");
             assertEquals("맑은 고딕", f.getAscii());
             String styles = new String(out.getStyles().getPackagePart().getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
             assertTrue(styles.contains("w:eastAsia=\"맑은 고딕\""), "문서 기본 글꼴도 맑은 고딕이어야 합니다");
         }
+    }
+
+    @Test
+    void cardImagesWithMarksAreInsertedIntoTable() throws Exception {
+        ExamDocument doc = new ExamDocument();
+        doc.setClientCode("C-1");
+        doc.setExamDate("2026-12-13");
+        ExamDocument.Response part = new ExamDocument.Response();
+        part.setNo(1);
+        part.setCard("I");
+        part.setResponse("나비");
+        ExamDocument.Mark m = new ExamDocument.Mark();
+        m.setOrder(1);
+        m.setCenterX(0.5);
+        m.setCenterY(0.5);
+        m.setRadiusX(0.2);
+        m.setRadiusY(0.2);
+        part.getMarks().add(m);
+        ExamDocument.Response whole = new ExamDocument.Response();
+        whole.setNo(2);
+        whole.setCard("V");
+        whole.setResponse("박쥐");
+        whole.setWholeW(true);
+        doc.getResponses().add(part);
+        doc.getResponses().add(whole);
+
+        CardImageRenderer renderer = new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards"));
+        byte[] plain = renderer.render(new ExamDocument.Response() {{ setNo(9); setCard("I"); }});
+        byte[] marked = renderer.render(part);
+        assertTrue(marked != null && marked.length > 0);
+        assertTrue(!java.util.Arrays.equals(plain, marked), "표시 영역이 그림에 합쳐져야 합니다");
+
+        try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(new DocxExporter(renderer).export(doc)))) {
+            assertEquals(2, out.getAllPictures().size());
+        }
+    }
+
+    @Test
+    void findsCardImagesEvenWhenConfiguredPathIsWrong() {
+        // 서버를 저장소 맨 위에서 띄우면 ../frontend/...가 틀어진다. 그래도 그림을 찾아야 한다
+        CardImageRenderer renderer = new CardImageRenderer(java.nio.file.Path.of("../no-such-folder/cards"));
+        ExamDocument.Response r = new ExamDocument.Response();
+        r.setNo(1);
+        r.setCard("I");
+        assertTrue(renderer.render(r) != null, "대체 경로에서 카드 그림을 찾아야 합니다");
     }
 }
