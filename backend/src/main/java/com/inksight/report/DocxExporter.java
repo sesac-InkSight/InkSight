@@ -43,53 +43,67 @@ public class DocxExporter {
         this.cards = cards;
     }
 
-    private static final String FONT = "맑은 고딕";
+    /** Windows(기본값)와 그 밖의 기기 */
+    public static final String FONT_WINDOWS = "맑은 고딕";
+    /** Mac·iPhone·iPad의 기본 한국어 고딕 */
+    public static final String FONT_MAC = "Apple SD Gothic Neo";
     private static final int PAGE_WIDTH = 11906; // A4 너비(twip, 1/20pt)
     private static final int MARGIN = 1134; // 2cm
     private static final int CONTENT_WIDTH = PAGE_WIDTH - 2 * MARGIN;
     private static final String NOT_YET = "아직 작성되지 않음";
 
     public byte[] export(ExamDocument doc) {
+        return export(doc, FONT_WINDOWS);
+    }
+
+    /** 내려받는 사람의 기기(User-Agent)에 맞는 기본 고딕 글꼴을 고른다. */
+    public static String fontFor(String userAgent) {
+        String ua = userAgent == null ? "" : userAgent;
+        boolean apple = ua.contains("Macintosh") || ua.contains("Mac OS X") || ua.contains("iPhone") || ua.contains("iPad");
+        return apple ? FONT_MAC : FONT_WINDOWS;
+    }
+
+    public byte[] export(ExamDocument doc, String font) {
         try (XWPFDocument d = new XWPFDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             a4Page(d);
-            defaultFont(d);
+            defaultFont(font, d);
             XWPFParagraph title = d.createParagraph();
             title.setAlignment(ParagraphAlignment.CENTER);
-            run(title, "로르샤흐 검사 결과지", 18, true);
+            run(font, title, "로르샤흐 검사 결과지", 18, true);
 
             XWPFParagraph info = d.createParagraph();
-            run(info, "내담자 코드: " + doc.getClientCode()
+            run(font, info, "내담자 코드: " + doc.getClientCode()
                     + (doc.getClientName() == null ? "" : "    내담자: " + doc.getClientName())
                     + "    검사일: " + doc.getExamDate()
                     + "    진행 단계: " + doc.getState().getLabel(), 10, false);
             if (doc.getState() != ExamState.COMPLETE) {
-                run(d.createParagraph(), "※ 작성 중인 결과지입니다. 확정되지 않은 내용이 있을 수 있습니다.", 9, false);
+                run(font, d.createParagraph(), "※ 작성 중인 결과지입니다. 확정되지 않은 내용이 있을 수 있습니다.", 9, false);
             }
 
-            heading(d, "1. 반응과 부호");
+            heading(font, d, "1. 반응과 부호");
             if (doc.getResponses().isEmpty()) {
-                run(d.createParagraph(), NOT_YET, 10, false);
+                run(font, d.createParagraph(), NOT_YET, 10, false);
             } else {
                 XWPFTable codes = d.createTable(doc.getResponses().size() + 1, 6);
                 fullWidth(codes, 6, 6, 24, 18, 27, 19);
-                cell(codes, 0, 0, "번호", true);
-                cell(codes, 0, 1, "카드", true);
-                cell(codes, 0, 2, "표시 위치", true);
-                cell(codes, 0, 3, "반응", true);
-                cell(codes, 0, 4, "질문 단계", true);
-                cell(codes, 0, 5, "부호", true);
+                cell(font, codes, 0, 0, "번호", true);
+                cell(font, codes, 0, 1, "카드", true);
+                cell(font, codes, 0, 2, "표시 위치", true);
+                cell(font, codes, 0, 3, "반응", true);
+                cell(font, codes, 0, 4, "질문 단계", true);
+                cell(font, codes, 0, 5, "부호", true);
                 for (int i = 0; i < doc.getResponses().size(); i++) {
                     ExamDocument.Response r = doc.getResponses().get(i);
-                    cell(codes, i + 1, 0, String.valueOf(r.getNo()), false);
-                    cell(codes, i + 1, 1, r.getCard(), false);
+                    cell(font, codes, i + 1, 0, String.valueOf(r.getNo()), false);
+                    cell(font, codes, i + 1, 1, r.getCard(), false);
                     picture(codes, i + 1, 2, r);
-                    cell(codes, i + 1, 3, r.getResponse(), false);
-                    cell(codes, i + 1, 4, r.getInquiry(), false);
-                    cell(codes, i + 1, 5, codeText(r.getCoding()), false);
+                    cell(font, codes, i + 1, 3, r.getResponse(), false);
+                    cell(font, codes, i + 1, 4, r.getInquiry(), false);
+                    cell(font, codes, i + 1, 5, codeText(r.getCoding()), false);
                 }
             }
 
-            heading(d, "2. 구조적 요약 (주요 값)");
+            heading(font, d, "2. 구조적 요약 (주요 값)");
             Map<String, Object> summary = doc.getSummary() == null ? Map.of() : ReportService.effectiveSummary(doc);
             List<Map.Entry<String, Object>> rows = new ArrayList<>();
             for (Map.Entry<String, Object> e : summary.entrySet()) {
@@ -103,24 +117,24 @@ public class DocxExporter {
                 XWPFTable t = d.createTable(lines, perRow * 2);
                 fullWidth(t, 18, 15, 18, 15, 18, 16);
                 for (int i = 0; i < rows.size(); i++) {
-                    cell(t, i / perRow, (i % perRow) * 2, rows.get(i).getKey(), true);
-                    cell(t, i / perRow, (i % perRow) * 2 + 1, String.valueOf(rows.get(i).getValue()), false);
+                    cell(font, t, i / perRow, (i % perRow) * 2, rows.get(i).getKey(), true);
+                    cell(font, t, i / perRow, (i % perRow) * 2 + 1, String.valueOf(rows.get(i).getValue()), false);
                 }
             } else {
-                run(d.createParagraph(), NOT_YET, 10, false);
+                run(font, d.createParagraph(), NOT_YET, 10, false);
             }
 
-            heading(d, "3. 해석");
+            heading(font, d, "3. 해석");
             String text = doc.getReport() == null ? null : doc.getReport().getText();
             if (text == null || text.isBlank()) {
-                run(d.createParagraph(), NOT_YET, 10, false);
+                run(font, d.createParagraph(), NOT_YET, 10, false);
             } else {
                 for (String para : text.split("\\n+")) {
-                    run(d.createParagraph(), para, 11, false);
+                    run(font, d.createParagraph(), para, 11, false);
                 }
             }
             XWPFParagraph note = d.createParagraph();
-            run(note, "※ 이 결과지의 해석은 가설이며, 다른 검사 결과와 임상 면담을 종합하여 판단해야 합니다.", 9, false);
+            run(font, note, "※ 이 결과지의 해석은 가설이며, 다른 검사 결과와 임상 면담을 종합하여 판단해야 합니다.", 9, false);
 
             d.write(out);
             return out.toByteArray();
@@ -141,34 +155,34 @@ public class DocxExporter {
         return draft == null || draft.isBlank() ? "" : draft + " (확정 전)";
     }
 
-    private static void heading(XWPFDocument d, String text) {
+    private static void heading(String font, XWPFDocument d, String text) {
         XWPFParagraph p = d.createParagraph();
         p.setSpacingBefore(240);
-        run(p, text, 13, true);
+        run(font, p, text, 13, true);
     }
 
     /** 한글(eastAsia)까지 글꼴을 적는다. 영문 칸만 적으면 한글은 뷰어 기본 글꼴(명조 계열)로 나온다. */
-    private static void setFont(CTRPr pr) {
+    private static void setFont(String font, CTRPr pr) {
         CTFonts f = pr.sizeOfRFontsArray() > 0 ? pr.getRFontsArray(0) : pr.addNewRFonts();
-        f.setAscii(FONT);
-        f.setHAnsi(FONT);
-        f.setEastAsia(FONT);
-        f.setCs(FONT);
+        f.setAscii(font);
+        f.setHAnsi(font);
+        f.setEastAsia(font);
+        f.setCs(font);
     }
 
     /** 문서 기본 글꼴도 같게 해서, 직접 글꼴을 적지 않은 글자(빈 단락 등)도 맞춘다. */
-    private static void defaultFont(XWPFDocument d) {
+    private static void defaultFont(String font, XWPFDocument d) {
         CTFonts f = CTFonts.Factory.newInstance();
-        f.setAscii(FONT);
-        f.setHAnsi(FONT);
-        f.setEastAsia(FONT);
-        f.setCs(FONT);
+        f.setAscii(font);
+        f.setHAnsi(font);
+        f.setEastAsia(font);
+        f.setCs(font);
         d.createStyles().setDefaultFonts(f);
     }
 
-    private static void run(XWPFParagraph p, String text, int size, boolean bold) {
+    private static void run(String font, XWPFParagraph p, String text, int size, boolean bold) {
         XWPFRun r = p.createRun();
-        setFont(r.getCTR().isSetRPr() ? r.getCTR().getRPr() : r.getCTR().addNewRPr());
+        setFont(font, r.getCTR().isSetRPr() ? r.getCTR().getRPr() : r.getCTR().addNewRPr());
         r.setFontSize(size);
         r.setBold(bold);
         r.setText(text == null ? "" : text);
@@ -243,8 +257,8 @@ public class DocxExporter {
         }
     }
 
-    private static void cell(XWPFTable t, int row, int col, String text, boolean bold) {
+    private static void cell(String font, XWPFTable t, int row, int col, String text, boolean bold) {
         XWPFParagraph p = t.getRow(row).getCell(col).getParagraphs().get(0);
-        run(p, text, 9, bold);
+        run(font, p, text, 9, bold);
     }
 }

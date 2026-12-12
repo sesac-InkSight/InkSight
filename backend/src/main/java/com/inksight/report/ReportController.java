@@ -11,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -66,7 +67,8 @@ public class ReportController {
     }
 
     @GetMapping("/report.docx")
-    public ResponseEntity<byte[]> download(@PathVariable long id) {
+    public ResponseEntity<byte[]> download(@PathVariable long id,
+                                           @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String userAgent) {
         ExamDocument doc = reports.forDownload(id);
         String suffix = doc.getState() == ExamState.COMPLETE ? "" : "_" + doc.getState().getLabel().replace(" ", "");
         String name = "결과지_" + doc.getClientCode() + "_" + doc.getExamDate() + suffix + ".docx";
@@ -75,6 +77,6 @@ public class ReportController {
                         ContentDisposition.attachment().filename(name, StandardCharsets.UTF_8).build().toString())
                 .contentType(MediaType.parseMediaType(
                         "application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
-                .body(docx.export(doc));
+                .body(docx.export(doc, DocxExporter.fontFor(userAgent))); // Mac은 Apple SD Gothic Neo, 그 밖에는 맑은 고딕
     }
 }

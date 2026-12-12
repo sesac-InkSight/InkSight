@@ -102,4 +102,29 @@ class DocxExporterTest {
         r.setCard("I");
         assertTrue(renderer.render(r) != null, "대체 경로에서 카드 그림을 찾아야 합니다");
     }
+
+    @Test
+    void fontFollowsDownloaderDevice() throws Exception {
+        String mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15";
+        String win = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36";
+        assertEquals("Apple SD Gothic Neo", DocxExporter.fontFor(mac));
+        assertEquals("Apple SD Gothic Neo", DocxExporter.fontFor("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)"));
+        assertEquals("맑은 고딕", DocxExporter.fontFor(win));
+        assertEquals("맑은 고딕", DocxExporter.fontFor(null));
+
+        ExamDocument doc = new ExamDocument();
+        doc.setClientCode("C-1");
+        doc.setExamDate("2026-12-13");
+        DocxExporter exporter = new DocxExporter(new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards")));
+        for (String ua : new String[] {mac, win}) {
+            String font = DocxExporter.fontFor(ua);
+            try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(exporter.export(doc, font)))) {
+                var f = out.getParagraphs().get(0).getRuns().get(0).getCTR().getRPr().getRFontsArray(0);
+                assertEquals(font, f.getEastAsia());
+                assertEquals(font, f.getAscii());
+                String styles = new String(out.getStyles().getPackagePart().getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                assertTrue(styles.contains("w:eastAsia=\"" + font + "\""));
+            }
+        }
+    }
 }
