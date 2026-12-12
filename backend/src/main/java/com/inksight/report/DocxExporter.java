@@ -17,6 +17,7 @@ import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
 import org.apache.poi.xwpf.usermodel.XWPFRun;
 import org.apache.poi.xwpf.usermodel.XWPFTable;
+import org.apache.poi.xwpf.usermodel.XWPFTableCell;
 import org.apache.poi.xwpf.usermodel.XWPFTableRow;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTFonts;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTDocDefaults;
@@ -96,6 +97,10 @@ public class DocxExporter {
             } else {
                 XWPFTable codes = d.createTable(doc.getResponses().size() + 1, 6);
                 fullWidth(codes, 6, 6, 24, 18, 27, 19);
+                borders(codes);
+                for (XWPFTableCell head : codes.getRow(0).getTableCells()) {
+                    head.setColor("F2F2F2"); // 머리줄은 옅은 회색
+                }
                 cell(font, codes, 0, 0, "번호", true);
                 cell(font, codes, 0, 1, "카드", true);
                 cell(font, codes, 0, 2, "표시 위치", true);
@@ -126,6 +131,7 @@ public class DocxExporter {
             if (lines > 0) {
                 XWPFTable t = d.createTable(lines, perRow * 2);
                 fullWidth(t, 18, 15, 18, 15, 18, 16);
+                borders(t);
                 for (int i = 0; i < rows.size(); i++) {
                     cell(font, t, i / perRow, (i % perRow) * 2, rows.get(i).getKey(), true);
                     cell(font, t, i / perRow, (i % perRow) * 2 + 1, String.valueOf(rows.get(i).getValue()), false);
@@ -226,6 +232,17 @@ public class DocxExporter {
         r.setFontSize(size);
         r.setBold(bold);
         r.setText(text == null ? "" : text);
+    }
+
+    /** 표 바깥과 안쪽 칸마다 가는 검은 선을 두르고, 글자가 선에 붙지 않게 칸 안쪽 여백을 준다. */
+    private static void borders(XWPFTable t) {
+        t.setTopBorder(XWPFTable.XWPFBorderType.SINGLE, 6, 0, "000000");
+        t.setBottomBorder(XWPFTable.XWPFBorderType.SINGLE, 6, 0, "000000");
+        t.setLeftBorder(XWPFTable.XWPFBorderType.SINGLE, 6, 0, "000000");
+        t.setRightBorder(XWPFTable.XWPFBorderType.SINGLE, 6, 0, "000000");
+        t.setInsideHBorder(XWPFTable.XWPFBorderType.SINGLE, 4, 0, "7F7F7F");
+        t.setInsideVBorder(XWPFTable.XWPFBorderType.SINGLE, 4, 0, "7F7F7F");
+        t.setCellMargins(60, 100, 60, 100); // 위, 왼쪽, 아래, 오른쪽(twip)
     }
 
     /**

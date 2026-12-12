@@ -38,6 +38,9 @@ class DocxExporterTest {
                     grid += ((Number) col.getW()).intValue();
                 }
                 assertEquals(content, grid, "열 너비의 합이 본문 너비와 같아야 합니다");
+                var b = t.getCTTbl().getTblPr().getTblBorders();
+                assertTrue(b != null && b.isSetTop() && b.isSetBottom() && b.isSetLeft() && b.isSetRight()
+                        && b.isSetInsideH() && b.isSetInsideV(), "표 테두리와 칸 선이 있어야 합니다");
                 assertEquals(STTblLayoutType.FIXED, t.getCTTbl().getTblPr().getTblLayout().getType());
                 assertTrue(((Number) t.getRow(0).getCell(0).getCTTc().getTcPr().getTcW().getW()).intValue() > 0);
             }
