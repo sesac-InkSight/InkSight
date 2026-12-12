@@ -4,5 +4,31 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "inksight")
 public record AppProperties(String storagePath, String privateDataPath, String corsOrigins, Ai ai) {
-    public record Ai(String provider, String apiKey) {}
+
+    /**
+     * @param provider       dummy(가짜 응답) | server(Python AI 서버)
+     * @param serverUrl      AI 서버 주소. 예: http://localhost:8000
+     * @param timeoutSeconds 반응 1개를 AI 서버에 요청할 때의 시간 제한(초)
+     * @param concurrency    동시에 요청할 반응 수. AI 회사의 요청 과다(429)가 나오면 줄인다
+     * @param lowConfidence  확신도가 이 값보다 낮으면 "확신 낮음". 정답 세트로 정하기 전까지 임시값
+     */
+    public record Ai(String provider, String serverUrl, Integer timeoutSeconds, Integer concurrency,
+                     Double lowConfidence) {
+
+        public int timeout() {
+            return timeoutSeconds == null ? 200 : timeoutSeconds;
+        }
+
+        public int threads() {
+            return concurrency == null || concurrency < 1 ? 5 : concurrency;
+        }
+
+        public double lowThreshold() {
+            return lowConfidence == null ? 0.7 : lowConfidence;
+        }
+    }
+
+    public Ai aiOrDefault() {
+        return ai == null ? new Ai("dummy", null, null, null, null) : ai;
+    }
 }

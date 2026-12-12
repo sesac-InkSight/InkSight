@@ -126,6 +126,10 @@ public class LocationJudge {
 
         if (wholeW) {
             location = "W";
+            // 위치 표시 없이 W만 골랐으면 흰 공간을 썼는지 그림으로 알 수 없다. S 여부는 반응·질문 단계 말로 정한다
+            if (marks.isEmpty()) {
+                space = true;
+            }
         } else if (uncertain) location = null;
         else {
             location = anyDd ? "Dd" : "D";

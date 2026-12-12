@@ -51,6 +51,13 @@ public class RuleChecker {
         // Z 점수
         code.z = null;
         if (zActivity != null) {
+            // ZA·ZD는 분리된 대상이 관계를 맺을 때(발달질 + 또는 v/+), ZS는 흰 공간을 함께 쓸 때만
+            if (("ZA".equals(zActivity) || "ZD".equals(zActivity)) && !"+".equals(code.dq) && !"v/+".equals(code.dq)) {
+                issues.add("조직화: " + zActivity + "는 발달질 + 또는 v/+일 때만 줍니다(제안 " + code.dq + ")");
+            }
+            if ("ZS".equals(zActivity) && !code.space) {
+                issues.add("조직화: ZS인데 흰 공간(S)을 쓰지 않았습니다");
+            }
             if ("ZW".equals(zActivity) && !"W".equals(code.location)) {
                 issues.add("조직화: ZW인데 반응영역이 W가 아닙니다");
             }

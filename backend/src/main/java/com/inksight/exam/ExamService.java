@@ -89,7 +89,7 @@ public class ExamService {
         ExamDocument doc = storage.read(f.getFileName());
         doc.setState(f.getState()); // 상태는 DB가 기준이다(JSON 파일은 늦게 갱신될 수 있다)
         if (!f.getState().atLeast(ExamState.ENCODING)) {
-            // 부호화 전에는 자동 저장한 반응이 H2(EXAM_CODING)에 있다. 부호화가 시작되면 JSON 파일이 기준이 된다.
+            // 부호화 전에는 자동 저장한 반응이 DB(EXAM_CODING)에 있다. 부호화가 시작되면 JSON 파일이 기준이 된다.
             doc.setResponses(codings.findByExamIdOrderByCardNoAscResponseNoAsc(id).stream().map(this::toResponse).toList());
         }
         return doc;
@@ -153,7 +153,7 @@ public class ExamService {
         for (int i = 0; i < sorted.size(); i++) {
             sorted.get(i).setNo(i + 1);
         }
-        // 반응 전체를 H2에 통째로 덮어쓴다. JSON 파일에는 검사 완료·부호화 단계로 넘어갈 때 함께 기록한다.
+        // 반응 전체를 DB에 통째로 덮어쓴다. JSON 파일에는 검사 완료·부호화 단계로 넘어갈 때 함께 기록한다.
         ExamFile f = file(id);
         codings.deleteByExamId(id);
         List<ExamCoding> rows = sorted.stream().map(r -> toEntity(f, r)).toList();
@@ -203,7 +203,7 @@ public class ExamService {
     }
 
     /**
-     * 반응 전체를 한 번에 받아 H2에 저장하고, 기록 중이면 검사 완료로 넘긴다.
+     * 반응 전체를 한 번에 받아 DB에 저장하고, 기록 중이면 검사 완료로 넘긴다.
      * JSON 파일에는 쓰지 않는다(부호화를 시작할 때 JSON 파일이 만들어진다).
      */
     @Transactional

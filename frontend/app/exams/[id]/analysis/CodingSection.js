@@ -246,7 +246,7 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                                 </p>
                                 {c.evidence && (
                                   <p className="ex">
-                                    AI 근거: {c.evidence} {c.confidence && `(확신 ${c.confidence})`}
+                                    AI 근거: {c.evidence} {c.confidence != null && `(확신도 ${Math.round(c.confidence * 100)}%)`}
                                   </p>
                                 )}
                                 {c.ruleIssues?.length > 0 && (
