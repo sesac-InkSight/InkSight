@@ -19,7 +19,15 @@ import org.apache.poi.xwpf.usermodel.XWPFRun;
 import org.apache.poi.xwpf.usermodel.XWPFTable;
 import org.apache.poi.xwpf.usermodel.XWPFTableRow;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTFonts;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTDocDefaults;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPPr;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPageMar;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTSpacing;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTStyle;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTStyles;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STJc;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STLineSpacingRule;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STStyleType;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTRPr;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPageSz;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTSectPr;
@@ -47,6 +55,7 @@ public class DocxExporter {
     public static final String FONT_WINDOWS = "맑은 고딕";
     /** Mac·iPhone·iPad의 기본 한국어 고딕 */
     public static final String FONT_MAC = "Apple SD Gothic Neo";
+    private static final int LINE_SPACING = 360; // 줄 간격 1.5배
     private static final int PAGE_WIDTH = 11906; // A4 너비(twip, 1/20pt)
     private static final int MARGIN = 1134; // 2cm
     private static final int CONTENT_WIDTH = PAGE_WIDTH - 2 * MARGIN;
@@ -66,9 +75,10 @@ public class DocxExporter {
     public byte[] export(ExamDocument doc, String font) {
         try (XWPFDocument d = new XWPFDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             a4Page(d);
-            defaultFont(font, d);
+            defineStyles(font, d);
             XWPFParagraph title = d.createParagraph();
-            title.setAlignment(ParagraphAlignment.CENTER);
+            title.setStyle("Title");
+            title.setAlignment(ParagraphAlignment.CENTER); // 스타일을 무시하는 뷰어를 위해 직접 서식도 적는다
             run(font, title, "로르샤흐 검사 결과지", 18, true);
 
             XWPFParagraph info = d.createParagraph();
@@ -170,17 +180,47 @@ public class DocxExporter {
         f.setCs(font);
     }
 
-    /** 문서 기본 글꼴도 같게 해서, 직접 글꼴을 적지 않은 글자(빈 단락 등)도 맞춘다. */
-    private static void defaultFont(String font, XWPFDocument d) {
-        CTFonts f = CTFonts.Factory.newInstance();
-        f.setAscii(font);
-        f.setHAnsi(font);
-        f.setEastAsia(font);
-        f.setCs(font);
-        d.createStyles().setDefaultFonts(f);
+    /**
+     * 문서 스타일: 기본 글꼴과 줄 간격(1.5배), 기본 단락(Normal), 제목(Title, 가운데 정렬).
+     * 뷰어마다 직접 적은 서식을 무시하기도 해서, 스타일과 직접 서식을 둘 다 적는다.
+     */
+    private static void defineStyles(String font, XWPFDocument d) {
+        CTStyles styles = CTStyles.Factory.newInstance();
+        CTDocDefaults defaults = styles.addNewDocDefaults();
+        CTRPr rpr = defaults.addNewRPrDefault().addNewRPr();
+        setFont(font, rpr);
+        var ppr = defaults.addNewPPrDefault().addNewPPr();
+        lineSpacing(ppr.addNewSpacing());
+
+        CTStyle normal = styles.addNewStyle();
+        normal.setType(STStyleType.PARAGRAPH);
+        try (org.apache.xmlbeans.XmlCursor c = normal.newCursor()) {
+            c.setAttributeText(new javax.xml.namespace.QName("http://schemas.openxmlformats.org/wordprocessingml/2006/main", "default", "w"), "1");
+        }
+        normal.setStyleId("Normal");
+        normal.addNewName().setVal("Normal");
+        lineSpacing(normal.addNewPPr().addNewSpacing());
+
+        CTStyle title = styles.addNewStyle();
+        title.setType(STStyleType.PARAGRAPH);
+        title.setStyleId("Title");
+        title.addNewName().setVal("Title");
+        title.addNewBasedOn().setVal("Normal");
+        title.addNewPPr().addNewJc().setVal(STJc.CENTER);
+        d.createStyles().setStyles(styles);
+    }
+
+    /** 줄 간격: 글자 높이의 1.5배(240 = 1배) */
+    private static void lineSpacing(CTSpacing sp) {
+        sp.setLine(BigInteger.valueOf(LINE_SPACING));
+        sp.setLineRule(STLineSpacingRule.AUTO);
     }
 
     private static void run(String font, XWPFParagraph p, String text, int size, boolean bold) {
+        if (!p.getCTP().isSetPPr() || !p.getCTP().getPPr().isSetSpacing() || !p.getCTP().getPPr().getSpacing().isSetLine()) {
+            lineSpacing(p.getCTP().isSetPPr() && p.getCTP().getPPr().isSetSpacing() ? p.getCTP().getPPr().getSpacing()
+                    : (p.getCTP().isSetPPr() ? p.getCTP().getPPr() : p.getCTP().addNewPPr()).addNewSpacing());
+        }
         XWPFRun r = p.createRun();
         setFont(font, r.getCTR().isSetRPr() ? r.getCTR().getRPr() : r.getCTR().addNewRPr());
         r.setFontSize(size);
@@ -249,7 +289,13 @@ public class DocxExporter {
         }
         double w = IMAGE_CM / 2.54 * 72; // pt
         try {
-            t.getRow(row).getCell(col).getParagraphs().get(0).createRun().addPicture(new ByteArrayInputStream(png),
+            XWPFParagraph holder = t.getRow(row).getCell(col).getParagraphs().get(0);
+            // 그림이 든 줄은 배수 간격을 쓰면 위아래가 벌어지므로 1배로 둔다
+            CTPPr hp = holder.getCTP().isSetPPr() ? holder.getCTP().getPPr() : holder.getCTP().addNewPPr();
+            CTSpacing sp = hp.isSetSpacing() ? hp.getSpacing() : hp.addNewSpacing();
+            sp.setLine(BigInteger.valueOf(240));
+            sp.setLineRule(STLineSpacingRule.AUTO);
+            holder.createRun().addPicture(new ByteArrayInputStream(png),
                     XWPFDocument.PICTURE_TYPE_PNG, "card-" + r.getCard() + "-" + r.getNo() + ".png",
                     Units.toEMU(w), Units.toEMU(w / aspect));
         } catch (InvalidFormatException | IOException e) {
