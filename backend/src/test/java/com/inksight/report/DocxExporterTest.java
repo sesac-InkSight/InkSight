@@ -43,4 +43,18 @@ class DocxExporterTest {
             }
         }
     }
+
+    @Test
+    void koreanTextUsesMalgunGothic() throws Exception {
+        ExamDocument doc = new ExamDocument();
+        doc.setClientCode("C-1");
+        doc.setExamDate("2026-12-13");
+        try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(new DocxExporter().export(doc)))) {
+            var f = out.getParagraphs().get(0).getRuns().get(0).getCTR().getRPr().getRFontsArray(0);
+            assertEquals("맑은 고딕", f.getEastAsia(), "한글 글꼴이 지정되어야 합니다");
+            assertEquals("맑은 고딕", f.getAscii());
+            String styles = new String(out.getStyles().getPackagePart().getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue(styles.contains("w:eastAsia=\"맑은 고딕\""), "문서 기본 글꼴도 맑은 고딕이어야 합니다");
+        }
+    }
 }

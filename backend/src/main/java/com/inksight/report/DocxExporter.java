@@ -15,7 +15,9 @@ import org.apache.poi.xwpf.usermodel.XWPFParagraph;
 import org.apache.poi.xwpf.usermodel.XWPFRun;
 import org.apache.poi.xwpf.usermodel.XWPFTable;
 import org.apache.poi.xwpf.usermodel.XWPFTableRow;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTFonts;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPageMar;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTRPr;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPageSz;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTSectPr;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTblGrid;
@@ -40,6 +42,7 @@ public class DocxExporter {
     public byte[] export(ExamDocument doc) {
         try (XWPFDocument d = new XWPFDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             a4Page(d);
+            defaultFont(d);
             XWPFParagraph title = d.createParagraph();
             title.setAlignment(ParagraphAlignment.CENTER);
             run(title, "로르샤흐 검사 결과지", 18, true);
@@ -132,9 +135,28 @@ public class DocxExporter {
         run(p, text, 13, true);
     }
 
+    /** 한글(eastAsia)까지 글꼴을 적는다. 영문 칸만 적으면 한글은 뷰어 기본 글꼴(명조 계열)로 나온다. */
+    private static void setFont(CTRPr pr) {
+        CTFonts f = pr.sizeOfRFontsArray() > 0 ? pr.getRFontsArray(0) : pr.addNewRFonts();
+        f.setAscii(FONT);
+        f.setHAnsi(FONT);
+        f.setEastAsia(FONT);
+        f.setCs(FONT);
+    }
+
+    /** 문서 기본 글꼴도 같게 해서, 직접 글꼴을 적지 않은 글자(빈 단락 등)도 맞춘다. */
+    private static void defaultFont(XWPFDocument d) {
+        CTFonts f = CTFonts.Factory.newInstance();
+        f.setAscii(FONT);
+        f.setHAnsi(FONT);
+        f.setEastAsia(FONT);
+        f.setCs(FONT);
+        d.createStyles().setDefaultFonts(f);
+    }
+
     private static void run(XWPFParagraph p, String text, int size, boolean bold) {
         XWPFRun r = p.createRun();
-        r.setFontFamily(FONT);
+        setFont(r.getCTR().isSetRPr() ? r.getCTR().getRPr() : r.getCTR().addNewRPr());
         r.setFontSize(size);
         r.setBold(bold);
         r.setText(text == null ? "" : text);
