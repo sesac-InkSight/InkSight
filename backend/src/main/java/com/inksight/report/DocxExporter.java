@@ -100,8 +100,14 @@ public class DocxExporter {
             if (doc.getResponses().isEmpty()) {
                 run(font, d.createParagraph(), NOT_YET, 10, false);
             } else {
-                XWPFTable codes = d.createTable(doc.getResponses().size() + 1, 6);
-                fullWidth(codes, 6, 6, 24, 18, 27, 19);
+                // 부호가 하나도 없으면(AI 분석 전) 부호 열 자체를 만들지 않는다
+                boolean hasCode = doc.getResponses().stream().anyMatch(x -> !codeText(x.getCoding()).isEmpty());
+                XWPFTable codes = d.createTable(doc.getResponses().size() + 1, hasCode ? 6 : 5);
+                if (hasCode) {
+                    fullWidth(codes, 6, 6, 24, 18, 27, 19);
+                } else {
+                    fullWidth(codes, 7, 7, 26, 22, 38);
+                }
                 borders(codes);
                 for (XWPFTableCell head : codes.getRow(0).getTableCells()) {
                     head.setColor("F2F2F2"); // 머리줄은 옅은 회색
@@ -111,7 +117,9 @@ public class DocxExporter {
                 cell(font, codes, 0, 2, "표시 위치", true);
                 cell(font, codes, 0, 3, "반응", true);
                 cell(font, codes, 0, 4, "질문 단계", true);
-                cell(font, codes, 0, 5, "부호", true);
+                if (hasCode) {
+                    cell(font, codes, 0, 5, "부호", true);
+                }
                 for (int i = 0; i < doc.getResponses().size(); i++) {
                     ExamDocument.Response r = doc.getResponses().get(i);
                     cell(font, codes, i + 1, 0, String.valueOf(r.getNo()), false);
@@ -119,7 +127,9 @@ public class DocxExporter {
                     picture(codes, i + 1, 2, r);
                     cell(font, codes, i + 1, 3, r.getResponse(), false);
                     cell(font, codes, i + 1, 4, r.getInquiry(), false);
-                    cell(font, codes, i + 1, 5, codeText(r.getCoding()), false);
+                    if (hasCode) {
+                        cell(font, codes, i + 1, 5, codeText(r.getCoding()), false);
+                    }
                 }
             }
 

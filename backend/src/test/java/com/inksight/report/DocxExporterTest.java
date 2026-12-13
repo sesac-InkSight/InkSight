@@ -146,4 +146,37 @@ class DocxExporterTest {
             assertTrue(out.getDocument().getBody().getSectPr().sizeOfFooterReferenceArray() > 0);
         }
     }
+
+    @Test
+    void codeColumnIsOmittedUntilThereAreCodes() throws Exception {
+        ExamDocument doc = new ExamDocument();
+        doc.setClientCode("C-1");
+        doc.setExamDate("2026-12-13");
+        ExamDocument.Response r = new ExamDocument.Response();
+        r.setNo(1);
+        r.setCard("I");
+        r.setResponse("나비");
+        doc.getResponses().add(r);
+        DocxExporter exporter = new DocxExporter(new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards")));
+
+        try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(exporter.export(doc)))) {
+            var row = out.getTables().get(0).getRow(0);
+            assertEquals(5, row.getTableCells().size(), "부호가 없으면 열이 5개");
+            assertTrue(row.getTableCells().stream().noneMatch(c -> c.getText().contains("부호")));
+            // 열 너비의 합은 여전히 본문 너비 전체
+            int sum = out.getTables().get(0).getCTTbl().getTblGrid().getGridColList().stream().mapToInt(c -> ((Number) c.getW()).intValue()).sum();
+            assertEquals(11906 - 2 * 1134, sum);
+        }
+
+        ExamDocument.Coding c = new ExamDocument.Coding();
+        c.setCode("F Wo W 1.2");
+        c.setConfirmed(true);
+        r.setCoding(c);
+        try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(exporter.export(doc)))) {
+            var table = out.getTables().get(0);
+            assertEquals(6, table.getRow(0).getTableCells().size());
+            assertEquals("부호", table.getRow(0).getCell(5).getText());
+            assertEquals("F Wo W 1.2", table.getRow(1).getCell(5).getText());
+        }
+    }
 }
