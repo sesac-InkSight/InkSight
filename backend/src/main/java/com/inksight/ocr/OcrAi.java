@@ -1,0 +1,10 @@
+package com.inksight.ocr;
+
+/** 검사지 사진을 읽는 AI. 구현은 inksight.ai.provider로 고른다(dummy / claude). */
+public interface OcrAi {
+
+    /** @param rawText AI가 돌려준 글(JSON이어야 한다). 형식 검사는 호출한 쪽이 한다. */
+    record Result(String rawText, String model, long inputTokens, long outputTokens) {}
+
+    Result read(byte[] jpeg);
+}

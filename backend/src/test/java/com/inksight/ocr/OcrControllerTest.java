@@ -1,0 +1,185 @@
+package com.inksight.ocr;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.inksight.exam.ExamDtos.CreateExamRequest;
+import com.inksight.exam.ExamService;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import javax.imageio.ImageIO;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.json.JsonMapper;
+
+@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:ocrtest;MODE=MySQL", "inksight.ai.api-key=", "inksight.ai.ocr-provider=dummy"})
+@AutoConfigureMockMvc
+class OcrControllerTest {
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    ExamService exams;
+    @Autowired
+    OcrJobRepository jobs;
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    private static byte[] png(int w, int h) throws Exception {
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB), "png", o);
+        return o.toByteArray();
+    }
+
+    private long newExam() {
+        return exams.create(new CreateExamRequest("O-" + System.nanoTime(), null, "2026-12-13")).getId();
+    }
+
+    @Test
+    void uploadCreatesJobThenDummyFinishes() throws Exception {
+        long exam = newExam();
+        var res = mvc.perform(multipart("/api/exams/" + exam + "/ocr")
+                        .file(new MockMultipartFile("file", "a.png", "image/png", png(3000, 1000))))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.id").exists())
+                .andReturn().getResponse().getContentAsString();
+        long id = JsonMapper.builder().build().readTree(res).get("id").asLong();
+
+        String state = "";
+        for (int i = 0; i < 50 && !state.equals("DONE"); i++) {
+            Thread.sleep(100);
+            state = JsonMapper.builder().build().readTree(
+                    mvc.perform(get("/api/ocr/" + id)).andReturn().getResponse().getContentAsString())
+                    .get("status").asString();
+        }
+        assertThat(state).isEqualTo("DONE");
+        mvc.perform(get("/api/ocr/" + id))
+                .andExpect(jsonPath("$.result.cards[0].cardNo").value(1))
+                .andExpect(jsonPath("$.result.cards[0].responses[1].needsReview").value(true));
+
+        // 사진은 긴 변 2576px 이하 JPEG로 저장되고, 결과 원본은 암호화되어 DB에 들어간다
+        var img = ImageIO.read(new java.io.ByteArrayInputStream(
+                mvc.perform(get("/api/ocr/" + id + "/image")).andReturn().getResponse().getContentAsByteArray()));
+        assertThat(img.getWidth()).isEqualTo(OcrService.MAX_SIDE);
+        String stored = jdbc.queryForObject("select raw_result from ocr_job where ocr_id = ?", String.class, id);
+        assertThat(stored).startsWith("enc:v1:");
+    }
+
+    private long uploadAndWait(long exam) throws Exception {
+        var res = mvc.perform(multipart("/api/exams/" + exam + "/ocr")
+                .file(new MockMultipartFile("file", "a.png", "image/png", png(100, 100)))).andReturn().getResponse().getContentAsString();
+        long id = JsonMapper.builder().build().readTree(res).get("id").asLong();
+        for (int i = 0; i < 50; i++) {
+            Thread.sleep(100);
+            String st = JsonMapper.builder().build().readTree(
+                    mvc.perform(get("/api/ocr/" + id)).andReturn().getResponse().getContentAsString()).get("status").asString();
+            if (st.equals("DONE")) return id;
+        }
+        throw new AssertionError("not done");
+    }
+
+    @Test
+    void confirmAppendsToRecordOnceAndKeepsExisting() throws Exception {
+        long exam = newExam();
+        mvc.perform(post("/api/record").contentType("application/json")
+                .content("{\"examId\":" + exam + ",\"responses\":[{\"card\":\"I\",\"response\":\"기존\"}]}"))
+                .andExpect(status().isOk());
+        long job = uploadAndWait(exam);
+        // 초안 단계에서는 기록에 들어가지 않는다
+        mvc.perform(get("/api/record").param("examId", String.valueOf(exam)))
+                .andExpect(jsonPath("$.responses.length()").value(1));
+        String body = "{\"jobIds\":[" + job + "],\"cards\":[{\"cardNo\":3,\"responses\":[{\"responseText\":\" 나비 \",\"inquiryText\":\"대칭이라서\"},"
+                + "{\"responseText\":\"  \",\"inquiryText\":\"\"}]},"
+                + "{\"cardNo\":2,\"responses\":[{\"responseText\":\"곰\",\"inquiryText\":\"\"}]}]}";
+        mvc.perform(post("/api/ocr/confirm").contentType("application/json").content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.added").value(2));
+        // 카드 순서대로 정렬되고 기존 반응은 그대로다
+        mvc.perform(get("/api/record").param("examId", String.valueOf(exam)))
+                .andExpect(jsonPath("$.responses.length()").value(3))
+                .andExpect(jsonPath("$.responses[0].response").value("기존"))
+                .andExpect(jsonPath("$.responses[1].card").value("II"))
+                .andExpect(jsonPath("$.responses[1].response").value("곰"))
+                .andExpect(jsonPath("$.responses[2].card").value("III"))
+                .andExpect(jsonPath("$.responses[2].response").value("나비"))
+                .andExpect(jsonPath("$.responses[2].inquiry").value("대칭이라서"));
+        // 같은 사진은 두 번 넣을 수 없다
+        mvc.perform(post("/api/ocr/confirm").contentType("application/json").content(body))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void confirmSeveralPhotosAtOnceAndOnlyWithinSameExam() throws Exception {
+        long exam = newExam();
+        long other = newExam();
+        long j1 = uploadAndWait(exam);
+        long j2 = uploadAndWait(exam);
+        long jo = uploadAndWait(other);
+        String cards = "\"cards\":[{\"cardNo\":1,\"responses\":[{\"responseText\":\"박쥐\",\"inquiryText\":\"\"}]}]";
+        // 다른 검사의 사진이 섞이면 아무것도 넣지 않는다
+        mvc.perform(post("/api/ocr/confirm").contentType("application/json")
+                .content("{\"jobIds\":[" + j1 + "," + jo + "]," + cards + "}")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/record").param("examId", String.valueOf(exam))).andExpect(jsonPath("$.responses.length()").value(0));
+        mvc.perform(post("/api/ocr/confirm").contentType("application/json")
+                .content("{\"jobIds\":[" + j1 + "," + j2 + "]," + cards + "}")).andExpect(status().isOk());
+        // 두 사진 모두 확정 처리되어 다시 넣을 수 없다
+        for (long j : new long[] {j1, j2}) {
+            mvc.perform(post("/api/ocr/confirm").contentType("application/json")
+                    .content("{\"jobIds\":[" + j + "]," + cards + "}")).andExpect(status().isConflict());
+        }
+    }
+
+    @Test
+    void confirmRejectsBadInput() throws Exception {
+        long exam = newExam();
+        long job = uploadAndWait(exam);
+        String[] bad = {
+            "{\"jobIds\":[" + job + "],\"cards\":[{\"cardNo\":11,\"responses\":[{\"responseText\":\"a\",\"inquiryText\":\"\"}]}]}",
+            "{\"jobIds\":[" + job + "],\"cards\":[{\"cardNo\":2,\"responses\":[{\"responseText\":\"\",\"inquiryText\":\"\"}]}]}",
+            "{\"jobIds\":[" + job + "],\"cards\":[]}",
+            "{\"jobIds\":[" + job + "],\"cards\":[{\"cardNo\":2,\"responses\":[{\"responseText\":\"" + "가".repeat(201) + "\",\"inquiryText\":\"\"}]}]}",
+            // 한 카드가 잘못이면 다른 카드도 넣지 않는다
+            "{\"jobIds\":[" + job + "],\"cards\":[{\"cardNo\":2,\"responses\":[{\"responseText\":\"ok\",\"inquiryText\":\"\"}]},"
+                + "{\"cardNo\":3,\"responses\":[{\"responseText\":\"" + "가".repeat(201) + "\",\"inquiryText\":\"\"}]}]}"
+        };
+        for (String b : bad) {
+            mvc.perform(post("/api/ocr/confirm").contentType("application/json").content(b))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(get("/api/record").param("examId", String.valueOf(exam)))
+                .andExpect(jsonPath("$.responses.length()").value(0));
+    }
+
+    @Test
+    void statusReportsUnavailableWithoutKeyOrProvider() throws Exception {
+        // 테스트 환경은 키가 없고 더미 모드이므로 사용할 수 없다고 알려야 하며, 키 값은 응답에 없어야 한다
+        mvc.perform(get("/api/ocr/status")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(false))
+                .andExpect(jsonPath("$.reason").value("NO_API_KEY"));
+    }
+
+    @Test
+    void rejectsNonImageAndUnknownExam() throws Exception {
+        long exam = newExam();
+        mvc.perform(multipart("/api/exams/" + exam + "/ocr")
+                        .file(new MockMultipartFile("file", "a.txt", "text/plain", "hello world".getBytes())))
+                .andExpect(status().isBadRequest());
+        mvc.perform(multipart("/api/exams/99999999/ocr")
+                        .file(new MockMultipartFile("file", "a.png", "image/png", png(10, 10))))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/ocr/99999999")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void extractJsonToleratesFencesAndRejectsGarbage() {
+        assertThat(OcrService.extractJson("```json\n{\"a\":1}\n```")).isEqualTo("{\"a\":1}");
+        assertThat(OcrService.extractJson("읽을 수 없습니다")).isNull();
+        assertThat(OcrService.extractJson("{not json}")).isNull();
+    }
+}

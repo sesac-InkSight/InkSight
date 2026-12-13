@@ -188,6 +188,43 @@ public class ExamService {
     }
 
     /**
+     * 검사지 사진에서 읽어 검사자가 확인한 반응을 카드별로 해당 카드의 끝에 덧붙인다(기존 반응은 그대로 둔다).
+     * 모두 한 번에 저장하고, 하나라도 잘못이면 아무것도 넣지 않는다. 영역 표시는 비워 둔다. 돌려주는 값은 새로 들어간 반응 수.
+     */
+    @Transactional
+    public int appendResponses(long id, java.util.Map<Integer, List<String[]>> byCard) {
+        ExamDocument doc = get(id);
+        List<ExamDocument.Response> all = new ArrayList<>(doc.getResponses());
+        int added = 0;
+        for (var e : byCard.entrySet()) {
+            int cardNo = e.getKey();
+            if (cardNo < 1 || cardNo > CARDS.size()) {
+                throw ApiException.badRequest("카드 번호가 올바르지 않습니다.");
+            }
+            for (String[] t : e.getValue()) {
+                String text = t[0] == null ? "" : t[0].strip();
+                if (text.isEmpty()) {
+                    continue;
+                }
+                if (text.length() > 200) {
+                    throw ApiException.badRequest("반응은 200자까지 입력할 수 있습니다.");
+                }
+                ExamDocument.Response r = new ExamDocument.Response();
+                r.setCard(CARDS.get(cardNo - 1));
+                r.setResponse(text);
+                r.setInquiry(t[1] == null ? "" : t[1].strip());
+                all.add(r);
+                added++;
+            }
+        }
+        if (added == 0) {
+            throw ApiException.badRequest("추가할 반응이 없습니다.");
+        }
+        saveResponses(id, all);
+        return added;
+    }
+
+    /**
      * EXAM_CODING의 response·reason에서 from을 모두 to로 바꾼다(목록 순서대로). 바뀐 행 수를 돌려준다.
      */
     @Transactional

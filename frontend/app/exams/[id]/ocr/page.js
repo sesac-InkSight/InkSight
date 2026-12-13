@@ -1,0 +1,427 @@
+"use client";
+
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import OcrUnavailableModal from "@/components/OcrUnavailableModal";
+import TopBar from "@/components/TopBar";
+import { api, CARDS } from "@/lib/api";
+import styles from "./ocr.module.css";
+
+const STATUS_LABEL = { PENDING: "대기 중", RUNNING: "읽는 중", DONE: "읽기 완료", FAILED: "실패", CONFIRMED: "기록에 추가함" };
+const UNKNOWN = 0; // 카드 번호를 읽지 못한 행을 모아 보는 칸
+const MAX_PHOTOS = 10;
+
+const validCard = (n) => Number.isInteger(Number(n)) && Number(n) >= 1 && Number(n) <= 10;
+
+// 초안(AI가 읽은 결과) → 화면에서 고칠 수 있는 행. 한 사진에 카드가 여러 개일 수 있어 행마다 카드 번호를 가진다.
+const toRows = (result) => {
+  const cards = result?.cards || (result?.responses ? [{ cardNo: result.cardNo, responses: result.responses }] : []);
+  let key = 0;
+  return cards.flatMap((c) =>
+    (c.responses || []).map((r) => ({
+      key: key++,
+      card: validCard(c.cardNo) ? Number(c.cardNo) : UNKNOWN,
+      responseText: r.responseText || "",
+      inquiryText: r.inquiryText || "",
+      needsReview: !!r.needsReview || !(r.responseText || "").trim(),
+      note: r.note || "",
+    })),
+  );
+};
+
+const busyOf = (it) => !!it.job && (it.job.status === "PENDING" || it.job.status === "RUNNING");
+
+// 검사지 사진 읽기: 사진 여러 장(각각 카드가 여러 개여도 된다)을 올리면 AI가 읽은 초안이 카드별로 합쳐져 나오고,
+// 검사자가 사진과 비교해 고친 뒤 "기록에 추가"를 눌러야만 검사 기록에 들어간다.
+export default function OcrPage() {
+  const { id } = useParams();
+  const router = useRouter();
+  const [blocked, setBlocked] = useState(null); // 사진 읽기를 쓸 수 없을 때 그 이유. 값이 있으면 이 화면을 쓸 수 없다
+  const [checked, setChecked] = useState(false);
+
+  useEffect(() => {
+    api
+      .getOcrStatus()
+      .then((s) => setBlocked(s.available ? null : s.reason || "UNKNOWN"))
+      .catch(() => setBlocked("UNKNOWN"))
+      .finally(() => setChecked(true));
+  }, []);
+  // 사진마다 { id, file, preview, job, rows, error }. 사진 순서가 곧 읽은 순서다.
+  const [items, setItems] = useState([]);
+  const [tab, setTab] = useState(1);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [added, setAdded] = useState(null);
+  const timers = useRef({});
+  const nextId = useRef(1);
+  const nextKey = useRef(1000);
+  const previews = useRef({});
+
+  useEffect(
+    () => () => {
+      Object.values(timers.current).forEach(clearTimeout);
+      Object.values(previews.current).forEach((u) => URL.revokeObjectURL(u));
+    },
+    [],
+  );
+
+  const patch = (itemId, p) => setItems((list) => list.map((it) => (it.id === itemId ? { ...it, ...(typeof p === "function" ? p(it) : p) } : it)));
+
+  const addFiles = (files) => {
+    setError("");
+    const picked = Array.from(files || []);
+    setItems((list) => {
+      const room = MAX_PHOTOS - list.length;
+      if (picked.length > room) setError(`사진은 한 번에 최대 ${MAX_PHOTOS}장까지 올릴 수 있습니다.`);
+      const add = picked.slice(0, Math.max(0, room)).map((file) => {
+        const itemId = nextId.current++;
+        previews.current[itemId] = URL.createObjectURL(file);
+        return { id: itemId, file, preview: previews.current[itemId], job: null, rows: [], error: "" };
+      });
+      return [...list, ...add];
+    });
+  };
+
+  const removeItem = (itemId) => {
+    clearTimeout(timers.current[itemId]);
+    if (previews.current[itemId]) URL.revokeObjectURL(previews.current[itemId]);
+    delete previews.current[itemId];
+    setItems((list) => list.filter((it) => it.id !== itemId));
+  };
+
+  const move = (itemId, dir) =>
+    setItems((list) => {
+      const i = list.findIndex((it) => it.id === itemId);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= list.length) return list;
+      const copy = [...list];
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+      return copy;
+    });
+
+  const poll = (itemId, jobId) => {
+    api
+      .getOcr(jobId)
+      .then((j) => {
+        if (j.status === "PENDING" || j.status === "RUNNING") {
+          patch(itemId, { job: j });
+          timers.current[itemId] = setTimeout(() => poll(itemId, jobId), 1500);
+        } else {
+          patch(itemId, { job: j, rows: j.status === "DONE" ? toRows(j.result).map((r) => ({ ...r, key: `${itemId}-${r.key}` })) : [] });
+        }
+      })
+      .catch((e) => patch(itemId, { error: e.message }));
+  };
+
+  const readOne = async (it) => {
+    clearTimeout(timers.current[it.id]);
+    patch(it.id, { job: null, rows: [], error: "" });
+    try {
+      const j = await api.uploadOcr(id, it.file);
+      patch(it.id, { job: j });
+      poll(it.id, j.id);
+    } catch (e) {
+      patch(it.id, { error: e.message });
+    }
+  };
+
+  const readAll = () => {
+    setAdded(null);
+    setError("");
+    items.filter((it) => !it.job && !it.error).forEach(readOne);
+  };
+
+  // 사진 순서대로 합친 행. 카드 안에서의 순서는 사진 순서, 사진 안의 순서다.
+  const rows = items.flatMap((it) => it.rows.map((r) => ({ ...r, itemId: it.id, photo: items.indexOf(it) + 1 })));
+
+  const editRow = (itemId, key, p) =>
+    patch(itemId, (it) => ({ rows: it.rows.map((r) => (r.key === key ? { ...r, ...p } : r)) }));
+  const removeRow = (itemId, key) => patch(itemId, (it) => ({ rows: it.rows.filter((r) => r.key !== key) }));
+  const addRow = () => {
+    const target = items.find((it) => it.job?.status === "DONE");
+    if (!target) return;
+    patch(target.id, (it) => ({
+      rows: [...it.rows, { key: `${target.id}-${nextKey.current++}`, card: tab, responseText: "", inquiryText: "", needsReview: false, note: "" }],
+    }));
+  };
+
+  const doneItems = items.filter((it) => it.job?.status === "DONE");
+  const confirmedAll = items.length > 0 && items.every((it) => it.job?.status === "CONFIRMED");
+  const reviewing = doneItems.length > 0;
+  const anyBusy = items.some(busyOf);
+  const anyFailed = items.some((it) => it.job?.status === "FAILED" || it.error);
+  const notStarted = items.some((it) => !it.job && !it.error);
+
+  const count = (n) => rows.filter((r) => r.card === n).length;
+  const shown = rows.filter((r) => r.card === tab);
+  const filled = rows.filter((r) => r.responseText.trim());
+  const unassigned = filled.filter((r) => r.card === UNKNOWN);
+  const reviewLeft = filled.filter((r) => r.needsReview).length;
+  const tooLong = rows.some((r) => r.responseText.length > 200);
+  const cardsInUse = [...new Set(filled.map((r) => r.card))].filter((n) => n !== UNKNOWN).sort((a, b) => a - b);
+  const everyRowBlank = reviewing && rows.length > 0 && filled.length === 0;
+  const canSave = reviewing && !anyBusy && !anyFailed && !notStarted && filled.length > 0 && !tooLong && unassigned.length === 0 && !saving;
+
+  // 처음 읽힌 카드로 탭을 옮긴다
+  const firstCard = rows.find((r) => r.card !== UNKNOWN)?.card;
+  const hasUnknown = count(UNKNOWN) > 0;
+  const tabRef = useRef(false);
+  useEffect(() => {
+    if (!reviewing) {
+      tabRef.current = false;
+      return;
+    }
+    if (!tabRef.current && !anyBusy) {
+      tabRef.current = true;
+      setTab(firstCard || (hasUnknown ? UNKNOWN : 1));
+    }
+  }, [reviewing, anyBusy, firstCard, hasUnknown]);
+
+  const save = async () => {
+    setSaving(true);
+    setError("");
+    try {
+      const cards = cardsInUse.map((n) => ({
+        cardNo: n,
+        responses: filled.filter((r) => r.card === n).map((r) => ({ responseText: r.responseText, inquiryText: r.inquiryText })),
+      }));
+      const res = await api.confirmOcr(
+        doneItems.map((it) => it.job.id),
+        cards,
+      );
+      setAdded({ n: res.added, cards: cardsInUse });
+      setItems((list) => list.map((it) => (it.job?.status === "DONE" ? { ...it, job: { ...it.job, status: "CONFIRMED" } } : it)));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const tabs = [...CARDS.map((c, i) => ({ n: i + 1, label: c })), ...(hasUnknown ? [{ n: UNKNOWN, label: "카드 미확인" }] : [])];
+  const dummy = items.some((it) => it.job?.model === "dummy");
+  const editable = reviewing && !confirmedAll;
+
+  if (!checked) return <TopBar />;
+  if (blocked) {
+    return (
+      <>
+        <TopBar />
+        <OcrUnavailableModal reason={blocked} closeLabel="기록 화면으로" onClose={() => router.push(`/exams/${id}/record`)} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <TopBar />
+      <main className="wrap">
+        <div className={styles.head}>
+          <h1>검사지 사진으로 입력</h1>
+          <Link href={`/exams/${id}/record`} className="btn sm">
+            ← 기록 화면으로
+          </Link>
+        </div>
+
+        <div className={styles.warn}>
+          <b>개인정보 주의</b> 올린 사진은 AI 서비스(외부)로 전송됩니다. 지금은 시험 단계이니 실제 내담자의 사진은 올리지 말고 가짜 데이터로만 쓰세요.
+          <br />
+          AI가 읽은 결과는 <b>초안</b>이며, 아래에서 사진과 비교해 고치고 "기록에 추가"를 눌러야 검사 기록에 들어갑니다. 영역 표시와 부호는 AI가 정하지 않으니 기록 화면에서 직접 기록하세요.
+        </div>
+
+        <div className={styles.row}>
+          <input
+            key={items.length}
+            type="file"
+            multiple
+            accept="image/jpeg,image/png"
+            onChange={(e) => addFiles(e.target.files)}
+            disabled={items.length >= MAX_PHOTOS}
+          />
+          <button className="btn pri" disabled={!notStarted || anyBusy} onClick={readAll}>
+            {anyBusy ? "읽는 중…" : `올려서 읽기${items.length ? ` (${items.filter((it) => !it.job && !it.error).length}장)` : ""}`}
+          </button>
+        </div>
+        <p className={styles.hint}>
+          JPEG·PNG, 한 장 10MB 이하, 최대 {MAX_PHOTOS}장. 검사지가 여러 장이면 모두 골라 올리세요. 사진 순서대로 합쳐지니 순서를 확인해 주세요.
+          로고·바닥글만 있는 쪽이 섞여 있어도 됩니다(읽을 반응이 없다고 나옵니다).
+        </p>
+        {error && <div className={styles.err}>{error}</div>}
+        {dummy && (
+          <div className={styles.err}>
+            <b>시험용 더미 모드입니다.</b> 서버가 AI를 호출하지 않고 고정된 예시 결과를 돌려줍니다. 올린 사진을 읽은 결과가 아닙니다. 실제로 읽으려면 서버를
+            AI_API_KEY와 INKSIGHT_AI_OCR_PROVIDER=claude를 넣고 다시 시작하세요.
+          </div>
+        )}
+
+        <div className={styles.cols}>
+          <section>
+            <h2>사진 {items.length > 0 && `(${items.length}장)`}</h2>
+            {items.length === 0 && <p className={styles.hint}>선택한 사진이 여기에 보입니다.</p>}
+            <ol className={styles.photos}>
+              {items.map((it, i) => (
+                <li key={it.id}>
+                  <div className={styles.rowHead}>
+                    <b>{i + 1}번 사진</b>
+                    {it.job && <span className={`${styles.badge} ${styles[it.job.status]}`}>{STATUS_LABEL[it.job.status]}</span>}
+                    {it.job?.status === "DONE" && it.rows.length === 0 && <span className={styles.memo}>읽을 반응이 없는 쪽입니다</span>}
+                    <span className="sp" />
+                    {!it.job && !it.error && !anyBusy && (
+                      <>
+                        <button className="btn sm" disabled={i === 0} onClick={() => move(it.id, -1)} aria-label="앞으로">
+                          ↑
+                        </button>
+                        <button className="btn sm" disabled={i === items.length - 1} onClick={() => move(it.id, 1)} aria-label="뒤로">
+                          ↓
+                        </button>
+                      </>
+                    )}
+                    {(it.job?.status === "FAILED" || it.error) && (
+                      <button className="btn sm" onClick={() => readOne(it)}>
+                        다시 읽기
+                      </button>
+                    )}
+                    {!busyOf(it) && it.job?.status !== "CONFIRMED" && (
+                      <button className="btn sm danger" onClick={() => removeItem(it.id)}>
+                        삭제
+                      </button>
+                    )}
+                  </div>
+                  <img src={it.preview} alt={`${i + 1}번 사진`} className={styles.img} />
+                  {it.job?.status === "FAILED" && <div className={styles.err}>{it.job.error}</div>}
+                  {it.error && <div className={styles.err}>{it.error}</div>}
+                  {it.job?.model && (
+                    <p className={styles.hint}>
+                      {it.job.model} · 입력 {it.job.inputTokens ?? 0} / 출력 {it.job.outputTokens ?? 0} 토큰
+                    </p>
+                  )}
+                  {it.job?.result && (
+                    <details className={styles.raw}>
+                      <summary>AI 원본 결과(JSON) 보기</summary>
+                      <pre className={styles.json}>{JSON.stringify(it.job.result, null, 2)}</pre>
+                    </details>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </section>
+          <section>
+            <h2>AI가 읽은 초안 {confirmedAll && <span className={`${styles.badge} ${styles.CONFIRMED}`}>기록에 추가함</span>}</h2>
+            {items.length === 0 && <p className={styles.hint}>아직 읽은 결과가 없습니다.</p>}
+            {anyBusy && <p className={styles.hint}>사진을 읽는 중입니다. 잠시 기다려 주세요…</p>}
+            {anyFailed && <div className={styles.err}>읽지 못한 사진이 있습니다. 다시 읽거나 삭제해야 기록에 추가할 수 있습니다.</div>}
+            {everyRowBlank && <div className={styles.err}>사진에서 글을 읽지 못했습니다. 더 밝고 선명하게 다시 찍어 올려 주세요.</div>}
+            {reviewing && !anyBusy && rows.length === 0 && <p className={styles.hint}>읽은 반응이 없습니다.</p>}
+
+            {(reviewing || confirmedAll) && rows.length > 0 && (
+              <>
+                <div className={styles.tabs} role="tablist" aria-label="카드 선택">
+                  {tabs.map(({ n, label }) => (
+                    <button
+                      key={n}
+                      role="tab"
+                      aria-selected={tab === n}
+                      className={`${styles.tab} ${tab === n ? styles.on : ""} ${n === UNKNOWN ? styles.unknown : ""}`}
+                      onClick={() => setTab(n)}
+                    >
+                      {label}
+                      {count(n) > 0 && <span className={styles.cnt}>{count(n)}</span>}
+                    </button>
+                  ))}
+                </div>
+                <p className={styles.hint}>
+                  여러 사진과 카드에서 읽은 반응이 카드별로 합쳐져 있습니다. 숫자는 그 카드에서 읽은 반응 수입니다.
+                  {hasUnknown && " '카드 미확인'의 반응은 카드를 골라야 저장할 수 있습니다."}
+                </p>
+
+                {shown.length === 0 && <p className={styles.hint}>이 카드에서 읽은 반응이 없습니다.</p>}
+                <ol className={styles.rows}>
+                  {shown.map((r, i) => (
+                    <li key={r.key} className={r.needsReview ? styles.review : ""}>
+                      <div className={styles.rowHead}>
+                        <b>{i + 1}</b>
+                        {items.length > 1 && <span className={styles.memo}>{r.photo}번 사진</span>}
+                        {r.needsReview ? (
+                          <span className={styles.flag}>확인 필요{r.note ? ` · ${r.note}` : ""}</span>
+                        ) : (
+                          r.note && <span className={styles.memo}>메모 · {r.note}</span>
+                        )}
+                        <span className="sp" />
+                        {editable && (
+                          <select
+                            className={styles.move}
+                            value={r.card}
+                            aria-label="이 반응의 카드"
+                            onChange={(e) => editRow(r.itemId, r.key, { card: Number(e.target.value) })}
+                          >
+                            <option value={UNKNOWN}>카드 선택</option>
+                            {CARDS.map((c, k) => (
+                              <option key={c} value={k + 1}>
+                                {c}번 카드
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        {r.needsReview && editable && (
+                          <button className="btn sm" onClick={() => editRow(r.itemId, r.key, { needsReview: false })}>
+                            확인했음
+                          </button>
+                        )}
+                        {editable && (
+                          <button className="btn sm danger" onClick={() => removeRow(r.itemId, r.key)}>
+                            삭제
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        className={styles.input}
+                        placeholder="반응"
+                        value={r.responseText}
+                        disabled={!editable}
+                        onChange={(e) => editRow(r.itemId, r.key, { responseText: e.target.value })}
+                      />
+                      <input
+                        className={styles.input}
+                        placeholder="질문 단계"
+                        value={r.inquiryText}
+                        disabled={!editable}
+                        onChange={(e) => editRow(r.itemId, r.key, { inquiryText: e.target.value })}
+                      />
+                    </li>
+                  ))}
+                </ol>
+
+                {editable && (
+                  <div className={styles.actions}>
+                    <button className="btn sm" onClick={addRow}>
+                      + 이 카드에 행 추가
+                    </button>
+                    <span className="sp" />
+                    {reviewLeft > 0 && <span className={styles.hint}>확인 필요 {reviewLeft}개</span>}
+                    <button className="btn pri" disabled={!canSave} onClick={save}>
+                      {saving ? "저장 중…" : `기록에 추가 (${filled.length}개)`}
+                    </button>
+                  </div>
+                )}
+                {editable && (
+                  <p className={styles.hint}>
+                    사진 속 영역 표시(타원, W)는 읽지 않습니다. 반응 글과 질문 단계만 추가되며, 카드 위 영역은 기록 화면에서 직접 표시해 주세요.
+                  </p>
+                )}
+                {editable && unassigned.length > 0 && <p className={styles.err}>카드를 고르지 않은 반응이 {unassigned.length}개 있습니다. 카드를 골라 주세요.</p>}
+                {tooLong && <p className={styles.err}>반응은 200자까지 입력할 수 있습니다.</p>}
+                {editable && reviewLeft > 0 && <p className={styles.hint}>노란색 행은 AI가 확신하지 못한 곳입니다. 사진과 비교해 고친 뒤 "확인했음"을 눌러 주세요.</p>}
+                {added && (
+                  <div className={styles.ok}>
+                    {added.cards.map((n) => CARDS[n - 1]).join(", ")}번 카드에 반응 {added.n}개를 추가했습니다. <Link href={`/exams/${id}/record`}>기록 화면에서 영역 표시하기</Link>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        </div>
+      </main>
+    </>
+  );
+}

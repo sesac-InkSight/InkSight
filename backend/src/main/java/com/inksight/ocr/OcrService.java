@@ -1,0 +1,203 @@
+package com.inksight.ocr;
+
+import com.inksight.common.ApiException;
+import com.inksight.common.AppProperties;
+import com.inksight.exam.ExamFile;
+import com.inksight.exam.ExamFileRepository;
+import com.inksight.exam.ExamService;
+import java.util.List;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.util.UUID;
+import javax.imageio.ImageIO;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 검사지 사진 읽기. 올리면 바로 작업(PENDING)을 만들어 돌려주고, AI 호출은 뒤에서 한다.
+ * 결과는 초안이다. 사람이 확인하기 전에는 검사 기록(exam_coding)에 넣지 않는다.
+ */
+@Service
+public class OcrService {
+    private static final Logger log = LoggerFactory.getLogger(OcrService.class);
+    /** AI에 보내는 사진의 긴 변 상한(px) */
+    static final int MAX_SIDE = 2576;
+
+    private final OcrJobRepository jobs;
+    private final ExamFileRepository exams;
+    private final OcrAi ai;
+    private final ExamService examService;
+    private final Path dir;
+    private final ObjectMapper mapper = JsonMapper.builder().build();
+
+    public OcrService(OcrJobRepository jobs, ExamFileRepository exams, OcrAi ai, ExamService examService, AppProperties props) {
+        this.examService = examService;
+        this.jobs = jobs;
+        this.exams = exams;
+        this.ai = ai;
+        this.dir = Path.of(props.storagePath(), "ocr").toAbsolutePath().normalize();
+    }
+
+    public OcrJob create(Long examId, MultipartFile file) {
+        ExamFile exam = exams.findById(examId).orElseThrow(() -> ApiException.notFound("검사를 찾을 수 없습니다"));
+        if (file == null || file.isEmpty()) {
+            throw ApiException.badRequest("사진 파일이 없습니다");
+        }
+        byte[] jpeg = toJpeg(file);
+        Path path = dir.resolve(UUID.randomUUID() + ".jpg");
+        try {
+            Files.createDirectories(dir);
+            Files.write(path, jpeg);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        OcrJob job = new OcrJob();
+        job.setExam(exam);
+        job.setImagePath(path.toString());
+        return jobs.save(job);
+    }
+
+    /** jpeg/png만 받는다(파일 앞부분으로 확인). 긴 변이 MAX_SIDE를 넘으면 줄이고, 투명 배경은 흰색으로 채워 JPEG로 만든다. */
+    byte[] toJpeg(MultipartFile file) {
+        try {
+            byte[] raw = file.getBytes();
+            boolean jpg = raw.length > 3 && (raw[0] & 0xFF) == 0xFF && (raw[1] & 0xFF) == 0xD8;
+            boolean png = raw.length > 8 && (raw[0] & 0xFF) == 0x89 && raw[1] == 'P' && raw[2] == 'N' && raw[3] == 'G';
+            if (!jpg && !png) {
+                throw ApiException.badRequest("JPEG 또는 PNG 사진만 올릴 수 있습니다");
+            }
+            BufferedImage src = ImageIO.read(new ByteArrayInputStream(raw));
+            if (src == null) {
+                throw ApiException.badRequest("사진을 읽을 수 없습니다");
+            }
+            int w = src.getWidth(), h = src.getHeight();
+            double scale = Math.min(1.0, (double) MAX_SIDE / Math.max(w, h));
+            int nw = Math.max(1, (int) Math.round(w * scale)), nh = Math.max(1, (int) Math.round(h * scale));
+            BufferedImage out = new BufferedImage(nw, nh, BufferedImage.TYPE_INT_RGB);
+            Graphics2D g = out.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            g.setColor(java.awt.Color.WHITE);
+            g.fillRect(0, 0, nw, nh);
+            g.drawImage(src, 0, 0, nw, nh, null);
+            g.dispose();
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            ImageIO.write(out, "jpg", bos);
+            return bos.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * 검사자가 확인·수정한 반응을 검사 기록에 넣는다. 이때만 기록(exam_coding)에 저장되며, 같은 사진은 한 번만 확정할 수 있다.
+     * 여러 장의 사진을 한 번에 확정한다(전부 같은 검사의 읽기가 끝난 사진이어야 하고, 하나라도 어긋나면 아무것도 넣지 않는다).
+     */
+    @Transactional
+    public int confirm(List<Long> jobIds, java.util.Map<Integer, List<String[]>> byCard) {
+        List<OcrJob> list = new java.util.ArrayList<>();
+        for (Long jobId : new java.util.LinkedHashSet<>(jobIds)) {
+            OcrJob job = get(jobId);
+            if (job.getStatus() == OcrStatus.CONFIRMED) {
+                throw ApiException.conflict("이미 기록에 추가한 사진이 있습니다.");
+            }
+            if (job.getStatus() != OcrStatus.DONE) {
+                throw ApiException.conflict("읽기가 끝난 사진만 기록에 추가할 수 있습니다.");
+            }
+            if (!list.isEmpty() && !list.get(0).getExam().getId().equals(job.getExam().getId())) {
+                throw ApiException.badRequest("서로 다른 검사의 사진은 함께 추가할 수 없습니다.");
+            }
+            list.add(job);
+        }
+        int added = examService.appendResponses(list.get(0).getExam().getId(), byCard);
+        for (OcrJob job : list) {
+            job.setStatus(OcrStatus.CONFIRMED);
+            job.setUpdatedAt(LocalDateTime.now());
+            jobs.save(job);
+        }
+        return added;
+    }
+
+    public OcrJob get(Long id) {
+        return jobs.findById(id).orElseThrow(() -> ApiException.notFound("작업을 찾을 수 없습니다"));
+    }
+
+    public byte[] image(OcrJob job) {
+        try {
+            return Files.readAllBytes(Path.of(job.getImagePath()));
+        } catch (IOException e) {
+            throw ApiException.notFound("사진 파일을 찾을 수 없습니다");
+        }
+    }
+
+    /** 뒤에서 AI를 부른다. 실패는 작업 상태(FAILED)에 남기고 예외를 밖으로 던지지 않는다. */
+    @Async
+    public void run(Long id) {
+        OcrJob job = jobs.findById(id).orElse(null);
+        if (job == null) {
+            return;
+        }
+        job.setStatus(OcrStatus.RUNNING);
+        job.setUpdatedAt(LocalDateTime.now());
+        jobs.save(job);
+        try {
+            OcrAi.Result r = ai.read(Files.readAllBytes(Path.of(job.getImagePath())));
+            job.setModel(r.model());
+            job.setInputTokens(r.inputTokens());
+            job.setOutputTokens(r.outputTokens());
+            log.info("OCR job {} 모델={} 입력토큰={} 출력토큰={}", id, r.model(), r.inputTokens(), r.outputTokens());
+            String json = extractJson(r.rawText());
+            if (json == null) {
+                job.setStatus(OcrStatus.FAILED);
+                job.setError("AI 응답이 JSON 형식이 아닙니다");
+            } else {
+                job.setRawResult(json);
+                job.setStatus(OcrStatus.DONE);
+            }
+        } catch (ApiException e) {
+            // 사용자에게 안내할 수 있는 이유(거절, 분량 초과 등)는 그대로 보여 준다
+            log.warn("OCR job {} 실패: {}", id, e.getMessage());
+            job.setStatus(OcrStatus.FAILED);
+            job.setError(e.getMessage());
+        } catch (Exception e) {
+            // 사진이나 응답 내용이 메시지에 섞일 수 있어 종류만 남긴다
+            log.warn("OCR job {} 실패: {}", id, e.getClass().getSimpleName());
+            job.setStatus(OcrStatus.FAILED);
+            job.setError("사진을 읽는 중 오류가 발생했습니다 (" + e.getClass().getSimpleName() + ")");
+        }
+        job.setUpdatedAt(LocalDateTime.now());
+        jobs.save(job);
+    }
+
+    /** 코드 블록 표시나 앞뒤 설명이 붙어 있어도 가장 바깥 { } 를 꺼내 JSON인지 확인한다. 아니면 null. */
+    static String extractJson(String text) {
+        if (text == null) {
+            return null;
+        }
+        int a = text.indexOf('{'), b = text.lastIndexOf('}');
+        if (a < 0 || b <= a) {
+            return null;
+        }
+        String s = text.substring(a, b + 1);
+        try {
+            JsonNode n = JsonMapper.builder().build().readTree(s);
+            return n.isObject() ? n.toString() : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+}

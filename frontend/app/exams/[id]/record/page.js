@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CardCanvas from "@/components/CardCanvas";
 import ExamSteps from "@/components/ExamSteps";
+import OcrUnavailableModal from "@/components/OcrUnavailableModal";
 import TopBar from "@/components/TopBar";
 import { useToast } from "@/components/Toast";
 import { api, CARDS, cardImage } from "@/lib/api";
@@ -45,6 +46,22 @@ const AUTOSAVE_MS = 5000;
 export default function RecordPage() {
   const { id } = useParams();
   const router = useRouter();
+  const [ocrBlocked, setOcrBlocked] = useState(null); // 사진 읽기를 쓸 수 없을 때 그 이유
+  const [checkingOcr, setCheckingOcr] = useState(false);
+
+  // 이 서버에서 사진 읽기(AI)를 쓸 수 있을 때만 다음 화면으로 넘어간다
+  const openOcr = async () => {
+    setCheckingOcr(true);
+    try {
+      const s = await api.getOcrStatus();
+      if (s.available) router.push(`/exams/${id}/ocr`);
+      else setOcrBlocked(s.reason || "UNKNOWN");
+    } catch {
+      setOcrBlocked("UNKNOWN");
+    } finally {
+      setCheckingOcr(false);
+    }
+  };
   const toast = useToast();
   const [doc, setDoc] = useState(null);
   const [responses, setResponses] = useState([]);
@@ -345,6 +362,7 @@ export default function RecordPage() {
           </div>
         </div>
       )}
+      {ocrBlocked && <OcrUnavailableModal reason={ocrBlocked} onClose={() => setOcrBlocked(null)} />}
       <ExamSteps id={id} state={doc.state} current="record" beforeGo={saveWordThenGo} />
       <main className="wrap" style={editable ? { paddingBottom: 80 } : undefined}>
         {!editable && (
@@ -357,6 +375,14 @@ export default function RecordPage() {
             <Link href={`/exams/${id}/analysis`} className="btn sm pri" onClick={(e) => saveWordThenGo(e, `/exams/${id}/analysis`)}>
               결과지 분석으로
             </Link>
+          </div>
+        )}
+
+        {editable && (
+          <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
+            <button className="btn sm" disabled={checkingOcr} onClick={openOcr}>
+              검사지 사진으로 입력 (시험)
+            </button>
           </div>
         )}
 

@@ -127,6 +127,32 @@ export const api = {
 
   // 검사 기록 자동 저장: 반응 전체를 보내 서버의 기록을 덮어쓴다
   submitRecord: (examId, responses) => request("POST", "/api/record/submit", { examId: Number(examId), responses }),
+  // 검사지 사진 읽기(OCR). 올리면 작업이 만들어지고, 결과는 getOcr로 상태를 확인해 가져온다
+  uploadOcr: async (examId, file) => {
+    const form = new FormData();
+    form.append("file", file);
+    let res;
+    try {
+      res = await fetch(`${API_BASE}/api/exams/${examId}/ocr`, { method: "POST", credentials: "include", body: form });
+    } catch {
+      throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
+    }
+    if (!res.ok) {
+      let message = "사진을 올리지 못했습니다.";
+      try {
+        message = (await res.json()).message || message;
+      } catch {
+        // 본문이 JSON이 아니면 기본 문구를 쓴다
+      }
+      throw new ApiError(res.status, message);
+    }
+    return res.json();
+  },
+  // 이 서버에서 실제 AI로 사진을 읽을 수 있는지(키·연결 설정)
+  getOcrStatus: () => request("GET", "/api/ocr/status"),
+  getOcr: (jobId) => request("GET", `/api/ocr/${jobId}`),
+  confirmOcr: (jobIds, cards) => request("POST", "/api/ocr/confirm", { jobIds, cards }),
+  ocrImageUrl: (jobId) => `${API_BASE}/api/ocr/${jobId}/image`,
   autoSave: (examId, responses) => request("POST", "/api/record", { examId: Number(examId), responses }),
 
   // 검사지에서 대체할 단어 목록: [{ from, to }]
