@@ -92,7 +92,7 @@ class DocxExporterTest {
         assertTrue(!java.util.Arrays.equals(plain, marked), "표시 영역이 그림에 합쳐져야 합니다");
 
         try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(new DocxExporter(renderer).export(doc)))) {
-            assertEquals(2, out.getAllPictures().size());
+            assertEquals(3, out.getAllPictures().size(), "카드 그림 2장 + 맨 끝 로고 1장");
         }
     }
 
@@ -177,6 +177,21 @@ class DocxExporterTest {
             assertEquals(6, table.getRow(0).getTableCells().size());
             assertEquals("부호", table.getRow(0).getCell(5).getText());
             assertEquals("F Wo W 1.2", table.getRow(1).getCell(5).getText());
+        }
+    }
+
+    @Test
+    void endsWithLogoAndInksightNote() throws Exception {
+        ExamDocument doc = new ExamDocument();
+        doc.setClientCode("C-1");
+        doc.setExamDate("2026-12-13");
+        DocxExporter exporter = new DocxExporter(new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards")));
+        try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(exporter.export(doc)))) {
+            var ps = out.getParagraphs();
+            assertEquals("이 보고서는 InkSight에서 작성되었습니다.", ps.get(ps.size() - 1).getText());
+            assertEquals("InkSight", ps.get(ps.size() - 2).getText());
+            assertEquals(1, ps.get(ps.size() - 3).getRuns().get(0).getEmbeddedPictures().size(), "맨 끝에 로고 그림이 있어야 합니다");
+            assertEquals(org.apache.poi.xwpf.usermodel.ParagraphAlignment.CENTER, ps.get(ps.size() - 1).getAlignment());
         }
     }
 }

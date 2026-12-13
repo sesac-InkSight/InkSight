@@ -5,6 +5,7 @@ import com.inksight.exam.ExamState;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.math.BigInteger;
 import java.util.ArrayList;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import org.apache.poi.openxml4j.exceptions.InvalidFormatException;
 import org.apache.poi.util.Units;
+import org.apache.poi.xwpf.usermodel.Borders;
 import org.apache.poi.xwpf.usermodel.ParagraphAlignment;
 import org.apache.poi.xwpf.usermodel.XWPFFooter;
 import org.apache.poi.wp.usermodel.HeaderFooterType;
@@ -60,6 +62,7 @@ public class DocxExporter {
     public static final String FONT_WINDOWS = "맑은 고딕";
     /** Mac·iPhone·iPad의 기본 한국어 고딕 */
     public static final String FONT_MAC = "Apple SD Gothic Neo";
+    private static final double LOGO_CM = 1.2; // 맨 끝 로고의 한 변
     private static final int LINE_SPACING = 360; // 줄 간격 1.5배
     private static final int PAGE_WIDTH = 11906; // A4 너비(twip, 1/20pt)
     private static final int MARGIN = 1134; // 2cm
@@ -167,6 +170,8 @@ public class DocxExporter {
             XWPFParagraph note = d.createParagraph();
             run(font, note, "※ 이 결과지의 해석은 가설이며, 다른 검사 결과와 임상 면담을 종합하여 판단해야 합니다.", 9, false);
 
+            signature(font, d);
+
             d.write(out);
             return out.toByteArray();
         } catch (IOException e) {
@@ -229,6 +234,41 @@ public class DocxExporter {
         title.addNewBasedOn().setVal("Normal");
         title.addNewPPr().addNewJc().setVal(STJc.CENTER);
         d.createStyles().setStyles(styles);
+    }
+
+    /** 문서 맨 끝: 가는 선 아래에 로고, "InkSight" 글자, 작성 안내를 가운데 정렬로 적는다. */
+    private static void signature(String font, XWPFDocument d) {
+        XWPFParagraph logo = d.createParagraph();
+        logo.setAlignment(ParagraphAlignment.CENTER);
+        logo.setBorderTop(Borders.SINGLE);
+        logo.setSpacingBefore(480);
+        logo.setKeepNext(true); // 로고와 문구가 쪽을 가르며 떨어지지 않게
+        try (InputStream in = DocxExporter.class.getResourceAsStream("/report/inksight-logo.png")) {
+            if (in != null) {
+                double size = LOGO_CM / 2.54 * 72;
+                logo.createRun().addPicture(in, XWPFDocument.PICTURE_TYPE_PNG, "inksight-logo.png",
+                        Units.toEMU(size), Units.toEMU(size));
+            }
+        } catch (InvalidFormatException | IOException e) {
+            // 로고를 못 넣어도 문서는 만든다
+        }
+        // 로고를 넣은 줄은 배수 간격을 쓰면 위아래가 벌어지므로 1배로 둔다
+        CTSpacing sp = logo.getCTP().getPPr().isSetSpacing() ? logo.getCTP().getPPr().getSpacing() : logo.getCTP().getPPr().addNewSpacing();
+        sp.setLine(BigInteger.valueOf(240));
+        sp.setLineRule(STLineSpacingRule.AUTO);
+
+        XWPFParagraph name = d.createParagraph();
+        name.setAlignment(ParagraphAlignment.CENTER);
+        name.setKeepNext(true);
+        run(font, name, "Ink", 13, false);
+        run(font, name, "Sight", 13, true);
+        // 화면 로고처럼 "Sight"만 강조색(보라)
+        name.getRuns().get(1).setColor("4F46E5");
+
+        XWPFParagraph note = d.createParagraph();
+        note.setAlignment(ParagraphAlignment.CENTER);
+        run(font, note, "이 보고서는 InkSight에서 작성되었습니다.", 9, false);
+        note.getRuns().get(0).setColor("667085");
     }
 
     /** 모든 쪽 아래 가운데에 "현재 쪽 / 전체 쪽" 번호를 넣는다. 쪽 수는 문서를 여는 앱이 계산한다(PAGE·NUMPAGES 필드). */
