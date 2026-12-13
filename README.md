@@ -91,7 +91,7 @@ cd 4_개발/backend
 
 ## 실제 AI 연결(다음 단계)
 - `coding/CodingAi`, `report/ReportAi` 인터페이스를 구현하는 클래스를 추가하고 `application.yml`의 `inksight.ai.provider`를 바꾼다.
-- API 키는 환경 변수 `AI_API_KEY`로만 넣는다. 파일이나 채팅에 적지 않는다.
+- API 키는 환경 변수 `AI_API_KEY_OPENAI`·`AI_API_KEY_ANTHROPIC`(회사별)로만 넣는다. 파일이나 채팅에 적지 않는다.
 
 ## 주요 API
 

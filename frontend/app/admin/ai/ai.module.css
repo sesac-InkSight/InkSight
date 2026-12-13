@@ -11,7 +11,7 @@
 
 .cards {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 12px;
   margin-bottom: 8px;
 }
@@ -49,6 +49,24 @@
 .bar span { position: absolute; inset: 0 auto 0 0; background: var(--accent); opacity: 0.35; }
 .bar b { position: relative; padding-left: 6px; font-size: 12px; }
 .code { font-family: Consolas, monospace; }
+
+/* 칸 정확도 카드(주 지표) */
+.cards .main { border-color: var(--accent); background: var(--accent-bg); }
+.cards .main b { color: var(--text); }
+
+/* 그래프 */
+.chart { width: 100%; font-size: 12px; }
+.empty { margin: 8px 0; color: var(--muted); font-size: 13px; }
+.tip {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  box-shadow: 0 4px 12px rgba(31, 35, 41, 0.08);
+}
+.tip b { display: block; margin-bottom: 2px; }
 
 @media (max-width: 900px) {
   .cards, .grid { grid-template-columns: 1fr 1fr; }

@@ -90,13 +90,23 @@ def parse_code(ans: str) -> dict:
 
 
 def z_kind(card: str, area: str, z):
-    """Z 점수 숫자를 종류(ZW/ZA/ZD/ZS)로 바꾼다. 같은 숫자가 여러 종류면 '|'로 잇는다."""
+    """Z 점수 숫자를 '맞다고 볼 종류'(ZW/ZA/ZD/ZS)로 바꾼다. 여럿이면 '|'로 잇는다.
+
+    서비스(Spring RuleChecker)는 모델이 고른 종류를 카드 Z값 표로 숫자로 바꾸고, W 응답이면 ZW 값과 비교해
+    큰 값을 준다(엑스너: 여러 Z가 해당하면 가장 큰 값). 그래서 그 규칙으로 정답 숫자가 나오는 종류를 모두 정답으로 본다.
+    (12-12 고침: 전에는 W면 무조건 ZW로 봐서, 정답 숫자가 ZA·ZS 값인 W 응답 23개를 잘못 채점했다)
+    """
     if z is None:
         return None
-    if area == "W":
-        return "ZW"
     table = _card_tables()[card]["z"]
     names = {"adjacent": "ZA", "distant": "ZD", "space": "ZS"}
+    if area == "W":
+        w = table["W"]
+        kinds = (["ZW"] if w == z else []) + [names[k] for k, v in table.items()
+                                               if k in names and v is not None and max(w, v) == z]
+        if not kinds:
+            raise ValueError(f"카드 {card} W 응답에 Z {z}가 나올 수 없음")
+        return "|".join(kinds)
     kinds = [names[k] for k, v in table.items() if k in names and v == z]
     if not kinds:
         raise ValueError(f"카드 {card}에 Z {z}가 없음")

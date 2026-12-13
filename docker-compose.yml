@@ -2,6 +2,9 @@
 # 비밀번호는 .env에만 둔다(.env.example을 복사). 데이터는 inksight-mysql 볼륨에 남는다.
 # 지우고 처음부터: docker compose down -v
 # AWS RDS도 MySQL 8.4 + utf8mb4 + Asia/Seoul로 맞춘다(README "AWS 준비" 참고).
+# 프로젝트 이름을 고정한다. 없으면 폴더 이름을 써서, 폴더 이름이 바뀌면 빈 DB 볼륨이 새로 생긴다
+name: inksight
+
 services:
   mysql:
     image: mysql:8.4

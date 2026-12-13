@@ -6,6 +6,7 @@ import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
 import styles from "@/components/Board.module.css";
 import ai from "./ai.module.css";
+import { FieldChart, TrendChart, VersionChart } from "./AccuracyCharts";
 
 const pct = (r) => (r == null || r.rate == null ? "-" : `${Math.round(r.rate * 100)}%`);
 
@@ -114,6 +115,10 @@ export default function AdminAiPage() {
       {stats && (
         <>
           <div className={ai.cards}>
+            <div className={ai.main}>
+              <span>칸 정확도 (10칸 중 고치지 않은 칸)</span>
+              <b>{stats.cellAccuracy?.rate == null ? "-" : `${Math.round(stats.cellAccuracy.rate * 1000) / 10}%`}</b>
+            </div>
             <div>
               <span>확정한 반응</span>
               <b>{stats.total}</b>
@@ -132,9 +137,16 @@ export default function AdminAiPage() {
             </div>
           </div>
           <p className={ai.note}>
-            수락률은 진짜 정확도가 아닙니다. 틀린 답도 수락될 수 있으므로 정답 세트 평가 점수와 함께 봅니다. 같은 반응을 여러 번
+            칸 정확도는 AI가 낸 부호 10칸(반응영역, S, 발달질, 결정인, 형태질, 쌍반응, 반응내용, 평범반응, Z, 특수점수)을 하나씩 비교해, 임상심리사가
+            고치지 않은 칸의 비율입니다. AI 제안이 없던 반응은 빼고 셉니다. 수락률은 진짜 정확도가 아닙니다. 틀린 답도 수락될 수 있으므로 정답 세트 평가 점수와 함께 봅니다. 같은 반응을 여러 번
             확정했으면 마지막 확정만 셉니다.
           </p>
+
+          <TrendChart points={stats.trend} unit={stats.trendUnit} overall={stats.cellAccuracy?.rate} />
+          <div className={ai.grid}>
+            <VersionChart rows={stats.versionCells} />
+            <FieldChart rows={stats.fieldAccuracy} />
+          </div>
 
           <div className={ai.grid}>
             <RateTable title="모델·프롬프트 버전별 수락률" rows={stats.versions} countLabel="수락률" note="개선 효과 비교" />
