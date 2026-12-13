@@ -13,6 +13,8 @@ import java.util.Map;
 import org.apache.poi.openxml4j.exceptions.InvalidFormatException;
 import org.apache.poi.util.Units;
 import org.apache.poi.xwpf.usermodel.ParagraphAlignment;
+import org.apache.poi.xwpf.usermodel.XWPFFooter;
+import org.apache.poi.wp.usermodel.HeaderFooterType;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
 import org.apache.poi.xwpf.usermodel.XWPFRun;
@@ -23,6 +25,8 @@ import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTFonts;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTDocDefaults;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPPr;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPageMar;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTR;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTSimpleField;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTSpacing;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTStyle;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTStyles;
@@ -77,6 +81,7 @@ public class DocxExporter {
         try (XWPFDocument d = new XWPFDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             a4Page(d);
             defineStyles(font, d);
+            pageNumber(font, d);
             XWPFParagraph title = d.createParagraph();
             title.setStyle("Title");
             title.setAlignment(ParagraphAlignment.CENTER); // 스타일을 무시하는 뷰어를 위해 직접 서식도 적는다
@@ -214,6 +219,26 @@ public class DocxExporter {
         title.addNewBasedOn().setVal("Normal");
         title.addNewPPr().addNewJc().setVal(STJc.CENTER);
         d.createStyles().setStyles(styles);
+    }
+
+    /** 모든 쪽 아래 가운데에 "현재 쪽 / 전체 쪽" 번호를 넣는다. 쪽 수는 문서를 여는 앱이 계산한다(PAGE·NUMPAGES 필드). */
+    private static void pageNumber(String font, XWPFDocument d) {
+        XWPFFooter footer = d.createFooter(HeaderFooterType.DEFAULT);
+        XWPFParagraph p = footer.createParagraph();
+        p.setAlignment(ParagraphAlignment.CENTER);
+        field(font, p, "PAGE");
+        run(font, p, " / ", 9, false);
+        field(font, p, "NUMPAGES");
+    }
+
+    private static void field(String font, XWPFParagraph p, String instruction) {
+        CTSimpleField f = p.getCTP().addNewFldSimple();
+        f.setInstr(" " + instruction + " ");
+        CTR r = f.addNewR();
+        CTRPr rpr = r.addNewRPr();
+        setFont(font, rpr);
+        rpr.addNewSz().setVal(BigInteger.valueOf(18)); // 9pt
+        r.addNewT().setStringValue("1"); // 앱이 열 때 실제 번호로 바꾼다
     }
 
     /** 줄 간격: 글자 높이의 1.5배(240 = 1배) */

@@ -130,4 +130,20 @@ class DocxExporterTest {
             }
         }
     }
+
+    @Test
+    void footerHasPageNumberFields() throws Exception {
+        ExamDocument doc = new ExamDocument();
+        doc.setClientCode("C-1");
+        doc.setExamDate("2026-12-13");
+        try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(new DocxExporter(new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards"))).export(doc)))) {
+            var footers = out.getFooterList();
+            assertEquals(1, footers.size());
+            String xml = footers.get(0).getParagraphs().get(0).getCTP().xmlText();
+            assertTrue(xml.contains("PAGE") && xml.contains("NUMPAGES"), "쪽 번호와 전체 쪽 수 필드가 있어야 합니다");
+            assertTrue(xml.contains("center"));
+            // 본문 구역에 바닥글이 연결되어 있어야 문서를 열 때 보인다
+            assertTrue(out.getDocument().getBody().getSectPr().sizeOfFooterReferenceArray() > 0);
+        }
+    }
 }
