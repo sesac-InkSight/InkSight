@@ -1,15 +1,16 @@
 package com.inksight.report;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import com.inksight.exam.ExamDocument;
-import java.io.ByteArrayInputStream;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFTable;
 import org.junit.jupiter.api.Test;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.STTblLayoutType;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.STTblWidth;
+
+import java.io.ByteArrayInputStream;
+import java.util.Arrays;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class DocxExporterTest {
     @Test
@@ -24,7 +25,7 @@ class DocxExporterTest {
         doc.getResponses().add(r);
 
         try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(new DocxExporter(new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards"))).export(doc)))) {
-            assertTrue(out.getTables().size() >= 1);
+            assertFalse(out.getTables().isEmpty());
             var pg = out.getDocument().getBody().getSectPr();
             int content = ((Number) pg.getPgSz().getW()).intValue() - ((Number) pg.getPgMar().getLeft()).intValue()
                     - ((Number) pg.getPgMar().getRight()).intValue();
@@ -53,7 +54,7 @@ class DocxExporterTest {
         doc.setClientCode("C-1");
         doc.setExamDate("2026-12-13");
         try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(new DocxExporter(new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards"))).export(doc)))) {
-            var f = out.getParagraphs().get(0).getRuns().get(0).getCTR().getRPr().getRFontsArray(0);
+            var f = out.getParagraphs().getFirst().getRuns().getFirst().getCTR().getRPr().getRFontsArray(0);
             assertEquals("맑은 고딕", f.getEastAsia(), "한글 글꼴이 지정되어야 합니다");
             assertEquals("맑은 고딕", f.getAscii());
             String styles = new String(out.getStyles().getPackagePart().getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
@@ -86,10 +87,13 @@ class DocxExporterTest {
         doc.getResponses().add(whole);
 
         CardImageRenderer renderer = new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards"));
-        byte[] plain = renderer.render(new ExamDocument.Response() {{ setNo(9); setCard("I"); }});
+        byte[] plain = renderer.render(new ExamDocument.Response() {{
+            setNo(9);
+            setCard("I");
+        }});
         byte[] marked = renderer.render(part);
         assertTrue(marked != null && marked.length > 0);
-        assertTrue(!java.util.Arrays.equals(plain, marked), "표시 영역이 그림에 합쳐져야 합니다");
+        assertFalse(Arrays.equals(plain, marked), "표시 영역이 그림에 합쳐져야 합니다");
 
         try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(new DocxExporter(renderer).export(doc)))) {
             assertEquals(3, out.getAllPictures().size(), "카드 그림 2장 + 맨 끝 로고 1장");
@@ -103,7 +107,7 @@ class DocxExporterTest {
         ExamDocument.Response r = new ExamDocument.Response();
         r.setNo(1);
         r.setCard("I");
-        assertTrue(renderer.render(r) != null, "대체 경로에서 카드 그림을 찾아야 합니다");
+        assertNotNull(renderer.render(r), "대체 경로에서 카드 그림을 찾아야 합니다");
     }
 
     @Test
@@ -119,10 +123,10 @@ class DocxExporterTest {
         doc.setClientCode("C-1");
         doc.setExamDate("2026-12-13");
         DocxExporter exporter = new DocxExporter(new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards")));
-        for (String ua : new String[] {mac, win}) {
+        for (String ua : new String[]{mac, win}) {
             String font = DocxExporter.fontFor(ua);
             try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(exporter.export(doc, font)))) {
-                var f = out.getParagraphs().get(0).getRuns().get(0).getCTR().getRPr().getRFontsArray(0);
+                var f = out.getParagraphs().getFirst().getRuns().getFirst().getCTR().getRPr().getRFontsArray(0);
                 assertEquals(font, f.getEastAsia());
                 assertEquals(font, f.getAscii());
                 String styles = new String(out.getStyles().getPackagePart().getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
@@ -139,7 +143,7 @@ class DocxExporterTest {
         try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(new DocxExporter(new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards"))).export(doc)))) {
             var footers = out.getFooterList();
             assertEquals(1, footers.size());
-            String xml = footers.get(0).getParagraphs().get(0).getCTP().xmlText();
+            String xml = footers.getFirst().getParagraphs().getFirst().getCTP().xmlText();
             assertTrue(xml.contains("PAGE") && xml.contains("NUMPAGES"), "쪽 번호와 전체 쪽 수 필드가 있어야 합니다");
             assertTrue(xml.contains("center"));
             // 본문 구역에 바닥글이 연결되어 있어야 문서를 열 때 보인다
@@ -160,11 +164,11 @@ class DocxExporterTest {
         DocxExporter exporter = new DocxExporter(new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards")));
 
         try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(exporter.export(doc)))) {
-            var row = out.getTables().get(0).getRow(0);
+            var row = out.getTables().getFirst().getRow(0);
             assertEquals(5, row.getTableCells().size(), "부호가 없으면 열이 5개");
             assertTrue(row.getTableCells().stream().noneMatch(c -> c.getText().contains("부호")));
             // 열 너비의 합은 여전히 본문 너비 전체
-            int sum = out.getTables().get(0).getCTTbl().getTblGrid().getGridColList().stream().mapToInt(c -> ((Number) c.getW()).intValue()).sum();
+            int sum = out.getTables().getFirst().getCTTbl().getTblGrid().getGridColList().stream().mapToInt(c -> ((Number) c.getW()).intValue()).sum();
             assertEquals(11906 - 2 * 1134, sum);
         }
 
@@ -173,7 +177,7 @@ class DocxExporterTest {
         c.setConfirmed(true);
         r.setCoding(c);
         try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(exporter.export(doc)))) {
-            var table = out.getTables().get(0);
+            var table = out.getTables().getFirst();
             assertEquals(6, table.getRow(0).getTableCells().size());
             assertEquals("부호", table.getRow(0).getCell(5).getText());
             assertEquals("F Wo W 1.2", table.getRow(1).getCell(5).getText());
@@ -188,10 +192,10 @@ class DocxExporterTest {
         DocxExporter exporter = new DocxExporter(new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards")));
         try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(exporter.export(doc)))) {
             var ps = out.getParagraphs();
-            assertEquals("이 보고서는 InkSight에서 작성되었습니다.", ps.get(ps.size() - 1).getText());
+            assertEquals("이 보고서는 InkSight에서 작성되었습니다.", ps.getLast().getText());
             assertEquals("InkSight", ps.get(ps.size() - 2).getText());
-            assertEquals(1, ps.get(ps.size() - 3).getRuns().get(0).getEmbeddedPictures().size(), "맨 끝에 로고 그림이 있어야 합니다");
-            assertEquals(org.apache.poi.xwpf.usermodel.ParagraphAlignment.CENTER, ps.get(ps.size() - 1).getAlignment());
+            assertEquals(1, ps.get(ps.size() - 3).getRuns().getFirst().getEmbeddedPictures().size(), "맨 끝에 로고 그림이 있어야 합니다");
+            assertEquals(org.apache.poi.xwpf.usermodel.ParagraphAlignment.CENTER, ps.getLast().getAlignment());
         }
     }
 }

@@ -5,9 +5,18 @@ import com.inksight.common.AppProperties;
 import com.inksight.exam.ExamFile;
 import com.inksight.exam.ExamFileRepository;
 import com.inksight.exam.ExamService;
-import java.util.List;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+
+import javax.imageio.ImageIO;
+import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -16,17 +25,8 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
-import javax.imageio.ImageIO;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.scheduling.annotation.Async;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 검사지 사진 읽기. 올리면 바로 작업(PENDING)을 만들어 돌려주고, AI 호출은 뒤에서 한다.
@@ -34,10 +34,11 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Service
 public class OcrService {
-    private static final Logger log = LoggerFactory.getLogger(OcrService.class);
-    /** AI에 보내는 사진의 긴 변 상한(px) */
+    /**
+     * AI에 보내는 사진의 긴 변 상한(px)
+     */
     static final int MAX_SIDE = 2576;
-
+    private static final Logger log = LoggerFactory.getLogger(OcrService.class);
     private final OcrJobRepository jobs;
     private final ExamFileRepository exams;
     private final OcrAi ai;
@@ -51,6 +52,26 @@ public class OcrService {
         this.exams = exams;
         this.ai = ai;
         this.dir = Path.of(props.storagePath(), "ocr").toAbsolutePath().normalize();
+    }
+
+    /**
+     * 코드 블록 표시나 앞뒤 설명이 붙어 있어도 가장 바깥 { } 를 꺼내 JSON인지 확인한다. 아니면 null.
+     */
+    static String extractJson(String text) {
+        if (text == null) {
+            return null;
+        }
+        int a = text.indexOf('{'), b = text.lastIndexOf('}');
+        if (a < 0 || b <= a) {
+            return null;
+        }
+        String s = text.substring(a, b + 1);
+        try {
+            JsonNode n = JsonMapper.builder().build().readTree(s);
+            return n.isObject() ? n.toString() : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     public OcrJob create(Long examId, MultipartFile file) {
@@ -72,7 +93,9 @@ public class OcrService {
         return jobs.save(job);
     }
 
-    /** jpeg/png만 받는다(파일 앞부분으로 확인). 긴 변이 MAX_SIDE를 넘으면 줄이고, 투명 배경은 흰색으로 채워 JPEG로 만든다. */
+    /**
+     * jpeg/png만 받는다(파일 앞부분으로 확인). 긴 변이 MAX_SIDE를 넘으면 줄이고, 투명 배경은 흰색으로 채워 JPEG로 만든다.
+     */
     byte[] toJpeg(MultipartFile file) {
         try {
             byte[] raw = file.getBytes();
@@ -118,12 +141,12 @@ public class OcrService {
             if (job.getStatus() != OcrStatus.DONE) {
                 throw ApiException.conflict("읽기가 끝난 사진만 기록에 추가할 수 있습니다.");
             }
-            if (!list.isEmpty() && !list.get(0).getExam().getId().equals(job.getExam().getId())) {
+            if (!list.isEmpty() && !list.getFirst().getExam().getId().equals(job.getExam().getId())) {
                 throw ApiException.badRequest("서로 다른 검사의 사진은 함께 추가할 수 없습니다.");
             }
             list.add(job);
         }
-        int added = examService.appendResponses(list.get(0).getExam().getId(), byCard);
+        int added = examService.appendResponses(list.getFirst().getExam().getId(), byCard);
         for (OcrJob job : list) {
             job.setStatus(OcrStatus.CONFIRMED);
             job.setUpdatedAt(LocalDateTime.now());
@@ -144,7 +167,9 @@ public class OcrService {
         }
     }
 
-    /** 뒤에서 AI를 부른다. 실패는 작업 상태(FAILED)에 남기고 예외를 밖으로 던지지 않는다. */
+    /**
+     * 뒤에서 AI를 부른다. 실패는 작업 상태(FAILED)에 남기고 예외를 밖으로 던지지 않는다.
+     */
     @Async
     public void run(Long id) {
         OcrJob job = jobs.findById(id).orElse(null);
@@ -181,23 +206,5 @@ public class OcrService {
         }
         job.setUpdatedAt(LocalDateTime.now());
         jobs.save(job);
-    }
-
-    /** 코드 블록 표시나 앞뒤 설명이 붙어 있어도 가장 바깥 { } 를 꺼내 JSON인지 확인한다. 아니면 null. */
-    static String extractJson(String text) {
-        if (text == null) {
-            return null;
-        }
-        int a = text.indexOf('{'), b = text.lastIndexOf('}');
-        if (a < 0 || b <= a) {
-            return null;
-        }
-        String s = text.substring(a, b + 1);
-        try {
-            JsonNode n = JsonMapper.builder().build().readTree(s);
-            return n.isObject() ? n.toString() : null;
-        } catch (Exception e) {
-            return null;
-        }
     }
 }
