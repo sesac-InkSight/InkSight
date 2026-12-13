@@ -1,0 +1,257 @@
+{
+  "clientCode" : "C-0107",
+  "clientName" : null,
+  "examDate" : "2026-12-08",
+  "id" : 43,
+  "report" : null,
+  "responses" : [ {
+    "card" : "I",
+    "coding" : null,
+    "id" : "66c9e5d1-7c66-462e-b286-88cb2064e8da",
+    "inquiry" : "양쪽으로 날개를 펼치고 있고, 위에 뾰족한 게 귀예요. 전체가 까매서 밤에 나는 박쥐 같아요.",
+    "marks" : [ ],
+    "no" : 1,
+    "response" : "박쥐요.",
+    "wholeW" : true
+  }, {
+    "card" : "I",
+    "coding" : null,
+    "id" : "02705631-75ab-42ab-b8c3-1b04e930961f",
+    "inquiry" : "여기 가운데요. 두 손을 위로 들고 있는 것 같아요. 허리가 잘록해서 여자 같아요.",
+    "marks" : [ {
+      "cx" : 0.5,
+      "cy" : 0.5563,
+      "order" : 1,
+      "rx" : 0.09,
+      "ry" : 0.2925
+    } ],
+    "no" : 2,
+    "response" : "가운데 사람이 서 있어요.",
+    "wholeW" : false
+  }, {
+    "card" : "II",
+    "coding" : null,
+    "id" : "d3d805f9-ba6b-462e-a731-092d185a932a",
+    "inquiry" : "양쪽 까만 부분이요. 귀가 처져 있어서 강아지 같아요.",
+    "marks" : [ {
+      "cx" : 0.2112,
+      "cy" : 0.5509,
+      "order" : 1,
+      "rx" : 0.1838,
+      "ry" : 0.2363
+    }, {
+      "cx" : 0.7888,
+      "cy" : 0.5509,
+      "order" : 2,
+      "rx" : 0.1838,
+      "ry" : 0.2363
+    } ],
+    "no" : 3,
+    "response" : "강아지 두 마리가 코를 맞대고 있어요.",
+    "wholeW" : false
+  }, {
+    "card" : "III",
+    "coding" : null,
+    "id" : "2d6511b6-170b-4cbc-8a3d-2e0bbd438a22",
+    "inquiry" : "양쪽이 사람이에요. 머리, 몸, 다리가 있고 허리를 굽혀서 가운데 물건을 잡고 있어요.",
+    "marks" : [ {
+      "cx" : 0.2327,
+      "cy" : 0.6268,
+      "order" : 1,
+      "rx" : 0.114,
+      "ry" : 0.328
+    }, {
+      "cx" : 0.7673,
+      "cy" : 0.6268,
+      "order" : 2,
+      "rx" : 0.114,
+      "ry" : 0.328
+    } ],
+    "no" : 4,
+    "response" : "두 사람이 마주 보고 뭔가를 들어 올리고 있어요.",
+    "wholeW" : false
+  }, {
+    "card" : "IV",
+    "coding" : null,
+    "id" : "8591ab4c-8929-4d5d-a96b-bc3c2a6805f3",
+    "inquiry" : "밑에서 올려다본 것처럼 발이 엄청 크고 머리는 작아요. 크고 무서워 보여요.",
+    "marks" : [ ],
+    "no" : 5,
+    "response" : "거인이 앉아 있어요.",
+    "wholeW" : true
+  }, {
+    "card" : "IV",
+    "coding" : null,
+    "id" : "2c6ae688-5ca9-4ab3-aed5-bb88283a0a55",
+    "inquiry" : "아래 양쪽이요. 발끝이 바깥으로 향한 긴 장화예요.",
+    "marks" : [ {
+      "cx" : 0.2286,
+      "cy" : 0.6287,
+      "order" : 1,
+      "rx" : 0.147,
+      "ry" : 0.188
+    }, {
+      "cx" : 0.7414,
+      "cy" : 0.6287,
+      "order" : 2,
+      "rx" : 0.147,
+      "ry" : 0.188
+    } ],
+    "no" : 6,
+    "response" : "장화 두 짝이요.",
+    "wholeW" : false
+  }, {
+    "card" : "V",
+    "coding" : null,
+    "id" : "2412085d-6efc-47b5-9b64-68b7c47dd29b",
+    "inquiry" : "위에 귀가 있고 아래에 다리가 있고, 날개를 쫙 폈어요.",
+    "marks" : [ ],
+    "no" : 7,
+    "response" : "박쥐가 날고 있어요.",
+    "wholeW" : true
+  }, {
+    "card" : "V",
+    "coding" : null,
+    "id" : "deb9126d-525b-42eb-9400-f48b26763a09",
+    "inquiry" : "양쪽 끝이요. 발목이랑 발처럼 생겼어요.",
+    "marks" : [ {
+      "cx" : 0.2857,
+      "cy" : 0.6725,
+      "order" : 1,
+      "rx" : 0.1725,
+      "ry" : 0.2588
+    }, {
+      "cx" : 0.7143,
+      "cy" : 0.6725,
+      "order" : 2,
+      "rx" : 0.1725,
+      "ry" : 0.2588
+    } ],
+    "no" : 8,
+    "response" : "사람 다리요.",
+    "wholeW" : false
+  }, {
+    "card" : "VI",
+    "coding" : null,
+    "id" : "63c3e98c-021e-4279-b9d6-db2ff12a6a99",
+    "inquiry" : "털 있는 가죽을 바닥에 쫙 편 거요. 결이 보이고 만지면 부드러울 것 같아요.",
+    "marks" : [ ],
+    "no" : 9,
+    "response" : "동물 가죽을 펼쳐 놓은 거예요.",
+    "wholeW" : true
+  }, {
+    "card" : "VII",
+    "coding" : null,
+    "id" : "808a8c1a-a1d0-4655-993f-7f4dbae03757",
+    "inquiry" : "위에 머리를 묶었고 서로 쳐다보고 있어요. 뭔가 얘기하는 것 같아요.",
+    "marks" : [ ],
+    "no" : 10,
+    "response" : "여자아이 둘이 마주 보고 있어요.",
+    "wholeW" : true
+  }, {
+    "card" : "VII",
+    "coding" : null,
+    "id" : "1c79fe36-f573-4e33-b617-e22a00ca1f32",
+    "inquiry" : "양쪽 가운데쯤이요. 코랑 입이 보이고 턱이 나와 있어요.",
+    "marks" : [ {
+      "cx" : 0.2632,
+      "cy" : 0.3189,
+      "order" : 1,
+      "rx" : 0.0938,
+      "ry" : 0.0863
+    }, {
+      "cx" : 0.7368,
+      "cy" : 0.3189,
+      "order" : 2,
+      "rx" : 0.0938,
+      "ry" : 0.0863
+    } ],
+    "no" : 11,
+    "response" : "사람 얼굴 옆모습이요.",
+    "wholeW" : false
+  }, {
+    "card" : "VIII",
+    "coding" : null,
+    "id" : "b1d73e23-e3dd-4bd6-884c-4e3147504551",
+    "inquiry" : "양옆 분홍색이요. 다리가 네 개고 바위를 타고 올라가는 것 같아요.",
+    "marks" : [ {
+      "cx" : 0.1306,
+      "cy" : 0.5694,
+      "order" : 1,
+      "rx" : 0.1125,
+      "ry" : 0.195
+    }, {
+      "cx" : 0.8691,
+      "cy" : 0.5699,
+      "order" : 2,
+      "rx" : 0.1125,
+      "ry" : 0.195
+    } ],
+    "no" : 12,
+    "response" : "동물 두 마리가 기어 올라가고 있어요.",
+    "wholeW" : false
+  }, {
+    "card" : "IX",
+    "coding" : null,
+    "id" : "5e7958e7-d7b9-454e-9875-7ae0bc4360ab",
+    "inquiry" : "가운데 양쪽 초록색이요. 뭉게뭉게 퍼져 있어요.",
+    "marks" : [ {
+      "cx" : 0.264,
+      "cy" : 0.5636,
+      "order" : 1,
+      "rx" : 0.18,
+      "ry" : 0.1575
+    }, {
+      "cx" : 0.736,
+      "cy" : 0.5636,
+      "order" : 2,
+      "rx" : 0.18,
+      "ry" : 0.1575
+    } ],
+    "no" : 13,
+    "response" : "초록 구름이요.",
+    "wholeW" : false
+  }, {
+    "card" : "IX",
+    "coding" : null,
+    "id" : "2ef37992-9682-42ae-b468-2bf1efef5af1",
+    "inquiry" : "아래 분홍색이 불이고 초록색이 연기, 위 주황색은 불똥 같아요.",
+    "marks" : [ ],
+    "no" : 14,
+    "response" : "불이 나서 연기가 올라가요.",
+    "wholeW" : true
+  }, {
+    "card" : "X",
+    "coding" : null,
+    "id" : "f9dc039f-dbfd-4061-b4f8-50d07fa57576",
+    "inquiry" : "양옆 파란 거요. 다리가 많고 옆으로 기어가는 모양이에요.",
+    "marks" : [ {
+      "cx" : 0.1417,
+      "cy" : 0.3931,
+      "order" : 1,
+      "rx" : 0.0975,
+      "ry" : 0.1163
+    }, {
+      "cx" : 0.8583,
+      "cy" : 0.3931,
+      "order" : 2,
+      "rx" : 0.0975,
+      "ry" : 0.1163
+    } ],
+    "no" : 15,
+    "response" : "게 두 마리요.",
+    "wholeW" : false
+  }, {
+    "card" : "X",
+    "coding" : null,
+    "id" : "1e36233f-ac61-4ea4-b456-88a69b3f439f",
+    "inquiry" : "게, 산호, 해초, 물고기가 다 있고 색이 알록달록해요.",
+    "marks" : [ ],
+    "no" : 16,
+    "response" : "바닷속 풍경이요.",
+    "wholeW" : true
+  } ],
+  "state" : "EXAMINATION",
+  "summary" : null,
+  "updatedAt" : "2026-12-10T22:26:20"
+}

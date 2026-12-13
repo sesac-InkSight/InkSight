@@ -1,0 +1,293 @@
+{
+  "clientCode" : "C-0110",
+  "clientName" : null,
+  "examDate" : "2026-12-10",
+  "id" : 10,
+  "report" : null,
+  "responses" : [ {
+    "card" : "I",
+    "coding" : null,
+    "id" : "140",
+    "inquiry" : "가운데가 몸통이고 양옆이 날개예요. 날개 끝이 들쭉날쭉해요.",
+    "marks" : [ ],
+    "no" : 1,
+    "response" : "나비 같아요.",
+    "wholeW" : true
+  }, {
+    "card" : "I",
+    "coding" : null,
+    "id" : "141",
+    "inquiry" : "여기 가운데요. 두 손을 위로 들고 있는 것 같아요. 허리가 잘록해서 여자 같아요.",
+    "marks" : [ {
+      "center_x" : 0.5,
+      "center_y" : 0.5563,
+      "order" : 1,
+      "radius_x" : 0.09,
+      "radius_y" : 0.2925
+    } ],
+    "no" : 2,
+    "response" : "가운데 사람이 서 있어요.",
+    "wholeW" : false
+  }, {
+    "card" : "II",
+    "coding" : null,
+    "id" : "142",
+    "inquiry" : "까만 부분이 곰이에요. 털이 복슬복슬해 보이고 서로 손을 맞대고 있어요.",
+    "marks" : [ {
+      "center_x" : 0.2112,
+      "center_y" : 0.5509,
+      "order" : 1,
+      "radius_x" : 0.1838,
+      "radius_y" : 0.2363
+    }, {
+      "center_x" : 0.7888,
+      "center_y" : 0.5509,
+      "order" : 2,
+      "radius_x" : 0.1838,
+      "radius_y" : 0.2363
+    } ],
+    "no" : 3,
+    "response" : "곰 두 마리가 손바닥을 마주 대고 있어요.",
+    "wholeW" : false
+  }, {
+    "card" : "II",
+    "coding" : null,
+    "id" : "143",
+    "inquiry" : "아래 빨간 부분이요. 날개를 펴고 있는 나비 모양이에요.",
+    "marks" : [ {
+      "center_x" : 0.5,
+      "center_y" : 0.7894,
+      "order" : 1,
+      "radius_x" : 0.1275,
+      "radius_y" : 0.1387
+    } ],
+    "no" : 4,
+    "response" : "빨간 나비요.",
+    "wholeW" : false
+  }, {
+    "card" : "III",
+    "coding" : null,
+    "id" : "144",
+    "inquiry" : "양쪽이 사람이에요. 머리, 몸, 다리가 있고 허리를 굽혀서 가운데 물건을 잡고 있어요.",
+    "marks" : [ {
+      "center_x" : 0.2327,
+      "center_y" : 0.6268,
+      "order" : 1,
+      "radius_x" : 0.114,
+      "radius_y" : 0.328
+    }, {
+      "center_x" : 0.7673,
+      "center_y" : 0.6268,
+      "order" : 2,
+      "radius_x" : 0.114,
+      "radius_y" : 0.328
+    } ],
+    "no" : 5,
+    "response" : "두 사람이 마주 보고 뭔가를 들어 올리고 있어요.",
+    "wholeW" : false
+  }, {
+    "card" : "III",
+    "coding" : null,
+    "id" : "145",
+    "inquiry" : "아래 가운데 부분이요. 둥글고 입구가 있어서요.",
+    "marks" : [ {
+      "center_x" : 0.5,
+      "center_y" : 0.8359,
+      "order" : 1,
+      "radius_x" : 0.15,
+      "radius_y" : 0.0787
+    } ],
+    "no" : 6,
+    "response" : "항아리요.",
+    "wholeW" : false
+  }, {
+    "card" : "IV",
+    "coding" : null,
+    "id" : "146",
+    "inquiry" : "아래 가운데 부분이요. 잘린 나무 밑동처럼 생겼어요.",
+    "marks" : [ {
+      "center_x" : 0.5,
+      "center_y" : 0.7492,
+      "order" : 1,
+      "radius_x" : 0.0825,
+      "radius_y" : 0.1575
+    } ],
+    "no" : 7,
+    "response" : "나무 그루터기요.",
+    "wholeW" : false
+  }, {
+    "card" : "IV",
+    "coding" : null,
+    "id" : "147",
+    "inquiry" : "밑에서 올려다본 것처럼 발이 엄청 크고 머리는 작아요. 크고 무서워 보여요.",
+    "marks" : [ ],
+    "no" : 8,
+    "response" : "거인이 앉아 있어요.",
+    "wholeW" : true
+  }, {
+    "card" : "V",
+    "coding" : null,
+    "id" : "148",
+    "inquiry" : "더듬이가 있고 날개가 넓게 펴져 있어요.",
+    "marks" : [ ],
+    "no" : 9,
+    "response" : "나비요.",
+    "wholeW" : true
+  }, {
+    "card" : "V",
+    "coding" : null,
+    "id" : "149",
+    "inquiry" : "한쪽 날개 부분이요. 길쭉하고 입을 벌리고 있는 것 같아요.",
+    "marks" : [ {
+      "center_x" : 0.2857,
+      "center_y" : 0.6725,
+      "order" : 1,
+      "radius_x" : 0.1725,
+      "radius_y" : 0.2588
+    } ],
+    "no" : 10,
+    "response" : "악어 머리요.",
+    "wholeW" : false
+  }, {
+    "card" : "VI",
+    "coding" : null,
+    "id" : "150",
+    "inquiry" : "위쪽 부분이요. 양쪽으로 날개를 펼친 새예요.",
+    "marks" : [ {
+      "center_x" : 0.4993,
+      "center_y" : 0.1528,
+      "order" : 1,
+      "radius_x" : 0.1538,
+      "radius_y" : 0.1125
+    } ],
+    "no" : 11,
+    "response" : "새가 날개를 폈어요.",
+    "wholeW" : false
+  }, {
+    "card" : "VII",
+    "coding" : null,
+    "id" : "151",
+    "inquiry" : "위에 머리를 묶었고 서로 쳐다보고 있어요. 뭔가 얘기하는 것 같아요.",
+    "marks" : [ ],
+    "no" : 12,
+    "response" : "여자아이 둘이 마주 보고 있어요.",
+    "wholeW" : true
+  }, {
+    "card" : "VII",
+    "coding" : null,
+    "id" : "152",
+    "inquiry" : "양쪽 가운데쯤이요. 코랑 입이 보이고 턱이 나와 있어요.",
+    "marks" : [ {
+      "center_x" : 0.2632,
+      "center_y" : 0.3189,
+      "order" : 1,
+      "radius_x" : 0.0938,
+      "radius_y" : 0.0863
+    }, {
+      "center_x" : 0.7368,
+      "center_y" : 0.3189,
+      "order" : 2,
+      "radius_x" : 0.0938,
+      "radius_y" : 0.0863
+    } ],
+    "no" : 13,
+    "response" : "사람 얼굴 옆모습이요.",
+    "wholeW" : false
+  }, {
+    "card" : "VIII",
+    "coding" : null,
+    "id" : "153",
+    "inquiry" : "양옆 분홍색이요. 다리가 네 개고 바위를 타고 올라가는 것 같아요.",
+    "marks" : [ {
+      "center_x" : 0.1306,
+      "center_y" : 0.5694,
+      "order" : 1,
+      "radius_x" : 0.1125,
+      "radius_y" : 0.195
+    }, {
+      "center_x" : 0.8691,
+      "center_y" : 0.5699,
+      "order" : 2,
+      "radius_x" : 0.1125,
+      "radius_y" : 0.195
+    } ],
+    "no" : 14,
+    "response" : "동물 두 마리가 기어 올라가고 있어요.",
+    "wholeW" : false
+  }, {
+    "card" : "VIII",
+    "coding" : null,
+    "id" : "154",
+    "inquiry" : "가운데 파란 부분이요. 바람에 펄럭이는 천 같아요.",
+    "marks" : [ {
+      "center_x" : 0.4963,
+      "center_y" : 0.4291,
+      "order" : 1,
+      "radius_x" : 0.21,
+      "radius_y" : 0.1162
+    } ],
+    "no" : 15,
+    "response" : "파란 깃발이요.",
+    "wholeW" : false
+  }, {
+    "card" : "IX",
+    "coding" : null,
+    "id" : "155",
+    "inquiry" : "위쪽 주황색이요. 뾰족한 모자를 쓰고 마주 보고 있어요.",
+    "marks" : [ {
+      "center_x" : 0.2477,
+      "center_y" : 0.207,
+      "order" : 1,
+      "radius_x" : 0.1237,
+      "radius_y" : 0.135
+    }, {
+      "center_x" : 0.7523,
+      "center_y" : 0.207,
+      "order" : 2,
+      "radius_x" : 0.1238,
+      "radius_y" : 0.135
+    } ],
+    "no" : 16,
+    "response" : "마녀 두 명이요.",
+    "wholeW" : false
+  }, {
+    "card" : "X",
+    "coding" : null,
+    "id" : "156",
+    "inquiry" : "양옆 파란 거요. 다리가 많고 옆으로 기어가는 모양이에요.",
+    "marks" : [ {
+      "center_x" : 0.1417,
+      "center_y" : 0.3931,
+      "order" : 1,
+      "radius_x" : 0.0975,
+      "radius_y" : 0.1163
+    }, {
+      "center_x" : 0.8583,
+      "center_y" : 0.3931,
+      "order" : 2,
+      "radius_x" : 0.0975,
+      "radius_y" : 0.1163
+    } ],
+    "no" : 17,
+    "response" : "게 두 마리요.",
+    "wholeW" : false
+  }, {
+    "card" : "X",
+    "coding" : null,
+    "id" : "157",
+    "inquiry" : "맨 위 회색 부분이요. 가운데 기둥을 양쪽에서 붙잡고 있어요.",
+    "marks" : [ {
+      "center_x" : 0.5,
+      "center_y" : 0.1949,
+      "order" : 1,
+      "radius_x" : 0.0825,
+      "radius_y" : 0.1163
+    } ],
+    "no" : 18,
+    "response" : "곤충 두 마리가 기둥을 잡고 있어요.",
+    "wholeW" : false
+  } ],
+  "state" : "EXAMINATION",
+  "summary" : null,
+  "updatedAt" : "2026-12-12T01:28:13"
+}
