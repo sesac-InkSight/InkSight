@@ -8,7 +8,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
-import jakarta.persistence.Lob;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
@@ -31,7 +30,6 @@ public class Inquiry {
     private Long id;
 
     /** 본문 */
-    @Lob
     @Column(name = "content", nullable = false, columnDefinition = "TEXT")
     private String text;
 

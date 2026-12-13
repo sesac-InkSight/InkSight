@@ -13,8 +13,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 암호화 도입 전에 만든 EXAM_CODING을 맞춘다. response 칸을 TEXT로 넓히고(암호문이 더 길다),
- * 평문으로 저장된 값을 암호화한다. 여러 번 실행해도 안전하다.
+ * 암호화 도입 전에 평문으로 저장된 EXAM_CODING 값을 암호화한다. 여러 번 실행해도 안전하다.
+ * (컬럼 구조는 Flyway가 맡는다. 이 일은 암호화 키가 필요해서 SQL이 아니라 앱 시작 때 한다.)
  */
 @Component
 public class ExamCodingMigration implements ApplicationRunner {
@@ -31,7 +31,6 @@ public class ExamCodingMigration implements ApplicationRunner {
 
     @Override
     public void run(@NonNull ApplicationArguments args) {
-        jdbc.execute("ALTER TABLE exam_coding MODIFY COLUMN response TEXT NOT NULL");
         int rows = 0;
         for (Map<String, Object> r : jdbc.queryForList("SELECT coding_id, response, reason, area FROM exam_coding")) {
             boolean changed = false;

@@ -9,7 +9,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.Lob;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
@@ -47,19 +46,16 @@ public class ExamCoding {
 
     /** 암호화해서 저장한다(CryptoConverter). 글자 수 제한(200자)은 서비스에서 평문으로 검사한다. */
     @Convert(converter = CryptoConverter.class)
-    @Lob
     @Column(nullable = false, columnDefinition = "TEXT")
     private String response = "";
 
     /** 질문 단계 답변 */
     @Convert(converter = CryptoConverter.class)
-    @Lob
     @Column(columnDefinition = "TEXT")
     private String reason;
 
     /** 선택 영역(선택 순서대로) JSON 배열 */
     @Convert(converter = CryptoConverter.class)
-    @Lob
     @Column(columnDefinition = "TEXT")
     private String area;
 
