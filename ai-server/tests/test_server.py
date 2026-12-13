@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from app import coding
 from app.config import load_settings
-from app.llm import FakeClient, FatalLLMError, RetryableLLMError
+from app.llm import FakeClient, FatalLLMError, QuotaExceededError, RetryableLLMError, _is_quota
 from app.main import create_app
 from app.masking import mask
 from app.prompts import load_prompt
@@ -62,6 +62,25 @@ def test_no_retry_on_refusal_or_auth():
     http, fake = client_with([FatalLLMError("답변 거절"), GOOD])
     r = http.post("/coding/suggest", json=BODY)
     assert r.status_code == 502 and fake.calls == 1
+
+
+def test_quota_stops_at_once_with_503():
+    # 사용 한도 초과는 기다려도 풀리지 않으므로 다시 요청하지 않는다(12-12 실제 흐름 시험에서 반응마다 3번씩 요청함)
+    http, fake = client_with([QuotaExceededError("HTTP 429 사용 한도 초과"), GOOD])
+    r = http.post("/coding/suggest", json=BODY)
+    assert r.status_code == 503 and fake.calls == 1
+    assert r.json() == {"message": "AI 사용 한도를 넘었습니다."}
+
+
+def test_quota_detected_from_provider_error_body():
+    import httpx
+    import openai
+    resp = httpx.Response(429, request=httpx.Request("POST", "https://api.openai.com/v1/responses"))
+    spend = openai.RateLimitError("limit", response=resp, body={"code": "api_key_spend_limit_exceeded",
+                                                               "type": "insufficient_quota", "message": "x"})
+    busy = openai.RateLimitError("busy", response=resp, body={"code": "rate_limit_exceeded", "type": "requests",
+                                                             "message": "Rate limit reached"})
+    assert _is_quota(spend) and not _is_quota(busy)
 
 
 def test_invalid_request_is_422_with_message():

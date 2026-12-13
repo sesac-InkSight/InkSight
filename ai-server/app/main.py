@@ -40,10 +40,13 @@ def create_app(settings=None, client=None) -> FastAPI:
                 "prompt_version": prompt.version, "prompt_fingerprint": prompt.fingerprint}
 
     @app.post("/coding/suggest", response_model=SuggestResponse,
-              responses={422: {"model": ErrorBody}, 502: {"model": ErrorBody}})
+              responses={422: {"model": ErrorBody}, 502: {"model": ErrorBody}, 503: {"model": ErrorBody}})
     async def suggest(req: SuggestRequest):
         try:
             return await coding.suggest(req, llm, prompt, s)
+        except coding.QuotaExceeded:
+            log.error("LLM 사용 한도 초과: 관리자가 API 키 한도를 올려야 합니다")
+            return JSONResponse(status_code=503, content={"message": "AI 사용 한도를 넘었습니다."})
         except coding.SuggestFailed:
             return JSONResponse(status_code=502, content={"message": "AI 부호 제안을 만들지 못했습니다."})
 

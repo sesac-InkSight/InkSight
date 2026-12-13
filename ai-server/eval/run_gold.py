@@ -2,7 +2,7 @@
 
     # 가짜 LLM으로 흐름만 확인 (비용 없음)
     python eval/run_gold.py --provider fake
-    # 실제 모델 (AI_API_KEY 필요, 비용 발생)
+    # 실제 모델 (회사별 키 AI_API_KEY_OPENAI·AI_API_KEY_ANTHROPIC 필요, 비용 발생)
     python eval/run_gold.py --provider anthropic --model claude-sonnet-5-5 --prompt 1
     # 지난 결과와 비교: 점수가 떨어지면 종료 코드 1 (배포하지 않는다)
     python eval/run_gold.py --provider anthropic --prompt 2 --baseline eval/results/<지난 결과>.json
@@ -28,7 +28,7 @@ from app import coding, rules  # noqa: E402
 from app.config import load_settings  # noqa: E402
 from app.llm import make_client  # noqa: E402
 from app.prompts import load_prompt  # noqa: E402
-from app.schemas import FqEntry, Location, SuggestRequest  # noqa: E402
+from app.schemas import FqEntry, Location, PopularEntry, SuggestRequest  # noqa: E402
 import fq_table  # noqa: E402
 from app.symbols import ROMAN  # noqa: E402
 
@@ -40,6 +40,8 @@ LABEL_FIELDS = ("dq", "fq", "z")
 # OpenAI는 공식 가격표(developers.openai.com/api/docs/pricing, 2026-12-12 확인) 기준. 캐시 쓰기 요금 없음
 PRICES = {
     "claude-sonnet-5-5": (2.0, 10.0, 0.10, 2.5),
+    # Haiku 5.5: 입력 10만 토큰 이하 기준(넘으면 $0.50/$2.50). 캐시 쓰기는 5분 캐시 1.25배
+    "claude-haiku-5-5": (0.10, 0.50, 0.01, 0.125),
     "gpt-6.3-astra": (8.0, 40.0, 0.40, 0.0),
     "gpt-6.2-sol": (2.0, 10.0, 0.10, 0.0),
     "gpt-6.1-terra": (1.0, 5.0, 0.05, 0.0),
@@ -63,9 +65,11 @@ def to_request(it) -> SuggestRequest:
         loc = Location(code=code, area_codes=[area], space_candidate=it["s_cand"], uncertain=False)
     # 서비스에서는 Spring이 표시한 영역의 형태질 표 항목을 보낸다. 평가에서는 정답 영역으로 같은 목록을 만든다
     table = [FqEntry(**e) for e in fq_table.entries(it["card"], fq_table.area_codes(area, it["gold"]["s"]))]
+    # 평범반응 목록도 정답 영역으로 만든다(v5 popular_list). 영역 판정 메모는 정답 세트에 위치 표시가 없어 보내지 않는다
+    pops = [PopularEntry(**p) for p in fq_table.populars(it["card"], loc.code, loc.area_codes)]
     return SuggestRequest(exam_id=0, response_no=int(it["id"][2:]), card_no=ROMAN.index(it["card"]) + 1,
                           response=it["resp"], reason=it["inq"], location=loc, rotation=it.get("rot") or None,
-                          fq_table=table)
+                          fq_table=table, populars=pops)
 
 
 def location_of(it) -> str:
@@ -189,6 +193,11 @@ async def run(args):
                 if prompt.fq_table:
                     row["fq_item"], row["fq_source"] = out.get("fq_item"), out.get("fq_source")
                     row["fq_ai"] = out.get("fq_ai")
+                if out.get("p_source") in ("list", "table"):  # P를 목록(v5)이나 표(12-12~)로 정했으면 모델 답도 남긴다
+                    row["p_item"], row["p_ai"], row["p_source"] = out.get("p_item"), out.get("p_ai"), out.get("p_source")
+                    row["p_ai_correct"] = out.get("p_ai") == it["gold"]["p"]  # 목록 없이 모델 답을 썼다면
+                if prompt.cues:
+                    row["cue_kinds"] = [label for label, _ in coding.cues.find(it["card"], it["resp"], it["inq"])]
                 if prompt.review_hints:
                     row["uncertain"] = out.get("uncertain", [])
                     row["alternatives"] = out.get("alternatives", [])
@@ -284,6 +293,12 @@ def summarize(s, prompt, client, rows, wall, args):
                          "accuracy_when_used": round(sum(r["correct"]["fq"] for r in t) / len(t), 3) if t else None,
                          "accuracy_ai_only": round(sum(r["correct"]["fq"] for r in tabled if r["fq_source"] != "table")
                                                    / max(1, len(tabled) - len(t)), 3)}
+
+    listed = [r for r in ok if "p_ai" in r]
+    if listed:
+        m["popular_list"] = {"of": len(listed),
+                             "p_accuracy_list": round(sum(r["correct"]["p"] for r in listed) / len(listed), 3),
+                             "p_accuracy_model_only": round(sum(r["p_ai_correct"] for r in listed) / len(listed), 3)}
 
     # 오답 나누기: 규칙 위반(프로그램이 잡을 수 있음) / 뜻 판단 오류(규칙은 맞지만 정답과 다름, 프로그램이 못 잡음)
     wrong = [r for r in ok if not r["correct"]["all"]]
@@ -413,6 +428,10 @@ def main():
         ft = m["fq_table"]
         print(f"[형태질 표] 표로 정함 {ft['used']}/{ft['of']}, 그때 형태질 정확도 {ft['accuracy_when_used']}, "
               f"모델이 직접 정한 경우 {ft['accuracy_ai_only']}")
+    if "popular_list" in m:
+        pl = m["popular_list"]
+        print(f"[평범반응 목록] P 정확도: 목록으로 정함 {pl['p_accuracy_list']:.1%} / 모델 답 그대로였다면 "
+              f"{pl['p_accuracy_model_only']:.1%} ({pl['of']}문항)")
     print(f"완전 일치율 {m['exact_match']:.1%}")
     print("항목별 정확도: " + ", ".join(f"{k} {v:.0%}" for k, v in m["field_accuracy"].items()))
     print("목록 항목 F1: " + ", ".join(f"{k} {v['f1']:.2f}" for k, v in m["prf"].items()))

@@ -38,17 +38,36 @@ def _float(name, default):
     return float(os.getenv(name) or default)
 
 
+def key_var(provider: str) -> str:
+    """회사별 API 키 환경 변수 이름. 예: openai → AI_API_KEY_OPENAI"""
+    return f"AI_API_KEY_{provider.upper()}"
+
+
+def _company_env(prefix: str, provider: str) -> str:
+    """회사별 값(AI_MODEL_OPENAI 등). 없으면 예전 한 개짜리 이름(AI_MODEL)을 쓴다.
+    예전 이름은 AI_PROVIDER와 같은 회사일 때만 쓴다(다른 회사 키를 잘못 보내지 않게)."""
+    v = os.getenv(f"{prefix}_{provider.upper()}")
+    if v:
+        return v
+    if provider == (os.getenv("AI_PROVIDER") or "fake").lower():
+        return os.getenv(prefix, "")
+    return ""
+
+
 def load_settings(**override) -> Settings:
+    """AI_PROVIDER: 서비스가 기본으로 쓰는 회사(anthropic | openai | fake).
+    키·모델은 회사마다 따로 둔다(AI_API_KEY_OPENAI, AI_MODEL_ANTHROPIC 등). 그래서 평가 스크립트는
+    --provider만 바꿔 두 회사를 같은 .env로 부를 수 있다."""
     provider = (override.pop("provider", None) or os.getenv("AI_PROVIDER") or "fake").lower()
     if provider not in DEFAULT_MODELS:
         raise ValueError(f"AI_PROVIDER는 {', '.join(DEFAULT_MODELS)} 중 하나여야 합니다: {provider}")
-    # 회사를 바꿔 부를 때(평가 스크립트)는 그 회사의 기본 모델을 쓴다
-    env_model = os.getenv("AI_MODEL") if provider == (os.getenv("AI_PROVIDER") or "fake").lower() else None
+    api_key = "" if provider == "fake" else _company_env("AI_API_KEY", provider)
+    model = "" if provider == "fake" else _company_env("AI_MODEL", provider)
     values = dict(
         provider=provider,
-        model=override.pop("model", None) or env_model or DEFAULT_MODELS[provider],
-        api_key=os.getenv("AI_API_KEY", ""),
-        prompt_version=_int("AI_PROMPT_VERSION", 4),
+        model=override.pop("model", None) or model or DEFAULT_MODELS[provider],
+        api_key=api_key,
+        prompt_version=_int("AI_PROMPT_VERSION", 7),
         prompts_dir=ROOT / "prompts",
         private_data_dir=Path(os.getenv("PRIVATE_DATA_PATH") or ROOT.parent / "private-data").resolve(),
         max_tokens=_int("AI_MAX_TOKENS", 4000),

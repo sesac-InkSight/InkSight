@@ -16,7 +16,8 @@ _INCLUDE = re.compile(r"\{\{\s*include:\s*([^}]+?)\s*\}\}")
 
 
 _OPTIONS = re.compile(r"\A\s*<!--\s*options:\s*([^>]*?)\s*-->\s*")
-KNOWN_OPTIONS = {"evidence_first", "rule_recheck", "format_feedback", "fq_table", "review_hints"}
+KNOWN_OPTIONS = {"evidence_first", "rule_recheck", "format_feedback", "fq_table", "review_hints",
+                 "cues", "popular_list", "location_notes", "fq_rotation"}
 
 
 @dataclass(frozen=True)
@@ -31,6 +32,11 @@ class Prompt:
     #  - format_feedback: 출력 형식 오류로 다시 요청할 때 무엇이 틀렸는지 알려 준다(같은 실수 반복 방지)
     #  - fq_table: 형태질 표 항목 이름을 보여 주고 모델은 맞는 항목(fq_item)만 고른다. 형태질 값은 프로그램이 표에서 꺼낸다
     #  - review_hints: 확인이 필요한 칸(uncertain)과 칸별 대안(alternatives)을 함께 낸다. 임상심리사가 그 칸만 보게 하려고
+    #  - cues(v5): 수검자 말에서 찾은 결정인 단서 낱말을 후보로 보여 준다(app/cues.py). 판단은 모델이 한다
+    #  - popular_list(v5): 그 영역의 평범반응 목록을 번호로 보여 주고 모델은 번호(p_item)만 고른다. P는 프로그램이 정한다
+    #  - location_notes(v5): 프로그램이 반응영역을 판정하며 남긴 메모(경계에 걸침, Dd 후보 등)를 보여 준다
+    #  - fq_rotation(v5): 형태질 표 항목의 방향 조건을 따른다. 카드를 돌리지 않았으면 돌린 위치 전용 항목은 빼고,
+    #    돌렸으면 그 방향 항목을 먼저 쓴다
     options: frozenset = frozenset()
 
     @property
@@ -52,6 +58,22 @@ class Prompt:
     @property
     def review_hints(self) -> bool:
         return "review_hints" in self.options
+
+    @property
+    def cues(self) -> bool:
+        return "cues" in self.options
+
+    @property
+    def popular_list(self) -> bool:
+        return "popular_list" in self.options
+
+    @property
+    def location_notes(self) -> bool:
+        return "location_notes" in self.options
+
+    @property
+    def fq_rotation(self) -> bool:
+        return "fq_rotation" in self.options
 
 
 def latest_version(prompts_dir: Path) -> int:

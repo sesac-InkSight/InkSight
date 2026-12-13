@@ -12,6 +12,17 @@ class Location(BaseModel):
 class FqEntry(BaseModel):
     item: str = Field(max_length=200, description="형태질 표 A의 항목 이름")
     fq: str = Field(pattern=r"^(o|u|-)$", description="그 항목의 형태질")
+    # v5: 표에 방향 기호가 붙은 항목. v = 카드를 거꾸로, < > = 옆으로 돌렸을 때만 해당. 없으면 바로 본 위치
+    rot: str | None = Field(None, pattern=r"^(<|>|v)$")
+
+
+class PopularEntry(BaseModel):
+    """v5: 표시한 영역에 해당하는 평범반응 목록 한 줄(카드 표). 모델은 번호만 고르고 P는 프로그램이 정한다"""
+    description: str = Field(max_length=300, description="예: W를 박쥐 또는 나비로 지각한 반응")
+    contents: list[str] = Field(default_factory=list, max_length=10)
+    # 12-12: 대상 이름까지 맞아야 P인 평범반응(카드 I·V 박쥐·나비, VI 피부 등, X 거미·게)의 이름들.
+    # 비어 있으면 내용 기호만 본다(카드 II·VIII처럼 '동물'이면 되는 것, 인간 평범반응)
+    names: list[str] = Field(default_factory=list, max_length=10)
 
 
 class SuggestRequest(BaseModel):
@@ -26,6 +37,10 @@ class SuggestRequest(BaseModel):
     # v4부터 쓰는 선택 칸. 표시한 영역의 형태질 표 A 항목. 모델은 항목 이름만 보고 반응에 맞는 것을 고르고,
     # 형태질 값은 프로그램이 이 목록에서 꺼낸다(형태질은 표로 정해지는 값이므로)
     fq_table: list[FqEntry] = Field(default_factory=list, max_length=500)
+    # v5부터 쓰는 선택 칸. 표시한 영역의 평범반응 목록과, 프로그램이 반응영역을 판정하며 남긴 메모
+    # (예: "1번 표시: D3 경계에 걸쳐 있음"). 메모에는 반응 원문이 없다
+    populars: list[PopularEntry] = Field(default_factory=list, max_length=20)
+    location_notes: list[str] = Field(default_factory=list, max_length=10)
 
 
 class Alternative(BaseModel):
@@ -55,6 +70,10 @@ class SuggestResponse(BaseModel):
     fq_item: str | None = None
     uncertain_fields: list[str] = Field(default_factory=list)
     alternatives: list[Alternative] = Field(default_factory=list)
+    # 고른 평범반응 설명(없으면 null). p_source가 "list"(v5, 모델이 번호를 고름)나 "table"(12-12, 표와 반응내용으로
+    # 프로그램이 정함)이면 Spring이 글자 맞추기로 다시 보지 않는다. "ai"면 모델이 정한 값
+    p_item: str | None = None
+    p_source: str = "ai"
 
 
 class ErrorBody(BaseModel):

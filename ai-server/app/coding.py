@@ -10,15 +10,16 @@
 import asyncio
 import json
 import logging
+import re
 import time
 from dataclasses import dataclass, field
 
 from .config import Settings
-from .llm import FatalLLMError, LLMClient, RetryableLLMError
+from .llm import FatalLLMError, LLMClient, QuotaExceededError, RetryableLLMError
 from .masking import mask
 from .prompts import Prompt
 from .schemas import SuggestRequest, SuggestResponse
-from . import rules
+from . import cues, rules
 from .symbols import ROMAN, OutputFormatError, output_schema, validate_output
 
 log = logging.getLogger("inksight.coding")
@@ -28,6 +29,10 @@ LOW_CONFIDENCE_NO_REASON = 0.3
 
 class SuggestFailed(Exception):
     """다시 요청해도 부호 제안을 만들지 못함(→ 502)."""
+
+
+class QuotaExceeded(Exception):
+    """LLM 회사 사용 한도·잔액 초과(→ 503). 다른 반응도 모두 실패하므로 Spring은 분석 전체를 멈춘다."""
 
 
 @dataclass
@@ -52,20 +57,62 @@ def area_text(req: SuggestRequest) -> str:
     return ", ".join(loc.area_codes) if loc.area_codes else loc.code
 
 
+ROTATION_NAMES = {"<": "왼쪽으로 돌림 <", ">": "오른쪽으로 돌림 >", "v": "거꾸로 V"}
+
+
+def norm_rotation(rot: str | None) -> str | None:
+    """방향 기호를 <, >, v 가운데 하나로. 바로 본 위치(∧)나 빈 값은 None"""
+    if not rot or not rot.strip():
+        return None
+    r = rot.strip()
+    if r in ("<", ">"):
+        return r
+    if r in ("v", "V", "∨"):
+        return "v"
+    return None
+
+
+def visible_fq_table(req: SuggestRequest, by_rotation: bool) -> list:
+    """모델에 보여 줄 형태질 표 항목(v5 fq_rotation). 카드를 돌리지 않았으면 돌린 위치 전용 항목은 뺀다.
+    돌렸으면 그 방향 항목과 방향 표시 없는 항목을 함께 둔다."""
+    if not by_rotation:
+        return list(req.fq_table)
+    rot = norm_rotation(req.rotation)
+    return [e for e in req.fq_table if e.rot is None or e.rot == rot]
+
+
+def popular_lines(req: SuggestRequest) -> list[str]:
+    if not req.populars:
+        return ["(없음 — 이 영역에는 평범반응이 없습니다)"]
+    return [f"P{i}: {p.description}" for i, p in enumerate(req.populars, 1)]
+
+
 def user_message(req: SuggestRequest, response_masked: str, reason_masked: str | None,
-                 show_fq_table: bool = False) -> str:
+                 show_fq_table: bool = False, prompt: Prompt | None = None) -> str:
     """반응 1개 입력문. 정답 세트(gold.py model_input)와 같은 줄 형식이다.
-    show_fq_table(v4~)이면 형태질 표 항목 이름을 덧붙인다. 형태질 값은 보여 주지 않는다(프로그램이 정함)."""
+    show_fq_table(v4~)이면 형태질 표 항목 이름을 덧붙인다. 형태질 값은 보여 주지 않는다(프로그램이 정함).
+    v5 옵션(prompt): 영역 판정 메모, 평범반응 목록, 결정인 단서, 방향 조건을 따른 표 항목."""
     card = ROMAN[req.card_no - 1]
-    lines = [f"카드: {card}" + (f" (방향 {req.rotation})" if req.rotation else ""),
-             f"영역: {area_text(req)}",
-             f"S 후보: {'예' if req.location.space_candidate else '아니오'}",
-             f"반응: {response_masked}",
-             "질문 단계:",
-             reason_masked.strip() if reason_masked and reason_masked.strip() else "(없음)"]
+    by_rotation = bool(prompt and prompt.fq_rotation)
+    rot = norm_rotation(req.rotation)
+    if by_rotation:
+        head = f"카드: {card} (방향: {ROTATION_NAMES[rot] if rot else '바로 봄'})"
+    else:
+        head = f"카드: {card}" + (f" (방향 {req.rotation})" if req.rotation else "")
+    lines = [head, f"영역: {area_text(req)}"]
+    if prompt and prompt.location_notes and req.location_notes:
+        lines += ["영역 판정 메모(프로그램):", *[f"- {n}" for n in req.location_notes]]
+    lines += [f"S 후보: {'예' if req.location.space_candidate else '아니오'}",
+              f"반응: {response_masked}",
+              "질문 단계:",
+              reason_masked.strip() if reason_masked and reason_masked.strip() else "(없음)"]
+    if prompt and prompt.cues:
+        lines.append(cues.render(card, response_masked, reason_masked))
     if show_fq_table:
-        names = list(dict.fromkeys(e.item for e in req.fq_table))
+        names = list(dict.fromkeys(e.item for e in visible_fq_table(req, by_rotation)))
         lines += ["형태질 표 항목(이 영역):", " / ".join(names) if names else "(없음)"]
+    if prompt and prompt.popular_list:
+        lines += ["평범반응 목록(이 영역):", *popular_lines(req)]
     return "\n".join(lines)
 
 
@@ -98,7 +145,7 @@ def recheck_message(user: str, first: dict, issues: list[str]) -> str:
 
 async def _ask(client: LLMClient, prompt: Prompt, s: Settings, user: str, trace: Trace) -> dict:
     """LLM에 한 번 묻고 형식을 검사한다. 재요청 규칙(맨 위 설명)대로 최대 AI_MAX_ATTEMPTS번."""
-    schema = output_schema(prompt.evidence_first, prompt.fq_table, prompt.review_hints)
+    schema = output_schema(prompt.evidence_first, prompt.fq_table, prompt.review_hints, prompt.popular_list)
     delay = s.backoff
     message = user
     for attempt in range(1, s.max_attempts + 1):
@@ -107,7 +154,11 @@ async def _ask(client: LLMClient, prompt: Prompt, s: Settings, user: str, trace:
             result = await client.complete(prompt.text, message, schema)
             for k, v in result.usage.items():
                 trace.usage[k] = trace.usage.get(k, 0) + v
-            return validate_output(parse_json(result.text), prompt.fq_table, prompt.review_hints)
+            return validate_output(parse_json(result.text), prompt.fq_table, prompt.review_hints,
+                                   prompt.popular_list)
+        except QuotaExceededError as e:
+            trace.errors.append(str(e))
+            raise QuotaExceeded(str(e)) from e
         except FatalLLMError as e:
             trace.errors.append(str(e))
             raise SuggestFailed(str(e)) from e
@@ -135,7 +186,7 @@ def _norm(item: str) -> str:
     return "".join(item.split())
 
 
-def apply_fq_table(out: dict, req: SuggestRequest) -> dict:
+def apply_fq_table(out: dict, req: SuggestRequest, by_rotation: bool = False) -> dict:
     """모델이 고른 표 항목(fq_item)의 형태질을 표에서 꺼내 쓴다(v4~).
 
     - 목록에 없는 항목 이름이면 버리고(fq_item=None) 모델의 형태질을 그대로 둔다.
@@ -146,7 +197,12 @@ def apply_fq_table(out: dict, req: SuggestRequest) -> dict:
     out["fq_source"] = "ai"
     if not item:
         return out
-    entry = next((e for e in req.fq_table if _norm(e.item) == _norm(item)), None)
+    # 같은 이름이 방향별로 따로 있으면 카드 방향과 같은 항목, 없으면 방향 표시 없는 항목을 쓴다.
+    # (12-12 고침: 전에는 v5에서만 방향을 봐서, v4는 표에서 먼저 나온 줄을 썼다. 예: II D1 "개" 바로 봄 o / 거꾸로 u)
+    rot = norm_rotation(req.rotation)
+    same = [e for e in visible_fq_table(req, by_rotation) if _norm(e.item) == _norm(item)]
+    entry = (next((e for e in same if e.rot == rot), None) or next((e for e in same if e.rot is None), None)
+             or next(iter(same), None))
     if entry is None:
         out["fq_item"] = None
         return out
@@ -159,17 +215,64 @@ def apply_fq_table(out: dict, req: SuggestRequest) -> dict:
     return out
 
 
+def apply_popular(out: dict, req: SuggestRequest) -> dict:
+    """모델이 고른 평범반응 번호(p_item, 예: "P1")로 P를 정한다(v5~). 목록에 없거나 비었으면 P 아님."""
+    item = (out.get("p_item") or "").strip().upper()
+    idx = int(item[1:]) if item.startswith("P") and item[1:].isdigit() else 0
+    out["p_ai"] = out["p"]
+    if 1 <= idx <= len(req.populars):
+        out["p_item"] = req.populars[idx - 1].description
+        out["p"] = True
+    else:
+        out["p_item"] = None
+        out["p"] = False
+    out["p_source"] = "list"
+    return out
+
+
+def mentions(text: str, name: str) -> bool:
+    """이름이 글에 나오는지. 한 글자 이름(게 등)은 낱말로 쓰였을 때만(뒤에 조사 한 글자까지) 본다.
+    Spring RuleChecker.mentions, eval/fq_table._mentions와 같은 규칙(바닷가재의 '게'를 잡지 않으려고)."""
+    if len(name) >= 2:
+        return name in text
+    return any(t.startswith(name) and len(t) <= 2 for t in re.split(r"[\s,.!?]+", text))
+
+
+def apply_popular_table(out: dict, req: SuggestRequest) -> dict:
+    """P를 평범반응 표로 정한다(12-12, popular_list가 아닌 모든 버전). Spring이 보낸 목록(표시 영역의 평범반응,
+    W면 카드 전체) 중 모델이 낸 반응내용과 내용 기호가 하나라도 같은 것이 있으면 P. 목록 칸을 보내지 않은 요청이면
+    모델의 P를 그대로 둔다. 개발용 230문항(정답 내용 기준) 216개 맞음. 모델 스스로 정한 P는 v4 60문항에서 88%였다.
+    12-12 고침: 이름이 정해진 평범반응(names)은 반응·질문 단계·표 항목에 그 이름이 있어야 P. 전에는 카드 I의
+    랍스타, V의 모기·토끼도 내용이 A라서 P가 됐다. 정답 내용 기준 개발용 216 → 221개, 시험용 65개 그대로."""
+    if "populars" not in req.model_fields_set:
+        return out
+    text = f"{req.response or ''} {req.reason or ''} {out.get('fq_item') or ''}"
+    hit = next((p for p in req.populars if any(c in p.contents for c in out.get("cont", []))
+                and (not p.names or any(mentions(text, n) for n in p.names))), None)
+    out["p_ai"] = out["p"]
+    out["p"] = hit is not None
+    out["p_item"] = hit.description if hit else None
+    out["p_source"] = "table"
+    return out
+
+
 async def suggest_raw(req: SuggestRequest, client: LLMClient, prompt: Prompt, s: Settings,
                       trace: Trace | None = None) -> tuple[dict, str, str | None]:
     """LLM 출력(짧은 칸 이름)과 가린 원문을 돌려준다. 평가 스크립트도 이 함수를 쓴다."""
     trace = trace or Trace()
     response_masked = mask(req.response)
     reason_masked = mask(req.reason)
-    user = user_message(req, response_masked, reason_masked, prompt.fq_table)
+    user = user_message(req, response_masked, reason_masked, prompt.fq_table, prompt)
 
     def finish(answer: dict) -> dict:
         answer = _program_rules(answer, req)
-        return apply_fq_table(answer, req) if prompt.fq_table else answer
+        if prompt.fq_table:
+            answer = apply_fq_table(answer, req, prompt.fq_rotation)
+        if prompt.popular_list:
+            answer = apply_popular(answer, req)
+        else:
+            answer = apply_popular_table(answer, req)
+        return answer
 
     location = None if req.location.uncertain else req.location.code
     t0 = time.perf_counter()
@@ -212,4 +315,5 @@ async def suggest(req: SuggestRequest, client: LLMClient, prompt: Prompt, s: Set
         ai_model=client.model, prompt_version=prompt.version,
         fq_item=out.get("fq_item"), uncertain_fields=out.get("uncertain", []),
         alternatives=out.get("alternatives", []),
+        p_item=out.get("p_item"), p_source=out.get("p_source", "ai"),
     )

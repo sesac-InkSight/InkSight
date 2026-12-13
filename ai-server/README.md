@@ -18,7 +18,7 @@ cd ai-server
 python -m venv .venv
 .venv/Scripts/activate        # Mac: source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env          # AI_PROVIDER, AI_API_KEY 채우기 (키 없이 시험: AI_PROVIDER=fake)
+cp .env.example .env          # AI_PROVIDER, AI_API_KEY_OPENAI·AI_API_KEY_ANTHROPIC 채우기 (키 없이 시험: AI_PROVIDER=fake)
 uvicorn app.main:app --port 8000
 ```
 

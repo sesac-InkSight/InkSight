@@ -59,31 +59,31 @@ REVIEW_FIELDS = ["dq", "det", "fq", "pair", "cont", "p", "z", "sp", "s"]
 MAX_UNCERTAIN = 3
 
 
-def output_schema(evidence_first: bool, fq_table: bool = False, review_hints: bool = False) -> dict:
+def output_schema(evidence_first: bool, fq_table: bool = False, review_hints: bool = False,
+                  popular_list: bool = False) -> dict:
+    """출력 JSON 형식. 칸 순서가 곧 모델이 쓰는 순서다.
+    - fq_table(v4~): fq 바로 앞에 fq_item. 표 항목을 먼저 고르고, 표에 없을 때만 fq를 직접 판단하게
+    - popular_list(v5~): p 바로 앞에 p_item. 평범반응 목록에서 번호를 먼저 고르고 p는 그와 같게
+    - review_hints(v4~): 확신도 앞에 uncertain, alternatives. 칸을 모두 채운 뒤 어느 칸이 애매했는지 돌아보게
+    """
     base = OUTPUT_SCHEMA_EVIDENCE_FIRST if evidence_first else OUTPUT_SCHEMA
-    if not (fq_table or review_hints):
+    if not (fq_table or review_hints or popular_list):
         return base
-    props = dict(base["properties"])
-    required = list(base["required"])
-    if fq_table:
-        # fq 바로 앞에 둔다: 표 항목을 먼저 고르고, 표에 없을 때만 fq를 직접 판단하게
-        props = {}
-        for k, v in base["properties"].items():
-            if k == "fq":
-                props["fq_item"] = {"type": "string"}
-            props[k] = v
-        required.insert(required.index("fq"), "fq_item")
-    if review_hints:
-        # 확신도 앞에 둔다: 칸을 모두 채운 뒤 어느 칸이 애매했는지 돌아보게
-        props.pop("confidence")
-        props["uncertain"] = {"type": "array", "items": {"type": "string", "enum": REVIEW_FIELDS}}
-        props["alternatives"] = {"type": "array", "items": {
-            "type": "object",
-            "properties": {"field": {"type": "string", "enum": REVIEW_FIELDS}, "value": {"type": "string"}},
-            "required": ["field", "value"], "additionalProperties": False}}
-        props["confidence"] = base["properties"]["confidence"]
-        required = [k for k in required if k != "confidence"] + ["uncertain", "alternatives", "confidence"]
-    return {**base, "properties": props, "required": required}
+    props: dict = {}
+    for k, v in base["properties"].items():
+        if k == "fq" and fq_table:
+            props["fq_item"] = {"type": "string"}
+        if k == "p" and popular_list:
+            props["p_item"] = {"type": "string"}
+        if k == "confidence" and review_hints:
+            props["uncertain"] = {"type": "array", "items": {"type": "string", "enum": REVIEW_FIELDS}}
+            props["alternatives"] = {"type": "array", "items": {
+                "type": "object",
+                "properties": {"field": {"type": "string", "enum": REVIEW_FIELDS}, "value": {"type": "string"}},
+                "required": ["field", "value"], "additionalProperties": False}}
+        props[k] = v
+    # strict 구조화 출력은 모든 칸이 필수여야 하므로 칸 순서 그대로 required를 만든다
+    return {**base, "properties": props, "required": list(props)}
 
 
 _MOVE_RE = re.compile(r"^(FM|M|m)(a-p|a|p)$")
@@ -93,7 +93,8 @@ class OutputFormatError(ValueError):
     """LLM 출력이 허용 형식이 아님. 다시 요청할 사유다."""
 
 
-def validate_output(data: dict, fq_table: bool = False, review_hints: bool = False) -> dict:
+def validate_output(data: dict, fq_table: bool = False, review_hints: bool = False,
+                    popular_list: bool = False) -> dict:
     """LLM 출력을 검사하고 정리한다. 틀리면 OutputFormatError.
 
     v4 칸(fq_item, uncertain, alternatives)은 형식이 틀려도 다시 요청하지 않고 버린다. 검토 도움일 뿐이라서."""
@@ -140,6 +141,9 @@ def validate_output(data: dict, fq_table: bool = False, review_hints: bool = Fal
     if fq_table:
         item = data.get("fq_item")
         out["fq_item"] = item.strip() if isinstance(item, str) and item.strip() else None
+    if popular_list:
+        item = data.get("p_item")
+        out["p_item"] = item.strip() if isinstance(item, str) and item.strip() else None
     if review_hints:
         unc = data.get("uncertain") if isinstance(data.get("uncertain"), list) else []
         out["uncertain"] = [f for f in dict.fromkeys(unc) if f in REVIEW_FIELDS][:MAX_UNCERTAIN]

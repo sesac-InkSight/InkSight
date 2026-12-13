@@ -7,7 +7,7 @@
 import json
 from dataclasses import dataclass, field
 
-from .config import Settings
+from .config import Settings, key_var
 from .symbols import OUTPUT_SCHEMA
 
 
@@ -17,6 +17,21 @@ class RetryableLLMError(Exception):
 
 class FatalLLMError(Exception):
     """400, 401, 403, 404, 답변 거절. 다시 보내도 결과가 같다."""
+
+
+class QuotaExceededError(FatalLLMError):
+    """사용 한도·잔액 초과. 429로 오지만 기다려도 풀리지 않으므로 다시 요청하지 않고 분석 전체를 멈춘다(12-12 실제 흐름 시험)."""
+
+
+_QUOTA_WORDS = ("quota", "spend_limit", "billing", "credit balance")
+
+
+def _is_quota(e) -> bool:
+    """회사 응답 본문의 오류 코드·종류·메시지에 한도·잔액 낱말이 있으면 한도 초과로 본다."""
+    body = getattr(e, "body", None)
+    err = body.get("error", body) if isinstance(body, dict) else {}
+    text = " ".join(str(err.get(k) or "") for k in ("code", "type", "message")).lower() if isinstance(err, dict) else ""
+    return any(w in text for w in _QUOTA_WORDS)
 
 
 @dataclass
@@ -37,7 +52,7 @@ class AnthropicClient(LLMClient):
         import anthropic
 
         if not s.api_key:
-            raise FatalLLMError("AI_API_KEY 환경 변수가 비어 있습니다")
+            raise FatalLLMError(f"{key_var(s.provider)} 환경 변수가 비어 있습니다")
         self._anthropic = anthropic
         self._client = anthropic.AsyncAnthropic(api_key=s.api_key, max_retries=0, timeout=s.llm_timeout)
         self.model = s.model
@@ -58,12 +73,16 @@ class AnthropicClient(LLMClient):
                 messages=[{"role": "user", "content": user}],
                 output_config=output_config,
             )
-        except (a.RateLimitError, a.InternalServerError, a.APITimeoutError, a.APIConnectionError) as e:
-            raise RetryableLLMError(type(e).__name__) from e
         except a.APIStatusError as e:
+            if _is_quota(e):
+                raise QuotaExceededError(f"HTTP {e.status_code} 사용 한도 초과") from e
+            if isinstance(e, (a.RateLimitError, a.InternalServerError)):
+                raise RetryableLLMError(type(e).__name__) from e
             if e.status_code == 429 or e.status_code >= 500:
                 raise RetryableLLMError(f"HTTP {e.status_code}") from e
             raise FatalLLMError(f"HTTP {e.status_code}") from e
+        except (a.APITimeoutError, a.APIConnectionError) as e:
+            raise RetryableLLMError(type(e).__name__) from e
         if msg.stop_reason == "refusal":
             raise FatalLLMError("답변 거절")
         if msg.stop_reason == "max_tokens":
@@ -82,7 +101,7 @@ class OpenAIClient(LLMClient):
         import openai
 
         if not s.api_key:
-            raise FatalLLMError("AI_API_KEY 환경 변수가 비어 있습니다")
+            raise FatalLLMError(f"{key_var(s.provider)} 환경 변수가 비어 있습니다")
         self._openai = openai
         self._client = openai.AsyncOpenAI(api_key=s.api_key, max_retries=0, timeout=s.llm_timeout)
         self.model = s.model
@@ -106,12 +125,16 @@ class OpenAIClient(LLMClient):
                                  "schema": schema, "strict": True}},
                 **kwargs,
             )
-        except (o.RateLimitError, o.InternalServerError, o.APITimeoutError, o.APIConnectionError) as e:
-            raise RetryableLLMError(type(e).__name__) from e
         except o.APIStatusError as e:
+            if _is_quota(e):
+                raise QuotaExceededError(f"HTTP {e.status_code} 사용 한도 초과") from e
+            if isinstance(e, (o.RateLimitError, o.InternalServerError)):
+                raise RetryableLLMError(type(e).__name__) from e
             if e.status_code == 429 or e.status_code >= 500:
                 raise RetryableLLMError(f"HTTP {e.status_code}") from e
             raise FatalLLMError(f"HTTP {e.status_code}") from e
+        except (o.APITimeoutError, o.APIConnectionError) as e:
+            raise RetryableLLMError(type(e).__name__) from e
         for item in r.output or []:
             for c in getattr(item, "content", None) or []:
                 if getattr(c, "type", "") == "refusal":

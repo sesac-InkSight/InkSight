@@ -42,8 +42,16 @@ def area_codes(area: str, space: bool) -> list[str]:
     return codes
 
 
+def rotation_of(e: dict) -> str | None:
+    """표 항목의 방향 조건: v(거꾸로), < >(옆으로), 없으면 None(바로 본 위치)"""
+    if e.get("v"):
+        return "v"
+    return e.get("rot") or None
+
+
 def entries(card: str, areas: list[str]) -> list[dict]:
-    """표시한 영역들의 표 항목 전부 [{item, fq}]. 서비스에서 Spring이 AI 서버로 보내는 것과 같은 목록."""
+    """표시한 영역들의 표 항목 전부 [{item, fq, rot}]. 서비스에서 Spring이 AI 서버로 보내는 것과 같은 목록.
+    같은 이름이라도 방향 조건이 다르면 따로 둔다(v5 fq_rotation이 방향으로 고른다)."""
     card_node = _cards().get(card, {})
     out, seen = [], set()
     for area in areas:
@@ -51,10 +59,26 @@ def entries(card: str, areas: list[str]) -> list[dict]:
         if rows is None:
             rows = next((v for k, v in card_node.items() if area in k.split("/")), [])
         for e in rows:
-            item, fq = e.get("item", "").strip(), e.get("fq", "-")
-            if item and fq in ("o", "u", "-") and item not in seen:
-                seen.add(item)
-                out.append({"item": item, "fq": fq})
+            item, fq, rot = e.get("item", "").strip(), e.get("fq", "-"), rotation_of(e)
+            if item and fq in ("o", "u", "-") and (item, rot) not in seen:
+                seen.add((item, rot))
+                out.append({"item": item, "fq": fq, "rot": rot})
+    return out
+
+
+@lru_cache(maxsize=1)
+def _card_tables() -> dict:
+    return json.loads((TABLE.parent / "card-tables.json").read_text(encoding="utf-8"))
+
+
+def populars(card: str, location: str, area_codes: list[str]) -> list[dict]:
+    """표시한 영역의 평범반응 목록 [{description, contents}]. Spring RuleChecker.popularEntries와 같은 규칙:
+    평범반응의 영역이 반응영역(W 등)이나 표시한 영역 번호 가운데 하나와 같으면 넣는다. W면 카드 전체."""
+    out = []
+    for p in _card_tables().get(card, {}).get("populars", []):
+        if location == "W" or any(a == location or a in area_codes for a in p.get("areas", [])):
+            out.append({"description": p.get("description", ""), "contents": p.get("contents", []),
+                        "names": p.get("keywords", []) if p.get("nameRequired") else []})
     return out
 
 
