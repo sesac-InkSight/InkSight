@@ -20,7 +20,7 @@ public record AppProperties(String storagePath, String privateDataPath, String c
         }
 
         public int threads() {
-            return concurrency == null || concurrency < 1 ? 5 : concurrency;
+            return concurrency == null || concurrency < 1 ? 10 : concurrency;
         }
 
         public double lowThreshold() {

@@ -27,6 +27,7 @@ import org.springframework.stereotype.Service;
 public class CodingService {
     private static final Logger log = LoggerFactory.getLogger(CodingService.class);
     static final String AI_DOWN = "분석하지 못했습니다. 잠시 후 다시 시도해 주세요.";
+    static final String AI_QUOTA = "AI 사용 한도를 넘어 분석하지 못했습니다. 관리자에게 알려 주세요.";
 
     // 반응별 상태 코드. 화면에 보이는 한국어는 프론트(CodingSection.js의 STATUS_LABEL)가 붙인다.
     public static final String READY = "PENDING"; // 확정 대기
@@ -64,7 +65,7 @@ public class CodingService {
         if (doc.getState().atLeast(ExamState.ENCODING) && !force) {
             throw ApiException.conflict("기존 분석 결과가 지워집니다. 계속할까요?");
         }
-        // 반응을 여러 개 동시에 AI에 요청한다(inksight.ai.concurrency, 기본 5개)
+        // 반응을 여러 개 동시에 AI에 요청한다(inksight.ai.concurrency, 기본 10개). 반응 하나가 15초 안팎이라 차례로 하면 너무 길다
         List<Response> responses = doc.getResponses();
         List<Coding> results = new ArrayList<>();
         try (ExecutorService pool = Executors.newFixedThreadPool(Math.min(aiProps.threads(),
@@ -77,7 +78,8 @@ public class CodingService {
             if (e.getCause() instanceof CodingAi.AiUnavailableException down) {
                 // AI 서버 자체에 연결할 수 없으면 분석을 멈춘다. 검사 기록과 상태는 그대로 둔다
                 log.warn("AI 서버 연결 실패 (검사 {}): {}", examId, down.getMessage());
-                throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, AI_DOWN);
+                throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
+                        down instanceof CodingAi.AiQuotaExceededException ? AI_QUOTA : AI_DOWN);
             }
             throw new IllegalStateException(e.getCause());
         } catch (InterruptedException e) {
@@ -109,7 +111,9 @@ public class CodingService {
         CodingAi.Suggestion s = null;
         CodingAi.Request request = new CodingAi.Request(doc.getId() == null ? 0 : doc.getId(), r.getNo(), r.getCard(),
                 r.getResponse(), r.getInquiry(), loc.location(), loc.areaCodes(), loc.spaceCandidate(),
-                loc.uncertain(), r.getMarks().size());
+                loc.uncertain(), r.isWholeW() ? 0 : r.getMarks().size(), // W의 부분 표시는 대상 수가 아니다
+                rules.fqEntries(r.getCard(), loc.location(), loc.areaCodes(), loc.spaceCandidate()),
+                r.getRotation(), rules.popularEntries(r.getCard(), loc.location(), loc.areaCodes()), loc.notes());
         for (int i = 0; i < ai.maxTries() && s == null; i++) {
             try {
                 s = ai.suggest(request);
@@ -136,7 +140,12 @@ public class CodingService {
         code.contents = new ArrayList<>(s.contents());
         code.popular = s.popular();
         code.specials = new ArrayList<>(s.specials());
-        issues.addAll(rules.check(r.getCard(), r.getResponse(), r.getInquiry(), loc.areaCodes(), code, s.zActivity()));
+        issues.addAll(rules.check(r.getCard(), r.getResponse(), r.getInquiry(), loc.areaCodes(), code, s.zActivity(),
+                s.fqItem(), s.popularFromList()));
+        String white = whiteSpaceIssue(r.isWholeW(), r.getMarks().size(), loc.spaceCandidate(), code.space);
+        if (white != null) {
+            issues.add(white);
+        }
         String human = rules.applyHumanCode(r.getCard(), code);
         if (human != null) {
             issues.add(human);
@@ -167,7 +176,9 @@ public class CodingService {
     }
 
     /**
-     * 반복(PSV) 첫째 경우: 같은 카드에서 연이은 두 반응의 채점이 완전히 같으면 PSV 후보로 표시한다.
+     * 반복(PSV) 첫째 경우: 같은 카드에서 연이은 두 반응의 채점이 특수점수와 P를 빼고 같으면 PSV 후보로 표시한다.
+     * 워크북 106쪽: 특수점수를 제외한 모든 기호가 같아야 하지만 평범반응이 반복될 필요는 없다
+     * (예: 카드 V "박쥐 Wo Fo A P 1.0" 다음 "새"). 12-12 고침: 전에는 P까지 같아야 했다.
      * 다른 두 경우(앞 카드와 같은 대상, 기계적 반복)는 말을 봐야 하므로 AI와 임상심리사가 정한다.
      */
     private void markPerseveration(List<Response> responses) {
@@ -180,7 +191,7 @@ public class CodingService {
                     || !Objects.equals(prev.getCard(), cur.getCard())) {
                 continue;
             }
-            if (withoutPsv(a.getAiCode()).equals(withoutPsv(b.getAiCode())) && !b.getAiCode().contains("PSV")) {
+            if (sameForPerseveration(a.getAiCode(), b.getAiCode()) && !b.getAiCode().contains("PSV")) {
                 List<String> issues = new ArrayList<>(b.getRuleIssues() == null ? List.of() : b.getRuleIssues());
                 issues.add("특수점수: 같은 카드의 바로 앞 반응과 채점이 같습니다(PSV 후보)");
                 b.setRuleIssues(issues);
@@ -189,8 +200,28 @@ public class CodingService {
         }
     }
 
-    private static String withoutPsv(String code) {
-        return code.replace(" PSV", "").trim();
+    /** 같은 카드 반복(PSV) 비교: 특수점수와 P를 뺀 나머지 기호가 모두 같은지. 읽을 수 없는 부호면 글자 그대로 비교 */
+    static boolean sameForPerseveration(String prev, String cur) {
+        try {
+            CodeLine a = CodeLine.parse(prev);
+            CodeLine b = CodeLine.parse(cur);
+            return Objects.equals(a.location, b.location) && a.space == b.space && Objects.equals(a.dq, b.dq)
+                    && a.determinants.equals(b.determinants) && Objects.equals(a.fq, b.fq) && a.pair == b.pair
+                    && a.contents.equals(b.contents) && Objects.equals(a.z, b.z);
+        } catch (RuntimeException e) {
+            return prev.replace(" PSV", "").trim().equals(cur.replace(" PSV", "").trim());
+        }
+    }
+
+    static final String WHITE_SPACE_ISSUE = "흰 공간: 전체(W) 안에서 흰 공간을 짚었는데 부호에 S가 없습니다. 흰 공간을 반응에 썼는지 확인해 주세요.";
+
+    /**
+     * [전체(W)]를 켠 채 그린 부분 표시가 흰 공간(S 영역)을 짚었는데 부호에 S가 없으면 "확인 필요"로 알린다.
+     * AI는 S를 말로만 정하므로(질문 단계에 "흰 부분" 같은 말이 없으면 S를 붙이지 않음) 표시로 짚은 것을 놓칠 수 있다.
+     * W가 아닌 반응은 동그라미가 흰 공간을 함께 감싸는 일이 흔해 알리지 않는다.
+     */
+    static String whiteSpaceIssue(boolean wholeW, int markCount, boolean spaceCandidate, boolean codeSpace) {
+        return wholeW && markCount > 0 && spaceCandidate && !codeSpace ? WHITE_SPACE_ISSUE : null;
     }
 
     private String statusOf(Coding c) {
@@ -198,6 +229,9 @@ public class CodingService {
             return DONE;
         }
         if (c.isLocationUncertain()) {
+            return CHECK;
+        }
+        if (c.getRuleIssues() != null && c.getRuleIssues().stream().anyMatch(i -> i.startsWith("흰 공간:"))) {
             return CHECK;
         }
         if (c.getRuleIssues() != null && c.getRuleIssues().stream().anyMatch(i -> !i.startsWith("반응영역"))) {

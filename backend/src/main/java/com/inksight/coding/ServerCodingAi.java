@@ -26,7 +26,10 @@ import org.springframework.web.client.RestClientResponseException;
  *   <li>AI 서버가 안에서 다시 요청(최대 3번)하므로 Spring은 반응 하나당 한 번만 부른다.</li>
  *   <li>422·502: 그 반응만 "AI 제안 없음" ({@link NoSuggestionException})</li>
  *   <li>연결 실패·시간 초과: 분석 전체를 멈춘다 ({@link AiUnavailableException})</li>
+ *   <li>503(AI 사용 한도 초과): 분석 전체를 멈추고 이유를 알린다 ({@link AiQuotaExceededException})</li>
  *   <li>서버 로그에 반응 원문을 남기지 않는다.</li>
+ *   <li>v4: 표시한 영역의 형태질 표 항목(fq_table)을 함께 보낸다. AI가 항목을 고르면 형태질은 표 값이다.</li>
+ *   <li>v5: 카드 방향, 평범반응 목록, 영역 판정 메모를 함께 보낸다. 목록으로 정한 P는 다시 보지 않는다.</li>
  * </ul>
  */
 @Component
@@ -70,6 +73,23 @@ public class ServerCodingAi implements CodingAi {
         body.put("response", req.response());
         body.put("reason", req.inquiry());
         body.put("location", location);
+        // 표시한 영역의 형태질 표 항목(v4). AI 서버 요청 형식의 제한(최대 500개, 이름 200자)에 맞춘다
+        body.put("fq_table", req.fqTable() == null ? List.of() : req.fqTable().stream()
+                .filter(e -> e.item().length() <= 200).limit(500)
+                .map(e -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("item", e.item());
+                    m.put("fq", e.fq());
+                    m.put("rot", e.rot());
+                    return m;
+                }).toList());
+        // v5: 카드 방향, 평범반응 목록, 영역 판정 메모. AI 서버 요청 형식의 제한(목록 20개, 메모 10개)에 맞춘다
+        body.put("rotation", req.rotation());
+        body.put("populars", req.populars() == null ? List.of() : req.populars().stream().limit(20)
+                .map(p -> Map.of("description", p.description(), "contents", p.contents(),
+                        "names", p.names() == null ? List.of() : p.names())).toList());
+        body.put("location_notes", req.locationNotes() == null ? List.of() : req.locationNotes().stream()
+                .limit(10).map(n -> n.length() > 200 ? n.substring(0, 200) : n).toList());
 
         Reply r;
         try {
@@ -78,6 +98,9 @@ public class ServerCodingAi implements CodingAi {
         } catch (ResourceAccessException e) {
             throw new AiUnavailableException("AI 서버에 연결할 수 없거나 시간 제한을 넘겼습니다.", e);
         } catch (RestClientResponseException e) {
+            if (e.getStatusCode().value() == 503) {
+                throw new AiQuotaExceededException("AI 사용 한도 초과", e);
+            }
             // 응답 본문에는 원문이 없지만, 상태 코드만 남긴다
             log.warn("AI 서버 오류 {} (검사 {}, 반응 {})", e.getStatusCode().value(), req.examId(), req.responseNo());
             throw new NoSuggestionException("AI 서버 " + e.getStatusCode().value());
@@ -87,7 +110,8 @@ public class ServerCodingAi implements CodingAi {
         }
         return new Suggestion(r.dq, r.determinants, r.fq, r.pair, r.contents, r.popular, r.zActivity,
                 r.specials == null ? List.of() : r.specials, r.space, r.evidence, r.confidence,
-                r.responseMasked, r.reasonMasked, r.aiModel, r.promptVersion == null ? null : r.promptVersion.toString());
+                r.responseMasked, r.reasonMasked, r.aiModel, r.promptVersion == null ? null : r.promptVersion.toString(), r.fqItem,
+                "list".equals(r.pSource) || "table".equals(r.pSource));
     }
 
     @Override
@@ -128,5 +152,9 @@ public class ServerCodingAi implements CodingAi {
         public String aiModel;
         @JsonProperty("prompt_version")
         public Integer promptVersion;
+        @JsonProperty("fq_item")
+        public String fqItem;
+        @JsonProperty("p_source")
+        public String pSource;
     }
 }

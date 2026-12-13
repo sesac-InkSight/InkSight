@@ -123,6 +123,7 @@ public class ExamService {
         r.setResponse(c.getResponse());
         r.setInquiry(c.getReason() == null ? "" : c.getReason());
         r.setWholeW(c.isWide());
+        r.setRotation(c.getRotation());
         r.setMarks(c.getArea() == null ? new ArrayList<>()
                 : mapper.readValue(c.getArea(), new TypeReference<>() {
         }));
@@ -137,6 +138,7 @@ public class ExamService {
         c.setResponse(r.getResponse() == null ? "" : r.getResponse());
         c.setReason(r.getInquiry());
         c.setWide(r.isWholeW());
+        c.setRotation(r.getRotation());
         c.setArea(mapper.writeValueAsString(r.getMarks()));
         return c;
     }
@@ -160,6 +162,7 @@ public class ExamService {
                 ids.add(r.getId());
             }
             r.setCoding(null);
+            r.setRotation(normalizeRotation(r.getRotation()));
             for (ExamDocument.Mark m : r.getMarks()) {
                 m.setCenterX(clamp(m.getCenterX()));
                 m.setCenterY(clamp(m.getCenterY()));
@@ -293,5 +296,17 @@ public class ExamService {
 
     private ExamFile file(long id) {
         return repository.findById(id).orElseThrow(() -> ApiException.notFound("검사를 찾을 수 없습니다."));
+    }
+
+    /** 카드 방향을 "<", ">", "v" 가운데 하나로. 바로 본 위치(∧)나 알 수 없는 값은 null */
+    static String normalizeRotation(String rot) {
+        if (rot == null) {
+            return null;
+        }
+        return switch (rot.trim()) {
+            case "<", ">" -> rot.trim();
+            case "v", "V", "∨" -> "v";
+            default -> null;
+        };
     }
 }

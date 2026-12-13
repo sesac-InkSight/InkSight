@@ -23,10 +23,32 @@ public interface CodingAi {
         return 2;
     }
 
-    /** AI에 보내는 값. 내담자 이름·코드와 user_id는 보내지 않는다. */
+    /**
+     * AI에 보내는 값. 내담자 이름·코드와 user_id는 보내지 않는다.
+     *
+     * @param fqTable       표시한 영역의 형태질 표 A 항목(v4). AI는 이 가운데 대상 이름을 고르고, 형태질 값은 AI 서버가 표에서 가져온다
+     * @param rotation      카드 방향(v5): null(바로 봄), "<", ">", "v"
+     * @param populars      표시한 영역의 평범반응 목록(v5). AI는 번호만 고르고 P는 AI 서버가 정한다
+     * @param locationNotes 반응영역 판정 메모(v5). 예: "1번 표시: D3 경계에 걸쳐 있음". 반응 원문은 없다
+     */
     record Request(long examId, int responseNo, String card, String response, String inquiry,
                    String location, List<String> areaCodes, boolean spaceCandidate, boolean locationUncertain,
-                   int markCount) {}
+                   int markCount, List<FqEntry> fqTable, String rotation, List<PopularEntry> populars,
+                   List<String> locationNotes) {}
+
+    /** 형태질 표 A 한 줄: 대상 이름, 형태질(o, u, -), 방향 조건(null이면 바로 본 위치, "v" 거꾸로, "<" ">" 옆으로) */
+    record FqEntry(String item, String fq, String rot) {}
+
+    /** 평범반응 목록 한 줄(카드 표): 설명과 반응내용 */
+    /**
+     * 평범반응 목록 한 줄. names가 있으면 대상 이름까지 맞아야 P(카드 I·V 박쥐·나비, VI 피부 등, X 거미·게, 12-12).
+     * 비어 있으면 반응내용 기호만 본다.
+     */
+    record PopularEntry(String description, List<String> contents, List<String> names) {
+        PopularEntry(String description, List<String> contents) {
+            this(description, contents, List.of());
+        }
+    }
 
     /**
      * AI 출력(노션 API 명세서 "AI 서버 부호 제안 요청"의 응답).
@@ -36,11 +58,13 @@ public interface CodingAi {
      * @param responseMasked 실명 등을 가린 반응(정확도 기록 저장용). 더미는 원문을 그대로 둔다
      * @param aiModel        실제로 답한 모델
      * @param promptVersion  실제로 쓴 프롬프트 버전
+     * @param fqItem         형태질을 정한 표 항목(v4). null이면 표에서 고르지 못해 AI가 형태질을 직접 정했다
+     * @param popularFromList P를 평범반응 목록으로 정했는지(v5). true면 Spring이 글자 맞추기로 다시 보지 않는다
      */
     record Suggestion(String dq, List<String> determinants, String fq, boolean pair, List<String> contents,
                       boolean popular, String zActivity, List<String> specials, boolean space, String evidence,
                       double confidence, String responseMasked, String reasonMasked, String aiModel,
-                      String promptVersion) {}
+                      String promptVersion, String fqItem, boolean popularFromList) {}
 
     /** AI가 이 반응에 답하지 못함(형식 오류·거절 등). 그 반응만 "AI 제안 없음"으로 둔다. */
     class NoSuggestionException extends RuntimeException {
@@ -52,6 +76,13 @@ public interface CodingAi {
     /** AI 서버에 연결할 수 없거나 시간 제한을 넘김. 분석 전체를 멈춘다. */
     class AiUnavailableException extends RuntimeException {
         public AiUnavailableException(String message, Throwable cause) {
+            super(message, cause);
+        }
+    }
+
+    /** AI 회사 사용 한도·잔액 초과(AI 서버 503). 다른 반응도 모두 실패하므로 분석 전체를 멈추고 이유를 알린다. */
+    class AiQuotaExceededException extends AiUnavailableException {
+        public AiQuotaExceededException(String message, Throwable cause) {
             super(message, cause);
         }
     }

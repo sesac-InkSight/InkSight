@@ -41,9 +41,20 @@ public class AiAccuracyService {
 
     public record Direction(String field, String ai, String fin, long count, long users) {}
 
+    /** 추세 그래프 한 점: 그 날(또는 그 주)에 확정한 반응 수와 칸 정확도 */
+    public record Point(String date, long responses, long cells, long kept, Double rate) {}
+
+    /**
+     * cellAccuracy: 칸 정확도 = 고치지 않은 칸 / (AI 제안이 있던 반응 × 10칸).
+     * trendUnit: "day" 또는 "week"(기간이 60일을 넘으면 주 단위, 주는 월요일 날짜로 표시).
+     */
     public record Stats(String from, String to, long total, Rate accepted, Rate noSuggestion, Rate ruleIssues,
+                        Rate cellAccuracy, String trendUnit, List<Point> trend, List<Rate> versionCells,
+                        List<Rate> fieldAccuracy,
                         List<Rate> fields, List<Rate> cards, List<Rate> confidence, List<Rate> versions,
                         List<Rate> users, List<Direction> directions) {}
+
+    private static final int TREND_DAY_LIMIT = 60;
 
     /** 기간 안의 기록에서 반응마다 마지막 줄 */
     @Transactional(readOnly = true)
@@ -105,10 +116,24 @@ public class AiAccuracyService {
                     in.stream().filter(f -> !f.isModified()).count()));
         }
 
+        // 칸 정확도(10칸): 반응마다 고치지 않은 칸 수
+        long cells = n * FIELDS.length;
+        long kept = rows.stream().mapToLong(f -> FIELDS.length - changedFields(f)).sum();
+        List<Rate> fieldAccuracy = new ArrayList<>();
+        for (String f : FIELDS) {
+            fieldAccuracy.add(Rate.of(FIELD_NAMES.get(f), n, n - fieldCount.get(f)));
+        }
+        String trendUnit = trendUnit(rows);
+
         return new Stats(from == null ? null : from.toString(), to == null ? null : to.toString(), all.size(),
                 Rate.of("수락률", n, rows.stream().filter(f -> !f.isModified()).count()),
                 Rate.of("AI 제안 없음", all.size(), all.size() - n),
                 Rate.of("규칙 불일치", n, rows.stream().filter(f -> f.getRuleIssues() > 0).count()),
+                Rate.of("칸 정확도", cells, kept),
+                trendUnit,
+                trend(rows, trendUnit),
+                versionCells(rows),
+                fieldAccuracy,
                 fields,
                 group(rows, f -> f.getCardNo() >= 1 && f.getCardNo() <= 10 ? "카드 " + ROMAN.get(f.getCardNo() - 1) : "?",
                         f -> f.isModified(), true),
@@ -118,6 +143,64 @@ public class AiAccuracyService {
                 group(all, f -> "사용자 " + (f.getUserId() == null ? "-" : f.getUserId()), f -> true, false).stream()
                         .map(r -> Rate.of(r.label(), all.size(), r.total())).toList(),
                 directions);
+    }
+
+    /** AI 초안에서 고친 칸 수(10칸 중). 부호를 읽지 못하면 10칸 모두 고친 것으로 센다 */
+    static int changedFields(AiFeedback f) {
+        if (!f.isModified()) {
+            return 0;
+        }
+        List<String[]> d = diff(f.getAiCode(), f.getCode());
+        if (!d.isEmpty() && "읽기 실패".equals(d.get(0)[0])) {
+            return FIELDS.length;
+        }
+        return d.size();
+    }
+
+    /** 기록 기간이 60일 이하면 일 단위, 넘으면 주 단위 */
+    static String trendUnit(List<AiFeedback> rows) {
+        LocalDate min = null;
+        LocalDate max = null;
+        for (AiFeedback f : rows) {
+            LocalDate d = f.getCreatedAt().toLocalDate();
+            min = min == null || d.isBefore(min) ? d : min;
+            max = max == null || d.isAfter(max) ? d : max;
+        }
+        return min != null && java.time.temporal.ChronoUnit.DAYS.between(min, max) > TREND_DAY_LIMIT ? "week" : "day";
+    }
+
+    /** 날짜(또는 주)별 칸 정확도. 기록이 없는 날은 넣지 않는다 */
+    static List<Point> trend(List<AiFeedback> rows, String unit) {
+        Map<LocalDate, long[]> m = new TreeMap<>();
+        for (AiFeedback f : rows) {
+            LocalDate d = f.getCreatedAt().toLocalDate();
+            if ("week".equals(unit)) {
+                d = d.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
+            }
+            long[] c = m.computeIfAbsent(d, k -> new long[3]);
+            c[0]++;
+            c[1] += FIELDS.length;
+            c[2] += FIELDS.length - changedFields(f);
+        }
+        return m.entrySet().stream().map(e -> {
+            long[] c = e.getValue();
+            return new Point(e.getKey().toString(), c[0], c[1], c[2], Rate.of("", c[1], c[2]).rate());
+        }).toList();
+    }
+
+    /** 모델·프롬프트 버전별 칸 정확도(반응 많은 순) */
+    static List<Rate> versionCells(List<AiFeedback> rows) {
+        Map<String, long[]> m = new LinkedHashMap<>();
+        for (AiFeedback f : rows) {
+            String key = f.getAiModel() + " / v" + (f.getPromptVersion() == null ? "-" : f.getPromptVersion());
+            long[] c = m.computeIfAbsent(key, k -> new long[3]);
+            c[0]++;
+            c[1] += FIELDS.length;
+            c[2] += FIELDS.length - changedFields(f);
+        }
+        return m.entrySet().stream()
+                .sorted((a, b) -> Long.compare(b.getValue()[0], a.getValue()[0]))
+                .map(e -> Rate.of(e.getKey(), e.getValue()[1], e.getValue()[2])).toList();
     }
 
     /** 키별 (건수, 조건에 맞는 수). sortByKey면 키 순서, 아니면 건수 많은 순 */

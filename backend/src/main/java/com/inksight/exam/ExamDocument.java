@@ -31,6 +31,8 @@ public class ExamDocument {
         private String response = "";
         private String inquiry = "";
         private boolean wholeW;
+        /** 카드 방향: null(바로 봄 ∧), "<", ">", "v"(거꾸로 ∨). 형태질 표 항목이 방향에 따라 다르다 */
+        private String rotation;
         private List<Mark> marks = new ArrayList<>();
         private Coding coding;
     }

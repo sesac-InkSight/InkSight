@@ -56,6 +56,54 @@ class AiAccuracyServiceTest {
     }
 
     @Test
+    void cellAccuracyCountsUntouchedFieldsOutOfTen() {
+        AiFeedbackRepository repo = mock(AiFeedbackRepository.class);
+        AiFeedback day2 = row(3, 13, 1, 4, "Do Fo A", "Do F- Ad", 0.5, 0);   // 형태질·반응내용 2칸 고침
+        day2.setCreatedAt(LocalDateTime.of(2027, 1, 3, 9, 0));
+        AiFeedback v2 = row(4, 14, 1, 1, "Wo Fo A P 1.0", "Wo Fo A P 1.0", 0.9, 0);
+        v2.setPromptVersion(2);
+        v2.setCreatedAt(LocalDateTime.of(2027, 1, 3, 9, 1));
+        when(repo.findByCreatedAtBetweenOrderByCreatedAtAscIdAsc(any(), any())).thenReturn(List.of(
+                row(1, 11, 1, 2, "Do Fo A", "Do FCo A", 0.9, 0),              // 결정인 1칸 고침
+                row(2, 12, 1, 3, "D+ Mao (2) H P", "D+ Mao (2) H P", 0.8, 1), // 그대로
+                day2, v2,
+                row(5, 15, 1, 5, null, "Wo Fo A P", 0.0, 2)));                // AI 제안 없음 → 빼고 셈
+
+        AiAccuracyService.Stats s = new AiAccuracyService(repo).stats(null, null, null, null);
+
+        // AI 제안 있는 반응 4개 × 10칸 = 40칸, 고친 칸 3 → 37/40
+        assertThat(s.cellAccuracy().total()).isEqualTo(40);
+        assertThat(s.cellAccuracy().count()).isEqualTo(37);
+        assertThat(s.cellAccuracy().rate()).isEqualTo(0.925);
+        assertThat(s.trendUnit()).isEqualTo("day");
+        assertThat(s.trend()).extracting(AiAccuracyService.Point::date).containsExactly("2027-01-02", "2027-01-03");
+        assertThat(s.trend().get(0).kept()).isEqualTo(19);
+        assertThat(s.trend().get(1).kept()).isEqualTo(18);
+        assertThat(s.versionCells().get(0).label()).isEqualTo("claude-sonnet-5-5 / v1");
+        assertThat(s.versionCells().get(0).count()).isEqualTo(27);
+        assertThat(s.fieldAccuracy()).hasSize(10);
+        assertThat(s.fieldAccuracy().stream().filter(r -> r.label().equals("형태질")).findFirst().orElseThrow().count())
+                .isEqualTo(3);
+    }
+
+    @Test
+    void longPeriodTrendUsesMondayWeeks() {
+        AiFeedback a = row(1, 11, 1, 1, "Wo Fo A", "Wo Fo A", 0.9, 0);
+        a.setCreatedAt(LocalDateTime.of(2027, 1, 6, 10, 0));    // 수요일 → 1월 4일 주
+        AiFeedback b = row(2, 12, 1, 1, "Wo Fo A", "Wo Fo A", 0.9, 0);
+        b.setCreatedAt(LocalDateTime.of(2027, 3, 31, 10, 0));   // 84일 뒤
+        List<AiFeedback> rows = List.of(a, b);
+        assertThat(AiAccuracyService.trendUnit(rows)).isEqualTo("week");
+        assertThat(AiAccuracyService.trend(rows, "week").get(0).date()).isEqualTo("2027-01-04");
+    }
+
+    @Test
+    void unreadableCodeCountsAsAllTenChanged() {
+        AiFeedback f = row(1, 11, 1, 1, "Wo Fo A", "??? 엉뚱", 0.9, 0);
+        assertThat(AiAccuracyService.changedFields(f)).isEqualTo(10);
+    }
+
+    @Test
     void diffIgnoresProgramSpecialsAndContentOrder() {
         assertThat(AiAccuracyService.diff("Do Mpo H,Cg GHR", "Do Mpo Cg,H")).isEmpty();
         assertThat(AiAccuracyService.diff("Do Fo A", "Do F- A").get(0)[0]).isEqualTo("fq");

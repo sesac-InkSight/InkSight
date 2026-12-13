@@ -38,8 +38,9 @@ inksight:
     server-url: ${AI_SERVER_URL:http://localhost:8000}
     # 반응 1개 시간 제한(초). AI 서버가 LLM에 최대 3번(각 60초) 요청하므로 그보다 길게. 정답 세트 p99를 보고 줄인다
     timeout-seconds: 200
-    # 동시에 요청할 반응 수. AI 회사의 요청 과다(429)가 나오면 줄인다
-    concurrency: 5
+    # 동시에 요청할 반응 수. 반응 하나가 15초 안팎(v4, gpt-6.1-terra medium)이라 25개 검사가 5개씩이면 75초쯤,
+    # 10개씩이면 40초쯤 걸린다. AI 회사의 요청 과다(429)는 AI 서버가 기다렸다 다시 요청하지만, 자주 나오면 줄인다
+    concurrency: 10
     # 확신도가 이 값보다 낮으면 "확신 낮음"으로 표시(임시값. 정답 세트 평가의 기준값 후보로 바꾼다)
     low-confidence: 0.7
     # 보고서 초안 AI. 보고서 담당이 AI 서버(/internal/reports/draft)를 연결하기 전까지 dummy

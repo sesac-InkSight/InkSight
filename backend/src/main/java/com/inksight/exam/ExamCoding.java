@@ -65,4 +65,8 @@ public class ExamCoding {
 
     @Column(name = "is_wide")
     private boolean wide;
+
+    /** 카드 방향: null(바로 봄), "<", ">", "v"(거꾸로) */
+    @Column(length = 2)
+    private String rotation;
 }
