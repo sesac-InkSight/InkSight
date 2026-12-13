@@ -1,8 +1,6 @@
 .venv/
 __pycache__/
 .pytest_cache/
-# 평가 결과(모델 출력)와 사용 기록 분석 결과. 변경 기록 표에는 요약 숫자만 옮긴다
-eval/results/
-eval/out/
+# 평가 결과(eval/results)와 로그(eval/out)는 기록으로 올린다(비공개 레포)
 eval/node_modules/
 eval/.promptfoo/
