@@ -1,4 +1,5 @@
 .top {
+  height: var(--topbar-h);
   display: flex;
   align-items: center;
   gap: 16px;

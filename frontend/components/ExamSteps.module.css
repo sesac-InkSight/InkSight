@@ -1,6 +1,6 @@
 .bar {
   position: sticky;
-  top: 57px;
+  top: var(--topbar-h);
   z-index: 9;
   display: flex;
   align-items: center;
