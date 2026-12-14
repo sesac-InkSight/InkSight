@@ -268,7 +268,7 @@ export default function OcrPage() {
             />
           </label>
           <button className="btn pri" disabled={!notStarted || anyBusy} onClick={readAll}>
-            {anyBusy ? "읽는 중…" : `올려서 읽기${items.length ? ` (${items.filter((it) => !it.job && !it.error).length}장)` : ""}`}
+            {anyBusy ? "분석 중…" : `이미지 분석${items.length ? ` (${items.filter((it) => !it.job && !it.error).length}장)` : ""}`}
           </button>
         </div>
         {items.length > 0 && (
