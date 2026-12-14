@@ -11,6 +11,7 @@ import styles from "./ocr.module.css";
 const STATUS_LABEL = { PENDING: "대기 중", RUNNING: "읽는 중", DONE: "읽기 완료", FAILED: "실패", CONFIRMED: "기록에 추가함" };
 const UNKNOWN = 0; // 카드 번호를 읽지 못한 행을 모아 보는 칸
 const MAX_PHOTOS = 10;
+const ACCEPTED_TYPES = ["image/jpeg", "image/png"];
 
 const validCard = (n) => Number.isInteger(Number(n)) && Number(n) >= 1 && Number(n) <= 10;
 
@@ -53,6 +54,7 @@ export default function OcrPage() {
   const [items, setItems] = useState([]);
   const [tab, setTab] = useState(1);
   const [error, setError] = useState("");
+  const [isDragging, setIsDragging] = useState(false);
   const [saving, setSaving] = useState(false);
   const [added, setAdded] = useState(null);
   const timers = useRef({});
@@ -72,7 +74,9 @@ export default function OcrPage() {
 
   const addFiles = (files) => {
     setError("");
-    const picked = Array.from(files || []);
+    const all = Array.from(files || []);
+    const picked = all.filter((f) => ACCEPTED_TYPES.includes(f.type));
+    if (picked.length < all.length) setError("JPEG 또는 PNG 사진만 올릴 수 있습니다.");
     setItems((list) => {
       const room = MAX_PHOTOS - list.length;
       if (picked.length > room) setError(`사진은 한 번에 최대 ${MAX_PHOTOS}장까지 올릴 수 있습니다.`);
@@ -83,6 +87,12 @@ export default function OcrPage() {
       });
       return [...list, ...add];
     });
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (items.length < MAX_PHOTOS) addFiles(e.dataTransfer.files);
   };
 
   const removeItem = (itemId) => {
@@ -233,8 +243,20 @@ export default function OcrPage() {
         </div>
 
         <div className={styles.row}>
-          <label className={`${styles.pick} ${items.length >= MAX_PHOTOS ? styles.pickOff : ""}`}>
-            <span aria-hidden="true">＋</span> 사진 선택
+          <label
+            className={`${styles.pick} ${isDragging ? styles.dragging : ""} ${items.length >= MAX_PHOTOS ? styles.pickOff : ""}`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={handleDrop}
+          >
+            <span className={styles.pickIcon} aria-hidden="true">
+              ＋
+            </span>
+            <b>{isDragging ? "여기에 놓으세요" : "사진 선택"}</b>
+            <span className={styles.pickSub}>클릭하거나 사진을 여기로 끌어다 놓으세요 (JPEG·PNG)</span>
             <input
               key={items.length}
               type="file"
