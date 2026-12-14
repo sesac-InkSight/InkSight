@@ -20,7 +20,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.json.JsonMapper;
 
-@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:ocrtest;MODE=MySQL", "inksight.ai.ocr-provider=dummy"})
+@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:ocrtest;MODE=MySQL", "inksight.ai.api-key=", "inksight.ai.ocr-provider=dummy"})
 @AutoConfigureMockMvc
 class OcrControllerTest {
     @Autowired
@@ -157,11 +157,11 @@ class OcrControllerTest {
     }
 
     @Test
-    void statusReportsUnavailableInDummyMode() throws Exception {
-        // 테스트 환경은 더미 모드라 AI 서버로 읽을 수 없다고 알려야 한다
+    void statusReportsUnavailableWithoutKeyOrProvider() throws Exception {
+        // 테스트 환경은 키가 없고 더미 모드이므로 사용할 수 없다고 알려야 하며, 키 값은 응답에 없어야 한다
         mvc.perform(get("/api/ocr/status")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.available").value(false))
-                .andExpect(jsonPath("$.reason").value("PROVIDER_OFF"));
+                .andExpect(jsonPath("$.reason").value("NO_API_KEY"));
     }
 
     @Test

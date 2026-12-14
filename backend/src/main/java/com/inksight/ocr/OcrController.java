@@ -30,13 +30,17 @@ public class OcrController {
         this.props = props;
     }
 
-    /** reason: PROVIDER_OFF(OCR이 AI 서버에 연결되어 있지 않음, 더미 모드). available이 true일 때만 null */
+    /** reason: NO_API_KEY(키 없음) / PROVIDER_OFF(키는 있으나 OCR AI 연결이 꺼짐, 더미 모드). available이 true일 때만 null */
     public record Availability(boolean available, String reason) {}
 
-    /** 화면이 "검사지 사진으로 입력"을 열기 전에 실제 AI로 읽을 수 있는 환경인지 확인한다. */
+    /** 화면이 "검사지 사진으로 입력"을 열기 전에 실제 AI로 읽을 수 있는 환경인지 확인한다. 키 값은 돌려주지 않는다. */
     @GetMapping("/ocr/status")
     public Availability status() {
-        if (props.ai() == null || !"server".equals(props.ai().ocrProvider())) {
+        boolean noKey = props.ai() == null || props.ai().apiKey() == null || props.ai().apiKey().isBlank();
+        if (noKey) {
+            return new Availability(false, "NO_API_KEY");
+        }
+        if (!"claude".equals(props.ai().ocrProvider())) {
             return new Availability(false, "PROVIDER_OFF");
         }
         return new Availability(true, null);

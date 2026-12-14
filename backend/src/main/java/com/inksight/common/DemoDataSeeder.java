@@ -26,7 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * 시연용 더미 공지 15개와 문의 15개. 표가 비어 있을 때만 한 번 넣는다.
  * 시연용 검사 10건(C-0101~C-0110, 검사 완료·부호화 전)도 넣는다. 이 내담자 코드가 하나도 없을 때만 넣는다.
- * application.yml의 inksight.demo-data가 true일 때만 동작한다(개발용 local 프로필에서만 켬).
+ * application.yml의 inksight.demo-data가 true일 때만 동작한다(개발용 h2 프로필에서만 켬).
  */
 @Component
 @ConditionalOnProperty(name = "inksight.demo-data", havingValue = "true")

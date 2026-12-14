@@ -12,8 +12,7 @@ import org.springframework.stereotype.Component;
  * 문장은 팀이 직접 쓴 것이며 해석서 문장을 옮기지 않았다. 흐름 시험용이다.
  */
 @Component
-// 보고서 AI는 부호 AI와 따로 켠다(inksight.ai.report-provider). 보고서 담당이 AI 서버를 연결하기 전까지 더미
-@ConditionalOnProperty(prefix = "inksight.ai", name = "report-provider", havingValue = "dummy", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "inksight.ai", name = "provider", havingValue = "dummy", matchIfMissing = true)
 public class DummyReportAi implements ReportAi {
 
     @Override

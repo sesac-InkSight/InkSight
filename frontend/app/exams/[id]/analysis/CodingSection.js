@@ -260,14 +260,12 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                                 </p>
                                 <p className="ex">
                                   {r.wholeW
-                                    ? r.marks.length > 0
-                                      ? `검사 기록 때 [전체(W)]로 표시하고, 짚은 부분 ${r.marks.length}개를 그렸습니다(흰 공간 판단에만 씀).`
-                                      : "검사 기록 때 [전체(W)]로 표시했습니다."
+                                    ? "검사 기록 때 [전체(W)]로 표시했습니다."
                                     : `검사 기록 때 그린 표시 ${r.marks.length}개 (그린 순서대로 1, 2, 3 …)`}
                                 </p>
                                 {c.evidence && (
                                   <p className="ex">
-                                    AI 근거: {c.evidence} {c.confidence != null && `(확신도 ${Math.round(c.confidence * 100)}%)`}
+                                    AI 근거: {c.evidence} {c.confidence && `(확신 ${c.confidence})`}
                                   </p>
                                 )}
                                 {c.ruleIssues?.length > 0 && (

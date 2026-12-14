@@ -78,30 +78,4 @@ class CodeLineTest {
         // 교육용 매뉴얼 정답 부호에 P이면서 형태질 -인 예가 있어 막지 않는다
         ok("III", "D+ Mp- 2 H,Cg P 3.0 PHR");
     }
-
-    @Test
-    void zOnlyWhenOrganized() {
-        // 결정도 Z: Do·흰 공간 없는 Dd o에는 Z가 없다. 흰 공간을 함께 쓴 DSo는 ZS가 될 수 있다(워크북 정답 78)
-        bad("I", "Do Fo A 4.0");
-        ok("II", "DSo FDo An 4.5 DV1");
-        ok("II", "Dd+ mpu Hh 3.0");
-    }
-
-    @Test
-    void colorNamingStandsAlone() {
-        ok("VIII", "Wv Cn Art");
-        bad("VIII", "Wv Cn.CF Art");
-    }
-
-    @Test
-    void contamExcludesOtherCombinationScores() {
-        ok("VI", "Do Fu (A) CONTAM");
-        bad("VI", "Do Fu (A) CONTAM INCOM1");
-    }
-
-    @Test
-    void colorProjectionHasNoChromaticDeterminant() {
-        ok("IV", "D+ ma.YFo Fi 2.5 CP");
-        bad("IV", "Wo FCo A 2.0 CP");
-    }
 }

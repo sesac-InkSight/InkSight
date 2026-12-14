@@ -2,7 +2,6 @@ package com.inksight.exam;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.annotation.JsonSetter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,8 +30,6 @@ public class ExamDocument {
         private String response = "";
         private String inquiry = "";
         private boolean wholeW;
-        /** 카드 방향: null(바로 봄 ∧), "<", ">", "v"(거꾸로 ∨). 형태질 표 항목이 방향에 따라 다르다 */
-        private String rotation;
         private List<Mark> marks = new ArrayList<>();
         private Coding coding;
     }
@@ -68,36 +65,12 @@ public class ExamDocument {
         /** 현재 부호(임상심리사가 고친 값 포함) */
         private String code;
         private String evidence;
-        /** 확신도 0~1 (테이블 정의서 EXAM_CODING.confidence) */
-        private Double confidence;
+        private String confidence;
         private List<String> ruleIssues = new ArrayList<>();
         private String status;
         private boolean confirmed;
         private String aiModel;
         private String promptVersion;
-        /** 실명 등을 가린 반응·질문 단계(AI 서버가 돌려줌). 확정할 때 정확도 기록(ai_feedback)에 남긴다 */
-        private String responseMasked;
-        private String reasonMasked;
-
-        /** 예전 파일의 "높음"/"낮음"도 읽는다 */
-        @JsonSetter("confidence")
-        public void readConfidence(Object v) {
-            if (v == null) {
-                confidence = null;
-            } else if (v instanceof Number n) {
-                confidence = n.doubleValue();
-            } else if ("높음".equals(v)) {
-                confidence = 0.8;
-            } else if ("낮음".equals(v)) {
-                confidence = 0.4;
-            } else {
-                try {
-                    confidence = Double.parseDouble(v.toString());
-                } catch (NumberFormatException e) {
-                    confidence = null;
-                }
-            }
-        }
     }
 
     @Data

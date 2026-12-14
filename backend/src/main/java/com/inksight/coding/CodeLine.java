@@ -189,14 +189,6 @@ public final class CodeLine {
         if (z != null && "v".equals(dq)) {
             throw new CodeFormatException("발달질 v에는 Z 점수를 주지 않습니다.");
         }
-        // W가 아니고 대상이 하나(o)이면 조직화가 없다. 흰 공간을 다른 영역과 합친 경우(ZS)만 예외(결정도 Z 1~3단계)
-        if (z != null && !"W".equals(location) && "o".equals(dq) && !space) {
-            throw new CodeFormatException("W가 아닌 발달질 o 반응에는 Z 점수를 주지 않습니다(흰 공간을 함께 쓴 ZS만 예외).");
-        }
-        // 색채 명명(Cn)은 형태·대상과 연결 없이 색 이름만 말한 반응이라 다른 결정인과 섞지 않는다
-        if (hasDeterminant("Cn") && determinants.size() > 1) {
-            throw new CodeFormatException("색채 명명(Cn)은 다른 결정인과 혼합하지 않습니다.");
-        }
         // v가 아닌 W 반응은 형태가 있으면 언제나 ZW에 해당한다
         if (z == null && "W".equals(location) && !"v".equals(dq) && !"none".equals(fq)) {
             throw new CodeFormatException("v가 아닌 W 반응에는 Z 점수(ZW)를 붙여 주세요.");
@@ -207,15 +199,6 @@ public final class CodeLine {
             if (specials.contains(s) && !movement) {
                 throw new CodeFormatException(s + "는 운동 결정인(M, FM, m)이 있는 반응에만 붙입니다.");
             }
-        }
-        // CONTAM이면 같은 반응에 DV·DR·INCOM·FABCOM·ALOG를 더하지 않는다(워크북 113~114쪽)
-        if (specials.contains("CONTAM") && specials.stream().anyMatch(s -> s.startsWith("DV") || s.startsWith("DR")
-                || s.startsWith("INCOM") || s.startsWith("FABCOM") || s.equals("ALOG"))) {
-            throw new CodeFormatException("CONTAM이 있으면 DV·DR·INCOM·FABCOM·ALOG는 더하지 않습니다.");
-        }
-        // 색채 투사(CP)에는 유채색 결정인을 쓰지 않는다(워크북 113쪽)
-        if (specials.contains("CP") && Set.of("FC", "CF", "C", "Cn").stream().anyMatch(this::hasDeterminant)) {
-            throw new CodeFormatException("색채 투사(CP)에는 유채색 결정인(FC, CF, C, Cn)을 쓰지 않습니다. 음영을 색으로 말했으면 FY·YF·Y로 적습니다.");
         }
         if (specials.contains("GHR") && specials.contains("PHR")) {
             throw new CodeFormatException("GHR과 PHR은 함께 쓸 수 없습니다.");

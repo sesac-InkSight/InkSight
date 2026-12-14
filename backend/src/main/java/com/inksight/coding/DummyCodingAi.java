@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * 더미 AI. 실제 모델을 호출하지 않고, 반응·질문 단계의 단어로 부호를 어림한다.
- * 화면과 흐름을 시험하기 위한 것이며 정확도를 기대하지 않는다. 확신도는 대부분 낮게(0.4) 둔다.
+ * 화면과 흐름을 시험하기 위한 것이며 정확도를 기대하지 않는다. 확신도는 대부분 "낮음"으로 둔다.
  */
 @Component
 @ConditionalOnProperty(prefix = "inksight.ai", name = "provider", havingValue = "dummy", matchIfMissing = true)
@@ -163,8 +163,7 @@ public class DummyCodingAi implements CodingAi {
         }
 
         return new Suggestion(dq, dets, fq, pair, contents, false, zActivity, specials, space,
-                String.join(", ", evidence), low ? 0.4 : 0.8, req.response(), req.inquiry(), modelName(),
-                promptVersion(), null, false);
+                String.join(", ", evidence), low ? "낮음" : "높음");
     }
 
     private static boolean containsAny(String s, String... words) {

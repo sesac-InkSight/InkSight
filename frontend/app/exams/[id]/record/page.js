@@ -26,14 +26,7 @@ const ordered = (list) => {
     .map(({ r }) => ({ ...r, no: isBlank(r) ? null : ++n }));
 };
 
-const blankFor = (card) => ({ id: newId(), card, response: "", inquiry: "", wholeW: false, rotation: null, marks: [] });
-// 카드 방향. 값 null = 바로 봄. 형태질 표 항목이 방향에 따라 달라 AI 부호 제안에 쓴다
-const ROTATIONS = [
-  { value: null, label: "∧", title: "바로 봄" },
-  { value: "<", label: "<", title: "왼쪽으로 돌림" },
-  { value: "v", label: "∨", title: "거꾸로" },
-  { value: ">", label: ">", title: "오른쪽으로 돌림" },
-];
+const blankFor = (card) => ({ id: newId(), card, response: "", inquiry: "", wholeW: false, marks: [] });
 
 // 반응이 하나도 없는 카드에 빈 반응 칸을 하나씩 미리 만들어 둔다
 const withBlankCards = (list) => {
@@ -181,20 +174,16 @@ export default function RecordPage() {
 
   const draw = (r, shape) => {
     // 같은 카드 안에서 표시한 순서. 부호화 때 조직화 판단에 쓴다.
-    // [전체(W)]를 켠 채로 그리면 W는 그대로 두고 부분 표시(예: 눈·입을 짚은 곳)로 남긴다. 흰 공간(S) 판단과 검토에 쓴다
     const order = Math.max(0, ...cardResponses.flatMap((x) => x.marks.map((m) => m.order || 0))) + 1;
-    change(r.id, { marks: [...r.marks, { order, ...shape }] });
+    change(r.id, { wholeW: false, marks: [...r.marks, { order, ...shape }] });
   };
 
-  // 그린 표시가 있으면 마지막 표시부터 지우고, 표시가 없을 때 W를 끈다
   const removeLastMark = (r) => {
-    if (r.marks.length > 0) {
-      change(r.id, { marks: r.marks.slice(0, -1) });
-      return;
-    }
     if (r.wholeW) {
       change(r.id, { wholeW: false });
+      return;
     }
+    change(r.id, { marks: r.marks.slice(0, -1) });
   };
 
   // 앞(-1) 또는 뒤(+1) 카드로 옮긴다
@@ -456,32 +445,14 @@ export default function RecordPage() {
                 <div className={styles.tools}>
                   <button
                     className={`btn sm ${r.wholeW ? "pri" : ""}`}
-                    onClick={() => change(r.id, { wholeW: !r.wholeW })}
-                    title="잉크 반점 전체를 썼을 때만 누릅니다(흰 바탕 제외, 일부라도 빼면 W 아님)"
+                    onClick={() => change(r.id, { wholeW: !r.wholeW, marks: r.wholeW ? r.marks : [] })}
                   >
                     전체(W)
                   </button>
                   <button className="btn sm" onClick={() => removeLastMark(r)} disabled={!r.wholeW && r.marks.length === 0}>
                     마지막 표시 지우기
                   </button>
-                  <span className={styles.rotation} role="group" aria-label="카드 방향">
-                    <span className="ex">방향</span>
-                    {ROTATIONS.map((o) => (
-                      <button
-                        key={o.label}
-                        className={`btn sm ${(r.rotation ?? null) === o.value ? "pri" : ""}`}
-                        title={o.title}
-                        aria-pressed={(r.rotation ?? null) === o.value}
-                        onClick={() => change(r.id, { rotation: o.value })}
-                      >
-                        {o.label}
-                      </button>
-                    ))}
-                  </span>
                 </div>
-              )}
-              {!editable && r.rotation && (
-                <div className="ex">방향 {ROTATIONS.find((o) => o.value === r.rotation)?.label} ({ROTATIONS.find((o) => o.value === r.rotation)?.title})</div>
               )}
             </div>
             <div>
@@ -531,16 +502,7 @@ export default function RecordPage() {
               </button>
             </div>
             <p className={`ex ${styles.help}`}>
-              그림 위를 마우스로 끌어 동그라미를 그리면 그린 순서대로 1, 2, 3 번호가 붙습니다. 반응 하나에 여러 곳을 그려도 반응영역은
-              하나로 정해집니다(그린 곳을 합친 범위).
-              <br />
-              [전체(W)]는 내담자가 <b>잉크 반점 전체</b>를 썼을 때만 누릅니다. 흰 바탕은 W에 들지 않고, 반점의 일부라도 빼고 말했다면 W가
-              아닙니다. 여러 곳을 짚었다고 W가 되지는 않으니, 그때는 쓴 부분을 동그라미로 그려 주세요. 버튼을 누르지 않고 반점 전체를 크게
-              감싸도 W로 판정합니다.
-              <br />
-              [전체(W)]를 누른 뒤에도 내담자가 짚은 부분(예: 눈, 입)을 그릴 수 있습니다. 반응영역은 W 그대로이고, 흰 공간(S)을 썼는지
-              판단할 때만 씁니다. 흰 공간 자체를 본 반응(예: 가운데 흰 부분이 로켓)은 그 흰 부분을 그리면 됩니다.
-              <br />
+              그림 위를 마우스로 끌어 동그라미를 그리면 그린 순서대로 1, 2, 3 번호가 붙습니다. 카드 전체를 보고 말했다면 [전체(W)]를 누릅니다.
               적은 내용은 자동 저장됩니다.
             </p>
           </>

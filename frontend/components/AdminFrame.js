@@ -11,7 +11,6 @@ import styles from "./Board.module.css";
 const MENU = [
   { href: "/admin/inquiries", label: "문의 관리" },
   { href: "/admin/notices", label: "공지 관리" },
-  { href: "/admin/ai", label: "AI 정확도" },
   { href: "/admin/users", label: "관리자 계정" },
 ];
 

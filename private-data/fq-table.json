@@ -191,535 +191,7 @@
       "IX": 580,
       "X": 587
     },
-    "totalEntries": 5014,
-    "secondPass": {
-      "date": "2026-12-12",
-      "pagesChecked": [
-        150,
-        151,
-        152,
-        153,
-        154,
-        155,
-        156,
-        157,
-        158,
-        161,
-        162,
-        163,
-        165,
-        166,
-        167,
-        170,
-        172,
-        173,
-        174,
-        175,
-        176,
-        177,
-        178,
-        181,
-        182,
-        184,
-        185,
-        186,
-        187,
-        190,
-        191,
-        192,
-        194,
-        195,
-        198,
-        199,
-        200,
-        201,
-        203,
-        204,
-        205,
-        206,
-        209,
-        211,
-        212,
-        213,
-        214,
-        215,
-        216,
-        219,
-        220,
-        222,
-        223,
-        224,
-        225,
-        226,
-        229,
-        230,
-        231,
-        232,
-        233,
-        234,
-        236,
-        237,
-        238,
-        241,
-        242,
-        243,
-        244,
-        245,
-        246,
-        247,
-        249,
-        250
-      ],
-      "entriesChecked": 3970,
-      "entriesFixed": 184,
-      "definition": "나머지 74쪽을 PDF 쪽 그림과 한 줄씩 대조(카드별 보조 작업 10개 + 의심 항목 직접 확인). 글자 깨짐 168개 고침, 빠진 항목 14개 넣음(대부분 영역 첫 줄의 한 글자 항목 '개'), 없는 항목 1개 뺌(VII Dd25 '손'), I W '언덕얼굴(주의…)'을 '언덕'으로. 형태질 기호·V·회전 기호는 다른 곳이 없었음. 이로써 표 A(PDF 148~250쪽, 그림 쪽 제외) 전체를 한 번 이상 대조함",
-      "perPage": [
-        {
-          "pdfPage": 150,
-          "card": "I",
-          "checked": 61,
-          "fixed": 1
-        },
-        {
-          "pdfPage": 151,
-          "card": "I",
-          "checked": 64,
-          "fixed": 2
-        },
-        {
-          "pdfPage": 152,
-          "card": "I",
-          "checked": 61,
-          "fixed": 6
-        },
-        {
-          "pdfPage": 153,
-          "card": "I",
-          "checked": 60,
-          "fixed": 3
-        },
-        {
-          "pdfPage": 154,
-          "card": "I",
-          "checked": 61,
-          "fixed": 4
-        },
-        {
-          "pdfPage": 155,
-          "card": "I",
-          "checked": 59,
-          "fixed": 0
-        },
-        {
-          "pdfPage": 156,
-          "card": "I",
-          "checked": 47,
-          "fixed": 7
-        },
-        {
-          "pdfPage": 157,
-          "card": "I",
-          "checked": 45,
-          "fixed": 2
-        },
-        {
-          "pdfPage": 158,
-          "card": "I",
-          "checked": 47,
-          "fixed": 1
-        },
-        {
-          "pdfPage": 161,
-          "card": "II",
-          "checked": 59,
-          "fixed": 1
-        },
-        {
-          "pdfPage": 162,
-          "card": "II",
-          "checked": 64,
-          "fixed": 5
-        },
-        {
-          "pdfPage": 163,
-          "card": "II",
-          "checked": 64,
-          "fixed": 4
-        },
-        {
-          "pdfPage": 165,
-          "card": "II",
-          "checked": 51,
-          "fixed": 2
-        },
-        {
-          "pdfPage": 166,
-          "card": "II",
-          "checked": 47,
-          "fixed": 0
-        },
-        {
-          "pdfPage": 167,
-          "card": "II",
-          "checked": 21,
-          "fixed": 0
-        },
-        {
-          "pdfPage": 170,
-          "card": "III",
-          "checked": 56,
-          "fixed": 3
-        },
-        {
-          "pdfPage": 172,
-          "card": "III",
-          "checked": 64,
-          "fixed": 1
-        },
-        {
-          "pdfPage": 173,
-          "card": "III",
-          "checked": 62,
-          "fixed": 0
-        },
-        {
-          "pdfPage": 174,
-          "card": "III",
-          "checked": 56,
-          "fixed": 1
-        },
-        {
-          "pdfPage": 175,
-          "card": "III",
-          "checked": 47,
-          "fixed": 3
-        },
-        {
-          "pdfPage": 176,
-          "card": "III",
-          "checked": 45,
-          "fixed": 1
-        },
-        {
-          "pdfPage": 177,
-          "card": "III",
-          "checked": 57,
-          "fixed": 3
-        },
-        {
-          "pdfPage": 178,
-          "card": "III",
-          "checked": 26,
-          "fixed": 2
-        },
-        {
-          "pdfPage": 181,
-          "card": "IV",
-          "checked": 59,
-          "fixed": 4
-        },
-        {
-          "pdfPage": 182,
-          "card": "IV",
-          "checked": 60,
-          "fixed": 4
-        },
-        {
-          "pdfPage": 184,
-          "card": "IV",
-          "checked": 56,
-          "fixed": 3
-        },
-        {
-          "pdfPage": 185,
-          "card": "IV",
-          "checked": 49,
-          "fixed": 6
-        },
-        {
-          "pdfPage": 186,
-          "card": "IV",
-          "checked": 45,
-          "fixed": 1
-        },
-        {
-          "pdfPage": 187,
-          "card": "IV",
-          "checked": 28,
-          "fixed": 0
-        },
-        {
-          "pdfPage": 190,
-          "card": "V",
-          "checked": 64,
-          "fixed": 6
-        },
-        {
-          "pdfPage": 191,
-          "card": "V",
-          "checked": 60,
-          "fixed": 3
-        },
-        {
-          "pdfPage": 192,
-          "card": "V",
-          "checked": 57,
-          "fixed": 3
-        },
-        {
-          "pdfPage": 194,
-          "card": "V",
-          "checked": 42,
-          "fixed": 3
-        },
-        {
-          "pdfPage": 195,
-          "card": "V",
-          "checked": 51,
-          "fixed": 2
-        },
-        {
-          "pdfPage": 198,
-          "card": "VI",
-          "checked": 64,
-          "fixed": 6
-        },
-        {
-          "pdfPage": 199,
-          "card": "VI",
-          "checked": 64,
-          "fixed": 8
-        },
-        {
-          "pdfPage": 200,
-          "card": "VI",
-          "checked": 60,
-          "fixed": 5
-        },
-        {
-          "pdfPage": 201,
-          "card": "VI",
-          "checked": 63,
-          "fixed": 3
-        },
-        {
-          "pdfPage": 203,
-          "card": "VI",
-          "checked": 59,
-          "fixed": 3
-        },
-        {
-          "pdfPage": 204,
-          "card": "VI",
-          "checked": 52,
-          "fixed": 3
-        },
-        {
-          "pdfPage": 205,
-          "card": "VI",
-          "checked": 48,
-          "fixed": 1
-        },
-        {
-          "pdfPage": 206,
-          "card": "VI",
-          "checked": 35,
-          "fixed": 2
-        },
-        {
-          "pdfPage": 209,
-          "card": "VII",
-          "checked": 55,
-          "fixed": 2
-        },
-        {
-          "pdfPage": 211,
-          "card": "VII",
-          "checked": 61,
-          "fixed": 4
-        },
-        {
-          "pdfPage": 212,
-          "card": "VII",
-          "checked": 61,
-          "fixed": 2
-        },
-        {
-          "pdfPage": 213,
-          "card": "VII",
-          "checked": 59,
-          "fixed": 3
-        },
-        {
-          "pdfPage": 214,
-          "card": "VII",
-          "checked": 56,
-          "fixed": 3
-        },
-        {
-          "pdfPage": 215,
-          "card": "VII",
-          "checked": 51,
-          "fixed": 4
-        },
-        {
-          "pdfPage": 216,
-          "card": "VII",
-          "checked": 45,
-          "fixed": 2
-        },
-        {
-          "pdfPage": 219,
-          "card": "VIII",
-          "checked": 58,
-          "fixed": 3
-        },
-        {
-          "pdfPage": 220,
-          "card": "VIII",
-          "checked": 62,
-          "fixed": 2
-        },
-        {
-          "pdfPage": 222,
-          "card": "VIII",
-          "checked": 63,
-          "fixed": 2
-        },
-        {
-          "pdfPage": 223,
-          "card": "VIII",
-          "checked": 56,
-          "fixed": 4
-        },
-        {
-          "pdfPage": 224,
-          "card": "VIII",
-          "checked": 52,
-          "fixed": 2
-        },
-        {
-          "pdfPage": 225,
-          "card": "VIII",
-          "checked": 45,
-          "fixed": 0
-        },
-        {
-          "pdfPage": 226,
-          "card": "VIII",
-          "checked": 37,
-          "fixed": 1
-        },
-        {
-          "pdfPage": 229,
-          "card": "IX",
-          "checked": 57,
-          "fixed": 3
-        },
-        {
-          "pdfPage": 230,
-          "card": "IX",
-          "checked": 62,
-          "fixed": 1
-        },
-        {
-          "pdfPage": 231,
-          "card": "IX",
-          "checked": 64,
-          "fixed": 1
-        },
-        {
-          "pdfPage": 232,
-          "card": "IX",
-          "checked": 58,
-          "fixed": 5
-        },
-        {
-          "pdfPage": 233,
-          "card": "IX",
-          "checked": 62,
-          "fixed": 3
-        },
-        {
-          "pdfPage": 234,
-          "card": "IX",
-          "checked": 61,
-          "fixed": 3
-        },
-        {
-          "pdfPage": 236,
-          "card": "IX",
-          "checked": 44,
-          "fixed": 1
-        },
-        {
-          "pdfPage": 237,
-          "card": "IX",
-          "checked": 44,
-          "fixed": 1
-        },
-        {
-          "pdfPage": 238,
-          "card": "IX",
-          "checked": 29,
-          "fixed": 0
-        },
-        {
-          "pdfPage": 241,
-          "card": "X",
-          "checked": 61,
-          "fixed": 2
-        },
-        {
-          "pdfPage": 242,
-          "card": "X",
-          "checked": 63,
-          "fixed": 2
-        },
-        {
-          "pdfPage": 243,
-          "card": "X",
-          "checked": 55,
-          "fixed": 1
-        },
-        {
-          "pdfPage": 244,
-          "card": "X",
-          "checked": 60,
-          "fixed": 2
-        },
-        {
-          "pdfPage": 245,
-          "card": "X",
-          "checked": 64,
-          "fixed": 1
-        },
-        {
-          "pdfPage": 246,
-          "card": "X",
-          "checked": 59,
-          "fixed": 1
-        },
-        {
-          "pdfPage": 247,
-          "card": "X",
-          "checked": 56,
-          "fixed": 2
-        },
-        {
-          "pdfPage": 249,
-          "card": "X",
-          "checked": 43,
-          "fixed": 2
-        },
-        {
-          "pdfPage": 250,
-          "card": "X",
-          "checked": 27,
-          "fixed": 0
-        }
-      ]
-    }
+    "totalEntries": 5014
   },
   "legend": {
     "fq": "o=평범(ordinary), u=드문(unusual), -=마이너스(원문에 기호 없음/대시)",
@@ -1405,7 +877,7 @@
           "v": false
         },
         {
-          "item": "숯, 재",
+          "item": "숭, 재",
           "fq": "u",
           "v": false
         },
@@ -1480,7 +952,7 @@
           "v": false
         },
         {
-          "item": "언덕",
+          "item": "언덕얼굴(주의: 대부분의 얼굴반응은 o 또는 u이고, Dd34는 귀, DdS29와 DdS30은 눈과 입, 반응내용은 (Hd), Ad 또는 (Ad)이지만 반점의 윤곽과는 일치하지 않음. 아래에 있는 것들이 그 예임)",
           "fq": "u",
           "v": true
         },
@@ -1755,7 +1227,7 @@
           "v": false
         },
         {
-          "item": "인간(두 사람이 등을 돌린)",
+          "item": "인간(두 사람이 퉁을 돌린)",
           "fq": "-",
           "v": false
         },
@@ -1945,12 +1417,12 @@
           "v": false
         },
         {
-          "item": "코트, 외투",
+          "item": "묘트, 외투",
           "fq": "-",
           "v": false
         },
         {
-          "item": "클램프, 꺽쇠",
+          "item": "클램프, 쩍죄",
           "fq": "-",
           "v": false
         },
@@ -1990,7 +1462,7 @@
           "v": false
         },
         {
-          "item": "톱질용 굄목(sawhorse)",
+          "item": "톱질용 굉목(sawhorse)",
           "fq": "-",
           "v": false
         },
@@ -2065,7 +1537,7 @@
           "v": false
         },
         {
-          "item": "헬리콥터",
+          "item": "헬리콩터",
           "fq": "-",
           "v": false
         },
@@ -2090,7 +1562,7 @@
           "v": false
         },
         {
-          "item": "X-ray(가슴)",
+          "item": "X-ray(기슴)",
           "fq": "o",
           "v": false
         },
@@ -2122,7 +1594,7 @@
       ],
       "D1": [
         {
-          "item": "뿔(사슴)",
+          "item": "뿔(샘)",
           "fq": "u",
           "v": false
         },
@@ -2197,7 +1669,7 @@
           "v": false
         },
         {
-          "item": "바위(들)",
+          "item": "바위(틀)",
           "fq": "u",
           "v": false
         },
@@ -2332,12 +1804,12 @@
           "v": false
         },
         {
-          "item": "총",
+          "item": "종",
           "fq": "-",
           "v": false
         },
         {
-          "item": "클립",
+          "item": "클럽",
           "fq": "-",
           "v": false
         },
@@ -2440,7 +1912,7 @@
           "v": false
         },
         {
-          "item": "벌레(Dd34를 날개로 반응)",
+          "item": "벌레(Dd34를 날개로 반용)",
           "fq": "u",
           "v": false
         },
@@ -2694,7 +2166,7 @@
           "v": false
         },
         {
-          "item": "촛대",
+          "item": "춧대",
           "fq": "-",
           "v": false
         },
@@ -2709,7 +2181,7 @@
           "v": false
         },
         {
-          "item": "토템 기둥(단청한 토템 기둥)",
+          "item": "토댐 기둥(단청한 토댐 기둥)",
           "fq": "o",
           "v": false
         }
@@ -2781,7 +2253,7 @@
           "v": false
         },
         {
-          "item": "등뼈",
+          "item": "둥뼈",
           "fq": "-",
           "v": false
         },
@@ -2836,7 +2308,7 @@
           "v": false
         },
         {
-          "item": "벌레(D1을 더듬이로 반응)",
+          "item": "벌레(D1을 더틈이로 반응)",
           "fq": "o",
           "v": false
         },
@@ -3232,7 +2704,7 @@
           "v": false
         },
         {
-          "item": "엉덩이",
+          "item": "영덩이",
           "fq": "-",
           "v": false
         },
@@ -3242,12 +2714,12 @@
           "v": false
         },
         {
-          "item": "가슴",
+          "item": "캠",
           "fq": "u",
           "v": false
         },
         {
-          "item": "입술",
+          "item": "않",
           "fq": "u",
           "v": false
         },
@@ -3257,7 +2729,7 @@
           "v": false
         },
         {
-          "item": "혹(낙타)",
+          "item": "흑(낙타)",
           "fq": "u",
           "v": false
         },
@@ -3279,7 +2751,7 @@
           "v": false
         },
         {
-          "item": "상징(들)",
+          "item": "상정(들)",
           "fq": "-",
           "v": false
         },
@@ -3299,7 +2771,7 @@
           "v": false
         },
         {
-          "item": "점(들)",
+          "item": "처디 윌",
           "fq": "-",
           "v": false
         },
@@ -3321,7 +2793,7 @@
           "v": false
         },
         {
-          "item": "손전등, 랜턴",
+          "item": "손전둥, 랜턴",
           "fq": "u",
           "v": false
         },
@@ -3435,7 +2907,7 @@
           "v": false
         },
         {
-          "item": "가면의 일부",
+          "item": "가변의일부",
           "fq": "o",
           "v": false
         },
@@ -3601,7 +3073,7 @@
           "v": false
         },
         {
-          "item": "텐트(들)",
+          "item": "벤트(들)",
           "fq": "u",
           "v": false
         },
@@ -3879,12 +3351,6 @@
         }
       ],
       "Dd35": [
-        {
-          "item": "개",
-          "fq": "u",
-          "v": false,
-          "rot": "<"
-        },
         {
           "item": "얼굴(동물)",
           "fq": "-",
@@ -4446,7 +3912,7 @@
           "v": false
         },
         {
-          "item": "혹맷돼지(아프리카산)",
+          "item": "혹뱃돼지(아프리카산)",
           "fq": "u",
           "v": false
         }
@@ -4503,7 +3969,7 @@
           "v": false
         },
         {
-          "item": "손전등, 랜턴",
+          "item": "손전둥, 랜턴",
           "fq": "-",
           "v": false
         },
@@ -4568,7 +4034,7 @@
           "v": false
         },
         {
-          "item": "벌새",
+          "item": "별새",
           "fq": "u",
           "v": true
         },
@@ -4679,7 +4145,7 @@
           "v": false
         },
         {
-          "item": "지문(指紋)",
+          "item": "지문(指救)",
           "fq": "-",
           "v": false
         },
@@ -4719,7 +4185,7 @@
           "v": false
         },
         {
-          "item": "횃불",
+          "item": "햇불",
           "fq": "o",
           "v": false
         },
@@ -4786,7 +4252,7 @@
           "v": false
         },
         {
-          "item": "딱정벌레",
+          "item": "팍정벌레",
           "fq": "-",
           "v": false
         },
@@ -4881,7 +4347,7 @@
           "v": false
         },
         {
-          "item": "태아(임신 8주 이내의 胎兒, embryo)",
+          "item": "태아(임신 8주 이내의 R음兒, embryo)",
           "fq": "u",
           "v": false
         },
@@ -4926,7 +4392,7 @@
           "v": false
         },
         {
-          "item": "클램프, 꺽쇠",
+          "item": "클램프, 쩍쇠",
           "fq": "-",
           "v": false
         },
@@ -4976,7 +4442,7 @@
           "v": false
         },
         {
-          "item": "횃불",
+          "item": "햇불",
           "fq": "o",
           "v": true
         }
@@ -5108,7 +4574,7 @@
           "v": false
         },
         {
-          "item": "예수의 십자가상(crucifix)",
+          "item": "예수의 십자가상(cruciftx)",
           "fq": "-",
           "v": false
         },
@@ -5467,7 +4933,7 @@
           "v": false
         },
         {
-          "item": "도넛(doughnut)",
+          "item": "도덧(doughnut)",
           "fq": "u",
           "v": false
         },
@@ -5482,7 +4948,7 @@
           "v": false
         },
         {
-          "item": "등뼈",
+          "item": "동뼈",
           "fq": "-",
           "v": false
         },
@@ -6226,11 +5692,6 @@
       ],
       "D1": [
         {
-          "item": "개",
-          "fq": "-",
-          "v": false
-        },
-        {
           "item": "개구리(해부된)",
           "fq": "u",
           "v": false
@@ -6448,12 +5909,12 @@
           "v": false
         },
         {
-          "item": "꼭두각시",
+          "item": "목두각시",
           "fq": "o",
           "v": true
         },
         {
-          "item": "꽃",
+          "item": "그숭;1.",
           "fq": "u",
           "v": true
         },
@@ -6925,7 +6386,7 @@
           "v": false
         },
         {
-          "item": "썬글라스",
+          "item": "씬글라스",
           "fq": "u",
           "v": false
         },
@@ -7563,11 +7024,6 @@
       ],
       "D9": [
         {
-          "item": "개",
-          "fq": "o",
-          "v": false
-        },
-        {
           "item": "개미",
           "fq": "-",
           "v": false
@@ -7734,11 +7190,6 @@
         }
       ],
       "Dd21": [
-        {
-          "item": "개",
-          "fq": "-",
-          "v": false
-        },
         {
           "item": "나무",
           "fq": "u",
@@ -7918,7 +7369,7 @@
           "v": false
         },
         {
-          "item": "밧줄",
+          "item": "맛줄",
           "fq": "u",
           "v": false
         },
@@ -7963,7 +7414,7 @@
           "v": false
         },
         {
-          "item": "탯줄",
+          "item": "랫줄",
           "fq": "u",
           "v": false
         },
@@ -8059,7 +7510,7 @@
           "v": false
         },
         {
-          "item": "댐",
+          "item": "뱀",
           "fq": "u",
           "v": false
         },
@@ -8336,12 +7787,12 @@
           "v": false
         },
         {
-          "item": "깃털로 만든 먼지를 터는 기구",
+          "item": "깃힐로 만든 먼지를 터는 기구",
           "fq": "u",
           "v": false
         },
         {
-          "item": "태아(embryo)",
+          "item": "태아(embtyo)",
           "fq": "-",
           "v": false
         },
@@ -8443,7 +7894,7 @@
           "v": false
         },
         {
-          "item": "코코넛",
+          "item": "코코덧",
           "fq": "u",
           "v": false
         }
@@ -8552,7 +8003,7 @@
           "v": true
         },
         {
-          "item": "X-ray",
+          "item": "Xay",
           "fq": "-",
           "v": false
         }
@@ -8614,7 +8065,7 @@
           "v": false
         },
         {
-          "item": "풍경",
+          "item": "용경",
           "fq": "o",
           "v": true
         },
@@ -8963,7 +8414,7 @@
           "v": true
         },
         {
-          "item": "생가죽(hide)",
+          "item": "생기축(hide)",
           "fq": "o",
           "v": false
         },
@@ -9038,7 +8489,7 @@
           "v": false
         },
         {
-          "item": "인간(들)(W를 인간으로 지각하거나 D1을 자건거, 의자, 나무 그루터기와 같은 이차적 대상으로 지각한다D7 을 인간모습으로볼수 있어야하고 카드는 ∧위치로 본다.)",
+          "item": "인간(들)(W를 인간으로 지각하거나 D1을 자건거, 의자, 나무 그루터기와 같은 이차적 대상으로 지각한다D7 을 인간모습으로볼수 있어야하고 카드는 A위치로 본다.)",
           "fq": "o",
           "v": false
         },
@@ -9103,7 +8554,7 @@
           "v": false
         },
         {
-          "item": "털가죽(양, 염소)",
+          "item": "럴가죽(양, 염소)",
           "fq": "o",
           "v": false
         },
@@ -9118,7 +8569,7 @@
           "v": false
         },
         {
-          "item": "폭포(D1을 주변 풍경으로 지각)",
+          "item": "폭포(D1을 주변 풍경흐로 지각)",
           "fq": "u",
           "v": true
         },
@@ -9281,12 +8732,12 @@
           "v": false
         },
         {
-          "item": "등대",
+          "item": "퉁대",
           "fq": "u",
           "v": false
         },
         {
-          "item": "램프",
+          "item": "램효",
           "fq": "-",
           "v": false
         },
@@ -9433,11 +8884,6 @@
       ],
       "D2": [
         {
-          "item": "개",
-          "fq": "o",
-          "v": true
-        },
-        {
           "item": "곰",
           "fq": "o",
           "v": false,
@@ -9475,7 +8921,7 @@
           "v": true
         },
         {
-          "item": "머리(납작하고 평평한 코를 가진 곰, 개, 돼지, 물개 등의 동물)",
+          "item": "머리(납작하고 평평한 코를 가진 곰, 개, 돼지, 물개 퉁의 동물)",
           "fq": "o",
           "v": false,
           "rot": "<"
@@ -9820,7 +9266,7 @@
           "v": false
         },
         {
-          "item": "몸통(코끼리)",
+          "item": "봄통(코끼리)",
           "fq": "u",
           "v": false
         },
@@ -9875,7 +9321,7 @@
           "v": false
         },
         {
-          "item": "덩굴(걸려 있는)",
+          "item": "텅굴(걸려 있는)",
           "fq": "o",
           "v": false
         },
@@ -9977,7 +9423,7 @@
           "v": false
         },
         {
-          "item": "협곡",
+          "item": "협독",
           "fq": "o",
           "v": false
         },
@@ -10138,32 +9584,32 @@
           "v": false
         },
         {
-          "item": "다람쥐",
+          "item": "다램",
           "fq": "u",
           "v": false
         },
         {
-          "item": "덫",
+          "item": "몇",
           "fq": "u",
           "v": true
         },
         {
-          "item": "동물",
+          "item": "얄성",
           "fq": "o",
           "v": false
         },
         {
-          "item": "머리",
+          "item": "머 미넉",
           "fq": "-",
           "v": false
         },
         {
-          "item": "박쥐",
+          "item": "박 켜껴",
           "fq": "o",
           "v": true
         },
         {
-          "item": "벌레",
+          "item": "별 폐에",
           "fq": "-",
           "v": false
         },
@@ -10489,7 +9935,7 @@
           "v": false
         },
         {
-          "item": "쐐기털(곤충)",
+          "item": "쐐기럴(곤충)",
           "fq": "u",
           "v": false
         },
@@ -11025,7 +10471,7 @@
           "v": false
         },
         {
-          "item": "악마",
+          "item": "약마",
           "fq": "u",
           "v": false
         },
@@ -11100,7 +10546,7 @@
           "v": false
         },
         {
-          "item": "인간(서로 등을 맞댄)",
+          "item": "인간(서로퉁을맞댄)",
           "fq": "o",
           "v": false
         },
@@ -11135,7 +10581,7 @@
           "v": false
         },
         {
-          "item": "중국 냄비(요리용)",
+          "item": "중국냉비(요리용)",
           "fq": "u",
           "v": true
         },
@@ -11160,7 +10606,7 @@
           "v": false
         },
         {
-          "item": "캥거루",
+          "item": "캠거루",
           "fq": "-",
           "v": false
         },
@@ -11196,7 +10642,7 @@
           "v": false
         },
         {
-          "item": "폭발",
+          "item": "3-E1B ELi",
           "fq": "-",
           "v": false
         },
@@ -11288,7 +10734,7 @@
           "v": false
         },
         {
-          "item": "머리(만화 동물)",
+          "item": "머리(만화통불)",
           "fq": "u",
           "v": false
         },
@@ -11416,7 +10862,7 @@
           "v": false
         },
         {
-          "item": "다리(요리한 닭 또는 칠면조의)",
+          "item": "다리(요리한 달 또는 칠면조의)",
           "fq": "u",
           "v": false
         },
@@ -11467,7 +10913,7 @@
           "v": false
         },
         {
-          "item": "선풍기",
+          "item": "선흉기",
           "fq": "u",
           "v": false
         },
@@ -11517,7 +10963,7 @@
           "v": false
         },
         {
-          "item": "캥거루",
+          "item": "캠거루",
           "fq": "-",
           "v": false
         },
@@ -11645,7 +11091,7 @@
           "v": false
         },
         {
-          "item": "음차(音叉, tuning fork)",
+          "item": "음차(音 又, tuning fork)",
           "fq": "-",
           "v": false
         },
@@ -11737,7 +11183,7 @@
           "v": false
         },
         {
-          "item": "뱀",
+          "item": "HIlIl",
           "fq": "u",
           "v": false
         },
@@ -11915,7 +11361,7 @@
           "v": false
         },
         {
-          "item": "클런치, 꺽쇠",
+          "item": "클런치, 쩍죄",
           "fq": "u",
           "v": false
         },
@@ -12288,7 +11734,7 @@
           "v": false
         },
         {
-          "item": "뱀",
+          "item": "HIl1l",
           "fq": "-",
           "v": false
         },
@@ -12300,7 +11746,7 @@
       ],
       "Dd30": [
         {
-          "item": "가면",
+          "item": "가변",
           "fq": "o",
           "v": false
         },
@@ -12350,7 +11796,7 @@
           "v": false
         },
         {
-          "item": "얼굴(토끼)",
+          "item": "열굴(토끼)",
           "fq": "u",
           "v": false
         }
@@ -12399,11 +11845,6 @@
         {
           "item": "발",
           "fq": "-",
-          "v": false
-        },
-        {
-          "item": "뼈",
-          "fq": "o",
           "v": false
         },
         {
@@ -12616,7 +12057,7 @@
       ],
       "Dd35": [
         {
-          "item": "가면(옆모습)",
+          "item": "가변(옆모습)",
           "fq": "u",
           "v": false
         },
@@ -12920,7 +12361,7 @@
           "v": false
         },
         {
-          "item": "뗏목",
+          "item": "멧목",
           "fq": "u",
           "v": false
         },
@@ -12960,7 +12401,7 @@
           "v": false
         },
         {
-          "item": "물꼭지(faucet)",
+          "item": "물폭지(faucet)",
           "fq": "-",
           "v": false
         },
@@ -13001,7 +12442,7 @@
           "v": false
         },
         {
-          "item": "벌",
+          "item": "별",
           "fq": "-",
           "v": false
         },
@@ -13042,7 +12483,7 @@
           "v": false
         },
         {
-          "item": "상징",
+          "item": "상정",
           "fq": "-",
           "v": false
         },
@@ -13102,7 +12543,7 @@
           "v": false
         },
         {
-          "item": "양엉겅퀴(artichoke)",
+          "item": "양영 정퀴(artichoke)",
           "fq": "-",
           "v": false
         },
@@ -13222,7 +12663,7 @@
           "v": false
         },
         {
-          "item": "토템(D3은 토템, D1은 언덕이나 배경으로)",
+          "item": "토댐(D3은토댐, D1은 언덕이나배경 으로)",
           "fq": "o",
           "v": false
         },
@@ -13310,7 +12751,7 @@
           "v": false
         },
         {
-          "item": "고릴라(들)(등을 맞댄)",
+          "item": "고릴라(들)(동을 맞댄)",
           "fq": "u",
           "v": true
         },
@@ -13365,7 +12806,7 @@
           "v": false
         },
         {
-          "item": "동물(들)(등을 맞댄)",
+          "item": "동물(들)(퉁을 맞댄)",
           "fq": "u",
           "v": true
         },
@@ -13390,7 +12831,7 @@
           "v": false
         },
         {
-          "item": "머리(들)(인간, 옆모습, 등을 맞댄)",
+          "item": "머리(들)(인간, 옆모습, 둥을 맞 댄)",
           "fq": "u",
           "v": false
         },
@@ -13430,7 +12871,7 @@
           "v": false
         },
         {
-          "item": "벌꿀통",
+          "item": "별꿀통",
           "fq": "u",
           "v": true
         },
@@ -13445,7 +12886,7 @@
           "v": false
         },
         {
-          "item": "거북이 껍질(turtle shell)",
+          "item": "거북이 껍질(tu띠e shell)",
           "fq": "-",
           "v": false
         },
@@ -13501,7 +12942,7 @@
           "v": false
         },
         {
-          "item": "양엉겅퀴",
+          "item": "양영경퀴",
           "fq": "-",
           "v": false
         },
@@ -13536,7 +12977,7 @@
           "v": false
         },
         {
-          "item": "원숭이(들)(서로 등을 맞댄)",
+          "item": "원숭이(들)(서로 동을 맞댄)",
           "fq": "u",
           "v": true
         },
@@ -13546,7 +12987,7 @@
           "v": false
         },
         {
-          "item": "인간(들)(등을 맞댄)",
+          "item": "인간(들)(동을 맞댄)",
           "fq": "u",
           "v": false
         },
@@ -13641,7 +13082,7 @@
           "v": false
         },
         {
-          "item": "해면동물",
+          "item": "해변동물",
           "fq": "u",
           "v": false
         },
@@ -13718,7 +13159,7 @@
           "v": false
         },
         {
-          "item": "램프(가로등)",
+          "item": "램프(가로둥)",
           "fq": "o",
           "v": false
         },
@@ -13808,7 +13249,7 @@
           "v": false
         },
         {
-          "item": "촛대",
+          "item": "춧대",
           "fq": "o",
           "v": false
         },
@@ -13833,7 +13274,7 @@
           "v": false
         },
         {
-          "item": "토템 기둥",
+          "item": "토댐기둥",
           "fq": "o",
           "v": false
         },
@@ -13865,7 +13306,7 @@
       ],
       "D3": [
         {
-          "item": "가로등(대개는 D5를 포함한)",
+          "item": "가로퉁(대개는 D5를 포함한)",
           "fq": "u",
           "v": false
         },
@@ -13931,7 +13372,7 @@
           "v": false
         },
         {
-          "item": "램프",
+          "item": "래0-효-",
           "fq": "o",
           "v": false
         },
@@ -13961,7 +13402,7 @@
           "v": false
         },
         {
-          "item": "머리(동물, 수염 달린)",
+          "item": "머리(동물, 수영 달린)",
           "fq": "u",
           "v": false
         },
@@ -14171,7 +13612,7 @@
           "rot": "<"
         },
         {
-          "item": "돛단배",
+          "item": "윷단배",
           "fq": "o",
           "v": false,
           "rot": "<"
@@ -14601,7 +14042,7 @@
       ],
       "D8": [
         {
-          "item": "가로등 기둥(lamp post)",
+          "item": "가로퉁 기둥(lamp post)",
           "fq": "u",
           "v": false
         },
@@ -14631,7 +14072,7 @@
           "v": false
         },
         {
-          "item": "등대",
+          "item": "퉁대",
           "fq": "o",
           "v": false
         },
@@ -14741,7 +14182,7 @@
           "v": false
         },
         {
-          "item": "토템 기둥",
+          "item": "토댐기둥",
           "fq": "o",
           "v": false
         },
@@ -14838,12 +14279,12 @@
           "v": false
         },
         {
-          "item": "직장(해부)",
+          "item": "직장빼",
           "fq": "-",
           "v": false
         },
         {
-          "item": "질(해부)",
+          "item": "질얘꿰",
           "fq": "u",
           "v": false
         },
@@ -15046,7 +14487,7 @@
           "v": false
         },
         {
-          "item": "주먹",
+          "item": "램",
           "fq": "u",
           "v": false
         },
@@ -15238,7 +14679,7 @@
           "v": false
         },
         {
-          "item": "달걀",
+          "item": "달갈",
           "fq": "u",
           "v": true
         },
@@ -15351,7 +14792,7 @@
           "v": false
         },
         {
-          "item": "빙산",
+          "item": "벙산",
           "fq": "u",
           "v": false
         },
@@ -15393,7 +14834,7 @@
           "v": false
         },
         {
-          "item": "어깨에 착용하는 부낭(수영할 때 사용하는, water wings)",
+          "item": "어깨에 착용히는 부낭(수영할 때 사용 하는, water wings)",
           "fq": "u",
           "v": false
         },
@@ -15744,7 +15185,7 @@
           "v": false
         },
         {
-          "item": "얼굴(사진음화, DS7 또는 DS10을 포함)",
+          "item": "얼굴(사진읍화, DS7 또는 DSI0을 포함)",
           "fq": "u",
           "v": true
         },
@@ -15774,7 +15215,7 @@
           "v": false
         },
         {
-          "item": "음식(조각, 보통 생선 또는 닭고기를 자른 것)",
+          "item": "음식(조각, 보통 생선 또는 닭고기를 자론것)",
           "fq": "u",
           "v": false
         },
@@ -16316,7 +15757,7 @@
           "v": false
         },
         {
-          "item": "음식(빵가루를 묻히거나 튀긴)",
+          "item": "음식(빵가루를 묻히거나 뒤긴)",
           "fq": "u",
           "v": false
         },
@@ -16336,7 +15777,7 @@
           "v": false
         },
         {
-          "item": "새우(빵가루를 묻히거나 튀긴)",
+          "item": "새우(빵가루를 묻히거나 뒤긴)",
           "fq": "u",
           "v": false
         },
@@ -16413,7 +15854,7 @@
           "v": false
         },
         {
-          "item": "고기 베는 큰 칼(cleaver)",
+          "item": "고기 베는 큰 칼(c1eaver)",
           "fq": "u",
           "v": false
         },
@@ -16543,7 +15984,7 @@
           "v": false
         },
         {
-          "item": "새우(빵가루를 묻히거나 튀긴)",
+          "item": "새우(빵가루를 묻히거나 뒤긴)",
           "fq": "u",
           "v": false
         },
@@ -16750,7 +16191,7 @@
           "v": false
         },
         {
-          "item": "연",
+          "item": "여 .....",
           "fq": "u",
           "v": false
         },
@@ -16795,7 +16236,7 @@
           "v": false
         },
         {
-          "item": "책꽂이(양쪽 끝을 받친)",
+          "item": "책꽃이(양쪽 끝을 받친)",
           "fq": "u",
           "v": false
         },
@@ -16927,12 +16368,12 @@
           "v": false
         },
         {
-          "item": "송곳, 드릴",
+          "item": "송곳, 드렬",
           "fq": "-",
           "v": false
         },
         {
-          "item": "소총(rifle)",
+          "item": "소총(바le)",
           "fq": "-",
           "v": false
         },
@@ -16993,7 +16434,7 @@
           "v": false
         },
         {
-          "item": "석순(石筍)",
+          "item": "석순(石짧)",
           "fq": "u",
           "v": false
         },
@@ -17166,11 +16607,6 @@
           "v": false
         },
         {
-          "item": "뼈",
-          "fq": "-",
-          "v": false
-        },
-        {
           "item": "수로",
           "fq": "o",
           "v": false
@@ -17231,7 +16667,7 @@
           "v": false
         },
         {
-          "item": "협곡",
+          "item": "협독",
           "fq": "o",
           "v": false
         }
@@ -17395,7 +16831,7 @@
           "v": false
         },
         {
-          "item": "석순(石筍)",
+          "item": "석순(石짧)",
           "fq": "u",
           "v": false
         },
@@ -17514,7 +16950,7 @@
           "v": false
         },
         {
-          "item": "전등의 갓",
+          "item": "전퉁의갓",
           "fq": "o",
           "v": false
         },
@@ -17544,7 +16980,7 @@
           "v": false
         },
         {
-          "item": "입구",
+          "item": "업구",
           "fq": "u",
           "v": false
         },
@@ -17596,7 +17032,7 @@
           "v": false
         },
         {
-          "item": "몸통(코끼리)",
+          "item": "옴통(코끼리)",
           "fq": "u",
           "v": false
         },
@@ -17641,7 +17077,7 @@
           "v": false
         },
         {
-          "item": "엄지손가락",
+          "item": "염지손가락",
           "fq": "u",
           "v": false
         },
@@ -17807,6 +17243,11 @@
           "item": "풍경",
           "fq": "u",
           "v": false
+        },
+        {
+          "item": "손",
+          "fq": "-",
+          "v": false
         }
       ],
       "Dd26": [
@@ -17925,7 +17366,7 @@
           "v": false
         },
         {
-          "item": "엉덩이(들)",
+          "item": "영덩이(들)",
           "fq": "-",
           "v": false
         },
@@ -18399,7 +17840,7 @@
           "v": false
         },
         {
-          "item": "토템 기둥",
+          "item": "토댐기둥",
           "fq": "u",
           "v": false
         },
@@ -18429,7 +17870,7 @@
           "v": false
         },
         {
-          "item": "풍뎅이",
+          "item": "풍맹이",
           "fq": "u",
           "v": false
         },
@@ -18506,7 +17947,7 @@
           "v": false
         },
         {
-          "item": "동물(네 발 달린, 윤곽에 적절한 동물, 이러한 반응에는 고대동물을 포함하여 다양한 동물이 포함된다. 가장 흔히 보고되는 것은 오소리, 곰, 고양이, 개, 두더지, 사자, 쥐 그리고 늑대가 있음. 윤곽이나 반점에 적절하지 않은 네 발 달린 동물은 -로 채점되는데, 코끼리, 기린, 말, 캥거루 등)",
+          "item": "동물(네 발 달린, 윤곽에 적절한 동물, 이 러한 반응에는 고대동물을 포함하 여 다양한 동물이 포함된다 가장 흔 히 보고되는 것은 오소리, 곰, 고양이, 개, 두더지, 사자, 쥐 그리고늑대가 있음 윤곽이나반점에적절하지않은 네 발 달린 동물은 -로 채점되는데, 코끼리, 기린, 말, 캠거루퉁)",
           "fq": "o",
           "v": false
         },
@@ -18566,7 +18007,7 @@
           "v": false
         },
         {
-          "item": "파충류(카멜레온, 이구아나 또는 도마뱀을 제외한 다른 동물)",
+          "item": "파충류(카벨레온, 이구아나 또는 도마 뱀을제외한다른동물)",
           "fq": "-",
           "v": false
         },
@@ -18616,7 +18057,7 @@
           "v": false
         },
         {
-          "item": "횃불",
+          "item": "햇불",
           "fq": "u",
           "v": true
         },
@@ -19148,7 +18589,7 @@
           "v": false
         },
         {
-          "item": "문어",
+          "item": "운어",
           "fq": "-",
           "v": false
         },
@@ -19330,7 +18771,7 @@
           "v": false
         },
         {
-          "item": "돛(들)",
+          "item": "윷(들)",
           "fq": "u",
           "v": false
         },
@@ -19482,7 +18923,7 @@
           "v": false
         },
         {
-          "item": "호롱불(동양)",
+          "item": "호롱불(통양)",
           "fq": "u",
           "v": false
         },
@@ -19507,7 +18948,7 @@
           "v": false
         },
         {
-          "item": "배(돛을 단, 뒤에서 본)",
+          "item": "배(윷을 단, 뒤에서 본)",
           "fq": "u",
           "v": false
         },
@@ -19679,7 +19120,7 @@
           "v": false
         },
         {
-          "item": "엉덩이(들)",
+          "item": "영덩이(들)",
           "fq": "-",
           "v": false
         },
@@ -19699,7 +19140,7 @@
           "v": true
         },
         {
-          "item": "젤로(과일향의 다이어트 젤리)",
+          "item": "젤로(과일향의 다이어E 젤리)",
           "fq": "u",
           "v": false
         },
@@ -19736,7 +19177,7 @@
           "v": false
         },
         {
-          "item": "가면",
+          "item": "가연",
           "fq": "u",
           "v": false
         },
@@ -19947,7 +19388,7 @@
       ],
       "Dd23": [
         {
-          "item": "꽃병",
+          "item": "그숭iLt최6",
           "fq": "u",
           "v": false
         },
@@ -20370,11 +19811,6 @@
       ],
       "Dd33": [
         {
-          "item": "새",
-          "fq": "o",
-          "v": false
-        },
-        {
           "item": "알바트로스형 비행기(albatross)",
           "fq": "u",
           "v": false
@@ -20699,7 +20135,7 @@
           "v": false
         },
         {
-          "item": "우주선",
+          "item": "으Ui즈서 '-'",
           "fq": "u",
           "v": true
         },
@@ -20834,7 +20270,7 @@
           "v": false
         },
         {
-          "item": "협곡(D8을 협곡으로, 나머지 부분은 무성한 잎이나 풍경으로)",
+          "item": "협독(D8을 협독으로, 나머지 부분은 무성한 잎이나 풍경으로)",
           "fq": "o",
           "v": false
         },
@@ -20855,12 +20291,6 @@
         }
       ],
       "D1": [
-        {
-          "item": "개",
-          "fq": "u",
-          "v": false,
-          "rot": "<"
-        },
         {
           "item": "개구리",
           "fq": "-",
@@ -21116,7 +20546,7 @@
           "v": false
         },
         {
-          "item": "해면동물",
+          "item": "해변동물",
           "fq": "u",
           "v": false
         },
@@ -21364,11 +20794,6 @@
         }
       ],
       "D3": [
-        {
-          "item": "개",
-          "fq": "-",
-          "v": false
-        },
         {
           "item": "게",
           "fq": "u",
@@ -21702,7 +21127,7 @@
           "v": false
         },
         {
-          "item": "횃불",
+          "item": "햇불",
           "fq": "u",
           "v": false
         },
@@ -21714,7 +21139,7 @@
       ],
       "D4": [
         {
-          "item": "가면",
+          "item": "가변",
           "fq": "u",
           "v": false
         },
@@ -21825,7 +21250,7 @@
           "v": false
         },
         {
-          "item": "해면동물",
+          "item": "해변동물",
           "fq": "u",
           "v": false
         },
@@ -21852,7 +21277,7 @@
           "v": false
         },
         {
-          "item": "꼬챙이",
+          "item": "꼬쟁이",
           "fq": "o",
           "v": false
         },
@@ -21902,7 +21327,7 @@
           "v": false
         },
         {
-          "item": "석순(石筍)",
+          "item": "석순(石혐)",
           "fq": "u",
           "v": false
         },
@@ -21942,7 +21367,7 @@
           "v": false
         },
         {
-          "item": "자동온수기(geyser)",
+          "item": "자통온수기 (geyser)",
           "fq": "u",
           "v": false
         },
@@ -21972,7 +21397,7 @@
           "v": false
         },
         {
-          "item": "폭포(D8을 배경으로)",
+          "item": "폭포(D8을 배경A로)",
           "fq": "o",
           "v": false
         },
@@ -22197,7 +21622,7 @@
           "v": false
         },
         {
-          "item": "풍선껌",
+          "item": "풍선껑",
           "fq": "u",
           "v": false
         },
@@ -22284,7 +21709,7 @@
           "v": false
         },
         {
-          "item": "램프",
+          "item": "램효",
           "fq": "u",
           "v": true
         },
@@ -22374,7 +21799,7 @@
           "v": false
         },
         {
-          "item": "열쇠 구멍",
+          "item": "열쇠구벙",
           "fq": "u",
           "v": false
         },
@@ -22439,7 +21864,7 @@
           "v": false
         },
         {
-          "item": "협곡",
+          "item": "협독",
           "fq": "o",
           "v": false
         },
@@ -22978,7 +22403,7 @@
           "v": false
         },
         {
-          "item": "트럼펫",
+          "item": "트럼켓",
           "fq": "u",
           "v": false
         },
@@ -23210,7 +22635,7 @@
           "v": false
         },
         {
-          "item": "태양의 흑점",
+          "item": "태양의혹점",
           "fq": "u",
           "v": false
         }
@@ -23697,7 +23122,7 @@
           "v": false
         },
         {
-          "item": "껌",
+          "item": "껍",
           "fq": "u",
           "v": false
         },
@@ -23832,7 +23257,7 @@
           "v": false
         },
         {
-          "item": "자동기관총",
+          "item": "자통기관총",
           "fq": "u",
           "v": false
         },
@@ -24082,11 +23507,6 @@
           "item": "집",
           "fq": "-",
           "v": false
-        },
-        {
-          "item": "해초",
-          "fq": "u",
-          "v": false
         }
       ],
       "D3": [
@@ -24116,7 +23536,7 @@
           "v": false
         },
         {
-          "item": "기구(풍향측정기)",
+          "item": "기구(용향측정기)",
           "fq": "o",
           "v": false
         },
@@ -24359,7 +23779,7 @@
           "v": false
         },
         {
-          "item": "뱀",
+          "item": "HI1Il",
           "fq": "o",
           "v": false
         },
@@ -24715,11 +24135,6 @@
           "v": false
         },
         {
-          "item": "개",
-          "fq": "-",
-          "v": false
-        },
-        {
           "item": "개구리",
           "fq": "-",
           "v": false
@@ -24750,7 +24165,7 @@
           "v": false
         },
         {
-          "item": "도롱뇽(salamander)",
+          "item": "도롱놓(salamander)",
           "fq": "u",
           "v": false
         },
@@ -24987,7 +24402,7 @@
           "v": false
         },
         {
-          "item": "벌",
+          "item": "별",
           "fq": "u",
           "v": false
         },
@@ -25438,7 +24853,7 @@
           "v": false
         },
         {
-          "item": "가면",
+          "item": "가변",
           "fq": "u",
           "v": false
         },
@@ -25559,11 +24974,6 @@
         }
       ],
       "D12": [
-        {
-          "item": "개",
-          "fq": "u",
-          "v": false
-        },
         {
           "item": "고래",
           "fq": "u",
@@ -25748,7 +25158,7 @@
           "v": false
         },
         {
-          "item": "해면동물",
+          "item": "해변동물",
           "fq": "u",
           "v": false
         },
@@ -26230,11 +25640,6 @@
           "item": "얼굴",
           "fq": "-",
           "v": false
-        },
-        {
-          "item": "해초",
-          "fq": "-",
-          "v": false
         }
       ],
       "Dd28": [
@@ -26266,7 +25671,7 @@
           "v": false
         },
         {
-          "item": "랜턴, 손전등(D11을 손잡이로)",
+          "item": "랜턴, 손전둥(D11을 손잡이로)",
           "fq": "u",
           "v": false
         },

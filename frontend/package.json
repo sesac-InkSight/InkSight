@@ -8,10 +8,8 @@
     "start": "next start"
   },
   "dependencies": {
-    "next": "15.5.29",
     "react": "19.1.0",
     "react-dom": "19.1.0",
-    "react-is": "19.1.0",
-    "recharts": "3.11.3"
+    "next": "15.5.29"
   }
 }
