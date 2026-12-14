@@ -214,6 +214,29 @@ export const api = {
   deleteNotice: (id) => request("DELETE", `/api/admin/notices/${id}`),
   adminUsers: () => request("GET", "/api/admin/users"),
   addAdmin: (body) => request("POST", "/api/admin/users", body),
+  // AI 정확도: 수락률·항목별/카드별 수정률·확신도별·버전별
+  aiAccuracy: ({ from, to, model, promptVersion } = {}) =>
+    request("GET", `/api/admin/ai/accuracy?${qs({ from, to, model, promptVersion })}`),
+  // 사용 기록(JSON Lines) 내려받기. ai-server/eval/feedback_report.py로 분석한다
+  downloadAiFeedback: async ({ from, to } = {}) => {
+    let res;
+    try {
+      res = await fetch(`${API_BASE}/api/admin/ai/feedback/export?${qs({ from, to })}`, { credentials: "include" });
+    } catch {
+      throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
+    }
+    if (!res.ok) throw new ApiError(res.status, "기록을 내려받지 못했습니다.");
+    const blob = await res.blob();
+    const m = /filename="([^"]+)"/i.exec(res.headers.get("Content-Disposition") || "");
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = m ? m[1] : "ai-feedback.jsonl";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
 };
 
 export const PRIORITIES = [

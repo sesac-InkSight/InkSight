@@ -160,3 +160,14 @@
 .words li { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .words li .input { flex: 1; min-width: 0; }
 .words li span { white-space: nowrap; }
+
+/* 카드 방향(∧ < ∨ >) 선택. 도구 줄 오른쪽에 붙인다 */
+.rotation {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.rotation .btn {
+  min-width: 30px;
+}

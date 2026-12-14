@@ -44,4 +44,6 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// 시험은 메모리 H2에 Flyway SQL을 적용해 돌린다(application.yml의 test 프로필)
+	systemProperty 'spring.profiles.active', 'test'
 }
