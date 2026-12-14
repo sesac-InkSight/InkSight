@@ -371,7 +371,7 @@ export default function OcrPage() {
                 </div>
                 <p className={styles.hint}>
                   여러 사진과 카드에서 읽은 반응이 카드별로 합쳐져 있습니다. 숫자는 그 카드에서 읽은 반응 수입니다.
-                  {hasUnknown && " '카드 미확인'의 반응은 카드를 골라야 저장할 수 있습니다."}
+                  {hasUnknown && " '카드 미확인'의 반응은 삭제하거나 사진을 다시 올려야 저장할 수 있습니다."}
                 </p>
 
                 {shown.length === 0 && <p className={styles.hint}>이 카드에서 읽은 반응이 없습니다.</p>}
@@ -387,21 +387,6 @@ export default function OcrPage() {
                           r.note && <span className={styles.memo}>메모 · {r.note}</span>
                         )}
                         <span className="sp" />
-                        {editable && (
-                          <select
-                            className={styles.move}
-                            value={r.card}
-                            aria-label="이 반응의 카드"
-                            onChange={(e) => editRow(r.itemId, r.key, { card: Number(e.target.value) })}
-                          >
-                            <option value={UNKNOWN}>카드 선택</option>
-                            {CARDS.map((c, k) => (
-                              <option key={c} value={k + 1}>
-                                {c}번 카드
-                              </option>
-                            ))}
-                          </select>
-                        )}
                         {r.needsReview && editable && (
                           <button className="btn sm" onClick={() => editRow(r.itemId, r.key, { needsReview: false })}>
                             확인했음
