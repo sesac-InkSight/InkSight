@@ -11,8 +11,8 @@
 
 ## 실행 방법
 
-### 한 번에 실행: `실행.bat`
-`4_개발/실행.bat`을 더블클릭한다.
+### 한 번에 실행: `run.bat`
+저장소 맨 위의 `run.bat`을 더블클릭한다.
 - 백엔드 창과 프런트엔드 창이 따로 열리고, 둘 다 준비되면 브라우저에서 http://localhost:3000 이 열린다.
 - 처음 실행할 때는 `.env.local`을 만들고 프런트엔드 패키지를 설치하므로 몇 분 걸릴 수 있다.
 - 다른 PC에서 처음 받을 때는 아래 "0. 준비물"(Java, Node.js)을 먼저 갖춘다.
@@ -47,7 +47,7 @@ cd 4_개발/backend
   - Mac: `brew install mysql` → `brew services start mysql`. Windows: MySQL Installer로 설치하고 서비스를 켠다.
   - 표는 앱을 켜면 Flyway가 만든다(아래). 데이터를 지우고 처음부터: `DROP DATABASE inksight;` 후 위 `CREATE DATABASE`부터 다시.
   - 예전 H2 파일 DB(`backend/data/db`)의 데이터는 옮기지 않는다. 처음 켜면 시연용 더미 데이터가 들어간다.
-- 저장소 맨 위의 `./dev.sh`(Mac, zsh)나 `실행.bat`(Windows)이 백엔드·프런트엔드·AI 서버를 함께 켠다. MySQL은 미리 켜져 있어야 한다.
+- 저장소 맨 위의 `./dev.sh`(Mac, zsh)나 `run.bat`(Windows)이 백엔드·프런트엔드·AI 서버를 함께 켠다. MySQL은 미리 켜져 있어야 한다.
 - 내담자 기록 JSON은 `backend/data/local/exams/`에 저장된다. git에 올리지 않는다.
 
 #### DB 스키마 (Flyway)

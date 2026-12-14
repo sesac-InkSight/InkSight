@@ -5,7 +5,10 @@ import com.inksight.refdata.ReferenceData;
 import com.inksight.refdata.ReferenceData.Area;
 import org.springframework.stereotype.Component;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 /**
  * 반응영역 판정(프로그램). 임상심리사가 그린 동그라미(타원)와 카드 영역 지도(다각형)의 겹침으로 W/D/Dd를 정한다.
