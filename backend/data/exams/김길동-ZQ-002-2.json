@@ -1,0 +1,11 @@
+{
+  "clientCode" : "ZQ-002",
+  "clientName" : "김길동",
+  "examDate" : "2026-12-11",
+  "id" : 2,
+  "report" : null,
+  "responses" : [ ],
+  "state" : "WRITING",
+  "summary" : null,
+  "updatedAt" : "2026-12-14T09:01:09"
+}

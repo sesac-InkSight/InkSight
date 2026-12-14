@@ -1,0 +1,10 @@
+# Python 3.12 기준. 설치: pip install -r requirements.txt
+fastapi==0.167.0
+uvicorn[standard]==0.56.0
+pydantic==2.14.4
+anthropic==2.20.0
+openai==3.66.0
+python-dotenv==1.2.4
+# 시험
+pytest==9.2.0
+httpx==0.29.0

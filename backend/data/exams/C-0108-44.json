@@ -1,0 +1,275 @@
+{
+  "clientCode" : "C-0108",
+  "clientName" : null,
+  "examDate" : "2026-12-08",
+  "id" : 44,
+  "report" : null,
+  "responses" : [ {
+    "card" : "I",
+    "coding" : null,
+    "id" : "1484455d-b93e-4327-9158-f2a1c1ea5a9d",
+    "inquiry" : "전체가 얼굴이고 여기 하얀 구멍들이 눈이랑 입이에요. 축제 때 쓰는 가면 같아요.",
+    "marks" : [ {
+      "cx" : 0.415,
+      "cy" : 0.45,
+      "order" : 1,
+      "rx" : 0.03,
+      "ry" : 0.04
+    }, {
+      "cx" : 0.585,
+      "cy" : 0.45,
+      "order" : 2,
+      "rx" : 0.03,
+      "ry" : 0.04
+    } ],
+    "no" : 1,
+    "response" : "가면이요.",
+    "wholeW" : true
+  }, {
+    "card" : "I",
+    "coding" : null,
+    "id" : "aaf11abd-3069-463a-8ba3-c385e4161fd5",
+    "inquiry" : "옆에 큰 부분이요. 날개를 펴고 바깥쪽으로 날아가는 모습이에요.",
+    "marks" : [ {
+      "cx" : 0.2634,
+      "cy" : 0.4048,
+      "order" : 1,
+      "rx" : 0.1575,
+      "ry" : 0.3
+    }, {
+      "cx" : 0.7366,
+      "cy" : 0.4048,
+      "order" : 2,
+      "rx" : 0.1575,
+      "ry" : 0.3
+    } ],
+    "no" : 2,
+    "response" : "양쪽에 날개 달린 사람이 날아가요.",
+    "wholeW" : false
+  }, {
+    "card" : "II",
+    "coding" : null,
+    "id" : "e96f4bcd-3f6e-4942-a91a-f90c09473ea5",
+    "inquiry" : "까만 부분이 곰이에요. 털이 복슬복슬해 보이고 서로 손을 맞대고 있어요.",
+    "marks" : [ {
+      "cx" : 0.2112,
+      "cy" : 0.5509,
+      "order" : 1,
+      "rx" : 0.1838,
+      "ry" : 0.2363
+    }, {
+      "cx" : 0.7888,
+      "cy" : 0.5509,
+      "order" : 2,
+      "rx" : 0.1838,
+      "ry" : 0.2363
+    } ],
+    "no" : 3,
+    "response" : "곰 두 마리가 손바닥을 마주 대고 있어요.",
+    "wholeW" : false
+  }, {
+    "card" : "II",
+    "coding" : null,
+    "id" : "c13903cf-b315-40a0-9fb6-c572ed6698ca",
+    "inquiry" : "위쪽 빨간 부분이요. 끝이 뾰족한 털모자 같아요.",
+    "marks" : [ {
+      "cx" : 0.3401,
+      "cy" : 0.1483,
+      "order" : 1,
+      "rx" : 0.075,
+      "ry" : 0.1013
+    }, {
+      "cx" : 0.6599,
+      "cy" : 0.1483,
+      "order" : 2,
+      "rx" : 0.075,
+      "ry" : 0.1013
+    } ],
+    "no" : 4,
+    "response" : "빨간 모자 두 개요.",
+    "wholeW" : false
+  }, {
+    "card" : "II",
+    "coding" : null,
+    "id" : "21081ed7-6554-4b76-ba0e-9a2d1f88dca7",
+    "inquiry" : "가운데 하얀 부분이 로켓이에요. 뾰족하게 위로 올라가는 모양이에요.",
+    "marks" : [ {
+      "cx" : 0.5,
+      "cy" : 0.54,
+      "order" : 1,
+      "rx" : 0.07,
+      "ry" : 0.08
+    } ],
+    "no" : 5,
+    "response" : "로켓이 발사되는 거예요.",
+    "wholeW" : false
+  }, {
+    "card" : "III",
+    "coding" : null,
+    "id" : "83b0e6c6-649b-4d88-9dbf-352c50990d4b",
+    "inquiry" : "양쪽이 사람이에요. 머리, 몸, 다리가 있고 허리를 굽혀서 가운데 물건을 잡고 있어요.",
+    "marks" : [ {
+      "cx" : 0.2327,
+      "cy" : 0.6268,
+      "order" : 1,
+      "rx" : 0.114,
+      "ry" : 0.328
+    }, {
+      "cx" : 0.7673,
+      "cy" : 0.6268,
+      "order" : 2,
+      "rx" : 0.114,
+      "ry" : 0.328
+    } ],
+    "no" : 6,
+    "response" : "두 사람이 마주 보고 뭔가를 들어 올리고 있어요.",
+    "wholeW" : false
+  }, {
+    "card" : "III",
+    "coding" : null,
+    "id" : "cac943fa-db28-4f76-aa68-22e5eafeeeed",
+    "inquiry" : "가운데 빨간 거요. 양쪽이 둥글고 가운데가 묶인 리본 모양이에요.",
+    "marks" : [ {
+      "cx" : 0.5045,
+      "cy" : 0.4908,
+      "order" : 1,
+      "rx" : 0.09,
+      "ry" : 0.0637
+    } ],
+    "no" : 7,
+    "response" : "나비넥타이요.",
+    "wholeW" : false
+  }, {
+    "card" : "IV",
+    "coding" : null,
+    "id" : "6bb65151-4ede-414b-aaea-cf7afa98aec9",
+    "inquiry" : "전체가 펼쳐 놓은 가죽 같아요. 진한 데랑 연한 데가 있어서 털이 있는 느낌이에요.",
+    "marks" : [ ],
+    "no" : 8,
+    "response" : "곰 가죽 깔개요.",
+    "wholeW" : true
+  }, {
+    "card" : "V",
+    "coding" : null,
+    "id" : "92a04838-5802-4b87-99bd-bf4cd3be0343",
+    "inquiry" : "위에 귀가 있고 아래에 다리가 있고, 날개를 쫙 폈어요.",
+    "marks" : [ ],
+    "no" : 9,
+    "response" : "박쥐가 날고 있어요.",
+    "wholeW" : true
+  }, {
+    "card" : "VI",
+    "coding" : null,
+    "id" : "8af08538-06b8-44d6-9a38-9cd9958cb0a3",
+    "inquiry" : "위쪽 기둥 끝이요. 나무로 깎은 얼굴 같아요.",
+    "marks" : [ {
+      "cx" : 0.4998,
+      "cy" : 0.2288,
+      "order" : 1,
+      "rx" : 0.1538,
+      "ry" : 0.165
+    } ],
+    "no" : 10,
+    "response" : "장승 머리요.",
+    "wholeW" : false
+  }, {
+    "card" : "VII",
+    "coding" : null,
+    "id" : "b745886e-4145-40ae-92c7-6f6e6cf1b8b0",
+    "inquiry" : "가운데 하얀 부분이요. 위가 좁고 아래가 넓어서 램프 갓 같아요.",
+    "marks" : [ {
+      "cx" : 0.5,
+      "cy" : 0.62,
+      "order" : 1,
+      "rx" : 0.07,
+      "ry" : 0.09
+    } ],
+    "no" : 11,
+    "response" : "전등갓이요.",
+    "wholeW" : false
+  }, {
+    "card" : "VIII",
+    "coding" : null,
+    "id" : "14123049-dd48-4d86-aaeb-a630325ca4c3",
+    "inquiry" : "양옆 분홍색이요. 다리가 네 개고 바위를 타고 올라가는 것 같아요.",
+    "marks" : [ {
+      "cx" : 0.1306,
+      "cy" : 0.5694,
+      "order" : 1,
+      "rx" : 0.1125,
+      "ry" : 0.195
+    }, {
+      "cx" : 0.8691,
+      "cy" : 0.5699,
+      "order" : 2,
+      "rx" : 0.1125,
+      "ry" : 0.195
+    } ],
+    "no" : 12,
+    "response" : "동물 두 마리가 기어 올라가고 있어요.",
+    "wholeW" : false
+  }, {
+    "card" : "VIII",
+    "coding" : null,
+    "id" : "c043ae95-c79d-41f9-b51b-b437aa22d6ad",
+    "inquiry" : "전체가 방패 무늬예요. 양쪽 동물이 방패를 받치고 있고 색이 화려해요.",
+    "marks" : [ ],
+    "no" : 13,
+    "response" : "문장(紋章)이요.",
+    "wholeW" : true
+  }, {
+    "card" : "IX",
+    "coding" : null,
+    "id" : "6b4fd2e3-bf14-4eee-9963-e40c5f7e5205",
+    "inquiry" : "가운데 하얀 부분이요. 위는 좁고 아래가 불룩해요.",
+    "marks" : [ {
+      "cx" : 0.5,
+      "cy" : 0.42,
+      "order" : 1,
+      "rx" : 0.05,
+      "ry" : 0.12
+    } ],
+    "no" : 14,
+    "response" : "꽃병이요.",
+    "wholeW" : false
+  }, {
+    "card" : "X",
+    "coding" : null,
+    "id" : "8694cef4-081e-4773-8ea9-eefe6759e775",
+    "inquiry" : "양쪽 파란 부분이요. 다리가 가늘고 많아요.",
+    "marks" : [ {
+      "cx" : 0.1417,
+      "cy" : 0.3931,
+      "order" : 1,
+      "rx" : 0.0975,
+      "ry" : 0.1163
+    }, {
+      "cx" : 0.8583,
+      "cy" : 0.3931,
+      "order" : 2,
+      "rx" : 0.0975,
+      "ry" : 0.1163
+    } ],
+    "no" : 15,
+    "response" : "거미요.",
+    "wholeW" : false
+  }, {
+    "card" : "X",
+    "coding" : null,
+    "id" : "2d8bdfa1-ddd0-40e4-a4e7-6de4287eb68f",
+    "inquiry" : "맨 위 회색 부분이요. 가운데 기둥을 양쪽에서 붙잡고 있어요.",
+    "marks" : [ {
+      "cx" : 0.5,
+      "cy" : 0.1949,
+      "order" : 1,
+      "rx" : 0.0825,
+      "ry" : 0.1163
+    } ],
+    "no" : 16,
+    "response" : "곤충 두 마리가 기둥을 잡고 있어요.",
+    "wholeW" : false
+  } ],
+  "state" : "EXAMINATION",
+  "summary" : null,
+  "updatedAt" : "2026-12-10T22:26:20"
+}

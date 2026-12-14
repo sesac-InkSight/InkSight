@@ -4,13 +4,9 @@ import { useEffect } from "react";
 import styles from "./OcrUnavailableModal.module.css";
 
 const TEXT = {
-  NO_API_KEY: {
-    title: "AI API Key가 없어 분석할 수 없습니다",
-    body: "검사지 사진을 읽으려면 서버에 AI API Key가 필요합니다. 서버를 실행하는 환경에 환경 변수 AI_API_KEY를 넣고 다시 시작해 주세요. 키는 파일에 적지 말고 환경 변수로만 넣어야 합니다.",
-  },
   PROVIDER_OFF: {
     title: "사진 읽기 AI가 꺼져 있어 분석할 수 없습니다",
-    body: "서버에서 사진 읽기 AI 연결이 꺼져 있습니다(시험용 더미 모드). 환경 변수 INKSIGHT_AI_OCR_PROVIDER=claude를 넣고 서버를 다시 시작해 주세요.",
+    body: "서버에서 사진 읽기 AI 연결이 꺼져 있습니다(시험용 더미 모드). AI 서버(ai-server)를 켜고, 백엔드를 환경 변수 INKSIGHT_AI_OCR_PROVIDER=server로 다시 시작해 주세요. API 키는 AI 서버에만 둡니다.",
   },
   UNKNOWN: {
     title: "사진 읽기를 사용할 수 없습니다",

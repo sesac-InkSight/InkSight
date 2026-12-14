@@ -36,8 +36,27 @@
 cd 4_개발/backend
 ./gradlew bootRun
 ```
-- 기본 DB는 H2 파일 DB(`backend/data/db`)다. 내담자 기록 JSON은 `backend/data/exams/`에 저장된다. 두 폴더 모두 git에 올리지 않는다.
-- MySQL을 쓸 때: 환경 변수 `DB_USERNAME`, `DB_PASSWORD`를 설정하고 `./gradlew bootRun --args='--spring.profiles.active=mysql'`
+- DB는 **Docker MySQL**(`local` 프로필)이다. Docker Desktop이 필요하다(Windows는 WSL 2 필요: 관리자 PowerShell에서 `wsl --install --no-distribution` 후 재부팅).
+- `실행.bat`은 처음 실행할 때 `.env`를 만들고(DB 비밀번호 무작위) MySQL 컨테이너를 켠다. 직접 켤 때는 저장소 맨 위에서:
+  ```powershell
+  copy .env.example .env   # DB_PASSWORD, DB_ROOT_PASSWORD를 채운다
+  docker compose up -d --wait
+  ```
+  - MySQL 8.4, utf8mb4, Asia/Seoul. 이 PC에 따로 깔린 MySQL(3306)과 겹치지 않게 **3307** 포트를 쓴다.
+  - `.env`는 git에 올리지 않는다. 끄기: `docker compose stop`, 데이터를 지우고 처음부터: `docker compose down -v`
+  - 예전 H2 파일 DB(`backend/data/db`)의 데이터는 옮기지 않는다. 처음 켜면 시연용 더미 데이터가 다시 들어간다.
+- 내담자 기록 JSON은 `backend/data/local/exams/`에 저장된다. git에 올리지 않는다.
+
+#### DB 스키마 (Flyway)
+- 표는 Hibernate가 아니라 **Flyway SQL**이 만든다: `backend/src/main/resources/db/migration/V1__init.sql`. 앱을 켤 때 아직 적용하지 않은 파일을 차례로 적용하고, Hibernate는 엔티티와 표가 맞는지만 확인한다(`ddl-auto: validate`).
+- 표를 바꿀 때: 엔티티를 고치고 **새 파일** `V2__무엇을_바꾸는지.sql`을 추가한다. 이미 적용된 V 파일은 절대 고치지 않는다(체크섬이 달라져 앱이 켜지지 않는다).
+- 자동 시험(`./gradlew test`)은 메모리 H2에 같은 SQL을 적용해 돌린다(`test` 프로필).
+
+#### AWS 준비 (`mysql` 프로필)
+- RDS for MySQL 8.4, 파라미터 그룹에서 `character_set_server=utf8mb4`, `collation_server=utf8mb4_0900_ai_ci`, `time_zone=Asia/Seoul`.
+- 빈 DB `inksight`를 만들고 앱을 켜면 Flyway가 V1부터 표를 만든다. 접속 정보는 환경 변수로만 넣는다:
+  `SPRING_PROFILES_ACTIVE=mysql`, `DB_URL=jdbc:mysql://<RDS 엔드포인트>:3306/inksight?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&sslMode=REQUIRED`, `DB_USERNAME`, `DB_PASSWORD`, `INKSIGHT_CRYPTO_KEY`
+- `mysql` 프로필은 `flyway clean`을 막아 둔다(운영 표 전체 삭제 방지).
 - 인증서 오류(PKIX)로 Gradle 내려받기가 실패하면 `JAVA_TOOL_OPTIONS=-Djavax.net.ssl.trustStoreType=Windows-ROOT`를 설정한다.
 
 ### 2. 프런트엔드
@@ -72,9 +91,10 @@ cd 4_개발/backend
 
 - 화면: `/exams/{id}/ocr` (기록 화면의 "검사지 사진으로 입력"). API: `POST /api/exams/{id}/ocr`(사진 한 장을 multipart `file`로, 작업 번호를 바로 돌려줌. 화면은 사진마다 한 번씩 호출해 최대 10장까지 올린다), `GET /api/ocr/{jobId}`(상태·결과 확인), `GET /api/ocr/{jobId}/image`
 - 사진은 `data/ocr/`에 파일로 저장(긴 변 2576px 이하 JPEG로 줄임), DB `ocr_job`에는 경로와 AI 원본 결과(암호화)를 둔다.
-- 기본은 `inksight.ai.ocr-provider=dummy`(고정된 예시 초안). 실제 호출은 `AI_API_KEY`(서버 환경 변수)를 넣고 `INKSIGHT_AI_OCR_PROVIDER=claude`로 켠다. 모델은 `inksight.ai.ocr-model`(기본 `claude-haiku-5-5`).
-- `AI_API_KEY`가 없거나 `INKSIGHT_AI_OCR_PROVIDER=claude`가 아니면(`GET /api/ocr/status`가 알려 준다) "검사지 사진으로 입력"을 눌러도 안내 창만 뜨고 화면으로 넘어가지 않는다. 사진 화면 주소로 직접 들어가도 같다.
-- 주의: 사진이 외부 AI 서비스로 전송된다. 개발·시연에서는 가짜 데이터만 쓴다. 사진 파일 자체는 아직 암호화하지 않는다.
+- 사진을 읽는 AI는 Spring이 아니라 **Python AI 서버**(`ai-server/`의 `POST /ocr/read`)가 부른다. Spring은 사진(JPEG)을 보내고 초안 글을 받는다(`ocr/ServerOcrAi`). 모델·API 키는 AI 서버만 안다(`AI_OCR_MODEL_ANTHROPIC` 등, 기본 `claude-haiku-5-5`).
+- 기본은 `inksight.ai.ocr-provider=dummy`(고정된 예시 초안). 실제로 읽으려면 AI 서버를 켜고(`ai-server/README.md`) 백엔드를 `INKSIGHT_AI_OCR_PROVIDER=server`, `AI_SERVER_URL=http://localhost:8000`으로 켠다.
+- `INKSIGHT_AI_OCR_PROVIDER=server`가 아니면(`GET /api/ocr/status`가 알려 준다) "검사지 사진으로 입력"을 눌러도 안내 창만 뜨고 화면으로 넘어가지 않는다. 사진 화면 주소로 직접 들어가도 같다.
+- 주의: 사진이 AI 서버를 거쳐 외부 AI 서비스로 전송된다. 개발·시연에서는 가짜 데이터만 쓴다. 사진 파일 자체는 아직 암호화하지 않는다.
 
 ## 흐름과 역할 나누기
 
@@ -92,7 +112,7 @@ cd 4_개발/backend
 
 ## 실제 AI 연결(다음 단계)
 - `coding/CodingAi`, `report/ReportAi` 인터페이스를 구현하는 클래스를 추가하고 `application.yml`의 `inksight.ai.provider`를 바꾼다.
-- API 키는 환경 변수 `AI_API_KEY`로만 넣는다. 파일이나 채팅에 적지 않는다.
+- API 키는 환경 변수 `AI_API_KEY_OPENAI`·`AI_API_KEY_ANTHROPIC`(회사별)로만 넣는다. 파일이나 채팅에 적지 않는다.
 
 ## 주요 API
 
@@ -137,4 +157,4 @@ cd 4_개발/backend
 - `/api/auth/**`, `/api/account/**`, `/api/admin/**`의 POST·PUT·PATCH·DELETE는 `X-CSRF-TOKEN` 헤더가 필요하다(프런트 `lib/api.js`가 알아서 붙인다).
 - 임상심리사 계정은 관리자와 같은 `users` 표에 role `USER`로 들어간다(테이블 정의서의 USER/ADMIN). 지금은 로그인하지 않아도 검사 기능을 쓸 수 있다. "본인 검사만 보기"는 다음 작업이다.
 - 비밀번호 찾기 메일은 SMTP로 보낸다. 메일 서버는 환경 변수로만 넣는다: `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`(Gmail이면 앱 비밀번호), `SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH=true`, `SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true`, 보내는 사람을 따로 쓰려면 `MAIL_FROM`.
-- 메일 서버 설정이 없으면: 개발용(h2)은 임시 비밀번호를 서버 로그에만 남기고, 그 밖(mysql)에서는 "지금은 메일을 보낼 수 없습니다"로 알린다. 메일이 안 가면 기존 비밀번호는 그대로다.
+- 메일 서버 설정이 없으면: 개발용(local)은 임시 비밀번호를 서버 로그에만 남기고, 서버(mysql)에서는 "지금은 메일을 보낼 수 없습니다"로 알린다. 메일이 안 가면 기존 비밀번호는 그대로다.
