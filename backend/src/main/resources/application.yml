@@ -2,12 +2,12 @@ spring:
   application:
     name: inksight
   profiles:
-    # local: 내 PC의 Docker MySQL(기본, 저장소 맨 위 docker-compose.yml + .env)
+    # local: 내 PC에 설치한 MySQL(기본, 저장소 맨 위 .env의 DB_* 값)
     # mysql: 서버(AWS RDS 등). 접속 정보는 환경 변수로만 넣는다
     # test: 자동 시험(메모리 H2). build.gradle이 켠다
     default: ${INKSIGHT_PROFILE:local}
   config:
-    # 저장소 맨 위 .env(docker-compose와 같은 파일)의 DB_PORT, DB_USERNAME, DB_PASSWORD를 읽는다. 실행.bat이 처음에 만든다
+    # 저장소 맨 위 .env의 DB_PORT, DB_USERNAME, DB_PASSWORD를 읽는다(.env.example을 복사해 만든다)
     # backend 폴더에서 실행하면 ../.env, IDE처럼 저장소 맨 위에서 실행하면 ./.env. 없는 쪽은 건너뛴다
     # (둘 다 없으면 DB_PASSWORD가 "${DB_PASSWORD}" 글자 그대로 들어가 "Access denied"가 난다)
     import: optional:file:../.env[.properties],optional:file:./.env[.properties]
@@ -66,13 +66,13 @@ inksight:
   mail-log-fallback: false
 
 ---
-# 내 PC 개발용: Docker MySQL. 저장소 맨 위에서 docker compose up -d (실행.bat이 대신 켠다)
+# 내 PC 개발용: 내 PC에 설치한 MySQL 8(localhost:3306, DB 이름 inksight). README "MySQL 준비" 참고
 spring:
   config:
     activate:
       on-profile: local
   datasource:
-    url: jdbc:mysql://localhost:${DB_PORT:3307}/inksight?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&allowPublicKeyRetrieval=true&useSSL=false
+    url: jdbc:mysql://localhost:${DB_PORT:3306}/inksight?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&allowPublicKeyRetrieval=true&useSSL=false
     username: ${DB_USERNAME:inksight}
     password: ${DB_PASSWORD}
 inksight:
@@ -85,7 +85,7 @@ inksight:
   mail-log-fallback: true
 
 ---
-# Docker를 못 쓰는 PC용 개발 DB: 파일 H2(INKSIGHT_PROFILE=h2). 표는 같은 Flyway SQL이 만든다.
+# MySQL을 못 쓰는 PC용 개발 DB: 파일 H2(INKSIGHT_PROFILE=h2). 표는 같은 Flyway SQL이 만든다.
 # H2는 TEXT를 VARCHAR로 보고해 엔티티 확인(validate)이 틀리게 실패하므로 끈다. 확인은 MySQL(local)로 한다
 spring:
   config:

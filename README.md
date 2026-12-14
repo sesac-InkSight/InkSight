@@ -36,15 +36,18 @@
 cd 4_개발/backend
 ./gradlew bootRun
 ```
-- DB는 **Docker MySQL**(`local` 프로필)이다. Docker Desktop이 필요하다(Windows는 WSL 2 필요: 관리자 PowerShell에서 `wsl --install --no-distribution` 후 재부팅).
-- `실행.bat`은 처음 실행할 때 `.env`를 만들고(DB 비밀번호 무작위) MySQL 컨테이너를 켠다. 직접 켤 때는 저장소 맨 위에서:
-  ```powershell
-  copy .env.example .env   # DB_PASSWORD, DB_ROOT_PASSWORD를 채운다
-  docker compose up -d --wait
+- DB는 **내 PC에 설치한 MySQL 8**(`local` 프로필, `localhost:3306`, DB 이름 `inksight`)이다. Docker는 쓰지 않는다.
+- MySQL 준비(처음 한 번):
+  ```sql
+  CREATE DATABASE inksight CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+  CREATE USER 'inksight'@'localhost' IDENTIFIED BY '<DB_PASSWORD>';
+  GRANT ALL PRIVILEGES ON inksight.* TO 'inksight'@'localhost';
   ```
-  - MySQL 8.4, utf8mb4, Asia/Seoul. 이 PC에 따로 깔린 MySQL(3306)과 겹치지 않게 **3307** 포트를 쓴다.
-  - `.env`는 git에 올리지 않는다. 끄기: `docker compose stop`, 데이터를 지우고 처음부터: `docker compose down -v`
-  - 예전 H2 파일 DB(`backend/data/db`)의 데이터는 옮기지 않는다. 처음 켜면 시연용 더미 데이터가 다시 들어간다.
+  저장소 맨 위에서 `.env.example`을 `.env`로 복사하고 같은 `DB_PASSWORD`를 채운다. 포트나 사용자 이름이 다르면 `DB_PORT`, `DB_USERNAME`도 고친다. `.env`는 git에 올리지 않는다.
+  - Mac: `brew install mysql` → `brew services start mysql`. Windows: MySQL Installer로 설치하고 서비스를 켠다.
+  - 표는 앱을 켜면 Flyway가 만든다(아래). 데이터를 지우고 처음부터: `DROP DATABASE inksight;` 후 위 `CREATE DATABASE`부터 다시.
+  - 예전 H2 파일 DB(`backend/data/db`)의 데이터는 옮기지 않는다. 처음 켜면 시연용 더미 데이터가 들어간다.
+- 저장소 맨 위의 `./dev.sh`(Mac, zsh)나 `실행.bat`(Windows)이 백엔드·프런트엔드·AI 서버를 함께 켠다. MySQL은 미리 켜져 있어야 한다.
 - 내담자 기록 JSON은 `backend/data/local/exams/`에 저장된다. git에 올리지 않는다.
 
 #### DB 스키마 (Flyway)

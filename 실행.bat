@@ -30,20 +30,14 @@ if not exist "private-data\score-tables.json" (
   echo.
 )
 
-rem ---- 2. DB: Docker MySQL ----
-where docker >nul 2>nul || (
-  echo [오류] Docker를 찾지 못했습니다. Docker Desktop을 설치하고 켠 뒤 다시 실행해 주세요.
-  echo        설치: https://www.docker.com/products/docker-desktop/  ^(Windows는 WSL 2가 필요합니다^)
+rem ---- 2. DB: 내 PC에 설치한 MySQL ----
+if not exist ".env" (
+  echo [오류] .env가 없습니다. .env.example을 복사해 DB_PASSWORD를 채워 주세요. ^(README "MySQL 준비"^)
   pause
   exit /b 1
 )
-if not exist ".env" (
-  echo [안내] 처음 실행이라 .env를 만들고 DB 비밀번호를 무작위로 채웁니다. .env는 git에 올리지 않습니다.
-  powershell -NoProfile -Command "$r={-join ((48..57)+(65..90)+(97..122) | Get-Random -Count 24 | ForEach-Object {[char]$_})}; $l=(Get-Content -Encoding UTF8 '.env.example') -replace '^DB_PASSWORD=$',('DB_PASSWORD='+(& $r)) -replace '^DB_ROOT_PASSWORD=$',('DB_ROOT_PASSWORD='+(& $r)); [IO.File]::WriteAllLines((Join-Path (Get-Location) '.env'), $l)"
-)
-echo [DB] MySQL 컨테이너를 켭니다. 처음에는 내려받느라 몇 분 걸릴 수 있습니다.
-docker compose up -d --wait || (
-  echo [오류] MySQL을 켜지 못했습니다. Docker Desktop이 켜져 있는지 확인한 뒤 다시 실행해 주세요.
+powershell -NoProfile -Command "$p=(Get-Content '.env' | Where-Object {$_ -match '^DB_PORT='}) -replace 'DB_PORT=',''; if(-not $p){$p=3306}; try{(New-Object Net.Sockets.TcpClient('localhost',[int]$p)).Close()}catch{exit 1}" || (
+  echo [오류] MySQL에 연결할 수 없습니다. MySQL을 켠 뒤 다시 실행해 주세요.
   pause
   exit /b 1
 )

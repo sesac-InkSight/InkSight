@@ -1,6 +1,6 @@
 -- InkSight 첫 스키마. 엔티티(@Entity)에서 Hibernate가 만든 MySQL DDL을 정리했다.
 -- 규칙: 이미 적용된 V 파일은 고치지 않는다. 표를 바꿀 때는 V2__설명.sql처럼 새 파일을 추가하고 엔티티도 함께 고친다.
--- 문자셋은 DB 기본값(utf8mb4)을 따른다: docker-compose.yml, AWS RDS 파라미터 그룹에서 정한다.
+-- 문자셋은 DB 기본값(utf8mb4)을 따른다: DB를 만들 때(README "MySQL 준비"), AWS RDS 파라미터 그룹에서 정한다.
 
 create table users (
     user_id       bigint       not null auto_increment,
