@@ -30,7 +30,8 @@ if not exist "private-data\score-tables.json" (
   echo.
 )
 
-rem ---- 2. 백엔드 ----
+:backend
+rem ---- 3. 백엔드 ----
 curl -s -o nul http://localhost:8080/api/reference/status && (
   echo [안내] 백엔드가 이미 켜져 있습니다.
   goto frontend
@@ -40,7 +41,7 @@ rem Gradle 내려받기 인증서 오류(PKIX)를 막으려고 Windows 인증서
 start "백엔드 8080 - 닫으면 서버가 꺼집니다" /d "%~dp0backend" cmd /k "set JAVA_TOOL_OPTIONS=-Djavax.net.ssl.trustStoreType=Windows-ROOT&& .\gradlew.bat bootRun"
 
 :frontend
-rem ---- 3. 프런트엔드 ----
+rem ---- 4. 프런트엔드 ----
 curl -s -o nul http://localhost:3000 && (
   echo [안내] 프런트엔드가 이미 켜져 있습니다.
   goto wait

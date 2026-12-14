@@ -30,6 +30,7 @@ AI_SERVER_URL=http://localhost:8000
 ```
 
 - API 키는 `.env`(AI 서버)에만 둔다. Spring과 브라우저는 키를 모른다.
+- 검사지 사진 읽기만 Claude Haiku로 쓰려면 `ai-server/.env`에 `AI_OCR_PROVIDER=anthropic`, `AI_API_KEY_ANTHROPIC=…`(모델은 기본 `claude-haiku-5-5`)를 넣고 AI 서버를 다시 켠다. 부호 제안 쪽 `AI_PROVIDER`는 그대로 둘 수 있다. 백엔드는 `INKSIGHT_AI_OCR_PROVIDER=server`로 켠다. 켠 뒤 `GET /health`의 `ocr_provider`·`ocr_model`로 확인한다.
 - 서버 로그에는 걸린 시간·요청 횟수·토큰만 남기고 반응 원문은 남기지 않는다.
 - 상태 확인: `GET /health` (회사, 모델, 프롬프트 버전과 지문)
 
@@ -37,8 +38,9 @@ AI_SERVER_URL=http://localhost:8000
 
 | 위치 | 내용 |
 |---|---|
-| `app/main.py` | `POST /coding/suggest`, `GET /health` |
+| `app/main.py` | `POST /coding/suggest`, `POST /ocr/read`, `GET /health` |
 | `app/coding.py` | 가리기 → LLM 호출 → 형식 검사 → 재요청 규칙 |
+| `app/ocr.py`, `prompts/ocr-v1.md` | 검사지 사진 읽기: `POST /ocr/read`(JPEG 바이트 → 초안 JSON 글). 재요청은 최대 3번, 분량 초과(422)·거절(502)·한도 초과(503)는 다시 요청하지 않음 |
 | `app/llm.py` | Anthropic, OpenAI, 가짜(fake) 호출. 시스템 지시문 캐싱 |
 | `app/symbols.py` | 허용 기호 목록, LLM 출력 JSON Schema, 형식 검사 |
 | `app/masking.py` | 실명·기관명·연락처·주민번호 가리기 |

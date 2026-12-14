@@ -11,8 +11,8 @@
 
 ## 실행 방법
 
-### 한 번에 실행: `실행.bat`
-`4_개발/실행.bat`을 더블클릭한다.
+### 한 번에 실행: `run.bat`(Windows), `./dev.sh`(Mac)
+저장소 맨 위의 `run.bat`을 더블클릭하거나 터미널에서 `./dev.sh`를 실행한다.
 - 백엔드 창과 프런트엔드 창이 따로 열리고, 둘 다 준비되면 브라우저에서 http://localhost:3000 이 열린다.
 - 처음 실행할 때는 `.env.local`을 만들고 프런트엔드 패키지를 설치하므로 몇 분 걸릴 수 있다.
 - 다른 PC에서 처음 받을 때는 아래 "0. 준비물"(Java, Node.js)을 먼저 갖춘다.
@@ -81,10 +81,10 @@ cd 4_개발/backend
 
 검사지 사진을 올리면 AI가 반응·질문 단계 글과 카드 번호를 읽어 **초안 JSON**을 돌려준다. 초안은 검사 기록이 아니며 자동 저장하지 않는다. 검사자가 사진과 비교해 고치고 "기록에 추가"를 눌러야만 카드별로 해당 카드의 끝에 반응이 덧붙는다. 사진 한 장에 카드가 여러 개 있어도 된다(`POST /api/ocr/confirm`, 사진 여러 장과 여러 카드를 한 번에 저장하며 하나라도 잘못이면 전부 취소, 같은 사진은 한 번만, 영역 표시는 비워 둠).
 
-- 화면: `/exams/{id}/ocr` (기록 화면의 "검사지 사진으로 입력"). API: `POST /api/exams/{id}/ocr`(사진 한 장을 multipart `file`로, 작업 번호를 바로 돌려줌. 화면은 사진마다 한 번씩 호출해 최대 10장까지 올린다), `GET /api/ocr/{jobId}`(상태·결과 확인), `GET /api/ocr/{jobId}/image`
+- 화면: `/exams/{id}/ocr` (기록 화면의 "검사지 사진으로 입력"). API: `POST /api/ocr`(사진 한 장을 multipart `file`, 검사 번호를 `examId`로, 작업 번호를 바로 돌려줌. 화면은 사진마다 한 번씩 호출해 최대 10장까지 올린다), `GET /api/ocr/{jobId}`(상태·결과 확인), `GET /api/ocr/{jobId}/image`
 - 사진은 `data/ocr/`에 파일로 저장(긴 변 2576px 이하 JPEG로 줄임), DB `ocr_job`에는 경로와 AI 원본 결과(암호화)를 둔다.
-- 기본은 `inksight.ai.ocr-provider=dummy`(고정된 예시 초안). 실제 호출은 `AI_API_KEY`(서버 환경 변수)를 넣고 `INKSIGHT_AI_OCR_PROVIDER=claude`로 켠다. 모델은 `inksight.ai.ocr-model`(기본 `claude-haiku-5-5`).
-- `AI_API_KEY`가 없거나 `INKSIGHT_AI_OCR_PROVIDER=claude`가 아니면(`GET /api/ocr/status`가 알려 준다) "검사지 사진으로 입력"을 눌러도 안내 창만 뜨고 화면으로 넘어가지 않는다. 사진 화면 주소로 직접 들어가도 같다.
+- 기본은 `inksight.ai.ocr-provider=dummy`(고정된 예시 초안). 실제로 읽으려면 AI 서버(`ai-server/`)를 켜고 `INKSIGHT_AI_OCR_PROVIDER=server`로 켠다. AI API 키와 모델(`AI_OCR_PROVIDER`, `AI_OCR_MODEL_*`)은 `ai-server/.env`에만 둔다. Spring은 키를 모른다.
+- `INKSIGHT_AI_OCR_PROVIDER=server`가 아니면(`GET /api/ocr/status`가 알려 준다) "검사지 사진으로 입력"을 눌러도 안내 창만 뜨고 화면으로 넘어가지 않는다. 사진 화면 주소로 직접 들어가도 같다.
 - 주의: 사진이 외부 AI 서비스로 전송된다. 개발·시연에서는 가짜 데이터만 쓴다. 사진 파일 자체는 아직 암호화하지 않는다.
 
 ## 흐름과 역할 나누기

@@ -36,13 +36,12 @@ inksight:
   ai:
     # dummy: 실제 호출 없이 규칙 기반 가짜 응답(AI 서버를 켜지 않는 팀원용)
     # server: Python AI 서버(ai-server/)를 부른다. 환경 변수 INKSIGHT_AI_PROVIDER=server
-    # 부호 제안 AI 키는 AI 서버 환경 변수에만 둔다. 아래 api-key는 검사지 사진 읽기(OCR)용이다
+    # AI API 키는 AI 서버 환경 변수에만 둔다. Spring은 키를 모른다.
     provider: dummy
-    api-key: ${AI_API_KEY:}
-    # 검사지 사진 읽기만 따로 고른다(dummy / claude). 다른 AI(부호 제안 등)는 위 provider를 따른다
+    # 검사지 사진 읽기(OCR). dummy: 고정 예시 초안 | server: Python AI 서버(/ocr/read). 모델·API 키는 AI 서버가 가진다
     ocr-provider: dummy
-    # 검사지 사진 읽기에 쓸 모델. 개발 중에는 가장 싼 Haiku로 시작해 Sonnet과 비교한다
-    ocr-model: claude-haiku-5-5
+    # 사진 한 장 시간 제한(초). AI 서버가 최대 3번 요청하므로 넉넉하게
+    ocr-timeout-seconds: 200
     server-url: ${AI_SERVER_URL:http://localhost:8000}
     # 반응 1개 시간 제한(초). AI 서버가 LLM에 최대 3번(각 60초) 요청하므로 그보다 길게. 정답 세트 p99를 보고 줄인다
     timeout-seconds: 200
@@ -61,6 +60,27 @@ inksight:
   mail-log-fallback: false
 
 ---
+# 내 PC 개발용: 내 PC에 설치한 MySQL 8(localhost:3306, DB 이름 inksight). README "MySQL 준비" 참고
+spring:
+  config:
+    activate:
+      on-profile: local
+  datasource:
+    url: jdbc:mysql://localhost:${DB_PORT:3306}/inksight?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&allowPublicKeyRetrieval=true&useSSL=false
+    username: ${DB_USERNAME:inksight}
+    password: ${DB_PASSWORD}
+inksight:
+  # 검사 JSON 파일 이름이 DB 번호로 정해진다. 예전 H2 시절 파일(./data/exams)과 겹치지 않게 폴더를 나눈다
+  storage-path: ./data/local
+  # 공지·문의·검사가 비어 있으면 시연용 더미를 넣는다(개발용 local에서만)
+  demo-data: true
+  # 개발용 고정 키. 운영(mysql)에서는 쓰지 말고 INKSIGHT_CRYPTO_KEY를 넣는다
+  crypto-key: ${INKSIGHT_CRYPTO_KEY:ZGV2LW9ubHktaW5rc2lnaHQta2V5LTMyYnl0ZXMhISE=}
+  mail-log-fallback: true
+
+---
+# MySQL을 못 쓰는 PC용 개발 DB: 파일 H2(INKSIGHT_PROFILE=h2). 표는 같은 Flyway SQL이 만든다.
+# H2는 TEXT를 VARCHAR로 보고해 엔티티 확인(validate)이 틀리게 실패하므로 끈다. 확인은 MySQL(local)로 한다
 spring:
   config:
     activate:

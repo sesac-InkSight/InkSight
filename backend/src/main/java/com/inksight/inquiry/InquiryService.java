@@ -90,7 +90,7 @@ public class InquiryService {
             @Size(max = 100) String writer) {
     }
 
-    public record StateRequest(@NotNull InquiryState state) {
+    public record StateRequest(@NotNull Long id, @NotNull InquiryState state) {
     }
 
     public record InquiryItem(Long id, String text, String category, String targetFunc, String writer,

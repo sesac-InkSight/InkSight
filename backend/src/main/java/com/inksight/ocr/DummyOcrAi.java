@@ -1,11 +1,12 @@
 package com.inksight.ocr;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
-/** 더미: 사진을 보지 않고 고정된 예시 초안을 돌려준다. 화면과 흐름을 시험하는 용도. */
+/**
+ * 더미: 사진을 보지 않고 고정된 예시 초안을 돌려준다. 화면과 흐름을 시험하는 용도.
+ * 항상 만들어 두고, ocr-provider=server이면 {@link ServerOcrAi}가 우선한다(예전 값 claude처럼 알 수 없는 값이어도 서버가 뜬다).
+ */
 @Component
-@ConditionalOnProperty(prefix = "inksight.ai", name = "ocr-provider", havingValue = "dummy", matchIfMissing = true)
 public class DummyOcrAi implements OcrAi {
 
     static final String SAMPLE = """

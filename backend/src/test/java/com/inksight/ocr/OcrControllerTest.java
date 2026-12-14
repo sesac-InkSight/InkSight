@@ -20,7 +20,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.json.JsonMapper;
 
-@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:ocrtest;MODE=MySQL", "inksight.ai.api-key=", "inksight.ai.ocr-provider=dummy"})
+@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:ocrtest;MODE=MySQL", "inksight.ai.ocr-provider=dummy"})
 @AutoConfigureMockMvc
 class OcrControllerTest {
     @Autowired
@@ -45,7 +45,7 @@ class OcrControllerTest {
     @Test
     void uploadCreatesJobThenDummyFinishes() throws Exception {
         long exam = newExam();
-        var res = mvc.perform(multipart("/api/exams/" + exam + "/ocr")
+        var res = mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam))
                         .file(new MockMultipartFile("file", "a.png", "image/png", png(3000, 1000))))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.id").exists())
@@ -73,7 +73,7 @@ class OcrControllerTest {
     }
 
     private long uploadAndWait(long exam) throws Exception {
-        var res = mvc.perform(multipart("/api/exams/" + exam + "/ocr")
+        var res = mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam))
                 .file(new MockMultipartFile("file", "a.png", "image/png", png(100, 100)))).andReturn().getResponse().getContentAsString();
         long id = JsonMapper.builder().build().readTree(res).get("id").asLong();
         for (int i = 0; i < 50; i++) {
@@ -157,20 +157,20 @@ class OcrControllerTest {
     }
 
     @Test
-    void statusReportsUnavailableWithoutKeyOrProvider() throws Exception {
-        // 테스트 환경은 키가 없고 더미 모드이므로 사용할 수 없다고 알려야 하며, 키 값은 응답에 없어야 한다
+    void statusReportsUnavailableInDummyMode() throws Exception {
+        // 테스트 환경은 더미 모드라 AI 서버로 읽을 수 없다고 알려야 한다
         mvc.perform(get("/api/ocr/status")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.available").value(false))
-                .andExpect(jsonPath("$.reason").value("NO_API_KEY"));
+                .andExpect(jsonPath("$.reason").value("PROVIDER_OFF"));
     }
 
     @Test
     void rejectsNonImageAndUnknownExam() throws Exception {
         long exam = newExam();
-        mvc.perform(multipart("/api/exams/" + exam + "/ocr")
+        mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam))
                         .file(new MockMultipartFile("file", "a.txt", "text/plain", "hello world".getBytes())))
                 .andExpect(status().isBadRequest());
-        mvc.perform(multipart("/api/exams/99999999/ocr")
+        mvc.perform(multipart("/api/ocr").param("examId", "99999999")
                         .file(new MockMultipartFile("file", "a.png", "image/png", png(10, 10))))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/ocr/99999999")).andExpect(status().isNotFound());

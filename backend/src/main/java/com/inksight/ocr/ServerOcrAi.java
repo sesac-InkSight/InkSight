@@ -1,0 +1,88 @@
+package com.inksight.ocr;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.inksight.common.ApiException;
+import com.inksight.common.AppProperties;
+import java.net.http.HttpClient;
+import java.time.Duration;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Python AI 서버(ai-server/)의 POST /ocr/read 호출. 사진을 읽는 모델과 API 키는 AI 서버가 가진다.
+ * 사진(JPEG 바이트)을 그대로 보내고, AI 서버가 돌려준 글(JSON 초안)을 넘긴다. 형식 검사는 OcrService가 한다.
+ */
+@Component
+@Primary
+@ConditionalOnProperty(prefix = "inksight.ai", name = "ocr-provider", havingValue = "server")
+public class ServerOcrAi implements OcrAi {
+    private static final Logger log = LoggerFactory.getLogger(ServerOcrAi.class);
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record Reply(@JsonProperty("raw_text") String rawText, String model,
+                 @JsonProperty("input_tokens") Long inputTokens, @JsonProperty("output_tokens") Long outputTokens) {}
+
+    private final RestClient http;
+
+    @Autowired
+    public ServerOcrAi(AppProperties props) {
+        AppProperties.Ai ai = props.aiOrDefault();
+        if (ai.serverUrl() == null || ai.serverUrl().isBlank()) {
+            throw new IllegalStateException("inksight.ai.server-url(AI_SERVER_URL)이 비어 있습니다.");
+        }
+        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
+                // http:// 에서 HTTP/2 업그레이드를 시도하면 uvicorn이 요청 본문을 받지 못한다. HTTP/1.1로 고정
+                HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(5)).build());
+        factory.setReadTimeout(Duration.ofSeconds(ai.ocrTimeout()));
+        this.http = RestClient.builder().baseUrl(ai.serverUrl()).requestFactory(factory).build();
+        log.info("OCR은 AI 서버 사용: {}", ai.serverUrl());
+    }
+
+    /** 테스트용 */
+    ServerOcrAi(RestClient http) {
+        this.http = http;
+    }
+
+    @Override
+    public Result read(byte[] jpeg) {
+        Reply r;
+        try {
+            r = http.post().uri("/ocr/read").contentType(MediaType.IMAGE_JPEG).body(jpeg).retrieve().body(Reply.class);
+        } catch (ResourceAccessException e) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "AI 서버에 연결하지 못했거나 시간 제한을 넘겼습니다.");
+        } catch (RestClientResponseException e) {
+            // AI 서버가 {"message": "..."}로 사용자에게 보여 줄 이유를 준다(분량 초과, 거절, 한도 초과 등)
+            log.warn("AI 서버 OCR 오류 {}", e.getStatusCode().value());
+            throw new ApiException(HttpStatus.valueOf(e.getStatusCode().value() == 422 ? 422 : 502), messageOf(e));
+        }
+        if (r == null || r.rawText() == null) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "AI 서버 응답이 비어 있습니다.");
+        }
+        return new Result(r.rawText(), r.model() == null ? "server" : r.model(),
+                r.inputTokens() == null ? 0 : r.inputTokens(), r.outputTokens() == null ? 0 : r.outputTokens());
+    }
+
+    private static String messageOf(RestClientResponseException e) {
+        try {
+            String m = JsonMapper.builder().build().readTree(e.getResponseBodyAsString()).path("message").asString("");
+            if (!m.isBlank()) {
+                return m;
+            }
+        } catch (Exception ignored) {
+            // 본문이 JSON이 아니면 기본 문구
+        }
+        return "AI 서버가 사진을 처리하지 못했습니다.";
+    }
+}

@@ -90,7 +90,6 @@ class LocationJudgeSyntheticTest {
         Path out = Path.of("build/reports/location-synthetic.txt");
         Files.createDirectories(out.getParent());
         Files.writeString(out, sb.toString());
-        System.out.println(sb);
         assertThat(areaCount).isPositive();
     }
 }
