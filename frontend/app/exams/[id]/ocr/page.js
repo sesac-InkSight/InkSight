@@ -30,6 +30,8 @@ const toRows = (result) => {
   );
 };
 
+const formatSize = (bytes) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(bytes / 1024))}KB`);
+
 const busyOf = (it) => !!it.job && (it.job.status === "PENDING" || it.job.status === "RUNNING");
 
 // 검사지 사진 읽기: 사진 여러 장(각각 카드가 여러 개여도 된다)을 올리면 AI가 읽은 초안이 카드별로 합쳐져 나오고,
@@ -231,18 +233,33 @@ export default function OcrPage() {
         </div>
 
         <div className={styles.row}>
-          <input
-            key={items.length}
-            type="file"
-            multiple
-            accept="image/jpeg,image/png"
-            onChange={(e) => addFiles(e.target.files)}
-            disabled={items.length >= MAX_PHOTOS}
-          />
+          <label className={`${styles.pick} ${items.length >= MAX_PHOTOS ? styles.pickOff : ""}`}>
+            <span aria-hidden="true">＋</span> 사진 선택
+            <input
+              key={items.length}
+              type="file"
+              multiple
+              accept="image/jpeg,image/png"
+              onChange={(e) => addFiles(e.target.files)}
+              disabled={items.length >= MAX_PHOTOS}
+              className={styles.fileInput}
+            />
+          </label>
           <button className="btn pri" disabled={!notStarted || anyBusy} onClick={readAll}>
             {anyBusy ? "읽는 중…" : `올려서 읽기${items.length ? ` (${items.filter((it) => !it.job && !it.error).length}장)` : ""}`}
           </button>
         </div>
+        {items.length > 0 && (
+          <ul className={styles.files} aria-label="선택한 사진">
+            {items.map((it, i) => (
+              <li key={it.id}>
+                <span className={styles.fileNo}>{i + 1}</span>
+                <span className={styles.fileName}>{it.file.name}</span>
+                <span className={styles.fileSize}>{formatSize(it.file.size)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         <p className={styles.hint}>
           JPEG·PNG, 한 장 10MB 이하, 최대 {MAX_PHOTOS}장. 검사지가 여러 장이면 모두 골라 올리세요. 사진 순서대로 합쳐지니 순서를 확인해 주세요.
           로고·바닥글만 있는 쪽이 섞여 있어도 됩니다(읽을 반응이 없다고 나옵니다).

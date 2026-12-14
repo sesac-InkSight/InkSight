@@ -39,3 +39,15 @@
 .memo { color: #6b7280; font-size: 12px; }
 .photos { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .photos li { display: grid; gap: 6px; }
+
+.pick { display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border: 1.5px dashed var(--accent); border-radius: 10px; color: var(--accent); background: #f5f6ff; font-size: 14px; font-weight: 600; cursor: pointer; transition: background 0.15s, transform 0.05s; }
+.pick:hover { background: #eceeff; }
+.pick:active { transform: translateY(1px); }
+.pick:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pickOff { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
+.fileInput { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.files { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.files li { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; font-size: 13px; }
+.fileNo { flex: none; width: 20px; height: 20px; border-radius: 99px; background: #e0e7ff; color: #3730a3; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+.fileName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fileSize { flex: none; color: #6b7280; font-size: 12px; }
