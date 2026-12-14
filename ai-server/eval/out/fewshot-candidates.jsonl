@@ -1,0 +1,2 @@
+{"support_users": 1, "card": 2, "response_masked": "[이름] 선생님 얼굴 같아요", "reason_masked": "빨간 부분이 눈이에요", "wrong": "Do Fo A", "right": "Do FCo Hd PHR", "changed": ["결정인", "반응내용"], "why": "", "expert_checked": false, "ai_model": "fake-coder", "prompt_version": 1, "feedback_id": 2}
+{"support_users": 1, "card": 3, "response_masked": "사람 둘", "reason_masked": "", "wrong": "Wo Fo A 5.5", "right": "W+ Mao (2) H P 5.5 COP GHR", "changed": ["발달질", "결정인", "쌍반응", "반응내용", "평범반응", "특수점수"], "why": "", "expert_checked": false, "ai_model": "fake-coder", "prompt_version": 1, "feedback_id": 3}

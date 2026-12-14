@@ -1,0 +1,287 @@
+{
+  "clientCode" : "C-0102",
+  "clientName" : null,
+  "examDate" : "2026-12-02",
+  "id" : 38,
+  "report" : null,
+  "responses" : [ {
+    "card" : "I",
+    "coding" : null,
+    "id" : "aec7839e-2936-4b6d-8f9f-febfad8499d9",
+    "inquiry" : "가운데가 몸통이고 양옆이 날개예요. 날개 끝이 들쭉날쭉해요.",
+    "marks" : [ ],
+    "no" : 1,
+    "response" : "나비 같아요.",
+    "wholeW" : true
+  }, {
+    "card" : "II",
+    "coding" : null,
+    "id" : "741c6beb-803e-45de-9267-fdf7c89afde5",
+    "inquiry" : "양쪽 까만 부분이요. 귀가 처져 있어서 강아지 같아요.",
+    "marks" : [ {
+      "cx" : 0.2112,
+      "cy" : 0.5509,
+      "order" : 1,
+      "rx" : 0.1838,
+      "ry" : 0.2363
+    }, {
+      "cx" : 0.7888,
+      "cy" : 0.5509,
+      "order" : 2,
+      "rx" : 0.1838,
+      "ry" : 0.2363
+    } ],
+    "no" : 2,
+    "response" : "강아지 두 마리가 코를 맞대고 있어요.",
+    "wholeW" : false
+  }, {
+    "card" : "II",
+    "coding" : null,
+    "id" : "a0422a0c-9c1e-42b7-93d2-4ef68f1ccac5",
+    "inquiry" : "위쪽 빨간 부분이요. 끝이 뾰족한 털모자 같아요.",
+    "marks" : [ {
+      "cx" : 0.3401,
+      "cy" : 0.1483,
+      "order" : 1,
+      "rx" : 0.075,
+      "ry" : 0.1013
+    }, {
+      "cx" : 0.6599,
+      "cy" : 0.1483,
+      "order" : 2,
+      "rx" : 0.075,
+      "ry" : 0.1013
+    } ],
+    "no" : 3,
+    "response" : "빨간 모자 두 개요.",
+    "wholeW" : false
+  }, {
+    "card" : "III",
+    "coding" : null,
+    "id" : "ed34c124-f04b-48b1-85be-f1b911f794d6",
+    "inquiry" : "양쪽이 사람이에요. 머리, 몸, 다리가 있고 허리를 굽혀서 가운데 물건을 잡고 있어요.",
+    "marks" : [ {
+      "cx" : 0.2327,
+      "cy" : 0.6268,
+      "order" : 1,
+      "rx" : 0.114,
+      "ry" : 0.328
+    }, {
+      "cx" : 0.7673,
+      "cy" : 0.6268,
+      "order" : 2,
+      "rx" : 0.114,
+      "ry" : 0.328
+    } ],
+    "no" : 4,
+    "response" : "두 사람이 마주 보고 뭔가를 들어 올리고 있어요.",
+    "wholeW" : false
+  }, {
+    "card" : "IV",
+    "coding" : null,
+    "id" : "abb3d4dd-02cb-455d-9c11-2c37f8d4bb3a",
+    "inquiry" : "아래 양쪽이요. 발끝이 바깥으로 향한 긴 장화예요.",
+    "marks" : [ {
+      "cx" : 0.2286,
+      "cy" : 0.6287,
+      "order" : 1,
+      "rx" : 0.147,
+      "ry" : 0.188
+    }, {
+      "cx" : 0.7414,
+      "cy" : 0.6287,
+      "order" : 2,
+      "rx" : 0.147,
+      "ry" : 0.188
+    } ],
+    "no" : 5,
+    "response" : "장화 두 짝이요.",
+    "wholeW" : false
+  }, {
+    "card" : "V",
+    "coding" : null,
+    "id" : "962d7b02-e80f-4934-8fc5-68b75262f557",
+    "inquiry" : "더듬이가 있고 날개가 넓게 펴져 있어요.",
+    "marks" : [ ],
+    "no" : 6,
+    "response" : "나비요.",
+    "wholeW" : true
+  }, {
+    "card" : "V",
+    "coding" : null,
+    "id" : "fee3e3b0-4845-4aeb-9a0c-870b9dc3b365",
+    "inquiry" : "위 가운데요. 귀가 두 개 쫑긋 서 있어요.",
+    "marks" : [ {
+      "cx" : 0.5,
+      "cy" : 0.1394,
+      "order" : 1,
+      "rx" : 0.045,
+      "ry" : 0.105
+    } ],
+    "no" : 7,
+    "response" : "토끼 머리요.",
+    "wholeW" : false
+  }, {
+    "card" : "VI",
+    "coding" : null,
+    "id" : "35b46933-96fb-40d8-894f-5b9e94803464",
+    "inquiry" : "아래 넓은 부분이요. 바닥에 깔린 무늬 있는 카펫 같아요.",
+    "marks" : [ {
+      "cx" : 0.5,
+      "cy" : 0.6884,
+      "order" : 1,
+      "rx" : 0.375,
+      "ry" : 0.2325
+    } ],
+    "no" : 8,
+    "response" : "카펫이요.",
+    "wholeW" : false
+  }, {
+    "card" : "VII",
+    "coding" : null,
+    "id" : "bc488f0f-6212-4e15-9641-4ac7d57468be",
+    "inquiry" : "양쪽 가운데쯤이요. 코랑 입이 보이고 턱이 나와 있어요.",
+    "marks" : [ {
+      "cx" : 0.2632,
+      "cy" : 0.3189,
+      "order" : 1,
+      "rx" : 0.0938,
+      "ry" : 0.0863
+    }, {
+      "cx" : 0.7368,
+      "cy" : 0.3189,
+      "order" : 2,
+      "rx" : 0.0938,
+      "ry" : 0.0863
+    } ],
+    "no" : 9,
+    "response" : "사람 얼굴 옆모습이요.",
+    "wholeW" : false
+  }, {
+    "card" : "VII",
+    "coding" : null,
+    "id" : "c49d5fd7-0a5a-4101-a47a-aa338b5e15a8",
+    "inquiry" : "아래 가운데 부분이요. 양쪽이 날개처럼 퍼져 있어요.",
+    "marks" : [ {
+      "cx" : 0.5,
+      "cy" : 0.8201,
+      "order" : 1,
+      "rx" : 0.2475,
+      "ry" : 0.1162
+    } ],
+    "no" : 10,
+    "response" : "나비요.",
+    "wholeW" : false
+  }, {
+    "card" : "VIII",
+    "coding" : null,
+    "id" : "e6b599f3-3c84-48b5-aad2-63bc2c279259",
+    "inquiry" : "양옆 분홍색이요. 다리가 네 개고 바위를 타고 올라가는 것 같아요.",
+    "marks" : [ {
+      "cx" : 0.1306,
+      "cy" : 0.5694,
+      "order" : 1,
+      "rx" : 0.1125,
+      "ry" : 0.195
+    }, {
+      "cx" : 0.8691,
+      "cy" : 0.5699,
+      "order" : 2,
+      "rx" : 0.1125,
+      "ry" : 0.195
+    } ],
+    "no" : 11,
+    "response" : "동물 두 마리가 기어 올라가고 있어요.",
+    "wholeW" : false
+  }, {
+    "card" : "IX",
+    "coding" : null,
+    "id" : "711606c8-e028-4f39-940c-84eeb874f158",
+    "inquiry" : "가운데 양쪽 초록색이요. 뭉게뭉게 퍼져 있어요.",
+    "marks" : [ {
+      "cx" : 0.264,
+      "cy" : 0.5636,
+      "order" : 1,
+      "rx" : 0.18,
+      "ry" : 0.1575
+    }, {
+      "cx" : 0.736,
+      "cy" : 0.5636,
+      "order" : 2,
+      "rx" : 0.18,
+      "ry" : 0.1575
+    } ],
+    "no" : 12,
+    "response" : "초록 구름이요.",
+    "wholeW" : false
+  }, {
+    "card" : "IX",
+    "coding" : null,
+    "id" : "16081f08-5a62-4849-8b46-5a936fdb2b2a",
+    "inquiry" : "아래 분홍색이요. 볼이 통통하고 동그래요.",
+    "marks" : [ {
+      "cx" : 0.4971,
+      "cy" : 0.8731,
+      "order" : 1,
+      "rx" : 0.2888,
+      "ry" : 0.1013
+    } ],
+    "no" : 13,
+    "response" : "아기 얼굴이요.",
+    "wholeW" : false
+  }, {
+    "card" : "X",
+    "coding" : null,
+    "id" : "16f4fe04-2d67-4a07-af99-4ece6f063aef",
+    "inquiry" : "양쪽 파란 부분이요. 다리가 가늘고 많아요.",
+    "marks" : [ {
+      "cx" : 0.1417,
+      "cy" : 0.3931,
+      "order" : 1,
+      "rx" : 0.0975,
+      "ry" : 0.1163
+    }, {
+      "cx" : 0.8583,
+      "cy" : 0.3931,
+      "order" : 2,
+      "rx" : 0.0975,
+      "ry" : 0.1163
+    } ],
+    "no" : 14,
+    "response" : "거미요.",
+    "wholeW" : false
+  }, {
+    "card" : "X",
+    "coding" : null,
+    "id" : "43d0477a-3453-4c00-af76-bdba2f110b0b",
+    "inquiry" : "양쪽 긴 분홍색이요. 바닷속에 있는 산호처럼 길쭉해요.",
+    "marks" : [ {
+      "cx" : 0.3128,
+      "cy" : 0.5906,
+      "order" : 1,
+      "rx" : 0.09,
+      "ry" : 0.24
+    }, {
+      "cx" : 0.6872,
+      "cy" : 0.5908,
+      "order" : 2,
+      "rx" : 0.09,
+      "ry" : 0.24
+    } ],
+    "no" : 15,
+    "response" : "분홍색 산호요.",
+    "wholeW" : false
+  }, {
+    "card" : "X",
+    "coding" : null,
+    "id" : "2d8aa6f7-ef11-47dd-b67b-4a9e674f7ab2",
+    "inquiry" : "게, 산호, 해초, 물고기가 다 있고 색이 알록달록해요.",
+    "marks" : [ ],
+    "no" : 16,
+    "response" : "바닷속 풍경이요.",
+    "wholeW" : true
+  } ],
+  "state" : "EXAMINATION",
+  "summary" : null,
+  "updatedAt" : "2026-12-10T22:26:19"
+}

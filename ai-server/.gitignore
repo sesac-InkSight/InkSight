@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.pytest_cache/
+# 평가 결과(eval/results)와 로그(eval/out)는 기록으로 올린다(비공개 레포)
+# 맨 위 .gitignore의 out/·*.log(프론트 빌드용)가 막지 않도록 여기만 예외
+!eval/out/
+!eval/out/*.log
+eval/node_modules/
+eval/.promptfoo/

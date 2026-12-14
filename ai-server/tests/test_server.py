@@ -1,0 +1,147 @@
+"""AI 서버 시험. 실제 LLM을 부르지 않는다(FakeClient)."""
+import asyncio
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import coding
+from app.config import load_settings
+from app.llm import FakeClient, FatalLLMError, QuotaExceededError, RetryableLLMError, _is_quota
+from app.main import create_app
+from app.masking import mask
+from app.prompts import load_prompt
+from app.schemas import SuggestRequest
+
+GOOD = {"dq": "+", "det": ["Mp"], "fq": "o", "pair": False, "cont": ["(H)", "Cg"], "p": False, "z": "ZW",
+        "sp": ["GHR"], "s": True, "evidence": "날개를 펴고 서 있는 모습", "confidence": 0.88}
+
+BODY = {"exam_id": 12, "response_no": 1, "card_no": 1, "response": "천사",
+        "reason": "날개를 펴고 서 있는 모습이라서",
+        "location": {"code": "W", "area_codes": [], "space_candidate": False, "uncertain": False}}
+
+
+def settings():
+    # 응답 칸 이름 바꾸기 등 흐름 시험이라 v1 프롬프트로 고정한다(.env의 AI_PROMPT_VERSION과 상관없이)
+    return load_settings(provider="fake", backoff=0.0, prompt_version=1)
+
+
+def client_with(script):
+    fake = FakeClient(script=script)
+    return TestClient(create_app(settings(), fake)), fake
+
+
+def test_suggest_maps_to_api_names():
+    http, fake = client_with([GOOD])
+    r = http.post("/coding/suggest", json=BODY)
+    assert r.status_code == 200, r.text
+    b = r.json()
+    assert b["determinants"] == ["Mp"] and b["contents"] == ["(H)", "Cg"]
+    assert b["z_activity"] == "ZW" and b["popular"] is False
+    assert b["specials"] == []  # GHR은 프로그램이 정하므로 뺀다
+    assert b["space"] is False  # S 후보가 아니면 S가 될 수 없다
+    assert b["confidence"] == 0.88 and b["prompt_version"] == 1
+    assert fake.calls == 1
+
+
+def test_retry_on_format_error_then_success():
+    bad = dict(GOOD, det=["XYZ"])
+    http, fake = client_with(["JSON 아님", bad, GOOD])
+    r = http.post("/coding/suggest", json=BODY)
+    assert r.status_code == 200 and fake.calls == 3
+
+
+def test_gives_up_after_three_attempts():
+    http, fake = client_with([RetryableLLMError("429")] * 3 + [GOOD])
+    r = http.post("/coding/suggest", json=BODY)
+    assert r.status_code == 502
+    assert r.json() == {"message": "AI 부호 제안을 만들지 못했습니다."}
+    assert fake.calls == 3
+
+
+def test_no_retry_on_refusal_or_auth():
+    http, fake = client_with([FatalLLMError("답변 거절"), GOOD])
+    r = http.post("/coding/suggest", json=BODY)
+    assert r.status_code == 502 and fake.calls == 1
+
+
+def test_quota_stops_at_once_with_503():
+    # 사용 한도 초과는 기다려도 풀리지 않으므로 다시 요청하지 않는다(12-12 실제 흐름 시험에서 반응마다 3번씩 요청함)
+    http, fake = client_with([QuotaExceededError("HTTP 429 사용 한도 초과"), GOOD])
+    r = http.post("/coding/suggest", json=BODY)
+    assert r.status_code == 503 and fake.calls == 1
+    assert r.json() == {"message": "AI 사용 한도를 넘었습니다."}
+
+
+def test_quota_detected_from_provider_error_body():
+    import httpx
+    import openai
+    resp = httpx.Response(429, request=httpx.Request("POST", "https://api.openai.com/v1/responses"))
+    spend = openai.RateLimitError("limit", response=resp, body={"code": "api_key_spend_limit_exceeded",
+                                                               "type": "insufficient_quota", "message": "x"})
+    busy = openai.RateLimitError("busy", response=resp, body={"code": "rate_limit_exceeded", "type": "requests",
+                                                             "message": "Rate limit reached"})
+    assert _is_quota(spend) and not _is_quota(busy)
+
+
+def test_invalid_request_is_422_with_message():
+    http, _ = client_with([])
+    r = http.post("/coding/suggest", json={"exam_id": 1})
+    assert r.status_code == 422
+    assert r.json() == {"message": "요청 형식이 올바르지 않습니다."}
+
+
+def test_empty_reason_lowers_confidence_and_none_z():
+    http, _ = client_with([dict(GOOD, z="none")])
+    r = http.post("/coding/suggest", json=dict(BODY, reason=""))
+    b = r.json()
+    assert b["confidence"] <= 0.3 and b["z_activity"] is None
+
+
+def test_space_kept_only_for_candidate():
+    http, _ = client_with([GOOD])
+    body = dict(BODY, location=dict(BODY["location"], space_candidate=True))
+    assert http.post("/coding/suggest", json=body).json()["space"] is True
+
+
+def test_user_message_format_and_masking_before_llm():
+    req = SuggestRequest(**dict(BODY, response="김민수 선생님 같아요", card_no=2,
+                                location={"code": "D", "area_codes": ["D3"], "space_candidate": True,
+                                          "uncertain": False}))
+    seen = {}
+
+    class Spy(FakeClient):
+        async def complete(self, system, user, schema=None):
+            seen["user"] = user
+            return await super().complete(system, user)
+
+    s = settings()
+    prompt = load_prompt(s.prompts_dir, s.private_data_dir, 1)
+    out = asyncio.run(coding.suggest(req, Spy(script=[GOOD]), prompt, s))
+    assert seen["user"].splitlines()[:4] == ["카드: II", "영역: D3", "S 후보: 예", "반응: [이름] 선생님 같아요"]
+    assert "김민수" not in seen["user"]
+    assert out.response_masked == "[이름] 선생님 같아요"
+
+
+def test_prompt_includes_private_rules():
+    s = settings()
+    p = load_prompt(s.prompts_dir, s.private_data_dir, 1)
+    assert "{{include" not in p.text and "발달질" in p.text and len(p.fingerprint) == 12
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("김민수 선생님이 그랬어요", "[이름] 선생님이 그랬어요"),
+    ("민수씨가 좋아해요", "[이름]씨가 좋아해요"),
+    ("수박 씨 같아요", "수박 씨 같아요"),
+    ("아저씨 같아요", "아저씨 같아요"),
+    ("하느님 같아요", "하느님 같아요"),
+    ("양 두 마리", "양 두 마리"),
+    ("서울아산병원에서 봤어요", "[기관]에서 봤어요"),
+    ("병원 건물 같아요", "병원 건물 같아요"),
+    ("고등학교 때", "고등학교 때"),
+    ("010-1234-5678로 연락", "[연락처]로 연락"),
+    ("메일 a.b@test.co.kr", "메일 [연락처]"),
+    ("900101-1234567", "[번호]"),
+    ("나비 같아요", "나비 같아요"),
+])
+def test_masking(text, expected):
+    assert mask(text) == expected

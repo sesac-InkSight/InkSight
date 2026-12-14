@@ -36,9 +36,20 @@
 cd 4_개발/backend
 ./gradlew bootRun
 ```
-- 기본 DB는 H2 파일 DB(`backend/data/db`)다. 내담자 기록 JSON은 `backend/data/exams/`에 저장된다. 두 폴더 모두 git에 올리지 않는다.
+- 기본 DB는 H2 파일 DB(`backend/data/db`)다. 설치할 것이 없다. 내담자 기록 JSON은 `backend/data/exams/`에 저장된다.
 - MySQL을 쓸 때: 환경 변수 `DB_USERNAME`, `DB_PASSWORD`를 설정하고 `./gradlew bootRun --args='--spring.profiles.active=mysql'`
+  - MySQL에 빈 데이터베이스 `inksight`를 미리 만들어 둔다(utf8mb4, 시간대 Asia/Seoul 권장). 표는 Flyway가 만든다.
+  - 서버(AWS 등)에서는 `SPRING_DATASOURCE_URL` 환경 변수로 접속 주소를 바꾼다.
 - 인증서 오류(PKIX)로 Gradle 내려받기가 실패하면 `JAVA_TOOL_OPTIONS=-Djavax.net.ssl.trustStoreType=Windows-ROOT`를 설정한다.
+
+#### DB 스키마 관리(Flyway)
+테이블 구조는 Flyway가 `backend/src/main/resources/db/migration/`의 SQL 파일로 만든다. 서버가 시작될 때 아직 적용하지 않은 파일을 번호 순서대로 실행한다.
+
+- V1(`V1__init_schema.sql`), V2(`V2__ocr_job.sql`)는 팀 레포와 같은 파일이다. 이 저장소에서만 쓰는 부호화 표는 V3(`V3__ai_feedback.sql`, AI 정확도 기록), V4(`V4__exam_coding_rotation.sql`, 카드 방향)다. H2와 MySQL에서 같은 문장으로 돌아간다.
+- **구조를 바꿀 때는 이미 있는 파일을 고치지 말고** 다음 번호로 새 파일을 추가한다(적용된 파일을 고치면 서버가 시작되지 않는다). 엔티티(`@Entity`)도 같이 고친다. 팀 레포와 번호가 겹치지 않게 미리 맞춘다.
+- `ddl-auto`는 `validate`다. 엔티티와 DB 구조가 다르면 어느 컬럼인지 알려 주며 서버가 멈춘다. TEXT 칸에는 `@Lob`을 붙이지 않는다(H2에서 타입이 달라 멈춘다).
+- Flyway 도입 전에 만든 개발 DB는 V1을 건너뛰고 그 상태를 V1로 보고 시작한다(`baseline-on-migrate`).
+- 자동 시험(`./gradlew test`)은 메모리 H2에 같은 SQL을 적용해 돌린다(`test` 프로필). 개발용 H2 파일 DB는 건드리지 않는다.
 
 ### 2. 프런트엔드
 ```powershell
@@ -92,7 +103,7 @@ cd 4_개발/backend
 
 ## 실제 AI 연결(다음 단계)
 - `coding/CodingAi`, `report/ReportAi` 인터페이스를 구현하는 클래스를 추가하고 `application.yml`의 `inksight.ai.provider`를 바꾼다.
-- API 키는 환경 변수 `AI_API_KEY`로만 넣는다. 파일이나 채팅에 적지 않는다.
+- API 키는 환경 변수 `AI_API_KEY_OPENAI`·`AI_API_KEY_ANTHROPIC`(회사별)로만 넣는다. 파일이나 채팅에 적지 않는다.
 
 ## 주요 API
 
@@ -137,4 +148,4 @@ cd 4_개발/backend
 - `/api/auth/**`, `/api/account/**`, `/api/admin/**`의 POST·PUT·PATCH·DELETE는 `X-CSRF-TOKEN` 헤더가 필요하다(프런트 `lib/api.js`가 알아서 붙인다).
 - 임상심리사 계정은 관리자와 같은 `users` 표에 role `USER`로 들어간다(테이블 정의서의 USER/ADMIN). 지금은 로그인하지 않아도 검사 기능을 쓸 수 있다. "본인 검사만 보기"는 다음 작업이다.
 - 비밀번호 찾기 메일은 SMTP로 보낸다. 메일 서버는 환경 변수로만 넣는다: `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`(Gmail이면 앱 비밀번호), `SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH=true`, `SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true`, 보내는 사람을 따로 쓰려면 `MAIL_FROM`.
-- 메일 서버 설정이 없으면: 개발용(h2)은 임시 비밀번호를 서버 로그에만 남기고, 그 밖(mysql)에서는 "지금은 메일을 보낼 수 없습니다"로 알린다. 메일이 안 가면 기존 비밀번호는 그대로다.
+- 메일 서버 설정이 없으면: 개발용(local)은 임시 비밀번호를 서버 로그에만 남기고, 서버(mysql)에서는 "지금은 메일을 보낼 수 없습니다"로 알린다. 메일이 안 가면 기존 비밀번호는 그대로다.
