@@ -3,7 +3,7 @@
 # 사용: ./dev.sh        (처음 한 번: chmod +x dev.sh)
 # - 프런트엔드(next dev)와 AI 서버(uvicorn --reload)는 코드를 고치면 저절로 다시 읽는다.
 # - 백엔드는 spring-boot-devtools가 있어서, IDE에서 다시 빌드(Cmd+F9)하면 저절로 다시 시작한다.
-# - MySQL은 내 PC에 설치한 것을 쓴다(켜져 있어야 한다. .env 필요). 백엔드는 INKSIGHT_AI_OCR_PROVIDER=server로 켠다(바꾸려면 앞에 환경 변수를 붙인다).
+# - DB는 기본 H2 파일 DB다(SPRING_PROFILES_ACTIVE=mysql이면 내 PC의 MySQL). 백엔드는 INKSIGHT_AI_OCR_PROVIDER=server로 켠다(바꾸려면 앞에 환경 변수를 붙인다).
 cd "${0:A:h}" || exit 1
 
 for p in 8080 3000 8000; do
@@ -17,9 +17,11 @@ fi
 [ -d frontend/node_modules ] || { echo "[준비] 프런트엔드 패키지를 설치합니다(처음 한 번)..."; (cd frontend && npm install) || exit 1; }
 [ -f frontend/.env.local ] || [ ! -f frontend/.env.example ] || cp frontend/.env.example frontend/.env.local
 
-[ -f .env ] || { echo "[오류] .env가 없습니다. .env.example을 복사해 DB_PASSWORD를 채워 주세요."; exit 1; }
-DB_PORT=$(sed -n 's/^DB_PORT=//p' .env | tr -d '\r'); DB_PORT=${DB_PORT:-3306}
-nc -z localhost "$DB_PORT" 2>/dev/null || { echo "[오류] MySQL($DB_PORT)에 연결할 수 없습니다. MySQL을 켜 주세요(brew services start mysql)."; exit 1; }
+# 기본은 H2 파일 DB라 따로 켤 것이 없다. MySQL을 쓰려면 SPRING_PROFILES_ACTIVE=mysql과 .env(DB_USERNAME, DB_PASSWORD)가 필요하다.
+if [ "$SPRING_PROFILES_ACTIVE" = "mysql" ]; then
+  [ -f .env ] || { echo "[오류] .env가 없습니다. .env.example을 복사해 DB_PASSWORD를 채워 주세요."; exit 1; }
+  nc -z localhost 3306 2>/dev/null || { echo "[오류] MySQL(3306)에 연결할 수 없습니다. MySQL을 켜 주세요."; exit 1; }
+fi
 
 # 각 줄 앞에 이름을 붙여 한 화면에서 구분한다
 tag() { awk -v t="$1" '{ print "[" t "] " $0; fflush() }'; }

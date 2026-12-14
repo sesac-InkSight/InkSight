@@ -14,6 +14,13 @@ DEFAULT_MODELS = {
     "fake": "fake-coder",
 }
 
+# 검사지 사진 읽기(OCR)는 글씨 옮기기라 부호 제안보다 싼 모델로 시작한다. AI_OCR_MODEL_{회사}로 바꾼다
+DEFAULT_OCR_MODELS = {
+    "anthropic": "claude-haiku-5-5",
+    "openai": "gpt-6.1-terra",
+    "fake": "fake-ocr",
+}
+
 
 @dataclass(frozen=True)
 class Settings:

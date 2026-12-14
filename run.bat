@@ -30,18 +30,6 @@ if not exist "private-data\score-tables.json" (
   echo.
 )
 
-rem ---- 2. DB: 내 PC에 설치한 MySQL ----
-if not exist ".env" (
-  echo [오류] .env가 없습니다. .env.example을 복사해 DB_PASSWORD를 채워 주세요. ^(README "MySQL 준비"^)
-  pause
-  exit /b 1
-)
-powershell -NoProfile -Command "$p=(Get-Content '.env' | Where-Object {$_ -match '^DB_PORT='}) -replace 'DB_PORT=',''; if(-not $p){$p=3306}; try{(New-Object Net.Sockets.TcpClient('localhost',[int]$p)).Close()}catch{exit 1}" || (
-  echo [오류] MySQL에 연결할 수 없습니다. MySQL을 켠 뒤 다시 실행해 주세요.
-  pause
-  exit /b 1
-)
-
 :backend
 rem ---- 3. 백엔드 ----
 curl -s -o nul http://localhost:8080/api/reference/status && (
@@ -53,7 +41,7 @@ rem Gradle 내려받기 인증서 오류(PKIX)를 막으려고 Windows 인증서
 start "백엔드 8080 - 닫으면 서버가 꺼집니다" /d "%~dp0backend" cmd /k "set JAVA_TOOL_OPTIONS=-Djavax.net.ssl.trustStoreType=Windows-ROOT&& .\gradlew.bat bootRun"
 
 :frontend
-rem ---- 3. 프런트엔드 ----
+rem ---- 4. 프런트엔드 ----
 curl -s -o nul http://localhost:3000 && (
   echo [안내] 프런트엔드가 이미 켜져 있습니다.
   goto wait

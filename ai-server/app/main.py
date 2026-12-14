@@ -8,14 +8,16 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from . import coding
+from . import coding, ocr
 from .config import load_settings
 from .llm import make_client
 from .prompts import load_prompt
-from .schemas import ErrorBody, SuggestRequest, SuggestResponse
+from .schemas import ErrorBody, OcrResponse, SuggestRequest, SuggestResponse
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("inksight")
+
+MAX_IMAGE_BYTES = 10 * 1024 * 1024  # Spring의 업로드 한도(10MB)와 같다
 
 
 def create_app(settings=None, client=None) -> FastAPI:
