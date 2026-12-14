@@ -27,8 +27,11 @@ def create_app(settings=None, client=None) -> FastAPI:
     log.info("AI 서버 시작: provider=%s model=%s prompt=v%s (%s)", s.provider, llm.model, prompt.version,
              prompt.fingerprint)
 
+    # 사진 읽기는 다른 회사를 쓸 수 있다(AI_OCR_PROVIDER). 시험처럼 client를 직접 넘기면 그것을 같이 쓴다
+    ocr_llm = llm if client or s.ocr_provider == s.provider else make_client(load_settings(provider=s.ocr_provider))
+    ocr_llm_provider = s.provider if ocr_llm is llm else s.ocr_provider
     app = FastAPI(title="InkSight AI 서버", docs_url="/docs", redoc_url=None)
-    app.state.settings, app.state.prompt, app.state.llm = s, prompt, llm
+    app.state.settings, app.state.prompt, app.state.llm, app.state.ocr_llm = s, prompt, llm, ocr_llm
 
     @app.exception_handler(RequestValidationError)
     async def invalid(_: Request, exc: RequestValidationError):
@@ -39,7 +42,8 @@ def create_app(settings=None, client=None) -> FastAPI:
     @app.get("/health")
     async def health():
         return {"status": "ok", "provider": s.provider, "model": llm.model,
-                "prompt_version": prompt.version, "prompt_fingerprint": prompt.fingerprint}
+                "prompt_version": prompt.version, "prompt_fingerprint": prompt.fingerprint,
+                "ocr_provider": ocr_llm_provider, "ocr_model": ocr_llm.ocr_model}
 
     @app.post("/coding/suggest", response_model=SuggestResponse,
               responses={422: {"model": ErrorBody}, 502: {"model": ErrorBody}, 503: {"model": ErrorBody}})
@@ -63,7 +67,7 @@ def create_app(settings=None, client=None) -> FastAPI:
         if len(jpeg) > MAX_IMAGE_BYTES:
             return JSONResponse(status_code=413, content={"message": "사진이 너무 큽니다."})
         try:
-            return await ocr.read(jpeg, llm, s)
+            return await ocr.read(jpeg, ocr_llm, s)
         except ocr.QuotaExceeded:
             log.error("LLM 사용 한도 초과: 관리자가 API 키 한도를 올려야 합니다")
             return JSONResponse(status_code=503, content={"message": "AI 사용 한도를 넘었습니다."})

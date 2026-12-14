@@ -8,7 +8,9 @@ import java.net.http.HttpClient;
 import java.time.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -23,6 +25,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 사진(JPEG 바이트)을 그대로 보내고, AI 서버가 돌려준 글(JSON 초안)을 넘긴다. 형식 검사는 OcrService가 한다.
  */
 @Component
+@Primary
 @ConditionalOnProperty(prefix = "inksight.ai", name = "ocr-provider", havingValue = "server")
 public class ServerOcrAi implements OcrAi {
     private static final Logger log = LoggerFactory.getLogger(ServerOcrAi.class);
@@ -33,6 +36,7 @@ public class ServerOcrAi implements OcrAi {
 
     private final RestClient http;
 
+    @Autowired
     public ServerOcrAi(AppProperties props) {
         AppProperties.Ai ai = props.aiOrDefault();
         if (ai.serverUrl() == null || ai.serverUrl().isBlank()) {

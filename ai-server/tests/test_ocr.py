@@ -59,3 +59,10 @@ def test_empty_body_is_422():
     http, fake = client_with([DRAFT])
     assert http.post("/ocr/read", content=b"", headers=HEADERS).status_code == 422
     assert fake.calls == 0
+
+
+def test_ocr_provider_can_differ_from_coding_provider(monkeypatch):
+    monkeypatch.setenv("AI_OCR_PROVIDER", "anthropic")
+    s = load_settings(provider="fake")
+    assert s.provider == "fake" and s.ocr_provider == "anthropic"
+    assert s.ocr_model == "claude-haiku-5-5"  # 사진 읽기 기본 모델

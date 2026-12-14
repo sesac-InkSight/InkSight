@@ -35,6 +35,7 @@ class Settings:
     llm_timeout: float  # LLM 요청 1번의 시간 제한(초)
     max_attempts: int  # 처음 요청 포함 최대 횟수
     backoff: float  # 다시 요청 전 기다리는 시간(초). 시도마다 2배씩 늘린다
+    ocr_provider: str = ""  # 사진 읽기에 쓰는 회사. 비우면 provider와 같다(AI_OCR_PROVIDER)
     ocr_model: str = ""  # 사진 읽기에 쓰는 모델
     # 한 장에서 읽을 수 있는 분량의 상한. 반응 한 행이 출력 약 200토큰이라 한 장에 70행 안팎까지 들어간다
     ocr_max_tokens: int = 16000
@@ -73,6 +74,10 @@ def load_settings(**override) -> Settings:
         raise ValueError(f"AI_PROVIDER는 {', '.join(DEFAULT_MODELS)} 중 하나여야 합니다: {provider}")
     api_key = "" if provider == "fake" else _company_env("AI_API_KEY", provider)
     model = "" if provider == "fake" else _company_env("AI_MODEL", provider)
+    # 부호 제안은 openai, 사진 읽기는 anthropic(Haiku)처럼 따로 쓸 수 있다
+    ocr_provider = (os.getenv("AI_OCR_PROVIDER") or provider).lower()
+    if ocr_provider not in DEFAULT_MODELS:
+        raise ValueError(f"AI_OCR_PROVIDER는 {', '.join(DEFAULT_MODELS)} 중 하나여야 합니다: {ocr_provider}")
     values = dict(
         provider=provider,
         model=override.pop("model", None) or model or DEFAULT_MODELS[provider],
@@ -85,8 +90,10 @@ def load_settings(**override) -> Settings:
         llm_timeout=_float("AI_LLM_TIMEOUT_SECONDS", 60),
         max_attempts=_int("AI_MAX_ATTEMPTS", 3),
         backoff=_float("AI_RETRY_BACKOFF_SECONDS", 1.0),
-        ocr_model=override.pop("ocr_model", None) or ("" if provider == "fake" else _company_env("AI_OCR_MODEL", provider))
-        or DEFAULT_OCR_MODELS[provider],
+        ocr_provider=ocr_provider,
+        ocr_model=override.pop("ocr_model", None)
+        or ("" if ocr_provider == "fake" else _company_env("AI_OCR_MODEL", ocr_provider))
+        or DEFAULT_OCR_MODELS[ocr_provider],
         ocr_max_tokens=_int("AI_OCR_MAX_TOKENS", 16000),
     )
     values.update(override)
