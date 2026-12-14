@@ -11,6 +11,7 @@ import styles from "./ocr.module.css";
 const STATUS_LABEL = { PENDING: "대기 중", RUNNING: "읽는 중", DONE: "읽기 완료", FAILED: "실패", CONFIRMED: "기록에 추가함" };
 const UNKNOWN = 0; // 카드 번호를 읽지 못한 행을 모아 보는 칸
 const MAX_PHOTOS = 10;
+const ACCEPTED_TYPES = ["image/jpeg", "image/png"];
 
 const validCard = (n) => Number.isInteger(Number(n)) && Number(n) >= 1 && Number(n) <= 10;
 
@@ -29,6 +30,8 @@ const toRows = (result) => {
     })),
   );
 };
+
+const formatSize = (bytes) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(bytes / 1024))}KB`);
 
 const busyOf = (it) => !!it.job && (it.job.status === "PENDING" || it.job.status === "RUNNING");
 
@@ -51,6 +54,7 @@ export default function OcrPage() {
   const [items, setItems] = useState([]);
   const [tab, setTab] = useState(1);
   const [error, setError] = useState("");
+  const [isDragging, setIsDragging] = useState(false);
   const [saving, setSaving] = useState(false);
   const [added, setAdded] = useState(null);
   const timers = useRef({});
@@ -70,7 +74,9 @@ export default function OcrPage() {
 
   const addFiles = (files) => {
     setError("");
-    const picked = Array.from(files || []);
+    const all = Array.from(files || []);
+    const picked = all.filter((f) => ACCEPTED_TYPES.includes(f.type));
+    if (picked.length < all.length) setError("JPEG 또는 PNG 사진만 올릴 수 있습니다.");
     setItems((list) => {
       const room = MAX_PHOTOS - list.length;
       if (picked.length > room) setError(`사진은 한 번에 최대 ${MAX_PHOTOS}장까지 올릴 수 있습니다.`);
@@ -81,6 +87,12 @@ export default function OcrPage() {
       });
       return [...list, ...add];
     });
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (items.length < MAX_PHOTOS) addFiles(e.dataTransfer.files);
   };
 
   const removeItem = (itemId) => {
@@ -231,18 +243,45 @@ export default function OcrPage() {
         </div>
 
         <div className={styles.row}>
-          <input
-            key={items.length}
-            type="file"
-            multiple
-            accept="image/jpeg,image/png"
-            onChange={(e) => addFiles(e.target.files)}
-            disabled={items.length >= MAX_PHOTOS}
-          />
+          <label
+            className={`${styles.pick} ${isDragging ? styles.dragging : ""} ${items.length >= MAX_PHOTOS ? styles.pickOff : ""}`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={handleDrop}
+          >
+            <span className={styles.pickIcon} aria-hidden="true">
+              ＋
+            </span>
+            <b>{isDragging ? "여기에 놓으세요" : "사진 선택"}</b>
+            <span className={styles.pickSub}>클릭하거나 사진을 여기로 끌어다 놓으세요 (JPEG·PNG)</span>
+            <input
+              key={items.length}
+              type="file"
+              multiple
+              accept="image/jpeg,image/png"
+              onChange={(e) => addFiles(e.target.files)}
+              disabled={items.length >= MAX_PHOTOS}
+              className={styles.fileInput}
+            />
+          </label>
           <button className="btn pri" disabled={!notStarted || anyBusy} onClick={readAll}>
-            {anyBusy ? "읽는 중…" : `올려서 읽기${items.length ? ` (${items.filter((it) => !it.job && !it.error).length}장)` : ""}`}
+            {anyBusy ? "분석 중…" : `이미지 분석${items.length ? ` (${items.filter((it) => !it.job && !it.error).length}장)` : ""}`}
           </button>
         </div>
+        {items.length > 0 && (
+          <ul className={styles.files} aria-label="선택한 사진">
+            {items.map((it, i) => (
+              <li key={it.id}>
+                <span className={styles.fileNo}>{i + 1}</span>
+                <span className={styles.fileName}>{it.file.name}</span>
+                <span className={styles.fileSize}>{formatSize(it.file.size)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         <p className={styles.hint}>
           JPEG·PNG, 한 장 10MB 이하, 최대 {MAX_PHOTOS}장. 검사지가 여러 장이면 모두 골라 올리세요. 사진 순서대로 합쳐지니 순서를 확인해 주세요.
           로고·바닥글만 있는 쪽이 섞여 있어도 됩니다(읽을 반응이 없다고 나옵니다).
@@ -332,7 +371,7 @@ export default function OcrPage() {
                 </div>
                 <p className={styles.hint}>
                   여러 사진과 카드에서 읽은 반응이 카드별로 합쳐져 있습니다. 숫자는 그 카드에서 읽은 반응 수입니다.
-                  {hasUnknown && " '카드 미확인'의 반응은 카드를 골라야 저장할 수 있습니다."}
+                  {hasUnknown && " '카드 미확인'의 반응은 삭제하거나 사진을 다시 올려야 저장할 수 있습니다."}
                 </p>
 
                 {shown.length === 0 && <p className={styles.hint}>이 카드에서 읽은 반응이 없습니다.</p>}
@@ -348,21 +387,6 @@ export default function OcrPage() {
                           r.note && <span className={styles.memo}>메모 · {r.note}</span>
                         )}
                         <span className="sp" />
-                        {editable && (
-                          <select
-                            className={styles.move}
-                            value={r.card}
-                            aria-label="이 반응의 카드"
-                            onChange={(e) => editRow(r.itemId, r.key, { card: Number(e.target.value) })}
-                          >
-                            <option value={UNKNOWN}>카드 선택</option>
-                            {CARDS.map((c, k) => (
-                              <option key={c} value={k + 1}>
-                                {c}번 카드
-                              </option>
-                            ))}
-                          </select>
-                        )}
                         {r.needsReview && editable && (
                           <button className="btn sm" onClick={() => editRow(r.itemId, r.key, { needsReview: false })}>
                             확인했음
