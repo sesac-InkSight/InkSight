@@ -45,7 +45,7 @@ class OcrControllerTest {
     @Test
     void uploadCreatesJobThenDummyFinishes() throws Exception {
         long exam = newExam();
-        var res = mvc.perform(multipart("/api/exams/" + exam + "/ocr")
+        var res = mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam))
                         .file(new MockMultipartFile("file", "a.png", "image/png", png(3000, 1000))))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.id").exists())
@@ -73,7 +73,7 @@ class OcrControllerTest {
     }
 
     private long uploadAndWait(long exam) throws Exception {
-        var res = mvc.perform(multipart("/api/exams/" + exam + "/ocr")
+        var res = mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam))
                 .file(new MockMultipartFile("file", "a.png", "image/png", png(100, 100)))).andReturn().getResponse().getContentAsString();
         long id = JsonMapper.builder().build().readTree(res).get("id").asLong();
         for (int i = 0; i < 50; i++) {
@@ -167,10 +167,10 @@ class OcrControllerTest {
     @Test
     void rejectsNonImageAndUnknownExam() throws Exception {
         long exam = newExam();
-        mvc.perform(multipart("/api/exams/" + exam + "/ocr")
+        mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam))
                         .file(new MockMultipartFile("file", "a.txt", "text/plain", "hello world".getBytes())))
                 .andExpect(status().isBadRequest());
-        mvc.perform(multipart("/api/exams/99999999/ocr")
+        mvc.perform(multipart("/api/ocr").param("examId", "99999999")
                         .file(new MockMultipartFile("file", "a.png", "image/png", png(10, 10))))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/ocr/99999999")).andExpect(status().isNotFound());

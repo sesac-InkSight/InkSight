@@ -44,8 +44,8 @@ public class OcrController {
 
 
     /** 사진을 올린다. 저장하고 바로 작업 번호를 돌려주며, 읽기는 뒤에서 한다. */
-    @PostMapping("/exams/{examId}/ocr")
-    public ResponseEntity<OcrDtos.Job> upload(@PathVariable Long examId, @RequestParam("file") MultipartFile file) {
+    @PostMapping("/ocr")
+    public ResponseEntity<OcrDtos.Job> upload(@RequestParam Long examId, @RequestParam("file") MultipartFile file) {
         OcrJob job = service.create(examId, file);
         service.run(job.getId());
         return ResponseEntity.accepted().body(dto(job));

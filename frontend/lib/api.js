@@ -130,10 +130,11 @@ export const api = {
   // 검사지 사진 읽기(OCR). 올리면 작업이 만들어지고, 결과는 getOcr로 상태를 확인해 가져온다
   uploadOcr: async (examId, file) => {
     const form = new FormData();
+    form.append("examId", examId);
     form.append("file", file);
     let res;
     try {
-      res = await fetch(`${API_BASE}/api/exams/${examId}/ocr`, { method: "POST", credentials: "include", body: form });
+      res = await fetch(`${API_BASE}/api/ocr`, { method: "POST", credentials: "include", body: form });
     } catch {
       throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
     }
@@ -208,7 +209,7 @@ export const api = {
   adminInquiries: ({ state, category, page = 0, size = 10 } = {}) =>
     request("GET", `/api/admin/inquiries?${qs({ state, category, page, size })}`),
   inquiryCounts: () => request("GET", "/api/admin/inquiries/counts"),
-  changeInquiryState: (id, state) => request("PATCH", `/api/admin/inquiries/${id}`, { state }),
+  changeInquiryState: (id, state) => request("PATCH", "/api/admin/inquiries", { id, state }),
   createNotice: (body) => request("POST", "/api/admin/notices", body),
   updateNotice: (id, body) => request("PUT", `/api/admin/notices/${id}`, body),
   deleteNotice: (id) => request("DELETE", `/api/admin/notices/${id}`),

@@ -46,7 +46,7 @@ class OcrFailureTest {
     }
 
     private String errorOf(long exam, byte[] png) throws Exception {
-        var res = mvc.perform(multipart("/api/exams/" + exam + "/ocr").file(new MockMultipartFile("file", "a.png", "image/png", png)))
+        var res = mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png)))
                 .andReturn().getResponse().getContentAsString();
         long id = JsonMapper.builder().build().readTree(res).get("id").asLong();
         for (int i = 0; i < 50; i++) {

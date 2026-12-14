@@ -92,7 +92,7 @@ cd 4_개발/backend
 
 검사지 사진을 올리면 AI가 반응·질문 단계 글과 카드 번호를 읽어 **초안 JSON**을 돌려준다. 초안은 검사 기록이 아니며 자동 저장하지 않는다. 검사자가 사진과 비교해 고치고 "기록에 추가"를 눌러야만 카드별로 해당 카드의 끝에 반응이 덧붙는다. 사진 한 장에 카드가 여러 개 있어도 된다(`POST /api/ocr/confirm`, 사진 여러 장과 여러 카드를 한 번에 저장하며 하나라도 잘못이면 전부 취소, 같은 사진은 한 번만, 영역 표시는 비워 둠).
 
-- 화면: `/exams/{id}/ocr` (기록 화면의 "검사지 사진으로 입력"). API: `POST /api/exams/{id}/ocr`(사진 한 장을 multipart `file`로, 작업 번호를 바로 돌려줌. 화면은 사진마다 한 번씩 호출해 최대 10장까지 올린다), `GET /api/ocr/{jobId}`(상태·결과 확인), `GET /api/ocr/{jobId}/image`
+- 화면: `/exams/{id}/ocr` (기록 화면의 "검사지 사진으로 입력"). API: `POST /api/ocr`(사진 한 장을 multipart `file`, 검사 번호를 `examId`로, 작업 번호를 바로 돌려줌. 화면은 사진마다 한 번씩 호출해 최대 10장까지 올린다), `GET /api/ocr/{jobId}`(상태·결과 확인), `GET /api/ocr/{jobId}/image`
 - 사진은 `data/ocr/`에 파일로 저장(긴 변 2576px 이하 JPEG로 줄임), DB `ocr_job`에는 경로와 AI 원본 결과(암호화)를 둔다.
 - 사진을 읽는 AI는 Spring이 아니라 **Python AI 서버**(`ai-server/`의 `POST /ocr/read`)가 부른다. Spring은 사진(JPEG)을 보내고 초안 글을 받는다(`ocr/ServerOcrAi`). 모델·API 키는 AI 서버만 안다(`AI_OCR_MODEL_ANTHROPIC` 등, 기본 `claude-haiku-5-5`).
 - 기본은 `inksight.ai.ocr-provider=dummy`(고정된 예시 초안). 실제로 읽으려면 AI 서버를 켜고(`ai-server/README.md`) 백엔드를 `INKSIGHT_AI_OCR_PROVIDER=server`, `AI_SERVER_URL=http://localhost:8000`으로 켠다.

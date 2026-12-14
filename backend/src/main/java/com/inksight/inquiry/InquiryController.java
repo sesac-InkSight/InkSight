@@ -51,8 +51,8 @@ public class InquiryController {
         return inquiries.counts();
     }
 
-    @PatchMapping("/api/admin/inquiries/{id}")
-    public InquiryItem changeState(@PathVariable long id, @Valid @RequestBody StateRequest body) {
-        return inquiries.changeState(id, body.state());
+    @PatchMapping("/api/admin/inquiries")
+    public InquiryItem changeState(@Valid @RequestBody StateRequest body) {
+        return inquiries.changeState(body.id(), body.state());
     }
 }
