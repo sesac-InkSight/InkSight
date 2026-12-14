@@ -4,7 +4,6 @@
 - 오류는 RetryableLLMError(다시 요청) / FatalLLMError(다시 요청하지 않음)로 바꿔 던진다.
 - 로그에 반응 원문을 남기지 않는다. 사용량(토큰)만 돌려준다.
 """
-import base64
 import json
 from dataclasses import dataclass, field
 
@@ -18,10 +17,6 @@ class RetryableLLMError(Exception):
 
 class FatalLLMError(Exception):
     """400, 401, 403, 404, 답변 거절. 다시 보내도 결과가 같다."""
-
-
-class OutputTooLongError(FatalLLMError):
-    """사진 한 장의 글이 한 번에 낼 수 있는 분량을 넘었다. 다시 보내도 같다."""
 
 
 class QuotaExceededError(FatalLLMError):
@@ -51,10 +46,6 @@ class LLMClient:
     async def complete(self, system: str, user: str, schema: dict = OUTPUT_SCHEMA) -> LLMResult:  # pragma: no cover
         raise NotImplementedError
 
-    async def read_image(self, jpeg: bytes, prompt: str) -> LLMResult:  # pragma: no cover
-        """사진 한 장 + 지시문 → 글(JSON이어야 하나 형식 검사는 부르는 쪽이 한다). 모델은 self.ocr_model"""
-        raise NotImplementedError
-
 
 class AnthropicClient(LLMClient):
     def __init__(self, s: Settings):
@@ -65,36 +56,8 @@ class AnthropicClient(LLMClient):
         self._anthropic = anthropic
         self._client = anthropic.AsyncAnthropic(api_key=s.api_key, max_retries=0, timeout=s.llm_timeout)
         self.model = s.model
-        self.ocr_model = s.ocr_model
         self._max_tokens = s.max_tokens
-        self._ocr_max_tokens = s.ocr_max_tokens
         self._effort = s.effort
-
-    async def read_image(self, jpeg: bytes, prompt: str) -> LLMResult:
-        a = self._anthropic
-        image = {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
-                                              "data": base64.b64encode(jpeg).decode()}}
-        try:
-            msg = await self._client.messages.create(
-                model=self.ocr_model,
-                max_tokens=self._ocr_max_tokens,
-                output_config={"effort": "medium"},
-                messages=[{"role": "user", "content": [image, {"type": "text", "text": prompt}]}],
-            )
-        except a.APIStatusError as e:
-            if _is_quota(e):
-                raise QuotaExceededError(f"HTTP {e.status_code} 사용 한도 초과") from e
-            if isinstance(e, (a.RateLimitError, a.InternalServerError)) or e.status_code == 429 or e.status_code >= 500:
-                raise RetryableLLMError(f"HTTP {e.status_code}") from e
-            raise FatalLLMError(f"HTTP {e.status_code}") from e
-        except (a.APITimeoutError, a.APIConnectionError) as e:
-            raise RetryableLLMError(type(e).__name__) from e
-        if msg.stop_reason == "refusal":
-            raise FatalLLMError("답변 거절")
-        if msg.stop_reason == "max_tokens":
-            raise OutputTooLongError("출력이 max_tokens에서 잘림")
-        text = "".join(b.text for b in msg.content if b.type == "text")
-        return LLMResult(text, {"input": msg.usage.input_tokens, "output": msg.usage.output_tokens})
 
     async def complete(self, system: str, user: str, schema: dict = OUTPUT_SCHEMA) -> LLMResult:
         a = self._anthropic
@@ -142,39 +105,8 @@ class OpenAIClient(LLMClient):
         self._openai = openai
         self._client = openai.AsyncOpenAI(api_key=s.api_key, max_retries=0, timeout=s.llm_timeout)
         self.model = s.model
-        self.ocr_model = s.ocr_model
         self._max_tokens = s.max_tokens
-        self._ocr_max_tokens = s.ocr_max_tokens
         self._effort = s.effort
-
-    # 주의: 실제 OpenAI 호출로는 아직 시험하지 못했다(키 없이 짠 코드). 처음 쓸 때 사진 한 장으로 확인한다.
-    async def read_image(self, jpeg: bytes, prompt: str) -> LLMResult:
-        o = self._openai
-        data_url = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()
-        try:
-            r = await self._client.responses.create(
-                model=self.ocr_model,
-                input=[{"role": "user", "content": [{"type": "input_image", "image_url": data_url},
-                                                    {"type": "input_text", "text": prompt}]}],
-                max_output_tokens=self._ocr_max_tokens,
-                store=False,  # 사진을 OpenAI 쪽에 저장하지 않는다
-            )
-        except o.APIStatusError as e:
-            if _is_quota(e):
-                raise QuotaExceededError(f"HTTP {e.status_code} 사용 한도 초과") from e
-            if isinstance(e, (o.RateLimitError, o.InternalServerError)) or e.status_code == 429 or e.status_code >= 500:
-                raise RetryableLLMError(f"HTTP {e.status_code}") from e
-            raise FatalLLMError(f"HTTP {e.status_code}") from e
-        except (o.APITimeoutError, o.APIConnectionError) as e:
-            raise RetryableLLMError(type(e).__name__) from e
-        for item in r.output or []:
-            for c in getattr(item, "content", None) or []:
-                if getattr(c, "type", "") == "refusal":
-                    raise FatalLLMError("답변 거절")
-        if r.status == "incomplete":
-            raise OutputTooLongError("출력이 중간에 끊김")
-        u = r.usage
-        return LLMResult(r.output_text, {"input": u.input_tokens, "output": u.output_tokens})
 
     async def complete(self, system: str, user: str, schema: dict = OUTPUT_SCHEMA) -> LLMResult:
         o = self._openai
@@ -224,7 +156,6 @@ class FakeClient(LLMClient):
 
     def __init__(self, s: Settings | None = None, script: list | None = None):
         self.model = s.model if s else "fake-coder"
-        self.ocr_model = s.ocr_model if s else "fake-ocr"
         self.script = list(script or [])
         self.calls = 0
 
@@ -241,20 +172,6 @@ class FakeClient(LLMClient):
                "z": "ZW" if whole else "none", "sp": [], "s": False,
                "evidence": "가짜 LLM: 형태만 보고 판단", "confidence": 0.3}
         return LLMResult(json.dumps(out, ensure_ascii=False), {"input": len(system) + len(user), "output": 60})
-
-
-    async def read_image(self, jpeg: bytes, prompt: str) -> LLMResult:
-        self.calls += 1
-        if self.script:
-            nxt = self.script.pop(0)
-            if isinstance(nxt, Exception):
-                raise nxt
-            return LLMResult(nxt if isinstance(nxt, str) else json.dumps(nxt, ensure_ascii=False))
-        sample = {"cards": [{"cardNo": 1, "responses": [
-            {"order": 1, "responseText": "박쥐 같아요", "inquiryText": "날개가 펼쳐진 모양이라서요",
-             "rowBox": {"x": 0.05, "y": 0.12, "w": 0.9, "h": 0.08}, "confidence": 0.3, "needsReview": True,
-             "note": "가짜 LLM: 사진을 보지 않은 예시"}]}], "unreadable": []}
-        return LLMResult(json.dumps(sample, ensure_ascii=False), {"input": len(jpeg), "output": 60})
 
 
 def make_client(s: Settings) -> LLMClient:

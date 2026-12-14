@@ -12,7 +12,6 @@
     "marks" : [ ],
     "no" : 1,
     "response" : "박쥐요.",
-    "rotation" : null,
     "wholeW" : true
   }, {
     "card" : "I",
@@ -28,7 +27,6 @@
     } ],
     "no" : 2,
     "response" : "가운데 사람이 서 있어요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "II",
@@ -50,7 +48,6 @@
     } ],
     "no" : 3,
     "response" : "곰 두 마리가 손바닥을 마주 대고 있어요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "II",
@@ -66,7 +63,6 @@
     } ],
     "no" : 4,
     "response" : "빨간 나비요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "III",
@@ -88,7 +84,6 @@
     } ],
     "no" : 5,
     "response" : "두 사람이 마주 보고 뭔가를 들어 올리고 있어요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "III",
@@ -104,7 +99,6 @@
     } ],
     "no" : 6,
     "response" : "나비넥타이요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "IV",
@@ -114,7 +108,6 @@
     "marks" : [ ],
     "no" : 7,
     "response" : "거인이 앉아 있어요.",
-    "rotation" : null,
     "wholeW" : true
   }, {
     "card" : "V",
@@ -124,7 +117,6 @@
     "marks" : [ ],
     "no" : 8,
     "response" : "박쥐가 날고 있어요.",
-    "rotation" : null,
     "wholeW" : true
   }, {
     "card" : "VI",
@@ -134,7 +126,6 @@
     "marks" : [ ],
     "no" : 9,
     "response" : "동물 가죽을 펼쳐 놓은 거예요.",
-    "rotation" : null,
     "wholeW" : true
   }, {
     "card" : "VI",
@@ -150,7 +141,6 @@
     } ],
     "no" : 10,
     "response" : "장승 머리요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "VII",
@@ -160,7 +150,6 @@
     "marks" : [ ],
     "no" : 11,
     "response" : "여자아이 둘이 마주 보고 있어요.",
-    "rotation" : null,
     "wholeW" : true
   }, {
     "card" : "VIII",
@@ -182,7 +171,6 @@
     } ],
     "no" : 12,
     "response" : "동물 두 마리가 기어 올라가고 있어요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "VIII",
@@ -198,7 +186,6 @@
     } ],
     "no" : 13,
     "response" : "산이요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "IX",
@@ -220,7 +207,6 @@
     } ],
     "no" : 14,
     "response" : "마녀 두 명이요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "X",
@@ -242,7 +228,6 @@
     } ],
     "no" : 15,
     "response" : "게 두 마리요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "X",
@@ -264,10 +249,9 @@
     } ],
     "no" : 16,
     "response" : "초록 애벌레 두 마리요.",
-    "rotation" : null,
     "wholeW" : false
   } ],
   "state" : "EXAMINATION",
   "summary" : null,
-  "updatedAt" : "2026-12-14T09:19:20"
+  "updatedAt" : "2026-12-12T13:39:53"
 }

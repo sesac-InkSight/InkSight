@@ -8,7 +8,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
-import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import lombok.Getter;
@@ -66,7 +65,6 @@ public class AiFeedback {
     private int ruleIssues;
 
     /** 규칙 불일치 내용 JSON 배열 */
-    @Lob
     @Column(name = "rule_issue_list", columnDefinition = "TEXT")
     private String ruleIssueList;
 
@@ -84,12 +82,10 @@ public class AiFeedback {
     private boolean modified;
 
     @Convert(converter = CryptoConverter.class)
-    @Lob
     @Column(name = "response_masked", columnDefinition = "TEXT")
     private String responseMasked;
 
     @Convert(converter = CryptoConverter.class)
-    @Lob
     @Column(name = "reason_masked", columnDefinition = "TEXT")
     private String reasonMasked;
 

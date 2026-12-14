@@ -12,7 +12,6 @@
     "marks" : [ ],
     "no" : 1,
     "response" : "나비 같아요.",
-    "rotation" : null,
     "wholeW" : true
   }, {
     "card" : "II",
@@ -34,7 +33,6 @@
     } ],
     "no" : 2,
     "response" : "강아지 두 마리가 코를 맞대고 있어요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "II",
@@ -56,7 +54,6 @@
     } ],
     "no" : 3,
     "response" : "빨간 모자 두 개요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "III",
@@ -78,7 +75,6 @@
     } ],
     "no" : 4,
     "response" : "두 사람이 마주 보고 뭔가를 들어 올리고 있어요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "IV",
@@ -100,7 +96,6 @@
     } ],
     "no" : 5,
     "response" : "장화 두 짝이요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "V",
@@ -110,7 +105,6 @@
     "marks" : [ ],
     "no" : 6,
     "response" : "나비요.",
-    "rotation" : null,
     "wholeW" : true
   }, {
     "card" : "V",
@@ -126,7 +120,6 @@
     } ],
     "no" : 7,
     "response" : "토끼 머리요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "VI",
@@ -142,7 +135,6 @@
     } ],
     "no" : 8,
     "response" : "카펫이요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "VII",
@@ -164,7 +156,6 @@
     } ],
     "no" : 9,
     "response" : "사람 얼굴 옆모습이요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "VII",
@@ -180,7 +171,6 @@
     } ],
     "no" : 10,
     "response" : "나비요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "VIII",
@@ -202,7 +192,6 @@
     } ],
     "no" : 11,
     "response" : "동물 두 마리가 기어 올라가고 있어요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "IX",
@@ -224,7 +213,6 @@
     } ],
     "no" : 12,
     "response" : "초록 구름이요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "IX",
@@ -240,7 +228,6 @@
     } ],
     "no" : 13,
     "response" : "아기 얼굴이요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "X",
@@ -262,7 +249,6 @@
     } ],
     "no" : 14,
     "response" : "거미요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "X",
@@ -284,7 +270,6 @@
     } ],
     "no" : 15,
     "response" : "분홍색 산호요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "X",
@@ -294,10 +279,9 @@
     "marks" : [ ],
     "no" : 16,
     "response" : "바닷속 풍경이요.",
-    "rotation" : null,
     "wholeW" : true
   } ],
   "state" : "EXAMINATION",
   "summary" : null,
-  "updatedAt" : "2026-12-14T09:19:20"
+  "updatedAt" : "2026-12-12T13:39:53"
 }

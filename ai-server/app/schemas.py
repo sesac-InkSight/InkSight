@@ -78,11 +78,3 @@ class SuggestResponse(BaseModel):
 
 class ErrorBody(BaseModel):
     message: str
-
-
-class OcrResponse(BaseModel):
-    """POST /ocr/read 응답. 요청 본문은 JPEG 바이트 그대로(Content-Type: image/jpeg)"""
-    raw_text: str = Field(description="모델이 돌려준 글. JSON이어야 하며 형식 검사는 Spring이 한다")
-    model: str
-    input_tokens: int = 0
-    output_tokens: int = 0

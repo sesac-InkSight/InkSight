@@ -51,7 +51,7 @@ public class SecurityConfig {
         http
                 .cors(Customizer.withDefaults())
                 .csrf(c -> c.ignoringRequestMatchers("/api/exams/**", "/api/record/**", "/api/ocr/**", "/api/notices/**", "/api/inquiries/**",
-                        "/api/hospitals/**", "/api/reference/**"))
+                        "/api/hospitals/**", "/api/reference/**", "/h2-console/**"))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().permitAll())

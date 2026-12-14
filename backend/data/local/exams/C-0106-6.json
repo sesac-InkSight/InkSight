@@ -12,7 +12,6 @@
     "marks" : [ ],
     "no" : 1,
     "response" : "나비 같아요.",
-    "rotation" : null,
     "wholeW" : true
   }, {
     "card" : "I",
@@ -34,7 +33,6 @@
     } ],
     "no" : 2,
     "response" : "위쪽에 작은 집게가 있어요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "II",
@@ -50,7 +48,6 @@
     } ],
     "no" : 3,
     "response" : "빨간 나비요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "III",
@@ -72,7 +69,6 @@
     } ],
     "no" : 4,
     "response" : "두 사람이 마주 보고 뭔가를 들어 올리고 있어요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "III",
@@ -94,7 +90,6 @@
     } ],
     "no" : 5,
     "response" : "하이힐 신은 다리요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "IV",
@@ -110,7 +105,6 @@
     } ],
     "no" : 6,
     "response" : "꽃봉오리요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "IV",
@@ -126,7 +120,6 @@
     } ],
     "no" : 7,
     "response" : "새 부리요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "V",
@@ -136,7 +129,6 @@
     "marks" : [ ],
     "no" : 8,
     "response" : "나비요.",
-    "rotation" : null,
     "wholeW" : true
   }, {
     "card" : "VI",
@@ -152,7 +144,6 @@
     } ],
     "no" : 9,
     "response" : "카펫이요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "VI",
@@ -168,7 +159,6 @@
     } ],
     "no" : 10,
     "response" : "고양이 수염이요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "VII",
@@ -190,7 +180,6 @@
     } ],
     "no" : 11,
     "response" : "깃털 장식이요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "VIII",
@@ -206,7 +195,6 @@
     } ],
     "no" : 12,
     "response" : "파란 깃발이요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "IX",
@@ -222,7 +210,6 @@
     } ],
     "no" : 13,
     "response" : "아기 얼굴이요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "X",
@@ -244,7 +231,6 @@
     } ],
     "no" : 14,
     "response" : "분홍색 산호요.",
-    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "X",
@@ -260,10 +246,9 @@
     } ],
     "no" : 15,
     "response" : "닭 가슴뼈요.",
-    "rotation" : null,
     "wholeW" : false
   } ],
   "state" : "EXAMINATION",
   "summary" : null,
-  "updatedAt" : "2026-12-14T09:19:20"
+  "updatedAt" : "2026-12-12T13:39:53"
 }

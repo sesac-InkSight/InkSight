@@ -36,31 +36,20 @@
 cd 4_개발/backend
 ./gradlew bootRun
 ```
-- DB는 **내 PC에 설치한 MySQL 8**(`local` 프로필, `localhost:3306`, DB 이름 `inksight`)이다. Docker는 쓰지 않는다.
-- MySQL 준비(처음 한 번):
-  ```sql
-  CREATE DATABASE inksight CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-  CREATE USER 'inksight'@'localhost' IDENTIFIED BY '<DB_PASSWORD>';
-  GRANT ALL PRIVILEGES ON inksight.* TO 'inksight'@'localhost';
-  ```
-  저장소 맨 위에서 `.env.example`을 `.env`로 복사하고 같은 `DB_PASSWORD`를 채운다. 포트나 사용자 이름이 다르면 `DB_PORT`, `DB_USERNAME`도 고친다. `.env`는 git에 올리지 않는다.
-  - Mac: `brew install mysql` → `brew services start mysql`. Windows: MySQL Installer로 설치하고 서비스를 켠다.
-  - 표는 앱을 켜면 Flyway가 만든다(아래). 데이터를 지우고 처음부터: `DROP DATABASE inksight;` 후 위 `CREATE DATABASE`부터 다시.
-  - 예전 H2 파일 DB(`backend/data/db`)의 데이터는 옮기지 않는다. 처음 켜면 시연용 더미 데이터가 들어간다.
-- 저장소 맨 위의 `./dev.sh`(Mac, zsh)나 `run.bat`(Windows)이 백엔드·프런트엔드·AI 서버를 함께 켠다. MySQL은 미리 켜져 있어야 한다.
-- 내담자 기록 JSON은 `backend/data/local/exams/`에 저장된다. git에 올리지 않는다.
-
-#### DB 스키마 (Flyway)
-- 표는 Hibernate가 아니라 **Flyway SQL**이 만든다: `backend/src/main/resources/db/migration/V1__init.sql`. 앱을 켤 때 아직 적용하지 않은 파일을 차례로 적용하고, Hibernate는 엔티티와 표가 맞는지만 확인한다(`ddl-auto: validate`).
-- 표를 바꿀 때: 엔티티를 고치고 **새 파일** `V2__무엇을_바꾸는지.sql`을 추가한다. 이미 적용된 V 파일은 절대 고치지 않는다(체크섬이 달라져 앱이 켜지지 않는다).
-- 자동 시험(`./gradlew test`)은 메모리 H2에 같은 SQL을 적용해 돌린다(`test` 프로필).
-
-#### AWS 준비 (`mysql` 프로필)
-- RDS for MySQL 8.4, 파라미터 그룹에서 `character_set_server=utf8mb4`, `collation_server=utf8mb4_0900_ai_ci`, `time_zone=Asia/Seoul`.
-- 빈 DB `inksight`를 만들고 앱을 켜면 Flyway가 V1부터 표를 만든다. 접속 정보는 환경 변수로만 넣는다:
-  `SPRING_PROFILES_ACTIVE=mysql`, `DB_URL=jdbc:mysql://<RDS 엔드포인트>:3306/inksight?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&sslMode=REQUIRED`, `DB_USERNAME`, `DB_PASSWORD`, `INKSIGHT_CRYPTO_KEY`
-- `mysql` 프로필은 `flyway clean`을 막아 둔다(운영 표 전체 삭제 방지).
+- 기본 DB는 H2 파일 DB(`backend/data/db`)다. 설치할 것이 없다. 내담자 기록 JSON은 `backend/data/exams/`에 저장된다.
+- MySQL을 쓸 때: 환경 변수 `DB_USERNAME`, `DB_PASSWORD`를 설정하고 `./gradlew bootRun --args='--spring.profiles.active=mysql'`
+  - MySQL에 빈 데이터베이스 `inksight`를 미리 만들어 둔다(utf8mb4, 시간대 Asia/Seoul 권장). 표는 Flyway가 만든다.
+  - 서버(AWS 등)에서는 `SPRING_DATASOURCE_URL` 환경 변수로 접속 주소를 바꾼다.
 - 인증서 오류(PKIX)로 Gradle 내려받기가 실패하면 `JAVA_TOOL_OPTIONS=-Djavax.net.ssl.trustStoreType=Windows-ROOT`를 설정한다.
+
+#### DB 스키마 관리(Flyway)
+테이블 구조는 Flyway가 `backend/src/main/resources/db/migration/`의 SQL 파일로 만든다. 서버가 시작될 때 아직 적용하지 않은 파일을 번호 순서대로 실행한다.
+
+- V1(`V1__init_schema.sql`), V2(`V2__ocr_job.sql`)는 팀 레포와 같은 파일이다. 이 저장소에서만 쓰는 부호화 표는 V3(`V3__ai_feedback.sql`, AI 정확도 기록), V4(`V4__exam_coding_rotation.sql`, 카드 방향)다. H2와 MySQL에서 같은 문장으로 돌아간다.
+- **구조를 바꿀 때는 이미 있는 파일을 고치지 말고** 다음 번호로 새 파일을 추가한다(적용된 파일을 고치면 서버가 시작되지 않는다). 엔티티(`@Entity`)도 같이 고친다. 팀 레포와 번호가 겹치지 않게 미리 맞춘다.
+- `ddl-auto`는 `validate`다. 엔티티와 DB 구조가 다르면 어느 컬럼인지 알려 주며 서버가 멈춘다. TEXT 칸에는 `@Lob`을 붙이지 않는다(H2에서 타입이 달라 멈춘다).
+- Flyway 도입 전에 만든 개발 DB는 V1을 건너뛰고 그 상태를 V1로 보고 시작한다(`baseline-on-migrate`).
+- 자동 시험(`./gradlew test`)은 메모리 H2에 같은 SQL을 적용해 돌린다(`test` 프로필). 개발용 H2 파일 DB는 건드리지 않는다.
 
 ### 2. 프런트엔드
 ```powershell
@@ -94,10 +83,9 @@ cd 4_개발/backend
 
 - 화면: `/exams/{id}/ocr` (기록 화면의 "검사지 사진으로 입력"). API: `POST /api/ocr`(사진 한 장을 multipart `file`, 검사 번호를 `examId`로, 작업 번호를 바로 돌려줌. 화면은 사진마다 한 번씩 호출해 최대 10장까지 올린다), `GET /api/ocr/{jobId}`(상태·결과 확인), `GET /api/ocr/{jobId}/image`
 - 사진은 `data/ocr/`에 파일로 저장(긴 변 2576px 이하 JPEG로 줄임), DB `ocr_job`에는 경로와 AI 원본 결과(암호화)를 둔다.
-- 사진을 읽는 AI는 Spring이 아니라 **Python AI 서버**(`ai-server/`의 `POST /ocr/read`)가 부른다. Spring은 사진(JPEG)을 보내고 초안 글을 받는다(`ocr/ServerOcrAi`). 모델·API 키는 AI 서버만 안다(`AI_OCR_MODEL_ANTHROPIC` 등, 기본 `claude-haiku-5-5`).
-- 기본은 `inksight.ai.ocr-provider=dummy`(고정된 예시 초안). 실제로 읽으려면 AI 서버를 켜고(`ai-server/README.md`) 백엔드를 `INKSIGHT_AI_OCR_PROVIDER=server`, `AI_SERVER_URL=http://localhost:8000`으로 켠다.
-- `INKSIGHT_AI_OCR_PROVIDER=server`가 아니면(`GET /api/ocr/status`가 알려 준다) "검사지 사진으로 입력"을 눌러도 안내 창만 뜨고 화면으로 넘어가지 않는다. 사진 화면 주소로 직접 들어가도 같다.
-- 주의: 사진이 AI 서버를 거쳐 외부 AI 서비스로 전송된다. 개발·시연에서는 가짜 데이터만 쓴다. 사진 파일 자체는 아직 암호화하지 않는다.
+- 기본은 `inksight.ai.ocr-provider=dummy`(고정된 예시 초안). 실제 호출은 `AI_API_KEY`(서버 환경 변수)를 넣고 `INKSIGHT_AI_OCR_PROVIDER=claude`로 켠다. 모델은 `inksight.ai.ocr-model`(기본 `claude-haiku-5-5`).
+- `AI_API_KEY`가 없거나 `INKSIGHT_AI_OCR_PROVIDER=claude`가 아니면(`GET /api/ocr/status`가 알려 준다) "검사지 사진으로 입력"을 눌러도 안내 창만 뜨고 화면으로 넘어가지 않는다. 사진 화면 주소로 직접 들어가도 같다.
+- 주의: 사진이 외부 AI 서비스로 전송된다. 개발·시연에서는 가짜 데이터만 쓴다. 사진 파일 자체는 아직 암호화하지 않는다.
 
 ## 흐름과 역할 나누기
 
