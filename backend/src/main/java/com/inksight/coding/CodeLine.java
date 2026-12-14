@@ -2,6 +2,7 @@ package com.inksight.coding;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -23,6 +24,12 @@ public final class CodeLine {
             "Id");
     public static final Set<String> SPECIALS = Set.of("DV1", "DV2", "DR1", "DR2", "INCOM1", "INCOM2", "FABCOM1",
             "FABCOM2", "CONTAM", "ALOG", "PSV", "AB", "AG", "COP", "MOR", "PER", "CP", "GHR", "PHR");
+    /**
+     * 워크북 표기 → 서비스 표기. 워크북은 수준 1을 숫자 없이(DV, DR, INC, FAB), 수준 2를 2를 붙여(DV2, DR2, INC2, FAB2) 쓴다.
+     * 임상심리사가 워크북대로 입력해도 받고, 저장은 서비스 표기로 한다.
+     */
+    public static final Map<String, String> SPECIAL_ALIAS = Map.of("DV", "DV1", "DR", "DR1", "INC", "INCOM1",
+            "INC2", "INCOM2", "FAB", "FABCOM1", "FAB2", "FABCOM2");
 
     private static final Pattern LOC = Pattern.compile("^(Dd|W|D)(S?)(v/\\+|\\+|o|v)$");
     private static final Pattern DET = Pattern.compile(
@@ -101,7 +108,8 @@ public final class CodeLine {
             c.z = Double.parseDouble(tokens.get(i++));
         }
         while (i < tokens.size()) {
-            String t = tokens.get(i++);
+            String t = SPECIAL_ALIAS.getOrDefault(tokens.get(i), tokens.get(i));
+            i++;
             if (!SPECIALS.contains(t)) {
                 throw new CodeFormatException("알 수 없는 기호입니다: " + t);
             }
