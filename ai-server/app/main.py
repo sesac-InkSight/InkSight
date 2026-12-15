@@ -12,6 +12,11 @@ from . import coding, ocr
 from .config import load_settings
 from .llm import make_client
 from .prompts import load_prompt
+
+# [보고서 추가] 보고서 전용 설정 및 API 라우터
+from .report import report_settings
+from .report_api import create_report_router
+
 from .schemas import ErrorBody, OcrResponse, SuggestRequest, SuggestResponse
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -20,7 +25,12 @@ log = logging.getLogger("inksight")
 MAX_IMAGE_BYTES = 10 * 1024 * 1024  # Spring의 업로드 한도(10MB)와 같다
 
 
-def create_app(settings=None, client=None) -> FastAPI:
+def create_app(
+    settings=None,
+    client=None,
+    report_config=None,  # [보고서 추가] 보고서 전용 설정
+    report_client=None,  # [보고서 추가] 보고서 전용 LLM 클라이언트
+) -> FastAPI:
     s = settings or load_settings()
     prompt = load_prompt(s.prompts_dir, s.private_data_dir, s.prompt_version)
     llm = client or make_client(s)
@@ -73,6 +83,14 @@ def create_app(settings=None, client=None) -> FastAPI:
             return JSONResponse(status_code=503, content={"message": "AI 사용 한도를 넘었습니다."})
         except ocr.OcrFailed as e:
             return JSONResponse(status_code=e.status, content={"message": e.message})
+
+    # [보고서 추가] 보고서 초안 생성 API 등록
+    app.include_router(
+        create_report_router(
+            report_config or report_settings(),
+            report_client,
+        )
+    )
 
     return app
 
