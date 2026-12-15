@@ -1,3 +1,4 @@
+
 // 백엔드(Spring Boot) API 호출. 주소는 .env.local의 NEXT_PUBLIC_API_BASE_URL에서 읽는다.
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
 
@@ -128,6 +129,7 @@ export const api = {
   // 검사 기록 자동 저장: 반응 전체를 보내 서버의 기록을 덮어쓴다
   submitRecord: (examId, responses) => request("POST", "/api/record/submit", { examId: Number(examId), responses }),
   // 검사지 사진 읽기(OCR). 올리면 작업이 만들어지고, 결과는 getOcr로 상태를 확인해 가져온다
+  // 사진은 고르는 즉시 화면에서 줄여 두므로(lib/shrinkImage) 여기서는 받은 파일을 그대로 올린다
   uploadOcr: async (examId, file) => {
     const form = new FormData();
     form.append("examId", examId);
@@ -151,6 +153,10 @@ export const api = {
   },
   // 이 서버에서 실제 AI로 사진을 읽을 수 있는지(키·연결 설정)
   getOcrStatus: () => request("GET", "/api/ocr/status"),
+  // 화면에 들어올 때 이전에 남은(기록에 추가하지 않은) 작업과 사진을 지운다
+  discardOpenOcr: (examId) => request("DELETE", `/api/ocr?examId=${Number(examId)}`),
+  // 화면에서 사진을 지울 때 서버의 작업과 사진 파일도 지운다(10장 제한에서도 빠진다)
+  deleteOcr: (jobId) => request("DELETE", `/api/ocr/${jobId}`),
   getOcr: (jobId) => request("GET", `/api/ocr/${jobId}`),
   confirmOcr: (jobIds, cards) => request("POST", "/api/ocr/confirm", { jobIds, cards }),
   ocrImageUrl: (jobId) => `${API_BASE}/api/ocr/${jobId}/image`,

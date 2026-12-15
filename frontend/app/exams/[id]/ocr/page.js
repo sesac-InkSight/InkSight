@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import OcrUnavailableModal from "@/components/OcrUnavailableModal";
 import TopBar from "@/components/TopBar";
 import { api, CARDS } from "@/lib/api";
+import { shrinkImage } from "@/lib/shrinkImage";
 import styles from "./ocr.module.css";
 
 const STATUS_LABEL = { PENDING: "대기 중", RUNNING: "읽는 중", DONE: "읽기 완료", FAILED: "실패", CONFIRMED: "기록에 추가함" };
@@ -42,6 +43,8 @@ export default function OcrPage() {
   const router = useRouter();
   const [blocked, setBlocked] = useState(null); // 사진 읽기를 쓸 수 없을 때 그 이유. 값이 있으면 이 화면을 쓸 수 없다
   const [checked, setChecked] = useState(false);
+  // 이 화면에서는 이전에 올려 둔 사진 목록을 되살리지 못하므로, 들어올 때 서버에 남은 작업을 지운다. 올리기 전에 끝나야 한다
+  const cleanup = useRef(Promise.resolve());
 
   useEffect(() => {
     api
@@ -49,9 +52,11 @@ export default function OcrPage() {
       .then((s) => setBlocked(s.available ? null : s.reason || "UNKNOWN"))
       .catch(() => setBlocked("UNKNOWN"))
       .finally(() => setChecked(true));
-  }, []);
+    cleanup.current = api.discardOpenOcr(id).catch(() => {}); // 실패해도 화면은 쓸 수 있다
+  }, [id]);
   // 사진마다 { id, file, preview, job, rows, error }. 사진 순서가 곧 읽은 순서다.
   const [items, setItems] = useState([]);
+  const shrinking = useRef(new Set());
   const [tab, setTab] = useState(1);
   const [error, setError] = useState("");
   const [isDragging, setIsDragging] = useState(false);
@@ -83,7 +88,7 @@ export default function OcrPage() {
       const add = picked.slice(0, Math.max(0, room)).map((file) => {
         const itemId = nextId.current++;
         previews.current[itemId] = URL.createObjectURL(file);
-        return { id: itemId, file, preview: previews.current[itemId], job: null, rows: [], error: "" };
+        return { id: itemId, file, originalSize: file.size, shrink: "pending", preview: previews.current[itemId], job: null, rows: [], error: "" };
       });
       return [...list, ...add];
     });
@@ -95,7 +100,36 @@ export default function OcrPage() {
     if (items.length < MAX_PHOTOS) addFiles(e.dataTransfer.files);
   };
 
-  const removeItem = (itemId) => {
+  // 고른 사진을 바로 줄여서, 목록에 줄어든 용량을 보여 준다(올릴 때도 같은 파일을 쓴다)
+  const shrinkItem = async (it) => {
+    try {
+      patch(it.id, { file: await shrinkImage(it.file), shrink: "done" });
+    } catch (e) {
+      patch(it.id, { error: e.message, shrink: "done" });
+    }
+  };
+
+  useEffect(() => {
+    items.filter((it) => it.shrink === "pending" && !shrinking.current.has(it.id)).forEach((it) => {
+      shrinking.current.add(it.id); // 개발 모드(StrictMode)에서 효과가 두 번 돌아도 한 번만 줄인다
+      patch(it.id, { shrink: "running" });
+      shrinkItem(it);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items]);
+
+  const removeItem = async (itemId) => {
+    const target = items.find((it) => it.id === itemId);
+    if (target?.job) {
+      try {
+        await api.deleteOcr(target.job.id);
+      } catch (e) {
+        if (e.status !== 404) {
+          setError(e.message); // 서버에서 지우지 못하면 화면에도 남겨 다시 시도할 수 있게 한다
+          return;
+        }
+      }
+    }
     clearTimeout(timers.current[itemId]);
     if (previews.current[itemId]) URL.revokeObjectURL(previews.current[itemId]);
     delete previews.current[itemId];
@@ -130,6 +164,7 @@ export default function OcrPage() {
     clearTimeout(timers.current[it.id]);
     patch(it.id, { job: null, rows: [], error: "" });
     try {
+      await cleanup.current;
       const j = await api.uploadOcr(id, it.file);
       patch(it.id, { job: j });
       poll(it.id, j.id);
@@ -164,8 +199,12 @@ export default function OcrPage() {
   const anyBusy = items.some(busyOf);
   const anyFailed = items.some((it) => it.job?.status === "FAILED" || it.error);
   const notStarted = items.some((it) => !it.job && !it.error);
+  const isShrinking = items.some((it) => it.shrink === "pending" || it.shrink === "running");
 
   const count = (n) => rows.filter((r) => r.card === n).length;
+  const needsCheck = (n) => rows.some((r) => r.card === n && r.needsReview);
+  // 반응이 있는 카드만 경고(확인 필요)와 정상으로 나눈다. 반응이 없는 카드는 색을 칠하지 않는다
+  const statusOf = (n) => (count(n) === 0 ? "" : needsCheck(n) ? styles.warn : styles.ok);
   const shown = rows.filter((r) => r.card === tab);
   const filled = rows.filter((r) => r.responseText.trim());
   const unassigned = filled.filter((r) => r.card === UNKNOWN);
@@ -267,7 +306,7 @@ export default function OcrPage() {
               className={styles.fileInput}
             />
           </label>
-          <button className="btn pri" disabled={!notStarted || anyBusy} onClick={readAll}>
+          <button className="btn pri" disabled={!notStarted || anyBusy || isShrinking} onClick={readAll}>
             {anyBusy ? "분석 중…" : `이미지 분석${items.length ? ` (${items.filter((it) => !it.job && !it.error).length}장)` : ""}`}
           </button>
         </div>
@@ -277,7 +316,13 @@ export default function OcrPage() {
               <li key={it.id}>
                 <span className={styles.fileNo}>{i + 1}</span>
                 <span className={styles.fileName}>{it.file.name}</span>
-                <span className={styles.fileSize}>{formatSize(it.file.size)}</span>
+                <span className={styles.fileSize}>
+                  {it.shrink === "pending" || it.shrink === "running"
+                    ? "줄이는 중…"
+                    : it.file.size < it.originalSize
+                      ? `${formatSize(it.originalSize)} → ${formatSize(it.file.size)}`
+                      : formatSize(it.file.size)}
+                </span>
               </li>
             ))}
           </ul>
@@ -361,7 +406,7 @@ export default function OcrPage() {
                       key={n}
                       role="tab"
                       aria-selected={tab === n}
-                      className={`${styles.tab} ${tab === n ? styles.on : ""} ${n === UNKNOWN ? styles.unknown : ""}`}
+                      className={`${styles.tab} ${tab === n ? styles.on : ""} ${n === UNKNOWN ? styles.unknown : statusOf(n)}`}
                       onClick={() => setTab(n)}
                     >
                       {label}
@@ -369,6 +414,9 @@ export default function OcrPage() {
                     </button>
                   ))}
                 </div>
+                <p className={styles.legend}>
+                  <span className={styles.dotOk} /> 확인할 것 없음 <span className={styles.dotWarn} /> 확인 필요
+                </p>
                 <p className={styles.hint}>
                   여러 사진과 카드에서 읽은 반응이 카드별로 합쳐져 있습니다. 숫자는 그 카드에서 읽은 반응 수입니다.
                   {hasUnknown && " '카드 미확인'의 반응은 삭제하거나 사진을 다시 올려야 저장할 수 있습니다."}
