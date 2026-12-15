@@ -1,3 +1,5 @@
+import { shrinkImage } from "./shrinkImage";
+
 // 백엔드(Spring Boot) API 호출. 주소는 .env.local의 NEXT_PUBLIC_API_BASE_URL에서 읽는다.
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
 
@@ -131,7 +133,7 @@ export const api = {
   uploadOcr: async (examId, file) => {
     const form = new FormData();
     form.append("examId", examId);
-    form.append("file", file);
+    form.append("file", await shrinkImage(file));
     let res;
     try {
       res = await fetch(`${API_BASE}/api/ocr`, { method: "POST", credentials: "include", body: form });
