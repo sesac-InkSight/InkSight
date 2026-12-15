@@ -11,6 +11,8 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -59,12 +61,30 @@ public class OcrService {
         this.dir = Path.of(props.storagePath(), "ocr").toAbsolutePath().normalize();
     }
 
-    /** 사용이 끝났거나(기록에 추가, 읽기 실패) 더 쓸 일이 없는 작업의 사진 파일을 지운다. 지우지 못해도 작업은 계속된다. */
+    /**
+     * 사용이 끝났거나(기록에 추가, 읽기 실패) 더 쓸 일이 없는 작업의 사진 파일을 지운다. 지우지 못해도 작업은 계속된다.
+     * 트랜잭션 안에서 부르면 DB 커밋이 끝난 뒤에 지운다. 커밋이 실패(롤백)했는데 파일만 없어지는 일을 막기 위해서다.
+     */
     private void deleteImage(OcrJob job) {
+        Path path = Path.of(job.getImagePath());
+        long jobId = job.getId();
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            deleteFile(path, jobId);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                deleteFile(path, jobId);
+            }
+        });
+    }
+
+    private void deleteFile(Path path, long jobId) {
         try {
-            Files.deleteIfExists(Path.of(job.getImagePath()));
+            Files.deleteIfExists(path);
         } catch (IOException e) {
-            log.warn("OCR 사진 파일을 지우지 못했습니다: job {}", job.getId());
+            log.warn("OCR 사진 파일을 지우지 못했습니다: job {}", jobId);
         }
     }
 

@@ -100,4 +100,18 @@ class OcrCleanupTest {
         assertThat(old).doesNotExist();
         assertThat(fresh).exists();
     }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void imageIsNotDeletedUntilTheTransactionCommits() throws Exception {
+        long id = upload(); // 이 테스트의 트랜잭션 안에서 작업과 파일이 만들어진다(끝나면 롤백)
+        Path image = imageOf(id);
+        assertThat(image).exists();
+
+        service.discard(id);
+
+        assertThat(jobs.existsById(id)).isFalse(); // 같은 트랜잭션에서는 작업이 지워진 것으로 보이지만
+        assertThat(image).exists(); // 커밋 전이라 파일은 그대로다(롤백되면 작업도 파일도 남는다)
+        Files.deleteIfExists(image);
+    }
 }
