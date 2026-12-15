@@ -1,8 +1,10 @@
 package com.inksight.common;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -20,6 +22,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 보안 설정. 임상심리사 기능은 로그인 없이 쓰고, 관리자 경로(/api/admin/**)만 관리자 로그인이 필요하다.
@@ -40,10 +43,13 @@ public class SecurityConfig {
         this.props = props;
     }
 
-    private static void writeJson(HttpServletResponse res, int status, String message) throws IOException {
-        res.setStatus(status);
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    private static void writeJson(HttpServletRequest req, HttpServletResponse res, HttpStatus status, String message)
+            throws IOException {
+        res.setStatus(status.value());
         res.setContentType("application/json;charset=UTF-8");
-        res.getWriter().write("{\"message\":\"" + message + "\"}");
+        res.getWriter().write(JSON.writeValueAsString(new ErrorResponse(status, message, req.getRequestURI())));
     }
 
     @Bean
@@ -62,9 +68,9 @@ public class SecurityConfig {
                 .logout(AbstractHttpConfigurer::disable)
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((req, res, ex) ->
-                                writeJson(res, HttpServletResponse.SC_UNAUTHORIZED, "관리자 로그인이 필요합니다."))
+                                writeJson(req, res, HttpStatus.UNAUTHORIZED, "관리자 로그인이 필요합니다."))
                         .accessDeniedHandler((req, res, ex) ->
-                                writeJson(res, HttpServletResponse.SC_FORBIDDEN,
+                                writeJson(req, res, HttpStatus.FORBIDDEN,
                                         "요청이 거부되었습니다. 페이지를 새로 고친 뒤 다시 시도해 주세요.")));
         return http.build();
     }
