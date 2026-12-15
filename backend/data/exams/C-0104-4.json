@@ -12,6 +12,7 @@
     "marks" : [ ],
     "no" : 1,
     "response" : "박쥐요.",
+    "rotation" : null,
     "wholeW" : true
   }, {
     "card" : "I",
@@ -33,6 +34,7 @@
     } ],
     "no" : 2,
     "response" : "양쪽에 날개 달린 사람이 날아가요.",
+    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "II",
@@ -54,6 +56,7 @@
     } ],
     "no" : 3,
     "response" : "곰 두 마리가 손바닥을 마주 대고 있어요.",
+    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "II",
@@ -69,6 +72,7 @@
     } ],
     "no" : 4,
     "response" : "로켓이 발사되는 거예요.",
+    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "III",
@@ -84,6 +88,7 @@
     } ],
     "no" : 5,
     "response" : "나비넥타이요.",
+    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "III",
@@ -99,6 +104,7 @@
     } ],
     "no" : 6,
     "response" : "항아리요.",
+    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "IV",
@@ -108,6 +114,7 @@
     "marks" : [ ],
     "no" : 7,
     "response" : "곰 가죽 깔개요.",
+    "rotation" : null,
     "wholeW" : true
   }, {
     "card" : "V",
@@ -123,6 +130,7 @@
     } ],
     "no" : 8,
     "response" : "악어 머리요.",
+    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "VI",
@@ -138,6 +146,7 @@
     } ],
     "no" : 9,
     "response" : "새가 날개를 폈어요.",
+    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "VI",
@@ -153,6 +162,7 @@
     } ],
     "no" : 10,
     "response" : "등뼈요.",
+    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "VII",
@@ -174,6 +184,7 @@
     } ],
     "no" : 11,
     "response" : "토끼 두 마리가 서로 쳐다봐요.",
+    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "VIII",
@@ -195,6 +206,7 @@
     } ],
     "no" : 12,
     "response" : "동물 두 마리가 기어 올라가고 있어요.",
+    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "VIII",
@@ -210,6 +222,7 @@
     } ],
     "no" : 13,
     "response" : "아이스크림이요.",
+    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "IX",
@@ -231,6 +244,7 @@
     } ],
     "no" : 14,
     "response" : "마녀 두 명이요.",
+    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "IX",
@@ -246,6 +260,7 @@
     } ],
     "no" : 15,
     "response" : "꽃병이요.",
+    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "X",
@@ -267,6 +282,7 @@
     } ],
     "no" : 16,
     "response" : "게 두 마리요.",
+    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "X",
@@ -282,9 +298,10 @@
     } ],
     "no" : 17,
     "response" : "곤충 두 마리가 기둥을 잡고 있어요.",
+    "rotation" : null,
     "wholeW" : false
   } ],
   "state" : "EXAMINATION",
   "summary" : null,
-  "updatedAt" : "2026-12-12T01:28:13"
+  "updatedAt" : "2026-12-16T07:31:33"
 }

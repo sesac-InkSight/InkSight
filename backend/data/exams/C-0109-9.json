@@ -12,6 +12,7 @@
     "marks" : [ ],
     "no" : 1,
     "response" : "박쥐요.",
+    "rotation" : null,
     "wholeW" : true
   }, {
     "card" : "II",
@@ -21,6 +22,7 @@
     "marks" : [ ],
     "no" : 2,
     "response" : "두 사람이 손뼉 치면서 춤을 춰요.",
+    "rotation" : null,
     "wholeW" : true
   }, {
     "card" : "III",
@@ -42,6 +44,7 @@
     } ],
     "no" : 3,
     "response" : "두 사람이 마주 보고 뭔가를 들어 올리고 있어요.",
+    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "III",
@@ -63,6 +66,7 @@
     } ],
     "no" : 4,
     "response" : "원숭이가 꼬리로 매달려 있어요.",
+    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "IV",
@@ -72,6 +76,7 @@
     "marks" : [ ],
     "no" : 5,
     "response" : "거인이 앉아 있어요.",
+    "rotation" : null,
     "wholeW" : true
   }, {
     "card" : "V",
@@ -87,6 +92,7 @@
     } ],
     "no" : 6,
     "response" : "토끼 머리요.",
+    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "VI",
@@ -96,6 +102,7 @@
     "marks" : [ ],
     "no" : 7,
     "response" : "동물 가죽을 펼쳐 놓은 거예요.",
+    "rotation" : null,
     "wholeW" : true
   }, {
     "card" : "VI",
@@ -111,6 +118,7 @@
     } ],
     "no" : 8,
     "response" : "장승 머리요.",
+    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "VII",
@@ -132,6 +140,7 @@
     } ],
     "no" : 9,
     "response" : "토끼 두 마리가 서로 쳐다봐요.",
+    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "VIII",
@@ -153,6 +162,7 @@
     } ],
     "no" : 10,
     "response" : "동물 두 마리가 기어 올라가고 있어요.",
+    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "VIII",
@@ -168,6 +178,7 @@
     } ],
     "no" : 11,
     "response" : "아이스크림이요.",
+    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "IX",
@@ -189,6 +200,7 @@
     } ],
     "no" : 12,
     "response" : "마녀 두 명이요.",
+    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "X",
@@ -210,6 +222,7 @@
     } ],
     "no" : 13,
     "response" : "초록 애벌레 두 마리요.",
+    "rotation" : null,
     "wholeW" : false
   }, {
     "card" : "X",
@@ -219,9 +232,10 @@
     "marks" : [ ],
     "no" : 14,
     "response" : "바닷속 풍경이요.",
+    "rotation" : null,
     "wholeW" : true
   } ],
   "state" : "EXAMINATION",
   "summary" : null,
-  "updatedAt" : "2026-12-12T01:28:13"
+  "updatedAt" : "2026-12-16T07:31:33"
 }
