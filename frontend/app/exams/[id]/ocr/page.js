@@ -115,7 +115,18 @@ export default function OcrPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items]);
 
-  const removeItem = (itemId) => {
+  const removeItem = async (itemId) => {
+    const target = items.find((it) => it.id === itemId);
+    if (target?.job) {
+      try {
+        await api.deleteOcr(target.job.id);
+      } catch (e) {
+        if (e.status !== 404) {
+          setError(e.message); // 서버에서 지우지 못하면 화면에도 남겨 다시 시도할 수 있게 한다
+          return;
+        }
+      }
+    }
     clearTimeout(timers.current[itemId]);
     if (previews.current[itemId]) URL.revokeObjectURL(previews.current[itemId]);
     delete previews.current[itemId];

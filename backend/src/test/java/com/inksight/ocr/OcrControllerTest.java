@@ -1,6 +1,7 @@
 package com.inksight.ocr;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -207,5 +208,32 @@ class OcrControllerTest {
         }
         jdbc.update("update ocr_job set status = 'FAILED' where exam_id = ?", exam);
         upload(exam, 202);
+    }
+
+    @Test
+    void deletingPhotosFreesTheLimitAndRemovesTheFile() throws Exception {
+        long exam = newExam();
+        long first = uploadAndWait(exam);
+        java.nio.file.Path image = java.nio.file.Path.of(jobs.findById(first).orElseThrow().getImagePath());
+        assertThat(image).exists();
+        for (int i = 0; i < 9; i++) {
+            upload(exam, 202);
+        }
+        upload(exam, 409); // 10장이 차 있다
+        mvc.perform(delete("/api/ocr/" + first)).andExpect(status().isNoContent());
+        assertThat(image).doesNotExist();
+        mvc.perform(get("/api/ocr/" + first)).andExpect(status().isNotFound());
+        upload(exam, 202); // 지운 만큼 다시 올릴 수 있다
+    }
+
+    @Test
+    void confirmedPhotoCannotBeDeletedAndUnknownIsNotFound() throws Exception {
+        long exam = newExam();
+        long job = uploadAndWait(exam);
+        mvc.perform(post("/api/ocr/confirm").contentType("application/json")
+                .content("{\"jobIds\":[" + job + "],\"cards\":[{\"cardNo\":1,\"responses\":[{\"responseText\":\"나비\",\"inquiryText\":\"\"}]}]}"))
+                .andExpect(status().isOk());
+        mvc.perform(delete("/api/ocr/" + job)).andExpect(status().isConflict());
+        mvc.perform(delete("/api/ocr/99999999")).andExpect(status().isNotFound());
     }
 }

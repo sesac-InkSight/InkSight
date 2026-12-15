@@ -121,7 +121,7 @@ public class OcrService {
 
     /** 화면의 한 번에 올릴 수 있는 사진 수(10장)와 같다. 서버에서도 막아 API를 직접 불러도 넘지 못하게 한다. */
     static final int MAX_OPEN_PHOTOS = 10;
-    // shortcut: 기록에 추가하지 않고 떠난 작업이 영영 자리를 차지하지 않도록 최근 것만 센다. 작업 삭제 API가 생기면 이 기간을 없앤다.
+    // shortcut: 화면을 새로 열면 서버에 남은 작업 목록을 되살리지 못해 그 작업이 자리를 차지한다. 그래서 최근 것만 센다. 작업 목록 조회 API를 만들면 이 기간을 없앤다.
     private static final Duration OPEN_WINDOW = Duration.ofHours(2);
     /** 읽기만 하고 기록에 추가하지 않은 사진이 서버에 남는 최대 시간. 넘으면 자동으로 지운다 */
     static final Duration STALE_AFTER = Duration.ofHours(24);
@@ -132,7 +132,7 @@ public class OcrService {
         if (jobs.countByExam_IdAndStatusInAndCreatedAtAfter(examId, OPEN, LocalDateTime.now().minus(OPEN_WINDOW))
                 >= MAX_OPEN_PHOTOS) {
             throw ApiException.conflict("한 번에 올릴 수 있는 사진은 최대 " + MAX_OPEN_PHOTOS
-                    + "장입니다. 읽은 사진을 기록에 추가하거나 삭제한 뒤 올려 주세요.");
+                    + "장입니다. 읽은 사진을 기록에 추가하거나 화면에서 삭제한 뒤 올려 주세요. 화면을 새로 열어 목록이 비었다면 2시간 뒤에 다시 올릴 수 있습니다.");
         }
         if (file == null || file.isEmpty()) {
             throw ApiException.badRequest("사진 파일이 없습니다");
@@ -214,6 +214,17 @@ public class OcrService {
         return added;
     }
 
+    /** 사용자가 화면에서 지운 사진. 기록에 이미 추가한 작업은 기록의 근거로 남기므로 지우지 않는다. */
+    @Transactional
+    public void discard(Long id) {
+        OcrJob job = get(id);
+        if (job.getStatus() == OcrStatus.CONFIRMED) {
+            throw ApiException.conflict("이미 기록에 추가한 사진은 지울 수 없습니다.");
+        }
+        deleteImage(job);
+        jobs.delete(job);
+    }
+
     public OcrJob get(Long id) {
         return jobs.findById(id).orElseThrow(() -> ApiException.notFound("작업을 찾을 수 없습니다"));
     }
@@ -262,6 +273,10 @@ public class OcrService {
             log.warn("OCR job {} 실패: {}", id, e.getClass().getSimpleName());
             job.setStatus(OcrStatus.FAILED);
             job.setError("사진을 읽는 중 오류가 발생했습니다 (" + e.getClass().getSimpleName() + ")");
+        }
+        if (!jobs.existsById(id)) { // 읽는 동안 사용자가 사진을 지웠다. 다시 만들지 않는다
+            deleteImage(job);
+            return;
         }
         job.setUpdatedAt(LocalDateTime.now());
         jobs.save(job);

@@ -153,6 +153,8 @@ export const api = {
   },
   // 이 서버에서 실제 AI로 사진을 읽을 수 있는지(키·연결 설정)
   getOcrStatus: () => request("GET", "/api/ocr/status"),
+  // 화면에서 사진을 지울 때 서버의 작업과 사진 파일도 지운다(10장 제한에서도 빠진다)
+  deleteOcr: (jobId) => request("DELETE", `/api/ocr/${jobId}`),
   getOcr: (jobId) => request("GET", `/api/ocr/${jobId}`),
   confirmOcr: (jobIds, cards) => request("POST", "/api/ocr/confirm", { jobIds, cards }),
   ocrImageUrl: (jobId) => `${API_BASE}/api/ocr/${jobId}/image`,
