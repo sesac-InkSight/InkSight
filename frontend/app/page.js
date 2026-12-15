@@ -258,12 +258,11 @@ export default function ClientListPage() {
                         <>
                           {item.clientName || <span className="ex">-</span>}{" "}
                           <button
-                            className="btn sm"
+                            className={styles.nameEdit}
                             title="이름 고치기"
-                            aria-label="이름 고치기"
                             onClick={() => setEditing({ id: item.id, value: item.clientName || "" })}
                           >
-                            ✎
+                            수정
                           </button>
                         </>
                       )}
