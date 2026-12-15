@@ -28,12 +28,12 @@
 .ok { background: #ecfdf5; color: #065f46; border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-top: 12px; }
 .raw { margin-top: 14px; }
 .raw summary { cursor: pointer; font-size: 12px; color: #6b7280; }
-.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
-.tab { min-width: 40px; padding: 7px 12px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; font-size: 13px; cursor: pointer; }
+.tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 6px; }
+.tab { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 36px; min-width: 44px; padding: 0 12px; line-height: 1; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; font-size: 13px; cursor: pointer; }
 .tab:hover { background: #f3f4f6; }
 .tab.on { background: var(--accent, #4f46e5); border-color: var(--accent, #4f46e5); color: #fff; }
 .tab.done:not(.on) { border-color: #10b981; color: #047857; }
-.cnt { margin-left: 6px; font-size: 11px; background: #e0e7ff; color: #3730a3; border-radius: 99px; padding: 1px 6px; }
+.cnt { display: inline-block; margin-left: 6px; line-height: 1.4; font-size: 11px; background: #e0e7ff; color: #3730a3; border-radius: 99px; padding: 1px 6px; }
 .tab.on .cnt { background: rgba(255,255,255,.3); color: #fff; }
 .tab.unknown:not(.on) { border-color: #f59e0b; color: #92400e; }
 .move { padding: 4px 6px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 12px; }
