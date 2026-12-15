@@ -221,7 +221,7 @@ export default function OcrPage() {
   const count = (n) => rows.filter((r) => r.card === n).length;
   const needsCheck = (n) => rows.some((r) => r.card === n && r.needsReview);
   // 반응이 있는 카드만 경고(확인 필요)와 정상으로 나눈다. 반응이 없는 카드는 색을 칠하지 않는다
-  const statusOf = (n) => (count(n) === 0 ? "" : needsCheck(n) ? styles.warn : styles.ok);
+  const statusOf = (n) => (count(n) === 0 ? "" : needsCheck(n) ? styles.tabWarn : styles.tabOk);
   const shown = rows.filter((r) => r.card === tab);
   const filled = rows.filter((r) => r.responseText.trim());
   const unassigned = filled.filter((r) => r.card === UNKNOWN);
