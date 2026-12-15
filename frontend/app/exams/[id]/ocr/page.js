@@ -180,7 +180,11 @@ export default function OcrPage() {
   };
 
   // 사진 순서대로 합친 행. 카드 안에서의 순서는 사진 순서, 사진 안의 순서다.
-  const rows = items.flatMap((it) => it.rows.map((r) => ({ ...r, itemId: it.id, photo: items.indexOf(it) + 1 })));
+  // 이미 기록에 추가한 사진의 행(locked)은 화면에 남겨 두되 읽기 전용이고, 다시 저장하는 대상에서는 뺀다(중복 저장 방지).
+  const rows = items.flatMap((it) =>
+    it.rows.map((r) => ({ ...r, itemId: it.id, photo: items.indexOf(it) + 1, locked: it.job?.status === "CONFIRMED" })),
+  );
+  const openRows = rows.filter((r) => !r.locked);
 
   const editRow = (itemId, key, p) =>
     patch(itemId, (it) => ({ rows: it.rows.map((r) => (r.key === key ? { ...r, ...p } : r)) }));
@@ -223,12 +227,12 @@ export default function OcrPage() {
   // 반응이 있는 카드만 경고(확인 필요)와 정상으로 나눈다. 반응이 없는 카드는 색을 칠하지 않는다
   const statusOf = (n) => (count(n) === 0 ? "" : needsCheck(n) ? styles.tabWarn : styles.tabOk);
   const shown = rows.filter((r) => r.card === tab);
-  const filled = rows.filter((r) => r.responseText.trim());
+  const filled = openRows.filter((r) => r.responseText.trim());
   const unassigned = filled.filter((r) => r.card === UNKNOWN);
   const reviewLeft = filled.filter((r) => r.needsReview).length;
-  const tooLong = rows.some((r) => r.responseText.length > 200);
+  const tooLong = openRows.some((r) => r.responseText.length > 200);
   const cardsInUse = [...new Set(filled.map((r) => r.card))].filter((n) => n !== UNKNOWN).sort((a, b) => a - b);
-  const everyRowBlank = reviewing && rows.length > 0 && filled.length === 0;
+  const everyRowBlank = reviewing && openRows.length > 0 && filled.length === 0;
   const canSave = reviewing && !anyBusy && !anyFailed && !notStarted && filled.length > 0 && !tooLong && unassigned.length === 0 && !saving;
 
   // 처음 읽힌 카드로 탭을 옮긴다
@@ -471,22 +475,22 @@ export default function OcrPage() {
                 {shown.length === 0 && <p className={styles.hint}>이 카드에서 읽은 반응이 없습니다.</p>}
                 <ol className={styles.rows}>
                   {shown.map((r, i) => (
-                    <li key={r.key} className={r.needsReview ? styles.review : ""}>
+                    <li key={r.key} className={r.needsReview && !r.locked ? styles.review : ""}>
                       <div className={styles.rowHead}>
                         <b>{i + 1}</b>
                         {items.length > 1 && <span className={styles.memo}>{r.photo}번 사진</span>}
-                        {r.needsReview ? (
+                        {r.needsReview && !r.locked ? (
                           <span className={styles.flag}>확인 필요{r.note ? ` · ${r.note}` : ""}</span>
                         ) : (
                           r.note && <span className={styles.memo}>메모 · {r.note}</span>
                         )}
                         <span className="sp" />
-                        {r.needsReview && editable && (
+                        {r.needsReview && editable && !r.locked && (
                           <button className="btn sm" onClick={() => editRow(r.itemId, r.key, { needsReview: false })}>
                             확인했음
                           </button>
                         )}
-                        {editable && (
+                        {editable && !r.locked && (
                           <button className="btn sm danger" onClick={() => removeRow(r.itemId, r.key)}>
                             삭제
                           </button>
@@ -496,14 +500,14 @@ export default function OcrPage() {
                         className={styles.input}
                         placeholder="반응"
                         value={r.responseText}
-                        disabled={!editable}
+                        disabled={!editable || r.locked}
                         onChange={(e) => editRow(r.itemId, r.key, { responseText: e.target.value })}
                       />
                       <input
                         className={styles.input}
                         placeholder="질문 단계"
                         value={r.inquiryText}
-                        disabled={!editable}
+                        disabled={!editable || r.locked}
                         onChange={(e) => editRow(r.itemId, r.key, { inquiryText: e.target.value })}
                       />
                     </li>
