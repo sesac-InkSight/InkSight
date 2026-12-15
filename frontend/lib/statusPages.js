@@ -33,3 +33,18 @@ export const STATUS_PAGES = {
 };
 
 export const STATUS_CODES = Object.keys(STATUS_PAGES).map(Number);
+
+// 목록에 없는 코드가 와도 화면이 깨지지 않도록 하는 기본 안내. 500번대는 서버 문제, 그 밖에는 일반 오류로 본다.
+const FALLBACKS = {
+  server: { title: "서버에 문제가 생겼습니다", message: "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요. 계속되면 문의해 주세요.", action: "retry" },
+  client: { title: "요청을 처리하지 못했습니다", message: "요청에 문제가 있어 처리하지 못했습니다. 화면을 새로 고치거나 처음 화면에서 다시 시도해 주세요." },
+  other: { title: "문제가 발생했습니다", message: "요청을 처리하는 중 문제가 생겼습니다. 잠시 후 다시 시도해 주세요." },
+};
+
+export function statusPageOf(code) {
+  const n = Number(code);
+  if (STATUS_PAGES[n]) return STATUS_PAGES[n];
+  if (n >= 500 && n < 600) return FALLBACKS.server;
+  if (n >= 400 && n < 500) return FALLBACKS.client;
+  return FALLBACKS.other;
+}
