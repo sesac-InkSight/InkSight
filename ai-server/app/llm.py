@@ -51,8 +51,8 @@ class LLMClient:
     async def complete(self, system: str, user: str, schema: dict = OUTPUT_SCHEMA) -> LLMResult:  # pragma: no cover
         raise NotImplementedError
 
-    async def read_image(self, jpeg: bytes, prompt: str) -> LLMResult:  # pragma: no cover
-        """사진 한 장 + 지시문 → 글(JSON이어야 하나 형식 검사는 부르는 쪽이 한다). 모델은 self.ocr_model"""
+    async def read_image(self, jpeg: bytes, prompt: str, model: str | None = None) -> LLMResult:  # pragma: no cover
+        """사진 한 장 + 지시문 → 글(JSON이어야 하나 형식 검사는 부르는 쪽이 한다). 모델은 model, 없으면 self.ocr_model"""
         raise NotImplementedError
 
 
@@ -70,13 +70,13 @@ class AnthropicClient(LLMClient):
         self._ocr_max_tokens = s.ocr_max_tokens
         self._effort = s.effort
 
-    async def read_image(self, jpeg: bytes, prompt: str) -> LLMResult:
+    async def read_image(self, jpeg: bytes, prompt: str, model: str | None = None) -> LLMResult:
         a = self._anthropic
         image = {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                               "data": base64.b64encode(jpeg).decode()}}
         try:
             msg = await self._client.messages.create(
-                model=self.ocr_model,
+                model=model or self.ocr_model,
                 max_tokens=self._ocr_max_tokens,
                 output_config={"effort": "medium"},
                 messages=[{"role": "user", "content": [image, {"type": "text", "text": prompt}]}],
@@ -148,12 +148,12 @@ class OpenAIClient(LLMClient):
         self._effort = s.effort
 
     # 주의: 실제 OpenAI 호출로는 아직 시험하지 못했다(키 없이 짠 코드). 처음 쓸 때 사진 한 장으로 확인한다.
-    async def read_image(self, jpeg: bytes, prompt: str) -> LLMResult:
+    async def read_image(self, jpeg: bytes, prompt: str, model: str | None = None) -> LLMResult:
         o = self._openai
         data_url = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()
         try:
             r = await self._client.responses.create(
-                model=self.ocr_model,
+                model=model or self.ocr_model,
                 input=[{"role": "user", "content": [{"type": "input_image", "image_url": data_url},
                                                     {"type": "input_text", "text": prompt}]}],
                 max_output_tokens=self._ocr_max_tokens,
@@ -227,6 +227,8 @@ class FakeClient(LLMClient):
         self.ocr_model = s.ocr_model if s else "fake-ocr"
         self.script = list(script or [])
         self.calls = 0
+        self.models = []  # read_image를 부른 모델(시험용)
+        self.images = []
 
     async def complete(self, system: str, user: str, schema: dict = OUTPUT_SCHEMA) -> LLMResult:
         self.calls += 1
@@ -243,12 +245,16 @@ class FakeClient(LLMClient):
         return LLMResult(json.dumps(out, ensure_ascii=False), {"input": len(system) + len(user), "output": 60})
 
 
-    async def read_image(self, jpeg: bytes, prompt: str) -> LLMResult:
+    async def read_image(self, jpeg: bytes, prompt: str, model: str | None = None) -> LLMResult:
         self.calls += 1
+        self.models.append(model)
+        self.images.append(jpeg)
         if self.script:
             nxt = self.script.pop(0)
             if isinstance(nxt, Exception):
                 raise nxt
+            if isinstance(nxt, LLMResult):
+                return nxt
             return LLMResult(nxt if isinstance(nxt, str) else json.dumps(nxt, ensure_ascii=False))
         sample = {"cards": [{"cardNo": 1, "responses": [
             {"order": 1, "responseText": "박쥐 같아요", "inquiryText": "날개가 펼쳐진 모양이라서요",

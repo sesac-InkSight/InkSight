@@ -5,6 +5,7 @@ pydantic==2.14.4
 anthropic==2.20.0
 openai==3.66.0
 python-dotenv==1.2.4
+pillow==13.0.0
 # 시험
 pytest==9.2.0
 httpx==0.29.0

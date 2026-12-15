@@ -21,6 +21,13 @@ DEFAULT_OCR_MODELS = {
     "fake": "fake-ocr",
 }
 
+# 1차(싼 모델)가 "확인 필요"로 표시한 행만 다시 읽는 모델. 비우면 다시 읽지 않는다. AI_OCR_REVIEW_MODEL_{회사}로 바꾼다
+DEFAULT_OCR_REVIEW_MODELS = {
+    "anthropic": "claude-sonnet-5-5",
+    "openai": "",
+    "fake": "fake-review",
+}
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -39,6 +46,7 @@ class Settings:
     ocr_model: str = ""  # 사진 읽기에 쓰는 모델
     # 한 장에서 읽을 수 있는 분량의 상한. 반응 한 행이 출력 약 200토큰이라 한 장에 70행 안팎까지 들어간다
     ocr_max_tokens: int = 16000
+    ocr_review_model: str = ""  # 확인 필요 행을 다시 읽는 모델. 비우면 사용 안 함
 
 
 def _int(name, default):
@@ -78,6 +86,10 @@ def load_settings(**override) -> Settings:
     ocr_provider = (os.getenv("AI_OCR_PROVIDER") or provider).lower()
     if ocr_provider not in DEFAULT_MODELS:
         raise ValueError(f"AI_OCR_PROVIDER는 {', '.join(DEFAULT_MODELS)} 중 하나여야 합니다: {ocr_provider}")
+    # 비워 두면(설정은 했으나 값 없음) 다시 읽기를 끈다. 설정하지 않으면 기본 모델을 쓴다
+    review_env = os.getenv(f"AI_OCR_REVIEW_MODEL_{ocr_provider.upper()}")
+    review_model = override.pop("ocr_review_model") if "ocr_review_model" in override else (
+        DEFAULT_OCR_REVIEW_MODELS[ocr_provider] if review_env is None else review_env)
     values = dict(
         provider=provider,
         model=override.pop("model", None) or model or DEFAULT_MODELS[provider],
@@ -95,6 +107,7 @@ def load_settings(**override) -> Settings:
         or ("" if ocr_provider == "fake" else _company_env("AI_OCR_MODEL", ocr_provider))
         or DEFAULT_OCR_MODELS[ocr_provider],
         ocr_max_tokens=_int("AI_OCR_MAX_TOKENS", 16000),
+        ocr_review_model=review_model,
     )
     values.update(override)
     return Settings(**values)

@@ -10,6 +10,7 @@ import java.util.List;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -49,6 +50,19 @@ public class OcrController {
         OcrJob job = service.create(examId, file);
         service.run(job.getId());
         return ResponseEntity.accepted().body(dto(job));
+    }
+
+    /** 화면에 들어올 때 부른다. 그 검사에서 기록에 추가하지 않은 작업과 사진을 모두 지운다. */
+    @DeleteMapping("/ocr")
+    public java.util.Map<String, Integer> discardOpen(@RequestParam Long examId) {
+        return java.util.Map.of("discarded", service.discardOpen(examId));
+    }
+
+    /** 화면에서 사진을 지울 때 부른다. 작업과 사진 파일을 지우고, 10장 제한에서도 빠진다. */
+    @DeleteMapping("/ocr/{jobId}")
+    public ResponseEntity<Void> discard(@PathVariable Long jobId) {
+        service.discard(jobId);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/ocr/{jobId}")

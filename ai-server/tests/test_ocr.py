@@ -2,7 +2,7 @@
 from fastapi.testclient import TestClient
 
 from app.config import load_settings
-from app.llm import FakeClient, FatalLLMError, OutputTooLongError, QuotaExceededError, RetryableLLMError
+from app.llm import FakeClient, LLMResult, FatalLLMError, OutputTooLongError, QuotaExceededError, RetryableLLMError
 from app.main import create_app
 
 JPEG = b"\xff\xd8\xff\xe0fake-jpeg"
@@ -66,3 +66,87 @@ def test_ocr_provider_can_differ_from_coding_provider(monkeypatch):
     s = load_settings(provider="fake")
     assert s.provider == "fake" and s.ocr_provider == "anthropic"
     assert s.ocr_model == "claude-haiku-5-5"  # 사진 읽기 기본 모델
+
+
+# ---- 확인 필요 행만 더 좋은 모델로 다시 읽기 ----
+import io
+import json
+
+from PIL import Image
+
+
+def real_jpeg():
+    out = io.BytesIO()
+    Image.new("RGB", (200, 400), "white").save(out, "JPEG")
+    return out.getvalue()
+
+
+def row(text, review, y):
+    return {"order": 1, "responseText": text, "inquiryText": "질문", "regions": [],
+            "rowBox": {"x": 0.1, "y": y, "w": 0.8, "h": 0.2}, "confidence": 0.5, "needsReview": review, "note": "흐림" if review else ""}
+
+
+def draft_two_rows():
+    return json.dumps({"cards": [{"cardNo": 1, "responses": [row("파리", True, 0.1), row("리본", False, 0.5)]}],
+                       "unreadable": []}, ensure_ascii=False)
+
+
+def review_client(script, review_model="review-model"):
+    fake = FakeClient(script=script)
+    s = load_settings(provider="fake", backoff=0.0, prompt_version=1, ocr_review_model=review_model)
+    return TestClient(create_app(s, fake)), fake
+
+
+def test_only_flagged_rows_are_read_again_with_review_model():
+    again = {"responseText": "피카츄", "inquiryText": "귀가 피카츄처럼", "confidence": 0.9, "needsReview": False, "note": ""}
+    http, fake = review_client([draft_two_rows(), json.dumps(again, ensure_ascii=False)])
+    r = http.post("/ocr/read", content=real_jpeg(), headers=HEADERS)
+    assert r.status_code == 200, r.text
+    assert fake.calls == 2 and fake.models == [None, "review-model"]  # 표시 없는 행은 다시 읽지 않는다
+    rows = json.loads(r.json()["raw_text"])["cards"][0]["responses"]
+    assert rows[0]["responseText"] == "피카츄" and rows[0]["needsReview"] is False
+    assert rows[1]["responseText"] == "리본"
+    assert r.json()["model"] == "fake-ocr + review-model"
+
+
+def test_no_flagged_rows_means_no_second_call():
+    clean = json.dumps({"cards": [{"cardNo": 1, "responses": [row("리본", False, 0.5)]}], "unreadable": []})
+    http, fake = review_client([clean])
+    r = http.post("/ocr/read", content=real_jpeg(), headers=HEADERS)
+    assert r.status_code == 200 and fake.calls == 1 and r.json()["model"] == "fake-ocr"
+
+
+def test_review_failure_keeps_first_result():
+    http, fake = review_client([draft_two_rows(), FatalLLMError("거절")])
+    r = http.post("/ocr/read", content=real_jpeg(), headers=HEADERS)
+    assert r.status_code == 200 and r.json()["model"] == "fake-ocr"
+    assert json.loads(r.json()["raw_text"])["cards"][0]["responses"][0]["responseText"] == "파리"
+
+
+def test_unparsable_review_keeps_first_result():
+    http, _ = review_client([draft_two_rows(), "읽을 수 없습니다"])
+    r = http.post("/ocr/read", content=real_jpeg(), headers=HEADERS)
+    assert json.loads(r.json()["raw_text"])["cards"][0]["responses"][0]["responseText"] == "파리"
+
+
+def test_review_is_off_when_model_is_empty():
+    http, fake = review_client([draft_two_rows()], review_model="")
+    assert http.post("/ocr/read", content=real_jpeg(), headers=HEADERS).status_code == 200
+    assert fake.calls == 1
+
+
+def test_review_tokens_are_added():
+    again = {"responseText": "피카츄", "inquiryText": "귀", "confidence": 0.9, "needsReview": False, "note": ""}
+    second = LLMResult(json.dumps(again, ensure_ascii=False), {"input": 120, "output": 30})
+    http, _ = review_client([LLMResult(draft_two_rows(), {"input": 1000, "output": 200}), second])
+    body = http.post("/ocr/read", content=real_jpeg(), headers=HEADERS).json()
+    assert (body["input_tokens"], body["output_tokens"]) == (1120, 230)
+
+
+def test_crop_keeps_full_width_so_right_edge_text_is_not_cut():
+    from app.ocr import _crop
+
+    piece = _crop(real_jpeg(), {"x": 0.1, "y": 0.5, "w": 0.5, "h": 0.1})  # real_jpeg는 200x400
+    with Image.open(io.BytesIO(piece)) as img:
+        assert img.width == 200  # x·w가 좁아도 가로는 전체
+        assert 40 <= img.height <= 70  # 세로는 y~y+h에 여백만큼

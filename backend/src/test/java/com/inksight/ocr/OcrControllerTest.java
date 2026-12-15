@@ -1,6 +1,7 @@
 package com.inksight.ocr;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -181,5 +182,81 @@ class OcrControllerTest {
         assertThat(OcrService.extractJson("```json\n{\"a\":1}\n```")).isEqualTo("{\"a\":1}");
         assertThat(OcrService.extractJson("읽을 수 없습니다")).isNull();
         assertThat(OcrService.extractJson("{not json}")).isNull();
+    }
+
+    private void upload(long exam, int expectedStatus) throws Exception {
+        mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam))
+                        .file(new MockMultipartFile("file", "a.png", "image/png", png(100, 100))))
+                .andExpect(status().is(expectedStatus));
+    }
+
+    @Test
+    void eleventhOpenPhotoIsRejected() throws Exception {
+        long exam = newExam();
+        for (int i = 0; i < 10; i++) {
+            upload(exam, 202);
+        }
+        upload(exam, 409);
+        upload(newExam(), 202); // 다른 검사는 영향받지 않는다
+    }
+
+    @Test
+    void failedAndConfirmedJobsDoNotCountTowardTheLimit() throws Exception {
+        long exam = newExam();
+        for (int i = 0; i < 10; i++) {
+            upload(exam, 202);
+        }
+        jdbc.update("update ocr_job set status = 'FAILED' where exam_id = ?", exam);
+        upload(exam, 202);
+    }
+
+    @Test
+    void deletingPhotosFreesTheLimitAndRemovesTheFile() throws Exception {
+        long exam = newExam();
+        long first = uploadAndWait(exam);
+        java.nio.file.Path image = java.nio.file.Path.of(jobs.findById(first).orElseThrow().getImagePath());
+        assertThat(image).exists();
+        for (int i = 0; i < 9; i++) {
+            upload(exam, 202);
+        }
+        upload(exam, 409); // 10장이 차 있다
+        mvc.perform(delete("/api/ocr/" + first)).andExpect(status().isNoContent());
+        assertThat(image).doesNotExist();
+        mvc.perform(get("/api/ocr/" + first)).andExpect(status().isNotFound());
+        upload(exam, 202); // 지운 만큼 다시 올릴 수 있다
+    }
+
+    @Test
+    void confirmedPhotoCannotBeDeletedAndUnknownIsNotFound() throws Exception {
+        long exam = newExam();
+        long job = uploadAndWait(exam);
+        mvc.perform(post("/api/ocr/confirm").contentType("application/json")
+                .content("{\"jobIds\":[" + job + "],\"cards\":[{\"cardNo\":1,\"responses\":[{\"responseText\":\"나비\",\"inquiryText\":\"\"}]}]}"))
+                .andExpect(status().isOk());
+        mvc.perform(delete("/api/ocr/" + job)).andExpect(status().isConflict());
+        mvc.perform(delete("/api/ocr/99999999")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void enteringTheScreenDiscardsOpenJobsOfThatExamOnly() throws Exception {
+        long exam = newExam();
+        long other = newExam();
+        long confirmed = uploadAndWait(exam);
+        mvc.perform(post("/api/ocr/confirm").contentType("application/json")
+                .content("{\"jobIds\":[" + confirmed + "],\"cards\":[{\"cardNo\":1,\"responses\":[{\"responseText\":\"나비\",\"inquiryText\":\"\"}]}]}"))
+                .andExpect(status().isOk());
+        long left1 = uploadAndWait(exam);
+        long left2 = uploadAndWait(exam);
+        long keep = uploadAndWait(other);
+        java.nio.file.Path image = java.nio.file.Path.of(jobs.findById(left1).orElseThrow().getImagePath());
+
+        mvc.perform(delete("/api/ocr").param("examId", String.valueOf(exam)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.discarded").value(2));
+
+        assertThat(image).doesNotExist();
+        assertThat(jobs.existsById(left1)).isFalse();
+        assertThat(jobs.existsById(left2)).isFalse();
+        assertThat(jobs.existsById(confirmed)).isTrue(); // 기록에 추가한 작업은 남긴다
+        assertThat(jobs.existsById(keep)).isTrue(); // 다른 검사는 건드리지 않는다
     }
 }
