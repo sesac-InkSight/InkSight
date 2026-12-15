@@ -8,7 +8,8 @@ export const generateStaticParams = () => STATUS_CODES.map((c) => ({ code: Strin
 
 export async function generateMetadata({ params }) {
   const { code } = await params;
-  return { title: `${code} ${STATUS_PAGES[code]?.title ?? ""} · InkSight` };
+  // 오류 화면은 검색엔진 색인에서 뺀다
+  return { title: `${code} ${STATUS_PAGES[code]?.title ?? ""} · InkSight`, robots: { index: false, follow: false } };
 }
 
 export default async function ErrorByCode({ params }) {
