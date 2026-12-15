@@ -104,4 +104,18 @@ class CodeLineTest {
         ok("IV", "D+ ma.YFo Fi 2.5 CP");
         bad("IV", "Wo FCo A 2.0 CP");
     }
+
+    @Test
+    void workbookLevelNotationIsAccepted() {
+        // 워크북 124쪽 첫 줄처럼 수준 1을 숫자 없이 적어도 받고, 서비스 표기로 저장한다
+        ok("VI", "Wo Fo (A) 2.5 MOR,DV");
+        assertEquals("Wo Fo (A) 2.5 MOR DV1", CodeLine.parse("Wo Fo (A) 2.5 MOR,DV").format());
+        assertEquals(java.util.List.of("DR1", "INCOM1", "FABCOM1"),
+                CodeLine.parse("Do Fo A DR INC FAB").specials);
+        assertEquals(java.util.List.of("DV2", "DR2", "INCOM2", "FABCOM2"),
+                CodeLine.parse("Do Fo A DV2 DR2 INC2 FAB2").specials);
+        // 같은 것을 두 표기로 적으면 하나만 남는다
+        assertEquals(java.util.List.of("DV1"), CodeLine.parse("Do Fo A DV DV1").specials);
+        bad("I", "Do Fo A DV3");
+    }
 }
