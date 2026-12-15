@@ -2,6 +2,7 @@ package com.inksight.ocr;
 
 import com.inksight.common.ApiException;
 import com.inksight.common.AppProperties;
+import com.inksight.common.CryptoConverter;
 import com.inksight.exam.ExamFile;
 import com.inksight.exam.ExamFileRepository;
 import com.inksight.exam.ExamService;
@@ -50,10 +51,12 @@ public class OcrService {
     private final ExamFileRepository exams;
     private final OcrAi ai;
     private final ExamService examService;
+    private final CryptoConverter crypto;
     private final Path dir;
     private final ObjectMapper mapper = JsonMapper.builder().build();
 
-    public OcrService(OcrJobRepository jobs, ExamFileRepository exams, OcrAi ai, ExamService examService, AppProperties props) {
+    public OcrService(OcrJobRepository jobs, ExamFileRepository exams, OcrAi ai, ExamService examService, AppProperties props, CryptoConverter crypto) {
+        this.crypto = crypto;
         this.examService = examService;
         this.jobs = jobs;
         this.exams = exams;
@@ -161,7 +164,7 @@ public class OcrService {
         Path path = dir.resolve(UUID.randomUUID() + ".jpg");
         try {
             Files.createDirectories(dir);
-            Files.write(path, jpeg);
+            Files.write(path, crypto.encryptBytes(jpeg)); // 디스크에는 암호화해서 둔다
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -263,7 +266,7 @@ public class OcrService {
 
     public byte[] image(OcrJob job) {
         try {
-            return Files.readAllBytes(Path.of(job.getImagePath()));
+            return crypto.decryptBytes(Files.readAllBytes(Path.of(job.getImagePath())));
         } catch (IOException e) {
             throw ApiException.notFound("사진 파일을 찾을 수 없습니다");
         }
@@ -282,7 +285,7 @@ public class OcrService {
         job.setUpdatedAt(LocalDateTime.now());
         jobs.save(job);
         try {
-            OcrAi.Result r = ai.read(Files.readAllBytes(Path.of(job.getImagePath())));
+            OcrAi.Result r = ai.read(crypto.decryptBytes(Files.readAllBytes(Path.of(job.getImagePath()))));
             job.setModel(r.model());
             job.setInputTokens(r.inputTokens());
             job.setOutputTokens(r.outputTokens());

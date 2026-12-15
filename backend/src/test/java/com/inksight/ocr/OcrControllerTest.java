@@ -69,6 +69,10 @@ class OcrControllerTest {
         var img = ImageIO.read(new java.io.ByteArrayInputStream(
                 mvc.perform(get("/api/ocr/" + id + "/image")).andReturn().getResponse().getContentAsByteArray()));
         assertThat(img.getWidth()).isEqualTo(OcrService.MAX_SIDE);
+        String path = jdbc.queryForObject("select image_path from ocr_job where ocr_id = ?", String.class, id);
+        byte[] onDisk = java.nio.file.Files.readAllBytes(java.nio.file.Path.of(path));
+        assertThat(onDisk[0] & 0xFF).as("디스크의 사진은 JPEG 그대로가 아니다").isNotEqualTo(0xFF);
+        assertThat(new String(onDisk, 0, 6, java.nio.charset.StandardCharsets.US_ASCII)).isEqualTo("INKENC");
         String stored = jdbc.queryForObject("select raw_result from ocr_job where ocr_id = ?", String.class, id);
         assertThat(stored).startsWith("enc:v1:");
     }
