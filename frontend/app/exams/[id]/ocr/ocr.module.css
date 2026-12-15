@@ -28,12 +28,12 @@
 .ok { background: #ecfdf5; color: #065f46; border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-top: 12px; }
 .raw { margin-top: 14px; }
 .raw summary { cursor: pointer; font-size: 12px; color: #6b7280; }
-.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
-.tab { min-width: 40px; padding: 7px 12px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; font-size: 13px; cursor: pointer; }
+.tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 6px; }
+.tab { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 36px; min-width: 44px; padding: 0 12px; line-height: 1; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; font-size: 13px; cursor: pointer; }
 .tab:hover { background: #f3f4f6; }
 .tab.on { background: var(--accent, #4f46e5); border-color: var(--accent, #4f46e5); color: #fff; }
 .tab.done:not(.on) { border-color: #10b981; color: #047857; }
-.cnt { margin-left: 6px; font-size: 11px; background: #e0e7ff; color: #3730a3; border-radius: 99px; padding: 1px 6px; }
+.cnt { display: inline-block; margin-left: 6px; line-height: 1.4; font-size: 11px; background: #e0e7ff; color: #3730a3; border-radius: 99px; padding: 1px 6px; }
 .tab.on .cnt { background: rgba(255,255,255,.3); color: #fff; }
 .tab.unknown:not(.on) { border-color: #f59e0b; color: #92400e; }
 .move { padding: 4px 6px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 12px; }
@@ -56,16 +56,29 @@
 .fileName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fileSize { flex: none; color: #6b7280; font-size: 12px; }
 
-.tab.ok { background: #ecfdf5; border-color: #10b981; color: #047857; }
-.tab.ok:hover { background: #d1fae5; }
-.tab.warn { background: #fffbeb; border-color: #f59e0b; color: #92400e; }
-.tab.warn:hover { background: #fef3c7; }
-.tab.ok .cnt { background: #a7f3d0; color: #065f46; }
-.tab.warn .cnt { background: #fde68a; color: #78350f; }
-.tab.ok.on { background: #059669; border-color: #059669; color: #fff; }
-.tab.warn.on { background: #d97706; border-color: #d97706; color: #fff; }
-.tab.ok.on .cnt, .tab.warn.on .cnt { background: rgba(255, 255, 255, 0.3); color: #fff; }
+.tab.tabOk { background: #ecfdf5; border-color: #10b981; color: #047857; }
+.tab.tabOk:hover { background: #d1fae5; }
+.tab.tabWarn { background: #fffbeb; border-color: #f59e0b; color: #92400e; }
+.tab.tabWarn:hover { background: #fef3c7; }
+.tab.tabOk .cnt { background: #a7f3d0; color: #065f46; }
+.tab.tabWarn .cnt { background: #fde68a; color: #78350f; }
+.tab.tabOk.on { background: #059669; border-color: #059669; color: #fff; }
+.tab.tabWarn.on { background: #d97706; border-color: #d97706; color: #fff; }
+.tab.tabOk.on .cnt, .tab.tabWarn.on .cnt { background: rgba(255, 255, 255, 0.3); color: #fff; }
 .legend { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 12px; color: #6b7280; }
 .dotOk, .dotWarn { width: 10px; height: 10px; border-radius: 99px; display: inline-block; }
 .dotOk { background: #10b981; }
 .dotWarn { background: #f59e0b; margin-left: 8px; }
+
+/* 분석 중 안내: 잉크방울 캐릭터와 진행률 막대 */
+.reading { display: flex; align-items: center; gap: 16px; margin: 14px 0; padding: 14px 18px; border: 1px solid #c7d2fe; border-radius: 12px; background: #eef2ff; }
+.readingBody { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.blob { width: 56px; height: 56px; flex: none; animation: blobHop 1.1s ease-in-out infinite; transform-origin: 50% 100%; }
+.blobBody { fill: #4f46e5; }
+.eyes circle { fill: #fff; transform-box: fill-box; transform-origin: center; animation: blobBlink 3.2s infinite; }
+.smile { fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; }
+.bar { height: 10px; border-radius: 99px; background: #c7d2fe; overflow: hidden; }
+.bar span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #6366f1, #4f46e5); transition: width 0.5s ease; }
+@keyframes blobHop { 0%, 100% { transform: translateY(0) scale(1.05, 0.95); } 50% { transform: translateY(-10px) scale(0.96, 1.05); } }
+@keyframes blobBlink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+@media (prefers-reduced-motion: reduce) { .blob, .eyes circle { animation: none; } .bar span { transition: none; } }
