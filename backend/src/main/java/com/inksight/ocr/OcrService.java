@@ -198,6 +198,8 @@ public class OcrService {
             g.fillRect(0, 0, nw, nh);
             g.drawImage(src, 0, 0, nw, nh, null);
             g.dispose();
+            // 휴대폰이 누인 채 저장한 사진을 EXIF 방향대로 세운다(다시 저장하면 그 표시가 사라지므로 미리 돌려 둔다)
+            out = ExifOrientation.apply(out, jpg ? ExifOrientation.of(raw) : 1);
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
             ImageIO.write(out, "jpg", bos);
             return bos.toByteArray();
