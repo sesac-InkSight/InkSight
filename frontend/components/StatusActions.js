@@ -19,6 +19,8 @@ export default function StatusActions({ action, onRetry }) {
       .then((m) => setAdminIn(!!m.loggedIn))
       .catch(() => {});
   }, [action]);
+  // 새 탭이나 주소 직접 입력으로 열어 돌아갈 이전 화면이 없으면 처음 화면으로 보낸다.
+  const goBack = () => (window.history.length > 1 ? router.back() : router.push("/"));
   const switchAdmin = async () => {
     try {
       await api.logout();
@@ -43,7 +45,7 @@ export default function StatusActions({ action, onRetry }) {
           </Link>
         ))}
       {action === "retry" && (
-        <button type="button" className="btn pri" style={{ ...block, width: "100%" }} onClick={() => (onRetry ? onRetry() : router.back())}>
+        <button type="button" className="btn pri" style={{ ...block, width: "100%" }} onClick={() => (onRetry ? onRetry() : goBack())}>
           {onRetry ? "다시 시도" : "이전 화면에서 다시 시도"}
         </button>
       )}
@@ -51,7 +53,7 @@ export default function StatusActions({ action, onRetry }) {
         처음 화면으로
       </Link>
       {!action && (
-        <button type="button" className="btn" style={{ ...block, width: "100%" }} onClick={() => router.back()}>
+        <button type="button" className="btn" style={{ ...block, width: "100%" }} onClick={() => goBack()}>
           이전 화면으로
         </button>
       )}
