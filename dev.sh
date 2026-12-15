@@ -4,7 +4,7 @@
 #       ./dev.sh stop   (이전에 켠 서버가 남아 포트 오류가 날 때 정리)
 # - 프런트엔드(next dev)와 AI 서버(uvicorn --reload)는 코드를 고치면 저절로 다시 읽는다.
 # - 백엔드는 spring-boot-devtools가 있어서, IDE에서 다시 빌드(Cmd+F9)하면 저절로 다시 시작한다.
-# - DB는 기본 H2 파일 DB다(SPRING_PROFILES_ACTIVE=mysql이면 내 PC의 MySQL). 백엔드는 INKSIGHT_AI_OCR_PROVIDER=server로 고정해 켠다(셸에 남은 옛 값은 무시한다).
+# - DB는 기본 H2 파일 DB다(SPRING_PROFILES_ACTIVE=local이면 내 PC의 MySQL, mysql이면 서버 MySQL). 백엔드는 INKSIGHT_AI_OCR_PROVIDER=server로 고정해 켠다(셸에 남은 옛 값은 무시한다).
 cd "${0:A:h}" || exit 1
 
 # 포트를 "듣고 있는(LISTEN)" 프로세스만 센다. -sTCP:LISTEN 없이 찾으면 그 포트로 접속했던 브라우저의 닫힌 연결까지 잡혀서,
@@ -55,8 +55,16 @@ fi
 [ -d frontend/node_modules ] || { echo "[준비] 프런트엔드 패키지를 설치합니다(처음 한 번)..."; (cd frontend && npm install) || exit 1; }
 [ -f frontend/.env.local ] || [ ! -f frontend/.env.example ] || cp frontend/.env.example frontend/.env.local
 
-# 기본은 H2 파일 DB라 따로 켤 것이 없다. MySQL을 쓰려면 SPRING_PROFILES_ACTIVE=mysql과 .env(DB_USERNAME, DB_PASSWORD)가 필요하다.
-if [ "$SPRING_PROFILES_ACTIVE" = "mysql" ]; then
+# 루트 .env가 있으면 읽어서 백엔드에 넘긴다(.env.example 참고). 값이 빈 줄은 건너뛰어 기본값이 그대로 쓰이게 한다.
+if [ -f .env ]; then
+  while IFS='=' read -r k v; do
+    case "$k" in ''|\#*) continue ;; esac
+    [ -n "$v" ] && export "$k=$v"
+  done < .env
+fi
+
+# 기본은 H2 파일 DB라 따로 켤 것이 없다. MySQL을 쓰려면 SPRING_PROFILES_ACTIVE=local(내 PC) 또는 mysql(서버)과 .env(DB_USERNAME, DB_PASSWORD)가 필요하다.
+if [ "$SPRING_PROFILES_ACTIVE" = "mysql" ] || [ "$SPRING_PROFILES_ACTIVE" = "local" ]; then
   [ -f .env ] || { echo "[오류] .env가 없습니다. .env.example을 복사해 DB_PASSWORD를 채워 주세요."; exit 1; }
   nc -z localhost 3306 2>/dev/null || { echo "[오류] MySQL(3306)에 연결할 수 없습니다. MySQL을 켜 주세요."; exit 1; }
 fi
