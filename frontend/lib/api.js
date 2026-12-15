@@ -1,4 +1,3 @@
-import { shrinkImage } from "./shrinkImage";
 
 // 백엔드(Spring Boot) API 호출. 주소는 .env.local의 NEXT_PUBLIC_API_BASE_URL에서 읽는다.
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
@@ -130,10 +129,11 @@ export const api = {
   // 검사 기록 자동 저장: 반응 전체를 보내 서버의 기록을 덮어쓴다
   submitRecord: (examId, responses) => request("POST", "/api/record/submit", { examId: Number(examId), responses }),
   // 검사지 사진 읽기(OCR). 올리면 작업이 만들어지고, 결과는 getOcr로 상태를 확인해 가져온다
+  // 사진은 고르는 즉시 화면에서 줄여 두므로(lib/shrinkImage) 여기서는 받은 파일을 그대로 올린다
   uploadOcr: async (examId, file) => {
     const form = new FormData();
     form.append("examId", examId);
-    form.append("file", await shrinkImage(file));
+    form.append("file", file);
     let res;
     try {
       res = await fetch(`${API_BASE}/api/ocr`, { method: "POST", credentials: "include", body: form });
