@@ -116,6 +116,40 @@ public class OcrService {
         return deleted;
     }
 
+    /** 이 서버가 시작된 시각. 이보다 전에 시작된 "읽는 중" 작업은 이전 서버가 하다 멈춘 것이다. */
+    private final LocalDateTime startedAt = LocalDateTime.now();
+    private static final List<OcrStatus> RUNNING_STATES = List.of(OcrStatus.PENDING, OcrStatus.RUNNING);
+    /** 읽는 중으로 이 시간이 넘으면 멈춘 것으로 본다(AI 서버 시간 제한 200초보다 충분히 길다) */
+    static final Duration STUCK_AFTER = Duration.ofMinutes(10);
+
+    /**
+     * 서버를 껐다 켜면 뒤에서 읽던 작업은 사라지는데 DB에는 PENDING·RUNNING이 남아 화면이 영원히 "읽는 중"에 머문다.
+     * 시작할 때 이전 서버가 남긴 작업을 모두 실패로 바꿔 사용자가 "다시 읽기"를 할 수 있게 한다.
+     */
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationStartedEvent.class)
+    @Transactional
+    public int failOrphanedJobs() {
+        int n = jobs.failStuck(RUNNING_STATES, OcrStatus.FAILED, "서버가 다시 시작되어 읽기가 중단되었습니다. 다시 읽어 주세요.",
+                LocalDateTime.now(), startedAt);
+        if (n > 0) {
+            log.warn("서버 시작 전에 멈춘 OCR 작업 {}건을 실패로 바꿨습니다", n);
+        }
+        return n;
+    }
+
+    /** 실행 중에도 AI 호출이 끝나지 않고 멈춘 작업(스레드가 죽은 경우 등)을 실패로 바꾼다. */
+    @Scheduled(initialDelay = 60_000, fixedDelay = 60_000)
+    @Transactional
+    public int failStuckJobs() {
+        LocalDateTime now = LocalDateTime.now();
+        int n = jobs.failStuck(RUNNING_STATES, OcrStatus.FAILED, "읽기가 너무 오래 걸려 중단했습니다. 다시 읽어 주세요.",
+                now, now.minus(STUCK_AFTER));
+        if (n > 0) {
+            log.warn("{} 넘게 멈춘 OCR 작업 {}건을 실패로 바꿨습니다", STUCK_AFTER, n);
+        }
+        return n;
+    }
+
     @Scheduled(initialDelay = 60_000, fixedDelay = 3_600_000)
     void cleanUp() {
         int n = deleteStaleImages(STALE_AFTER);
