@@ -30,9 +30,9 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public ResponseEntity<Map<String, String>> handleTooLarge(MaxUploadSizeExceededException e) {
-        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE)
-                .body(Map.of("message", "사진이 너무 큽니다. 10MB 이하로 줄여서 올려 주세요."));
+    public ResponseEntity<ErrorResponse> handleTooLarge(MaxUploadSizeExceededException e, WebRequest request) {
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(new ErrorResponse(
+                HttpStatus.CONTENT_TOO_LARGE, "사진이 너무 큽니다. 10MB 이하로 줄여서 올려 주세요.", extractPath(request)));
     }
 
     // 나머지 런타임 오류만 캐치
