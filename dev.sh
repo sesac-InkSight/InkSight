@@ -75,7 +75,7 @@ tag() { awk -v t="$1" '{ print "[" t "] " $0; fflush() }'; }
 # 끌 때: 백엔드는 Gradle 데몬이 띄운 별도 프로세스라 kill 0(같은 그룹)으로는 안 꺼질 수 있어, 포트를 잡은 서버를 직접 끈 뒤 나머지를 정리한다.
 trap 'trap - INT TERM EXIT; echo; echo "모두 끕니다..."; free_ports; kill 0' INT TERM EXIT
 
-(cd ai-server && .venv/bin/uvicorn app.main:app --port 8000 --reload 2>&1 | tag ai) &
+(cd ai-server && .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload 2>&1 | tag ai) &
 # 사진 읽기는 AI 서버(server)로 고정한다. 터미널에 옛 값(INKSIGHT_AI_OCR_PROVIDER=claude)이 남아 있어도 덮어쓴다.
 (cd backend && INKSIGHT_AI_OCR_PROVIDER=server sh gradlew bootRun 2>&1 | tag backend) &
 (cd frontend && npm run dev 2>&1 | tag front) &

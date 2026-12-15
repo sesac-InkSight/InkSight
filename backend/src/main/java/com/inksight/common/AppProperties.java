@@ -13,9 +13,10 @@ public record AppProperties(String storagePath, String privateDataPath, String c
      * @param lowConfidence  확신도가 이 값보다 낮으면 "확신 낮음". 정답 세트로 정하기 전까지 임시값
      * @param ocrProvider    검사지 사진 읽기: dummy(가짜 응답) | server(Python AI 서버). 비우면 dummy
      * @param ocrTimeoutSeconds 사진 한 장을 AI 서버에 요청할 때의 시간 제한(초)
+     * @param serverToken    AI 서버에 보내는 공유 비밀(X-Internal-Token 헤더). AI 서버의 AI_SERVER_TOKEN과 같아야 한다. 비우면 헤더를 보내지 않는다
      */
     public record Ai(String provider, String serverUrl, Integer timeoutSeconds, Integer concurrency,
-                     Double lowConfidence, String ocrProvider, Integer ocrTimeoutSeconds) {
+                     Double lowConfidence, String ocrProvider, Integer ocrTimeoutSeconds, String serverToken) {
 
         public int timeout() {
             return timeoutSeconds == null ? 200 : timeoutSeconds;
@@ -35,6 +36,6 @@ public record AppProperties(String storagePath, String privateDataPath, String c
     }
 
     public Ai aiOrDefault() {
-        return ai == null ? new Ai("dummy", null, null, null, null, null, null) : ai;
+        return ai == null ? new Ai("dummy", null, null, null, null, null, null, null) : ai;
     }
 }

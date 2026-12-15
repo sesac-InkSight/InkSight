@@ -46,7 +46,11 @@ public class ServerOcrAi implements OcrAi {
                 // http:// 에서 HTTP/2 업그레이드를 시도하면 uvicorn이 요청 본문을 받지 못한다. HTTP/1.1로 고정
                 HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(5)).build());
         factory.setReadTimeout(Duration.ofSeconds(ai.ocrTimeout()));
-        this.http = RestClient.builder().baseUrl(ai.serverUrl()).requestFactory(factory).build();
+        RestClient.Builder builder = RestClient.builder().baseUrl(ai.serverUrl()).requestFactory(factory);
+        if (ai.serverToken() != null && !ai.serverToken().isBlank()) {
+            builder.defaultHeader("X-Internal-Token", ai.serverToken());
+        }
+        this.http = builder.build();
         log.info("OCR은 AI 서버 사용: {}", ai.serverUrl());
     }
 
@@ -65,6 +69,10 @@ public class ServerOcrAi implements OcrAi {
         } catch (RestClientResponseException e) {
             // AI 서버가 {"message": "..."}로 사용자에게 보여 줄 이유를 준다(분량 초과, 거절, 한도 초과 등)
             log.warn("AI 서버 OCR 오류 {}", e.getStatusCode().value());
+            if (e.getStatusCode().value() == 401) {
+                throw new ApiException(HttpStatus.BAD_GATEWAY,
+                        "AI 서버 인증에 실패했습니다. 백엔드와 AI 서버의 AI_SERVER_TOKEN이 같은지 확인해 주세요.");
+            }
             throw new ApiException(HttpStatus.valueOf(e.getStatusCode().value() == 422 ? 422 : 502), messageOf(e));
         }
         if (r == null || r.rawText() == null) {

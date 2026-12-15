@@ -43,6 +43,8 @@ inksight:
     # 사진 한 장 시간 제한(초). AI 서버가 최대 3번 요청하므로 넉넉하게
     ocr-timeout-seconds: 200
     server-url: ${AI_SERVER_URL:http://localhost:8000}
+    # AI 서버에 보내는 공유 비밀(X-Internal-Token). AI 서버의 AI_SERVER_TOKEN과 같은 값. 비우면 보내지 않는다(개발용)
+    server-token: ${AI_SERVER_TOKEN:}
     # 반응 1개 시간 제한(초). AI 서버가 LLM에 최대 3번(각 60초) 요청하므로 그보다 길게. 정답 세트 p99를 보고 줄인다
     timeout-seconds: 200
     # 동시에 요청할 반응 수. 반응 하나가 15초 안팎(v4, gpt-6.1-terra medium)이라 25개 검사가 5개씩이면 75초쯤,
