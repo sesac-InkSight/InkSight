@@ -166,6 +166,9 @@ export default function OcrPage() {
   const notStarted = items.some((it) => !it.job && !it.error);
 
   const count = (n) => rows.filter((r) => r.card === n).length;
+  const needsCheck = (n) => rows.some((r) => r.card === n && r.needsReview);
+  // 반응이 있는 카드만 경고(확인 필요)와 정상으로 나눈다. 반응이 없는 카드는 색을 칠하지 않는다
+  const statusOf = (n) => (count(n) === 0 ? "" : needsCheck(n) ? styles.warn : styles.ok);
   const shown = rows.filter((r) => r.card === tab);
   const filled = rows.filter((r) => r.responseText.trim());
   const unassigned = filled.filter((r) => r.card === UNKNOWN);
@@ -361,7 +364,7 @@ export default function OcrPage() {
                       key={n}
                       role="tab"
                       aria-selected={tab === n}
-                      className={`${styles.tab} ${tab === n ? styles.on : ""} ${n === UNKNOWN ? styles.unknown : ""}`}
+                      className={`${styles.tab} ${tab === n ? styles.on : ""} ${n === UNKNOWN ? styles.unknown : statusOf(n)}`}
                       onClick={() => setTab(n)}
                     >
                       {label}
@@ -369,6 +372,9 @@ export default function OcrPage() {
                     </button>
                   ))}
                 </div>
+                <p className={styles.legend}>
+                  <span className={styles.dotOk} /> 확인할 것 없음 <span className={styles.dotWarn} /> 확인 필요
+                </p>
                 <p className={styles.hint}>
                   여러 사진과 카드에서 읽은 반응이 카드별로 합쳐져 있습니다. 숫자는 그 카드에서 읽은 반응 수입니다.
                   {hasUnknown && " '카드 미확인'의 반응은 삭제하거나 사진을 다시 올려야 저장할 수 있습니다."}
