@@ -87,6 +87,7 @@ export const api = {
   getRecord: (examId) => request("GET", `/api/record?${qs({ examId })}`),
   getAnalysis: (examId) => request("GET", `/api/analysis?${qs({ examId })}`),
   reopenRecord: (id) => request("POST", `/api/exams/${id}/record/reopen`),
+  renameClient: (id, clientName) => request("PATCH", `/api/exams/${id}/client-name`, { clientName }),
   deleteExam: (id) => request("DELETE", `/api/exams/${id}`),
 
   analyze: (id, force = false) => request("POST", `/api/exams/${id}/analysis${force ? "?force=true" : ""}`),

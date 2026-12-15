@@ -325,6 +325,32 @@ public class ExamService {
     }
 
     /**
+     * 내담자 이름을 고친다. 파일명에 이름이 들어 있으므로 새 이름의 파일을 먼저 쓰고, DB를 바꾼 뒤 옛 파일을 지운다.
+     */
+    @Transactional
+    public ExamDtos.ClientNameRequest rename(long id, String clientName) {
+        ExamFile f = file(id);
+        if (!storage.exists(f.getFileName())) {
+            throw ApiException.notFound("검사 기록 파일을 찾을 수 없습니다.");
+        }
+        String name = clientName == null || clientName.isBlank() ? null : clientName.trim();
+        String oldFile = f.getFileName();
+        String newFile = ExamStorage.fileNameOf(name, f.getClientCode(), f.getId());
+
+        ExamDocument doc = storage.read(oldFile);
+        doc.setClientName(name);
+        storage.write(newFile, doc);
+        f.setClientName(name);
+        f.setFileName(newFile);
+        f.setUpdatedAt(LocalDateTime.now());
+        repository.save(f);
+        if (!newFile.equals(oldFile)) {
+            storage.delete(oldFile);
+        }
+        return new ExamDtos.ClientNameRequest(name);
+    }
+
+    /**
      * 문서와 DB 상태를 함께 저장한다.
      */
     @Transactional
