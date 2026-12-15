@@ -18,6 +18,9 @@ public final class ExamDtos {
             Long id, String clientCode, String clientName, String examDate, ExamState state, String stateLabel,
             int responseCount, String updatedAt) {}
 
+    /** 내담자 이름 수정. 비우면 이름을 지운다 */
+    public record ClientNameRequest(@Size(max = 45) String clientName) {}
+
     /** 검색 자동 완성 추천어. kind는 code(내담자 코드) 또는 name(이름) */
     public record Suggestion(String text, String kind) {}
 
