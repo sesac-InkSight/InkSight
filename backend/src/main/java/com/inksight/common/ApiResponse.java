@@ -9,7 +9,7 @@ import lombok.Setter;
 public class ApiResponse<T> {
     private boolean success;
     private String code; // CREATED, SUCCESS 같은 내용이 필요할 경우 사용
-    private String messages;
+    private String message;
     private T data;
     private PageResponse<T> pageInfo;
 
@@ -19,18 +19,18 @@ public class ApiResponse<T> {
     public ApiResponse(T data) {
         this.data = data;
         this.success = true;
-        this.messages = "요청을 성공적으로 수행했습니다.";
+        this.message = "요청을 성공적으로 수행했습니다.";
     }
 
-    public ApiResponse(T data, String messages) {
+    public ApiResponse(T data, String message) {
         this.data = data;
-        this.messages = messages;
+        this.message = message;
         this.success = true;
     }
 
-    public ApiResponse(T data, String messages, String code) {
+    public ApiResponse(T data, String message, String code) {
         this.data = data;
-        this.messages = messages;
+        this.message = message;
         this.code = code;
         this.success = true;
     }
@@ -41,9 +41,9 @@ public class ApiResponse<T> {
         this.success = true;
     }
 
-    public ApiResponse(T data, String messages, PageResponse<T> pageInfo) {
+    public ApiResponse(T data, String message, PageResponse<T> pageInfo) {
         this.data = data;
-        this.messages = messages;
+        this.message = message;
         this.pageInfo = pageInfo;
         this.success = true;
     }
