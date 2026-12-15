@@ -169,6 +169,45 @@ class OcrControllerTest {
                 .andExpect(jsonPath("$.reason").value("PROVIDER_OFF"));
     }
 
+    private static byte[] bigBinaryPng(int w, int h) throws Exception {
+        // 한 색으로 채운 1비트 PNG: 파일은 작지만 풀면 화소가 매우 많다(압축 폭탄 모양)
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(w, h, BufferedImage.TYPE_BYTE_BINARY), "png", o);
+        return o.toByteArray();
+    }
+
+    @Test
+    void rejectsPhotoWithTooManyPixelsWithoutDecodingIt() throws Exception {
+        long exam = newExam();
+        byte[] bomb = bigBinaryPng(12000, 9000); // 1억 8백만 화소
+        assertThat(bomb.length).isLessThan(10 * 1024 * 1024);
+        mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "b.png", "image/png", bomb)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("너무 큽니다")));
+    }
+
+    @Test
+    void shrinksLargePhotoWhileReadingInsteadOfLoadingFullSize() throws Exception {
+        long exam = newExam();
+        byte[] big = bigBinaryPng(8000, 6000); // 4,800만 화소: 거절 기준 아래, 긴 변은 상한의 3배
+        var res = mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "b.png", "image/png", big)))
+                .andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
+        long id = JsonMapper.builder().build().readTree(res).get("id").asLong();
+        var img = ImageIO.read(new java.io.ByteArrayInputStream(
+                mvc.perform(get("/api/ocr/" + id + "/image")).andReturn().getResponse().getContentAsByteArray()));
+        assertThat(Math.max(img.getWidth(), img.getHeight())).isEqualTo(OcrService.MAX_SIDE);
+        assertThat((double) img.getWidth() / img.getHeight()).isCloseTo(8000.0 / 6000.0, org.assertj.core.data.Offset.offset(0.01));
+    }
+
+    @Test
+    void rejectsBrokenImageWithMessageNotServerError() throws Exception {
+        long exam = newExam();
+        byte[] png = png(50, 50);
+        byte[] broken = java.util.Arrays.copyOf(png, png.length / 2);
+        mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "c.png", "image/png", broken)))
+                .andExpect(status().isBadRequest());
+    }
+
     @Test
     void rejectsNonImageAndUnknownExam() throws Exception {
         long exam = newExam();

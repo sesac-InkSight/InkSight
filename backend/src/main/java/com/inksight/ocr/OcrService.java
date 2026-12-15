@@ -46,6 +46,8 @@ public class OcrService {
      * AI에 보내는 사진의 긴 변 상한(px)
      */
     static final int MAX_SIDE = 2576;
+    /** 올릴 수 있는 사진의 최대 화소 수(가로×세로). 휴대폰 사진(약 1,200만~2,000만 화소)보다 넉넉하다 */
+    static final long MAX_PIXELS = 100_000_000L;
     private static final Logger log = LoggerFactory.getLogger(OcrService.class);
     private final OcrJobRepository jobs;
     private final ExamFileRepository exams;
@@ -185,10 +187,7 @@ public class OcrService {
             if (!jpg && !png) {
                 throw ApiException.badRequest("JPEG 또는 PNG 사진만 올릴 수 있습니다");
             }
-            BufferedImage src = ImageIO.read(new ByteArrayInputStream(raw));
-            if (src == null) {
-                throw ApiException.badRequest("사진을 읽을 수 없습니다");
-            }
+            BufferedImage src = decodeBounded(raw);
             int w = src.getWidth(), h = src.getHeight();
             double scale = Math.min(1.0, (double) MAX_SIDE / Math.max(w, h));
             int nw = Math.max(1, (int) Math.round(w * scale)), nh = Math.max(1, (int) Math.round(h * scale));
@@ -204,6 +203,48 @@ public class OcrService {
             return bos.toByteArray();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * 사진을 메모리에 올리기 전에 헤더에서 가로·세로만 먼저 확인한다. 파일은 10MB 이하여도 압축률이 높은 사진(예: 한 색으로 채운 수만 픽셀 PNG)은
+     * 풀면 수 GB가 되어 서버 메모리를 바닥낼 수 있다(압축 폭탄).
+     * - 화소 수가 MAX_PIXELS를 넘으면 거절한다.
+     * - 그보다 작아도 긴 변이 MAX_SIDE의 2배를 넘으면 줄여서 읽는다(부분 추출). 전체 크기로 풀지 않으므로 메모리가 일정하다.
+     */
+    static BufferedImage decodeBounded(byte[] raw) throws IOException {
+        try (var in = ImageIO.createImageInputStream(new ByteArrayInputStream(raw))) {
+            var readers = ImageIO.getImageReaders(in);
+            if (!readers.hasNext()) {
+                throw ApiException.badRequest("사진을 읽을 수 없습니다");
+            }
+            var reader = readers.next();
+            try {
+                reader.setInput(in, true, true);
+                int w = reader.getWidth(0), h = reader.getHeight(0);
+                if (w <= 0 || h <= 0) {
+                    throw ApiException.badRequest("사진을 읽을 수 없습니다");
+                }
+                if ((long) w * h > MAX_PIXELS) {
+                    throw ApiException.badRequest("사진이 너무 큽니다(" + w + "×" + h + "). 가로·세로 합쳐 "
+                            + MAX_PIXELS / 1_000_000 + "백만 화소 이하로 줄여 올려 주세요.");
+                }
+                var param = reader.getDefaultReadParam();
+                int step = Math.max(1, Math.max(w, h) / MAX_SIDE);
+                if (step > 1) {
+                    param.setSourceSubsampling(step, step, 0, 0);
+                }
+                BufferedImage img = reader.read(0, param);
+                if (img == null) {
+                    throw ApiException.badRequest("사진을 읽을 수 없습니다");
+                }
+                return img;
+            } catch (javax.imageio.IIOException e) {
+                // 깨진 파일, 지원하지 않는 색 형식(CMYK 등)
+                throw ApiException.badRequest("사진을 읽을 수 없습니다. 다른 사진으로 올려 주세요.");
+            } finally {
+                reader.dispose();
+            }
         }
     }
 
