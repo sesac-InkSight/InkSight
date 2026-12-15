@@ -4,7 +4,7 @@
 #       ./dev.sh stop   (이전에 켠 서버가 남아 포트 오류가 날 때 정리)
 # - 프런트엔드(next dev)와 AI 서버(uvicorn --reload)는 코드를 고치면 저절로 다시 읽는다.
 # - 백엔드는 spring-boot-devtools가 있어서, IDE에서 다시 빌드(Cmd+F9)하면 저절로 다시 시작한다.
-# - DB는 기본 H2 파일 DB다(SPRING_PROFILES_ACTIVE=mysql이면 내 PC의 MySQL). 백엔드는 INKSIGHT_AI_OCR_PROVIDER=server로 켠다(바꾸려면 앞에 환경 변수를 붙인다).
+# - DB는 기본 H2 파일 DB다(SPRING_PROFILES_ACTIVE=mysql이면 내 PC의 MySQL). 백엔드는 INKSIGHT_AI_OCR_PROVIDER=server로 고정해 켠다(셸에 남은 옛 값은 무시한다).
 cd "${0:A:h}" || exit 1
 
 # 포트를 "듣고 있는(LISTEN)" 프로세스만 센다. -sTCP:LISTEN 없이 찾으면 그 포트로 접속했던 브라우저의 닫힌 연결까지 잡혀서,
@@ -68,7 +68,8 @@ tag() { awk -v t="$1" '{ print "[" t "] " $0; fflush() }'; }
 trap 'trap - INT TERM EXIT; echo; echo "모두 끕니다..."; free_ports; kill 0' INT TERM EXIT
 
 (cd ai-server && .venv/bin/uvicorn app.main:app --port 8000 --reload 2>&1 | tag ai) &
-(cd backend && INKSIGHT_AI_OCR_PROVIDER=${INKSIGHT_AI_OCR_PROVIDER:-server} sh gradlew bootRun 2>&1 | tag backend) &
+# 사진 읽기는 AI 서버(server)로 고정한다. 터미널에 옛 값(INKSIGHT_AI_OCR_PROVIDER=claude)이 남아 있어도 덮어쓴다.
+(cd backend && INKSIGHT_AI_OCR_PROVIDER=server sh gradlew bootRun 2>&1 | tag backend) &
 (cd frontend && npm run dev 2>&1 | tag front) &
 
 echo "실행 중: 화면 http://localhost:3000 · 백엔드 :8080 · AI 서버 :8000 (끄기: Ctrl+C)"
