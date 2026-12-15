@@ -166,7 +166,7 @@ export default function OcrPage() {
     try {
       await cleanup.current;
       const j = await api.uploadOcr(id, it.file);
-      patch(it.id, { job: j });
+      patch(it.id, { job: j, startedAt: Date.now() });
       poll(it.id, j.id);
     } catch (e) {
       patch(it.id, { error: e.message });
@@ -199,6 +199,23 @@ export default function OcrPage() {
   const anyBusy = items.some(busyOf);
   const anyFailed = items.some((it) => it.job?.status === "FAILED" || it.error);
   const notStarted = items.some((it) => !it.job && !it.error);
+
+  // 진행률: 서버는 중간 진행도를 알려 주지 않으므로, 끝난 사진은 100%, 읽는 중인 사진은 걸린 시간으로 어림한 값(최대 90%)을 쓴다.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!anyBusy) return;
+    const t = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(t);
+  }, [anyBusy]);
+  const started = items.filter((it) => it.job || it.error);
+  const finished = started.filter((it) => !busyOf(it)).length;
+  const progress = started.length
+    ? started.reduce((sum, it) => {
+        if (!busyOf(it)) return sum + 1;
+        const secs = Math.max(0, now - (it.startedAt || now)) / 1000;
+        return sum + 0.9 * (1 - Math.exp(-secs / 25));
+      }, 0) / started.length
+    : 0;
   const isShrinking = items.some((it) => it.shrink === "pending" || it.shrink === "running");
 
   const count = (n) => rows.filter((r) => r.card === n).length;
@@ -336,6 +353,35 @@ export default function OcrPage() {
           <div className={styles.err}>
             <b>시험용 더미 모드입니다.</b> 서버가 AI를 호출하지 않고 고정된 예시 결과를 돌려줍니다. 올린 사진을 읽은 결과가 아닙니다. 실제로 읽으려면 백엔드를
             AI 서버(ai-server)를 켜고 INKSIGHT_AI_OCR_PROVIDER=server를 넣어 다시 시작하세요.
+          </div>
+        )}
+
+        {anyBusy && (
+          <div className={styles.reading} role="status" aria-live="polite">
+            <svg className={styles.blob} viewBox="0 0 64 64" aria-hidden="true">
+              <path className={styles.blobBody} d="M32 4C32 4 12 26 12 40a20 20 0 0 0 40 0C52 26 32 4 32 4z" />
+              <g className={styles.eyes}>
+                <circle cx="25" cy="40" r="3.2" />
+                <circle cx="39" cy="40" r="3.2" />
+              </g>
+              <path className={styles.smile} d="M26 48q6 5 12 0" />
+            </svg>
+            <div className={styles.readingBody}>
+              <b>사진을 꼼꼼히 읽고 있어요{".".repeat((Math.floor(now / 500) % 3) + 1)}</b>
+              <div
+                className={styles.bar}
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(progress * 100)}
+                aria-label="분석 진행률"
+              >
+                <span style={{ width: `${Math.round(progress * 100)}%` }} />
+              </div>
+              <span className={styles.hint}>
+                {finished}/{started.length}장 완료 · {Math.round(progress * 100)}% (예상치입니다)
+              </span>
+            </div>
           </div>
         )}
 
