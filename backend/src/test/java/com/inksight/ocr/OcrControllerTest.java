@@ -236,4 +236,27 @@ class OcrControllerTest {
         mvc.perform(delete("/api/ocr/" + job)).andExpect(status().isConflict());
         mvc.perform(delete("/api/ocr/99999999")).andExpect(status().isNotFound());
     }
+
+    @Test
+    void enteringTheScreenDiscardsOpenJobsOfThatExamOnly() throws Exception {
+        long exam = newExam();
+        long other = newExam();
+        long confirmed = uploadAndWait(exam);
+        mvc.perform(post("/api/ocr/confirm").contentType("application/json")
+                .content("{\"jobIds\":[" + confirmed + "],\"cards\":[{\"cardNo\":1,\"responses\":[{\"responseText\":\"나비\",\"inquiryText\":\"\"}]}]}"))
+                .andExpect(status().isOk());
+        long left1 = uploadAndWait(exam);
+        long left2 = uploadAndWait(exam);
+        long keep = uploadAndWait(other);
+        java.nio.file.Path image = java.nio.file.Path.of(jobs.findById(left1).orElseThrow().getImagePath());
+
+        mvc.perform(delete("/api/ocr").param("examId", String.valueOf(exam)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.discarded").value(2));
+
+        assertThat(image).doesNotExist();
+        assertThat(jobs.existsById(left1)).isFalse();
+        assertThat(jobs.existsById(left2)).isFalse();
+        assertThat(jobs.existsById(confirmed)).isTrue(); // 기록에 추가한 작업은 남긴다
+        assertThat(jobs.existsById(keep)).isTrue(); // 다른 검사는 건드리지 않는다
+    }
 }

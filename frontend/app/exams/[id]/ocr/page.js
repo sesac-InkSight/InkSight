@@ -43,6 +43,8 @@ export default function OcrPage() {
   const router = useRouter();
   const [blocked, setBlocked] = useState(null); // 사진 읽기를 쓸 수 없을 때 그 이유. 값이 있으면 이 화면을 쓸 수 없다
   const [checked, setChecked] = useState(false);
+  // 이 화면에서는 이전에 올려 둔 사진 목록을 되살리지 못하므로, 들어올 때 서버에 남은 작업을 지운다. 올리기 전에 끝나야 한다
+  const cleanup = useRef(Promise.resolve());
 
   useEffect(() => {
     api
@@ -50,7 +52,8 @@ export default function OcrPage() {
       .then((s) => setBlocked(s.available ? null : s.reason || "UNKNOWN"))
       .catch(() => setBlocked("UNKNOWN"))
       .finally(() => setChecked(true));
-  }, []);
+    cleanup.current = api.discardOpenOcr(id).catch(() => {}); // 실패해도 화면은 쓸 수 있다
+  }, [id]);
   // 사진마다 { id, file, preview, job, rows, error }. 사진 순서가 곧 읽은 순서다.
   const [items, setItems] = useState([]);
   const shrinking = useRef(new Set());
@@ -161,6 +164,7 @@ export default function OcrPage() {
     clearTimeout(timers.current[it.id]);
     patch(it.id, { job: null, rows: [], error: "" });
     try {
+      await cleanup.current;
       const j = await api.uploadOcr(id, it.file);
       patch(it.id, { job: j });
       poll(it.id, j.id);

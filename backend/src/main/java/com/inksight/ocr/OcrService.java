@@ -121,7 +121,7 @@ public class OcrService {
 
     /** 화면의 한 번에 올릴 수 있는 사진 수(10장)와 같다. 서버에서도 막아 API를 직접 불러도 넘지 못하게 한다. */
     static final int MAX_OPEN_PHOTOS = 10;
-    // shortcut: 화면을 새로 열면 서버에 남은 작업 목록을 되살리지 못해 그 작업이 자리를 차지한다. 그래서 최근 것만 센다. 작업 목록 조회 API를 만들면 이 기간을 없앤다.
+    // shortcut: 화면을 닫은 채 떠난 작업은 다음에 화면에 들어올 때 지워진다(discardOpen). 그전까지 자리를 차지하지 않도록 최근 것만 센다.
     private static final Duration OPEN_WINDOW = Duration.ofHours(2);
     /** 읽기만 하고 기록에 추가하지 않은 사진이 서버에 남는 최대 시간. 넘으면 자동으로 지운다 */
     static final Duration STALE_AFTER = Duration.ofHours(24);
@@ -132,7 +132,7 @@ public class OcrService {
         if (jobs.countByExam_IdAndStatusInAndCreatedAtAfter(examId, OPEN, LocalDateTime.now().minus(OPEN_WINDOW))
                 >= MAX_OPEN_PHOTOS) {
             throw ApiException.conflict("한 번에 올릴 수 있는 사진은 최대 " + MAX_OPEN_PHOTOS
-                    + "장입니다. 읽은 사진을 기록에 추가하거나 화면에서 삭제한 뒤 올려 주세요. 화면을 새로 열어 목록이 비었다면 2시간 뒤에 다시 올릴 수 있습니다.");
+                    + "장입니다. 읽은 사진을 기록에 추가하거나 화면에서 삭제한 뒤 올려 주세요.");
         }
         if (file == null || file.isEmpty()) {
             throw ApiException.badRequest("사진 파일이 없습니다");
@@ -223,6 +223,18 @@ public class OcrService {
         }
         deleteImage(job);
         jobs.delete(job);
+    }
+
+    /**
+     * 화면을 새로 열면 이전에 올린 사진 목록을 되살리지 못한다. 그래서 들어올 때 기록에 추가하지 않은 작업을 모두 지워
+     * 사용자가 볼 수 없는 작업이 10장 제한을 차지하지 않게 한다. 지운 수를 돌려준다.
+     */
+    @Transactional
+    public int discardOpen(Long examId) {
+        List<OcrJob> open = jobs.findByExam_IdAndStatusNot(examId, OcrStatus.CONFIRMED);
+        open.forEach(this::deleteImage);
+        jobs.deleteAll(open);
+        return open.size();
     }
 
     public OcrJob get(Long id) {

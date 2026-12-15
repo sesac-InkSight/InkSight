@@ -52,6 +52,12 @@ public class OcrController {
         return ResponseEntity.accepted().body(dto(job));
     }
 
+    /** 화면에 들어올 때 부른다. 그 검사에서 기록에 추가하지 않은 작업과 사진을 모두 지운다. */
+    @DeleteMapping("/ocr")
+    public java.util.Map<String, Integer> discardOpen(@RequestParam Long examId) {
+        return java.util.Map.of("discarded", service.discardOpen(examId));
+    }
+
     /** 화면에서 사진을 지울 때 부른다. 작업과 사진 파일을 지우고, 10장 제한에서도 빠진다. */
     @DeleteMapping("/ocr/{jobId}")
     public ResponseEntity<Void> discard(@PathVariable Long jobId) {
