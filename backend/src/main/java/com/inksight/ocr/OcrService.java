@@ -8,6 +8,7 @@ import com.inksight.exam.ExamService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -26,9 +27,11 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * 검사지 사진 읽기. 올리면 바로 작업(PENDING)을 만들어 돌려주고, AI 호출은 뒤에서 한다.
@@ -56,6 +59,46 @@ public class OcrService {
         this.dir = Path.of(props.storagePath(), "ocr").toAbsolutePath().normalize();
     }
 
+    /** 사용이 끝났거나(기록에 추가, 읽기 실패) 더 쓸 일이 없는 작업의 사진 파일을 지운다. 지우지 못해도 작업은 계속된다. */
+    private void deleteImage(OcrJob job) {
+        try {
+            Files.deleteIfExists(Path.of(job.getImagePath()));
+        } catch (IOException e) {
+            log.warn("OCR 사진 파일을 지우지 못했습니다: job {}", job.getId());
+        }
+    }
+
+    /** 기록에 추가하지 않고 떠난 사진처럼 오래 남은 파일을 지운다. 파일 수정 시각 기준이라 DB를 훑지 않는다. 지운 수를 돌려준다. */
+    int deleteStaleImages(Duration olderThan) {
+        if (!Files.isDirectory(dir)) {
+            return 0;
+        }
+        Instant limit = Instant.now().minus(olderThan);
+        int deleted = 0;
+        try (Stream<Path> files = Files.list(dir)) {
+            for (Path f : (Iterable<Path>) files.filter(Files::isRegularFile)::iterator) {
+                try {
+                    if (Files.getLastModifiedTime(f).toInstant().isBefore(limit) && Files.deleteIfExists(f)) {
+                        deleted++;
+                    }
+                } catch (IOException e) {
+                    log.warn("오래된 OCR 사진을 지우지 못했습니다");
+                }
+            }
+        } catch (IOException e) {
+            log.warn("OCR 사진 폴더를 읽지 못했습니다");
+        }
+        return deleted;
+    }
+
+    @Scheduled(initialDelay = 60_000, fixedDelay = 3_600_000)
+    void cleanUp() {
+        int n = deleteStaleImages(STALE_AFTER);
+        if (n > 0) {
+            log.info("오래된 OCR 사진 {}장을 지웠습니다", n);
+        }
+    }
+
     /**
      * 코드 블록 표시나 앞뒤 설명이 붙어 있어도 가장 바깥 { } 를 꺼내 JSON인지 확인한다. 아니면 null.
      */
@@ -80,6 +123,8 @@ public class OcrService {
     static final int MAX_OPEN_PHOTOS = 10;
     // shortcut: 기록에 추가하지 않고 떠난 작업이 영영 자리를 차지하지 않도록 최근 것만 센다. 작업 삭제 API가 생기면 이 기간을 없앤다.
     private static final Duration OPEN_WINDOW = Duration.ofHours(2);
+    /** 읽기만 하고 기록에 추가하지 않은 사진이 서버에 남는 최대 시간. 넘으면 자동으로 지운다 */
+    static final Duration STALE_AFTER = Duration.ofHours(24);
     private static final List<OcrStatus> OPEN = List.of(OcrStatus.PENDING, OcrStatus.RUNNING, OcrStatus.DONE);
 
     public OcrJob create(Long examId, MultipartFile file) {
@@ -164,6 +209,7 @@ public class OcrService {
             job.setStatus(OcrStatus.CONFIRMED);
             job.setUpdatedAt(LocalDateTime.now());
             jobs.save(job);
+            deleteImage(job); // 읽은 결과는 기록에 들어갔으니 사진은 더 쓰지 않는다
         }
         return added;
     }
@@ -219,5 +265,8 @@ public class OcrService {
         }
         job.setUpdatedAt(LocalDateTime.now());
         jobs.save(job);
+        if (job.getStatus() == OcrStatus.FAILED) {
+            deleteImage(job); // 다시 읽기는 사진을 새로 올리므로 실패한 작업의 사진은 필요 없다
+        }
     }
 }
