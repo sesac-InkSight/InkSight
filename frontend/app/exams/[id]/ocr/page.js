@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import OcrUnavailableModal from "@/components/OcrUnavailableModal";
 import TopBar from "@/components/TopBar";
 import { api, CARDS } from "@/lib/api";
+import { shrinkImage } from "@/lib/shrinkImage";
 import styles from "./ocr.module.css";
 
 const STATUS_LABEL = { PENDING: "대기 중", RUNNING: "읽는 중", DONE: "읽기 완료", FAILED: "실패", CONFIRMED: "기록에 추가함" };
@@ -52,6 +53,7 @@ export default function OcrPage() {
   }, []);
   // 사진마다 { id, file, preview, job, rows, error }. 사진 순서가 곧 읽은 순서다.
   const [items, setItems] = useState([]);
+  const shrinking = useRef(new Set());
   const [tab, setTab] = useState(1);
   const [error, setError] = useState("");
   const [isDragging, setIsDragging] = useState(false);
@@ -83,7 +85,7 @@ export default function OcrPage() {
       const add = picked.slice(0, Math.max(0, room)).map((file) => {
         const itemId = nextId.current++;
         previews.current[itemId] = URL.createObjectURL(file);
-        return { id: itemId, file, preview: previews.current[itemId], job: null, rows: [], error: "" };
+        return { id: itemId, file, originalSize: file.size, shrink: "pending", preview: previews.current[itemId], job: null, rows: [], error: "" };
       });
       return [...list, ...add];
     });
@@ -94,6 +96,24 @@ export default function OcrPage() {
     setIsDragging(false);
     if (items.length < MAX_PHOTOS) addFiles(e.dataTransfer.files);
   };
+
+  // 고른 사진을 바로 줄여서, 목록에 줄어든 용량을 보여 준다(올릴 때도 같은 파일을 쓴다)
+  const shrinkItem = async (it) => {
+    try {
+      patch(it.id, { file: await shrinkImage(it.file), shrink: "done" });
+    } catch (e) {
+      patch(it.id, { error: e.message, shrink: "done" });
+    }
+  };
+
+  useEffect(() => {
+    items.filter((it) => it.shrink === "pending" && !shrinking.current.has(it.id)).forEach((it) => {
+      shrinking.current.add(it.id); // 개발 모드(StrictMode)에서 효과가 두 번 돌아도 한 번만 줄인다
+      patch(it.id, { shrink: "running" });
+      shrinkItem(it);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items]);
 
   const removeItem = (itemId) => {
     clearTimeout(timers.current[itemId]);
@@ -164,6 +184,7 @@ export default function OcrPage() {
   const anyBusy = items.some(busyOf);
   const anyFailed = items.some((it) => it.job?.status === "FAILED" || it.error);
   const notStarted = items.some((it) => !it.job && !it.error);
+  const isShrinking = items.some((it) => it.shrink === "pending" || it.shrink === "running");
 
   const count = (n) => rows.filter((r) => r.card === n).length;
   const needsCheck = (n) => rows.some((r) => r.card === n && r.needsReview);
@@ -270,7 +291,7 @@ export default function OcrPage() {
               className={styles.fileInput}
             />
           </label>
-          <button className="btn pri" disabled={!notStarted || anyBusy} onClick={readAll}>
+          <button className="btn pri" disabled={!notStarted || anyBusy || isShrinking} onClick={readAll}>
             {anyBusy ? "분석 중…" : `이미지 분석${items.length ? ` (${items.filter((it) => !it.job && !it.error).length}장)` : ""}`}
           </button>
         </div>
@@ -280,7 +301,13 @@ export default function OcrPage() {
               <li key={it.id}>
                 <span className={styles.fileNo}>{i + 1}</span>
                 <span className={styles.fileName}>{it.file.name}</span>
-                <span className={styles.fileSize}>{formatSize(it.file.size)}</span>
+                <span className={styles.fileSize}>
+                  {it.shrink === "pending" || it.shrink === "running"
+                    ? "줄이는 중…"
+                    : it.file.size < it.originalSize
+                      ? `${formatSize(it.originalSize)} → ${formatSize(it.file.size)}`
+                      : formatSize(it.file.size)}
+                </span>
               </li>
             ))}
           </ul>
