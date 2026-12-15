@@ -25,6 +25,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -75,8 +76,19 @@ public class OcrService {
         }
     }
 
+    /** 화면의 한 번에 올릴 수 있는 사진 수(10장)와 같다. 서버에서도 막아 API를 직접 불러도 넘지 못하게 한다. */
+    static final int MAX_OPEN_PHOTOS = 10;
+    // shortcut: 기록에 추가하지 않고 떠난 작업이 영영 자리를 차지하지 않도록 최근 것만 센다. 작업 삭제 API가 생기면 이 기간을 없앤다.
+    private static final Duration OPEN_WINDOW = Duration.ofHours(2);
+    private static final List<OcrStatus> OPEN = List.of(OcrStatus.PENDING, OcrStatus.RUNNING, OcrStatus.DONE);
+
     public OcrJob create(Long examId, MultipartFile file) {
         ExamFile exam = exams.findById(examId).orElseThrow(() -> ApiException.notFound("검사를 찾을 수 없습니다"));
+        if (jobs.countByExam_IdAndStatusInAndCreatedAtAfter(examId, OPEN, LocalDateTime.now().minus(OPEN_WINDOW))
+                >= MAX_OPEN_PHOTOS) {
+            throw ApiException.conflict("한 번에 올릴 수 있는 사진은 최대 " + MAX_OPEN_PHOTOS
+                    + "장입니다. 읽은 사진을 기록에 추가하거나 삭제한 뒤 올려 주세요.");
+        }
         if (file == null || file.isEmpty()) {
             throw ApiException.badRequest("사진 파일이 없습니다");
         }

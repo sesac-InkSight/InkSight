@@ -182,4 +182,30 @@ class OcrControllerTest {
         assertThat(OcrService.extractJson("읽을 수 없습니다")).isNull();
         assertThat(OcrService.extractJson("{not json}")).isNull();
     }
+
+    private void upload(long exam, int expectedStatus) throws Exception {
+        mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam))
+                        .file(new MockMultipartFile("file", "a.png", "image/png", png(100, 100))))
+                .andExpect(status().is(expectedStatus));
+    }
+
+    @Test
+    void eleventhOpenPhotoIsRejected() throws Exception {
+        long exam = newExam();
+        for (int i = 0; i < 10; i++) {
+            upload(exam, 202);
+        }
+        upload(exam, 409);
+        upload(newExam(), 202); // 다른 검사는 영향받지 않는다
+    }
+
+    @Test
+    void failedAndConfirmedJobsDoNotCountTowardTheLimit() throws Exception {
+        long exam = newExam();
+        for (int i = 0; i < 10; i++) {
+            upload(exam, 202);
+        }
+        jdbc.update("update ocr_job set status = 'FAILED' where exam_id = ?", exam);
+        upload(exam, 202);
+    }
 }
