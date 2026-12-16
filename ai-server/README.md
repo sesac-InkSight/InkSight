@@ -51,6 +51,7 @@ AI_SERVER_URL=http://localhost:8000
 | `eval/promptfooconfig.yaml` | Promptfoo로 여러 모델·버전을 한 표로 비교 |
 | `eval/feedback_report.py` | 사용 기록(ai_feedback) 오류 분석, few-shot 후보 추출 |
 | `eval/check_openai_ocr.py` | 사진 읽기를 OpenAI로 쓰기 전 확인: 가짜 데이터 사진 한 장으로 실제 호출을 한 번 보내 JSON 모양을 검사한다(`--provider fake`는 호출 없이 스크립트만 시험) |
+| `eval/results/`, `eval/out/` | 평가 산출물. 새 결과·로그는 git이 무시한다(실행할 때마다 늘어나고 다시 만들 수 있다). 기준선으로 남길 결과만 `git add -f eval/results/파일.json`으로 올린다. `feedback_report.py`가 만드는 분석(`feedback-report.md`, `fewshot-candidates.jsonl`)은 내담자 글이 들어갈 수 있어 올리지 않는다 |
 
 ## 정답 세트 평가
 
