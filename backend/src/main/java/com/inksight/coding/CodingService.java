@@ -132,7 +132,7 @@ public class CodingService {
 
         CodeLine code = new CodeLine();
         code.location = loc.location() == null ? "D" : loc.location();
-        code.space = s.space() && loc.spaceCandidate();
+        code.space = s.space() && (loc.spaceCandidate() || s.zActivities() != null);
         code.dq = s.dq();
         code.determinants = new ArrayList<>(s.determinants());
         code.fq = s.fq();
@@ -140,7 +140,9 @@ public class CodingService {
         code.contents = new ArrayList<>(s.contents());
         code.popular = s.popular();
         code.specials = new ArrayList<>(s.specials());
-        issues.addAll(rules.check(r.getCard(), r.getResponse(), r.getInquiry(), loc.areaCodes(), code, s.zActivity(),
+        List<String> zActivities = s.zActivities() != null ? s.zActivities()
+                : s.zActivity() == null ? List.of() : List.of(s.zActivity());
+        issues.addAll(rules.check(r.getCard(), r.getResponse(), r.getInquiry(), loc.areaCodes(), code, zActivities,
                 s.fqItem(), s.popularFromList()));
         String white = whiteSpaceIssue(r.isWholeW(), r.getMarks().size(), loc.spaceCandidate(), code.space);
         if (white != null) {
@@ -161,6 +163,8 @@ public class CodingService {
         c.setAiCode(line);
         c.setCode(line);
         c.setEvidence(s.evidence());
+        c.setUncertainFields(s.uncertainFields());
+        c.setAlternatives(s.alternatives());
         c.setConfidence(s.confidence());
         c.setResponseMasked(s.responseMasked());
         c.setReasonMasked(s.reasonMasked());
@@ -237,6 +241,9 @@ public class CodingService {
         if (c.getRuleIssues() != null && c.getRuleIssues().stream().anyMatch(i -> !i.startsWith("반응영역"))) {
             return MISMATCH;
         }
+        if (c.getUncertainFields() != null && !c.getUncertainFields().isEmpty()) {
+            return CHECK;
+        }
         if (c.getConfidence() != null && c.getConfidence() < aiProps.lowThreshold()) {
             return LOW;
         }
@@ -255,6 +262,9 @@ public class CodingService {
         }
         Coding c = r.getCoding() == null ? new Coding() : r.getCoding();
         c.setCode(code.format());
+        if (!Objects.equals(c.getLocation(), code.location)) {
+            c.setAreaCodes(List.of());
+        }
         c.setLocation(code.location);
         c.setLocationUncertain(false);
         confirm(doc, r, c);
@@ -269,14 +279,16 @@ public class CodingService {
         if (c == null || c.getCode() == null) {
             throw ApiException.badRequest("제안된 부호가 없습니다. 부호를 직접 입력해 주세요.");
         }
+        CodeLine code;
         try {
-            parseFor(r, c.getCode());
+            code = parseFor(r, c.getCode());
         } catch (CodeLine.CodeFormatException e) {
             throw ApiException.badRequest("올바른 기호를 입력해 주세요. " + e.getMessage());
         }
         if (c.isLocationUncertain()) {
             throw ApiException.badRequest("반응영역을 확인해야 합니다. [수정]으로 반응영역을 정해 주세요.");
         }
+        c.setCode(code.format());
         confirm(doc, r, c);
         return save(doc);
     }
@@ -284,6 +296,7 @@ public class CodingService {
     /** 부호를 읽고 카드에 맞는지(무채색 카드의 색채, GHR·PHR, Z값)까지 확인한다. */
     private CodeLine parseFor(Response r, String text) {
         CodeLine code = CodeLine.parse(text);
+        rules.applyHumanCode(r.getCard(), code);
         code.validateFor(r.getCard());
         rules.checkZValue(r.getCard(), code);
         return code;

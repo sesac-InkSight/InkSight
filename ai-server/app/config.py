@@ -98,7 +98,7 @@ def load_settings(**override) -> Settings:
         provider=provider,
         model=override.pop("model", None) or model or DEFAULT_MODELS[provider],
         api_key=api_key,
-        prompt_version=_int("AI_PROMPT_VERSION", 7),
+        prompt_version=_int("AI_PROMPT_VERSION", 8),
         prompts_dir=ROOT / "prompts",
         private_data_dir=Path(os.getenv("PRIVATE_DATA_PATH") or ROOT.parent / "private-data").resolve(),
         max_tokens=_int("AI_MAX_TOKENS", 4000),

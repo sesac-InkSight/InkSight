@@ -26,6 +26,10 @@ const STATUS_LABEL = {
 // 상태 코드를 영어로 바꾸기 전에 저장된 검사 파일은 한국어 상태가 들어 있다
 const LEGACY_STATUS = Object.fromEntries(Object.entries(STATUS_LABEL).map(([code, ko]) => [ko, code]));
 const statusOf = (c) => (c.status ? LEGACY_STATUS[c.status] || c.status : "");
+const REVIEW_LABEL = {
+  dq: "발달질", det: "결정인", fq: "형태질", pair: "쌍반응", cont: "반응내용",
+  p: "평범반응", z: "조직화 활동", sp: "특수점수", s: "흰 공간",
+};
 
 // ① 부호 검토. AI가 제안한 부호를 반응마다 확인하고 확정한다(한꺼번에 수락하는 버튼은 두지 않는다).
 export default function CodingSection({ doc, setDoc, busy, run }) {
@@ -70,10 +74,12 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
     run(async () => {
       try {
         setDoc(await api.analyze(id, force));
+        setDrafts({});
         toast("AI 부호 제안을 받았습니다. 반응마다 확인해 주세요.");
       } catch (e) {
         if (e.status === 409 && !force && window.confirm(e.message)) {
           setDoc(await api.analyze(id, true));
+          setDrafts({});
           toast("다시 분석했습니다.");
         } else if (e.status !== 409) {
           throw e;
@@ -83,12 +89,18 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
 
   const accept = (r) =>
     run(async () => {
-      const draft = (drafts[r.id] || "").trim();
-      if (draft && draft !== r.coding?.code) {
+      const draft = (drafts[r.id] ?? r.coding?.code ?? "").trim();
+      if (!draft) return;
+      if (draft !== r.coding?.code || r.coding?.locationUncertain) {
         setDoc(await api.updateCode(id, r.id, draft));
       } else {
         setDoc(await api.acceptCode(id, r.id));
       }
+      setDrafts((current) => {
+        const next = { ...current };
+        delete next[r.id];
+        return next;
+      });
     });
 
   const unconfirm = (r) => run(async () => setDoc(await api.unconfirmCode(id, r.id)));
@@ -184,7 +196,8 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                   const isOpen = open.has(r.id);
                   const status = statusOf(c);
                   const warn = !c.confirmed && status && status !== "PENDING";
-                  const changed = (drafts[r.id] || "").trim() !== (c.code || "");
+                  const draft = drafts[r.id] ?? c.code ?? "";
+                  const changed = draft.trim() !== (c.code || "");
                   return (
                     <Fragment key={r.id}>
                       <tr className={`${warn ? styles.low : ""} ${isOpen ? styles.openRow : ""}`}>
@@ -223,13 +236,13 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                             <div className={styles.sug}>
                               <input
                                 className={`input code ${styles.codeInput}`}
-                                value={drafts[r.id] ?? ""}
+                                value={draft}
                                 placeholder="예: W+ Mpo (H) Cg 1.0 GHR"
-                                onChange={(e) => setDrafts({ ...drafts, [r.id]: e.target.value })}
-                                onKeyDown={(e) => e.key === "Enter" && !busy && (drafts[r.id] || "").trim() && accept(r)}
+                                onChange={(e) => setDrafts((current) => ({ ...current, [r.id]: e.target.value }))}
+                                onKeyDown={(e) => e.key === "Enter" && !busy && draft.trim() && accept(r)}
                               />
-                              <button className="btn sm pri" disabled={busy || !(drafts[r.id] || "").trim()} onClick={() => accept(r)}>
-                                {changed ? "고쳐서 확정" : "수락"}
+                                <button className="btn sm pri" disabled={busy || !draft.trim()} onClick={() => accept(r)}>
+                                  {changed ? "고쳐서 확정" : c.locationUncertain ? "영역 확인 후 확정" : "수락"}
                               </button>
                             </div>
                           ) : (
@@ -280,6 +293,18 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                                   <p className="ex">
                                     AI 근거: {c.evidence} {c.confidence != null && `(확신도 ${Math.round(c.confidence * 100)}%)`}
                                   </p>
+                                )}
+                                {c.uncertainFields?.length > 0 && (
+                                  <ul className={styles.issues}>
+                                    {c.uncertainFields.map((field) => {
+                                      const alternative = c.alternatives?.find((item) => item.field === field);
+                                      return (
+                                        <li key={field}>
+                                          {REVIEW_LABEL[field] ?? field} 확인 필요{alternative && ` · 대안 ${alternative.value}`}
+                                        </li>
+                                      );
+                                    })}
+                                  </ul>
                                 )}
                                 {c.ruleIssues?.length > 0 && (
                                   <ul className={styles.issues}>

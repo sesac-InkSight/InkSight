@@ -58,6 +58,7 @@ class SuggestResponse(BaseModel):
     contents: list[str]
     popular: bool
     z_activity: str | None
+    z_activities: list[str] | None = None
     specials: list[str]
     space: bool
     evidence: str

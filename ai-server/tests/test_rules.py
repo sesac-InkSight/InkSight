@@ -68,6 +68,36 @@ def test_valid_code_passes():
     assert rules.check(dict(OK, z="none"), "III", None) == []  # 영역 모르면 영역 규칙은 건너뜀
 
 
+def test_v8_rechecks_content_and_keeps_all_eligible_z_activities():
+    body = dict(REQ_D, card_no=1, location=dict(REQ_D["location"], code="W", area_codes=[]))
+    bad = dict(OK, dq="+", cont=["Na", "Bt", "Ls"], s=True, z=["ZA", "ZS"])
+    fixed = dict(bad, cont=["Na"], z=["ZA", "ZS"])
+    out, trace, spy = run(8, [bad, fixed], body)
+    assert spy.schemas[0]["properties"]["z"]["type"] == "array"
+    assert trace.rechecked and any("Bt·Ls" in issue for issue in trace.issues_first)
+    assert trace.issues == []
+    assert out["z_activities"] == ["ZA", "ZS", "ZW"]
+    assert out["z"] == "ZA"  # 카드 I에서 ZA 4.0 > ZS 3.5 > ZW 1.0
+    assert out["s"] and "s" in out["uncertain"]
+
+
+def test_v8_popular_does_not_override_model_from_content_or_keywords():
+    body = dict(REQ_D, card_no=2, response="토끼", reason="개가 아니에요",
+                populars=[{"description": "D1의 곰·개·코끼리·양", "contents": ["A"]}])
+    answer = dict(OK, det=["F"], cont=["A"], z=[], p=False, p_item="")
+    out, _, _ = run(8, [answer], body)
+    assert not out["p"]
+    out, _, _ = run(8, [dict(answer, p=True)], body)
+    assert not out["p"] and "p" in out["uncertain"]
+
+
+def test_v8_popular_vii_uses_dd23_condition():
+    location = dict(REQ_D["location"], code="Dd", area_codes=["Dd23"])
+    answer = dict(OK, z=[], p=False)
+    _, _, spy = run(8, [answer], dict(REQ_D, card_no=7, location=location))
+    assert "P1: D9" in spy.users[0] and "Dd23" in spy.users[0]
+
+
 def test_gold_answers_pass_rules():
     """정답 세트 300개(책 정답)는 규칙에 걸리면 안 된다. 책에 형태질이 빠진 2개만 예외(private-data/gold/README.md)."""
     s = load_settings(provider="fake")
@@ -85,6 +115,7 @@ def test_gold_answers_pass_rules():
         if rules.check(g, it["card"], loc):
             flagged.append(it["id"])
     assert sorted(flagged) == ["wb195", "wb235"]
+    assert all(not rules.content_issues(it["gold"]["cont"]) for it in gold.load())
 
 
 def test_v1_does_not_recheck_and_keeps_schema_order():

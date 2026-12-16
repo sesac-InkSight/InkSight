@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gold  # noqa: E402
 
-_items = {it["id"]: it for it in gold.load()}
+_items = {it["id"]: it for it in gold.load(with_space_candidates=False)}
 FIELDS = ("dq", "det", "fq", "pair", "cont", "p", "z", "sp", "s")
 
 

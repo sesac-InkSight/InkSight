@@ -3,6 +3,7 @@ package com.inksight.coding;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.inksight.common.AppProperties;
+import com.inksight.exam.ExamDocument.CodingAlternative;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.LinkedHashMap;
@@ -115,7 +116,9 @@ public class ServerCodingAi implements CodingAi {
         return new Suggestion(r.dq, r.determinants, r.fq, r.pair, r.contents, r.popular, r.zActivity,
                 r.specials == null ? List.of() : r.specials, r.space, r.evidence, r.confidence,
                 r.responseMasked, r.reasonMasked, r.aiModel, r.promptVersion == null ? null : r.promptVersion.toString(), r.fqItem,
-                "list".equals(r.pSource) || "table".equals(r.pSource));
+                "list".equals(r.pSource) || "table".equals(r.pSource), r.zActivities,
+                r.uncertainFields == null ? List.of() : r.uncertainFields,
+                r.alternatives == null ? List.of() : r.alternatives);
     }
 
     @Override
@@ -144,6 +147,11 @@ public class ServerCodingAi implements CodingAi {
         public boolean popular;
         @JsonProperty("z_activity")
         public String zActivity;
+        @JsonProperty("z_activities")
+        public List<String> zActivities;
+        @JsonProperty("uncertain_fields")
+        public List<String> uncertainFields;
+        public List<CodingAlternative> alternatives;
         public List<String> specials;
         public boolean space;
         public String evidence;

@@ -1,6 +1,7 @@
 package com.inksight.coding;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.inksight.common.AppProperties;
 import com.inksight.refdata.ReferenceData;
@@ -11,6 +12,33 @@ import org.junit.jupiter.api.Test;
 class RuleCheckerFqTableTest {
     private final ReferenceData ref = new ReferenceData(new AppProperties(null, "../private-data", null, null, null));
     private final RuleChecker rules = new RuleChecker(ref, new LocationJudge(ref));
+
+    @Test
+    void choosesHighestEligibleZActivity() {
+        var code = CodeLine.parse("WS+ Fo A 1.0");
+        rules.check("I", "", "", List.of(), code, List.of("ZW", "ZA", "ZS"), null, true);
+        assertThat(code.z).isEqualTo(4.0);
+    }
+
+    @Test
+    void manualZCannotUseValuesFromIneligibleActivities() {
+        rules.checkZValue("I", CodeLine.parse("Wo Fo A 1.0"));
+        assertThatThrownBy(() -> rules.checkZValue("I", CodeLine.parse("Wo Fo A 6.0")))
+                .isInstanceOf(CodeLine.CodeFormatException.class);
+        assertThatThrownBy(() -> rules.checkZValue("I", CodeLine.parse("D+ Fo A 1.0")))
+                .isInstanceOf(CodeLine.CodeFormatException.class);
+        assertThatThrownBy(() -> rules.checkZValue("III", CodeLine.parse("W+ Fo A 3.0")))
+                .isInstanceOf(CodeLine.CodeFormatException.class);
+    }
+
+    @Test
+    void rejectsContentCombinationsDuringConfirmation() {
+        for (String contents : List.of("Na,Bt,Ls", "Bt,Ls", "Xy,An")) {
+            // 기존 검사 자료를 읽을 때와 새 확정 때의 검사를 분리한다.
+            var code = CodeLine.parse("Do Fo " + contents);
+            assertThatThrownBy(() -> code.validateFor("I")).isInstanceOf(CodeLine.CodeFormatException.class);
+        }
+    }
 
     private List<String> items(List<CodingAi.FqEntry> entries) {
         return entries.stream().map(CodingAi.FqEntry::item).toList();

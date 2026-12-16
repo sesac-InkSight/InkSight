@@ -5,7 +5,7 @@
 
     ../.venv/Scripts/python compare_runs.py --a 기준1.json 기준2.json --b 새1.json 새2.json
 
-채점 규칙이 바뀌었으면 기준 결과는 rescore.py로 다시 채점한 파일(results/rescored/)을 쓴다.
+--current-gold는 저장된 부호를 그대로 두고 양쪽에 현재 정답·채점 함수를 적용한다.
 """
 import argparse
 import json
@@ -13,7 +13,7 @@ import statistics as st
 from collections import Counter
 from pathlib import Path
 
-from run_gold import FIELDS, sign_test_p
+from run_gold import FIELDS, alt_pred, load_gold, load_settings, sign_test_p
 
 
 CRIT = ("DV", "DR", "INCOM", "FABCOM", "ALOG", "CONTAM")
@@ -32,11 +32,11 @@ def review_stats(runs, ids):
     for run in runs:
         for i in ids:
             r = run[i]
-            if "uncertain" not in r:
+            if r["pred"] is not None and "uncertain" not in r:
                 return None
             for f in FIELDS:
                 cells += 1
-                fl = f in r["uncertain"]
+                fl = f in r.get("uncertain", [])
                 flagged += fl
                 if not r["correct"][f]:
                     wrong += 1
@@ -52,7 +52,7 @@ def special_stats(runs, ids):
     for run in runs:
         for i in ids:
             r = run[i]
-            g, p = set(r["gold"]["sp"]), set(r["pred"]["sp"])
+            g, p = set(r["gold"]["sp"]), set((r["pred"] or {}).get("sp", []))
             gc, pc = any(x.startswith(CRIT) for x in g), any(x.startswith(CRIT) for x in p)
             tp += gc and pc
             fn += gc and not pc
@@ -67,11 +67,24 @@ def special_stats(runs, ids):
             "extra": {k: v / n for k, v in extra.most_common(5)}}
 
 
-def load(paths):
+def load(paths, current_gold=False):
+    if current_gold:
+        gold, items = load_gold(load_settings(provider="fake"))
+        by_id = {it["id"]: it for it in items}
     runs = []
     for p in paths:
         rows = json.loads(Path(p).read_text(encoding="utf-8"))["rows"]
-        runs.append({r["id"]: r for r in rows if r["pred"] is not None})
+        if current_gold:
+            for r in rows:
+                it = by_id[r["id"]]
+                r["gold"] = gold.gold_json(it)
+                r["correct"] = (gold.score(r["pred"], it) if r["pred"] is not None
+                                else dict.fromkeys(FIELDS + ("all",), False))
+                r["alt_correct"] = {
+                    a["field"]: gold.score(alt_pred(r["pred"], a["field"], a["value"]), it)[a["field"]]
+                    for a in r.get("alternatives", []) if r["pred"] is not None
+                }
+        runs.append({r["id"]: r for r in rows if current_gold or r["pred"] is not None})
     ids = set.intersection(*(set(r) for r in runs))
     return runs, ids
 
@@ -87,15 +100,28 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--a", nargs="+", required=True, help="기준 결과 파일들")
     ap.add_argument("--b", nargs="+", required=True, help="새 결과 파일들")
+    ap.add_argument("--current-gold", action="store_true", help="저장 응답을 그대로 두고 양쪽을 현재 기준으로 채점")
     args = ap.parse_args()
-    ra, ia = load(args.a)
-    rb, ib = load(args.b)
+    ra, ia = load(args.a, args.current_gold)
+    rb, ib = load(args.b, args.current_gold)
     ids = ia & ib
+    if args.current_gold and any(set(run) != ids for run in ra + rb):
+        ap.error("비교할 파일의 문항 ID가 모두 같아야 합니다.")
+    if not ids:
+        ap.error("겹치는 문항이 없습니다.")
     fa, ca = per_item(ra, ids)
     fb, cb = per_item(rb, ids)
     up = sum(fb[i] < fa[i] for i in ids)
     down = sum(fb[i] > fa[i] for i in ids)
     print(f"같은 문항 {len(ids)}개, 기준 {len(ra)}번 / 새 {len(rb)}번 평균")
+    for label, runs in (("기준", ra), ("새 버전", rb)):
+        for run in runs:
+            hit = sum(run[i]["correct"][f] for i in ids for f in FIELDS)
+            full = sum(run[i]["correct"]["all"] for i in ids)
+            failed = sum(run[i]["pred"] is None for i in ids)
+            total = len(ids) * len(FIELDS)
+            print(f"  {label} 칸 일치 {hit}/{total} ({hit / total:.2%}), 완전 일치 {full}/{len(ids)}, 실패 {failed}")
+    print(f"칸 평균 정확도: {st.mean(ca.values()):.2%} → {st.mean(cb.values()):.2%}")
     print(f"반응당 고칠 칸: {st.mean(fa.values()):.3f} → {st.mean(fb.values()):.3f} "
           f"(좋아진 문항 {up} / 나빠진 문항 {down}, 부호 검정 p={sign_test_p(up, down):.3f})")
     print(f"1칸 이하만 고칠 반응: {st.mean(v <= 1 for v in fa.values()):.1%} → {st.mean(v <= 1 for v in fb.values()):.1%}")
@@ -107,8 +133,8 @@ def main():
         u, d = sum(pb[i] > pa[i] for i in ids), sum(pb[i] < pa[i] for i in ids)
         flag = " ▲" if u > d and sign_test_p(u, d) < 0.05 else (" ▼" if d > u and sign_test_p(u, d) < 0.05 else "")
         print(f"  {f:5} {ca[f]:.1%} → {cb[f]:.1%}  (+{u}/-{d}, p={sign_test_p(u, d):.3f}){flag}")
-    ida = Counter(c for run in ra for i in ids for c in run[i]["pred"]["cont"] if c == "Id")["Id"] / len(ra)
-    idb = Counter(c for run in rb for i in ids for c in run[i]["pred"]["cont"] if c == "Id")["Id"] / len(rb)
+    ida = sum("Id" in (run[i]["pred"] or {}).get("cont", []) for run in ra for i in ids) / len(ra)
+    idb = sum("Id" in (run[i]["pred"] or {}).get("cont", []) for run in rb for i in ids) / len(rb)
     sa, sb = special_stats(ra, ids), special_stats(rb, ids)
     print(f"특수점수 세부 (인지 특수점수가 정답에 있는 문항 {sa['with']:.0f}개):")
     print(f"  인지 특수점수 잡음(재현율): {sa['recall']:.1%} → {sb['recall']:.1%}, "

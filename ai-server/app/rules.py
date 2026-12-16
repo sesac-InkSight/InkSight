@@ -13,6 +13,29 @@ CHROMATIC = {"FC", "CF", "C", "Cn"}
 ACHROMATIC_CARDS = {"I", "IV", "V", "VI", "VII"}
 MOVEMENT_BASES = ("M", "FM", "m")
 COMBINATION_SPECIALS = ("DV", "DR", "INCOM", "FABCOM", "ALOG")
+Z_TABLE_KEYS = {"ZW": "W", "ZA": "adjacent", "ZD": "distant", "ZS": "space"}
+
+
+def possible_z(out: dict, location: str | None) -> list[str]:
+    """부호만으로 배제할 수 없는 Z 활동. 대상의 관계나 공간 통합은 근거를 따로 확인한다."""
+    if out["fq"] == "none" or out["dq"] == "v":
+        return []
+    allowed = ["ZW"] if location in (None, "W") else []
+    if out["dq"] in ("+", "v/+"):
+        allowed.extend(("ZA", "ZD"))
+    if out["s"]:
+        allowed.append("ZS")
+    return allowed
+
+
+def content_issues(contents: list[str]) -> list[str]:
+    issues = []
+    nature = {"Na", "Bt", "Ls"} & set(contents)
+    if len(nature) > 1:
+        issues.append("Na가 해당하면 Bt·Ls를 빼고, Na 없이 Bt·Ls가 함께 해당하면 하나만 고르세요.")
+    if {"Xy", "An"} <= set(contents):
+        issues.append("Xy를 썼으면 An을 이차 내용으로 함께 쓰지 않습니다.")
+    return issues
 
 
 def base_of(det: str) -> str:

@@ -13,12 +13,14 @@ import logging
 import re
 import time
 from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
 
 from .config import Settings
 from .llm import FatalLLMError, LLMClient, QuotaExceededError, RetryableLLMError
 from .masking import mask
 from .prompts import Prompt
-from .schemas import SuggestRequest, SuggestResponse
+from .schemas import PopularEntry, SuggestRequest, SuggestResponse
 from . import cues, rules
 from .symbols import ROMAN, OutputFormatError, output_schema, validate_output
 
@@ -133,6 +135,8 @@ def parse_json(text: str) -> dict:
 def recheck_message(user: str, first: dict, issues: list[str]) -> str:
     """규칙 위반 답을 다시 판단하게 하는 입력문. 원래 입력 + 이전 답 + 위반 목록."""
     shown = {k: first[k] for k in ("dq", "det", "fq", "pair", "cont", "p", "z", "sp", "s")}
+    if "z_activities" in first:
+        shown["z"] = first["z_activities"]
     return "\n".join([
         user, "",
         "이전 답:", json.dumps(shown, ensure_ascii=False), "",
@@ -145,7 +149,8 @@ def recheck_message(user: str, first: dict, issues: list[str]) -> str:
 
 async def _ask(client: LLMClient, prompt: Prompt, s: Settings, user: str, trace: Trace) -> dict:
     """LLM에 한 번 묻고 형식을 검사한다. 재요청 규칙(맨 위 설명)대로 최대 AI_MAX_ATTEMPTS번."""
-    schema = output_schema(prompt.evidence_first, prompt.fq_table, prompt.review_hints, prompt.popular_list)
+    multiple_z = prompt.version >= 8
+    schema = output_schema(prompt.evidence_first, prompt.fq_table, prompt.review_hints, prompt.popular_list, multiple_z)
     delay = s.backoff
     message = user
     for attempt in range(1, s.max_attempts + 1):
@@ -155,7 +160,7 @@ async def _ask(client: LLMClient, prompt: Prompt, s: Settings, user: str, trace:
             for k, v in result.usage.items():
                 trace.usage[k] = trace.usage.get(k, 0) + v
             return validate_output(parse_json(result.text), prompt.fq_table, prompt.review_hints,
-                                   prompt.popular_list)
+                                   prompt.popular_list, multiple_z)
         except QuotaExceededError as e:
             trace.errors.append(str(e))
             raise QuotaExceeded(str(e)) from e
@@ -173,10 +178,19 @@ async def _ask(client: LLMClient, prompt: Prompt, s: Settings, user: str, trace:
     raise SuggestFailed("요청 횟수 초과")  # pragma: no cover
 
 
-def _program_rules(out: dict, req: SuggestRequest) -> dict:
-    """프로그램 규칙: S 후보가 아니면 S가 될 수 없고, 질문 단계가 비면 확신도를 낮춘다."""
+def mark_for_review(out: dict, field: str) -> None:
+    fields = out.setdefault("uncertain", [])
+    if field not in fields:
+        fields.append(field)
+
+
+def _program_rules(out: dict, req: SuggestRequest, v8: bool) -> dict:
+    """지도와 S 판단이 다르면 v8에서 검토 대상으로 표시한다."""
     if not req.location.space_candidate:
-        out["s"] = False
+        if v8 and out["s"]:
+            mark_for_review(out, "s")
+        elif not v8:
+            out["s"] = False
     if not (req.reason and req.reason.strip()):
         out["confidence"] = min(out["confidence"], LOW_CONFIDENCE_NO_REASON)
     return out
@@ -215,12 +229,15 @@ def apply_fq_table(out: dict, req: SuggestRequest, by_rotation: bool = False) ->
     return out
 
 
-def apply_popular(out: dict, req: SuggestRequest) -> dict:
+def apply_popular(out: dict, req: SuggestRequest, require_agreement: bool = False) -> dict:
     """모델이 고른 평범반응 번호(p_item, 예: "P1")로 P를 정한다(v5~). 목록에 없거나 비었으면 P 아님."""
     item = (out.get("p_item") or "").strip().upper()
-    idx = int(item[1:]) if item.startswith("P") and item[1:].isdigit() else 0
+    idx = int(item[1:]) if re.fullmatch(r"P[0-9]{1,2}", item) else 0
     out["p_ai"] = out["p"]
-    if 1 <= idx <= len(req.populars):
+    listed = 1 <= idx <= len(req.populars)
+    if require_agreement and (out["p"] != listed or (item and not listed)):
+        mark_for_review(out, "p")
+    if listed and (not require_agreement or out["p"]):
         out["p_item"] = req.populars[idx - 1].description
         out["p"] = True
     else:
@@ -228,6 +245,26 @@ def apply_popular(out: dict, req: SuggestRequest) -> dict:
         out["p"] = False
     out["p_source"] = "list"
     return out
+
+
+@lru_cache(maxsize=4)
+def _z_tables(path: Path) -> dict:
+    if not path.is_file():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def apply_z_candidates(out: dict, card: str, location: str | None, private_dir: Path) -> None:
+    """평가용 대표 기호를 정한다. Spring에는 가능한 후보 전체를 보낸다."""
+    allowed = rules.possible_z(out, location)
+    candidates = [z for z in out["z_activities"] if z in allowed]
+    if len(candidates) != len(out["z_activities"]):
+        mark_for_review(out, "z")
+    if location == "W" and "ZW" in allowed and "ZW" not in candidates:
+        candidates.append("ZW")
+    out["z_activities"] = candidates
+    values = _z_tables(private_dir / "card-tables.json").get(card, {}).get("z", {})
+    out["z"] = max(candidates, key=lambda z: values.get(rules.Z_TABLE_KEYS[z], 0), default="none")
 
 
 def mentions(text: str, name: str) -> bool:
@@ -260,25 +297,42 @@ async def suggest_raw(req: SuggestRequest, client: LLMClient, prompt: Prompt, s:
                       trace: Trace | None = None) -> tuple[dict, str, str | None]:
     """LLM 출력(짧은 칸 이름)과 가린 원문을 돌려준다. 평가 스크립트도 이 함수를 쓴다."""
     trace = trace or Trace()
+    v8 = prompt.version >= 8
+    card = ROMAN[req.card_no - 1]
+    if v8 and card == "VII":
+        # 워크북 표 5-2의 Dd23 조건을 적용한다. 기존 버전용 표는 그대로 읽는다.
+        has_area = req.location.code == "W" or bool({"D9", "D1", "D2", "Dd23"}.intersection(req.location.area_codes))
+        populars = [PopularEntry(description="D9를 사람의 머리 또는 얼굴로 지각. D1, D2, Dd23을 포함할 수 있으나 "
+                                    "D2·Dd23을 썼으면 머리나 얼굴에 해당하는 부분을 D9에 한정해야 함.",
+                                 contents=["Hd"])] if has_area else []
+        req = req.model_copy(update={"populars": populars})
     response_masked = mask(req.response)
     reason_masked = mask(req.reason)
     user = user_message(req, response_masked, reason_masked, prompt.fq_table, prompt)
+    location = None if req.location.uncertain else req.location.code
 
     def finish(answer: dict) -> dict:
-        answer = _program_rules(answer, req)
+        answer = _program_rules(answer, req, v8)
         if prompt.fq_table:
             answer = apply_fq_table(answer, req, prompt.fq_rotation)
         if prompt.popular_list:
-            answer = apply_popular(answer, req)
+            answer = apply_popular(answer, req, require_agreement=v8)
         else:
             answer = apply_popular_table(answer, req)
+        if v8:
+            apply_z_candidates(answer, card, location, s.private_data_dir)
         return answer
 
-    location = None if req.location.uncertain else req.location.code
+    def issues_for(answer: dict) -> list[str]:
+        issues = rules.check(answer, card, location)
+        if v8:
+            issues.extend(rules.content_issues(answer["cont"]))
+        return issues
+
     t0 = time.perf_counter()
     try:
         out = finish(await _ask(client, prompt, s, user, trace))
-        trace.issues_first = rules.check(out, req.card_no, location)
+        trace.issues_first = issues_for(out)
         trace.issues = trace.issues_first
         if trace.issues_first and prompt.rule_recheck:
             # 규칙 위반이면 위반 내용을 알려 주고 딱 한 번 다시 묻는다. 실패하거나 더 나빠지면 첫 답을 쓴다
@@ -286,7 +340,7 @@ async def suggest_raw(req: SuggestRequest, client: LLMClient, prompt: Prompt, s:
             trace.rechecked = True
             try:
                 second = finish(await _ask(client, prompt, s, recheck_message(user, out, trace.issues_first), trace))
-                issues2 = rules.check(second, req.card_no, location)
+                issues2 = issues_for(second)
                 if len(issues2) <= len(trace.issues_first):
                     out, trace.issues = second, issues2
             except SuggestFailed as e:
@@ -310,6 +364,7 @@ async def suggest(req: SuggestRequest, client: LLMClient, prompt: Prompt, s: Set
         exam_id=req.exam_id, response_no=req.response_no,
         dq=out["dq"], determinants=out["det"], fq=out["fq"], pair=out["pair"], contents=out["cont"],
         popular=out["p"], z_activity=None if out["z"] == "none" else out["z"], specials=out["sp"],
+        z_activities=out.get("z_activities"),
         space=out["s"], evidence=out["evidence"], confidence=round(out["confidence"], 3),
         response_masked=response_masked, reason_masked=reason_masked,
         ai_model=client.model, prompt_version=prompt.version,

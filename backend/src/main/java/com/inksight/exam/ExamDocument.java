@@ -73,6 +73,8 @@ public class ExamDocument {
         /** 확신도 0~1 (테이블 정의서 EXAM_CODING.confidence) */
         private Double confidence;
         private List<String> ruleIssues = new ArrayList<>();
+        private List<String> uncertainFields = new ArrayList<>();
+        private List<CodingAlternative> alternatives = new ArrayList<>();
         private String status;
         private boolean confirmed;
         private String aiModel;
@@ -101,6 +103,8 @@ public class ExamDocument {
             }
         }
     }
+
+    public record CodingAlternative(String field, String value) {}
 
     @Data
     public static class Summary {

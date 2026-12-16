@@ -243,6 +243,8 @@ class FakeClient(LLMClient):
         out = {"dq": "o", "det": ["F"], "fq": "o", "pair": False, "cont": ["A"], "p": False,
                "z": "ZW" if whole else "none", "sp": [], "s": False,
                "evidence": "가짜 LLM: 형태만 보고 판단", "confidence": 0.3}
+        if schema["properties"]["z"]["type"] == "array":
+            out["z"] = ["ZW"] if whole else []
         return LLMResult(json.dumps(out, ensure_ascii=False), {"input": len(system) + len(user), "output": 60})
 
 

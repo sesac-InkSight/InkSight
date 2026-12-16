@@ -190,6 +190,8 @@ async def run(args):
                        "rechecked": tr.rechecked,
                        # 오답 분석용 모델 근거(결과 파일은 깃에 올리지 않는다)
                        "evidence": out["evidence"]}
+                if "z_activities" in out:
+                    row["z_activities"] = out["z_activities"]
                 if prompt.fq_table:
                     row["fq_item"], row["fq_source"] = out.get("fq_item"), out.get("fq_source")
                     row["fq_ai"] = out.get("fq_ai")

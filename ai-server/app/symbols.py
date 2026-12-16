@@ -60,14 +60,14 @@ MAX_UNCERTAIN = 3
 
 
 def output_schema(evidence_first: bool, fq_table: bool = False, review_hints: bool = False,
-                  popular_list: bool = False) -> dict:
+                  popular_list: bool = False, multiple_z: bool = False) -> dict:
     """출력 JSON 형식. 칸 순서가 곧 모델이 쓰는 순서다.
     - fq_table(v4~): fq 바로 앞에 fq_item. 표 항목을 먼저 고르고, 표에 없을 때만 fq를 직접 판단하게
     - popular_list(v5~): p 바로 앞에 p_item. 평범반응 목록에서 번호를 먼저 고르고 p는 그와 같게
     - review_hints(v4~): 확신도 앞에 uncertain, alternatives. 칸을 모두 채운 뒤 어느 칸이 애매했는지 돌아보게
     """
     base = OUTPUT_SCHEMA_EVIDENCE_FIRST if evidence_first else OUTPUT_SCHEMA
-    if not (fq_table or review_hints or popular_list):
+    if not (fq_table or review_hints or popular_list or multiple_z):
         return base
     props: dict = {}
     for k, v in base["properties"].items():
@@ -81,7 +81,7 @@ def output_schema(evidence_first: bool, fq_table: bool = False, review_hints: bo
                 "type": "object",
                 "properties": {"field": {"type": "string", "enum": REVIEW_FIELDS}, "value": {"type": "string"}},
                 "required": ["field", "value"], "additionalProperties": False}}
-        props[k] = v
+        props[k] = {"type": "array", "items": {"type": "string", "enum": Z[:-1]}} if k == "z" and multiple_z else v
     # strict 구조화 출력은 모든 칸이 필수여야 하므로 칸 순서 그대로 required를 만든다
     return {**base, "properties": props, "required": list(props)}
 
@@ -94,7 +94,7 @@ class OutputFormatError(ValueError):
 
 
 def validate_output(data: dict, fq_table: bool = False, review_hints: bool = False,
-                    popular_list: bool = False) -> dict:
+                    popular_list: bool = False, multiple_z: bool = False) -> dict:
     """LLM 출력을 검사하고 정리한다. 틀리면 OutputFormatError.
 
     v4 칸(fq_item, uncertain, alternatives)은 형식이 틀려도 다시 요청하지 않고 버린다. 검토 도움일 뿐이라서."""
@@ -107,7 +107,10 @@ def validate_output(data: dict, fq_table: bool = False, review_hints: bool = Fal
         raise OutputFormatError(f"발달질 기호 오류: {data['dq']}")
     if data["fq"] not in FQ:
         raise OutputFormatError(f"형태질 기호 오류: {data['fq']}")
-    if data["z"] not in Z:
+    if multiple_z:
+        if not isinstance(data["z"], list) or any(z not in Z[:-1] for z in data["z"]):
+            raise OutputFormatError("조직화 활동 후보를 ZW, ZA, ZD, ZS 목록으로 적어 주세요.")
+    elif data["z"] not in Z:
         raise OutputFormatError(f"조직화 활동 기호 오류: {data['z']}")
     dets = list(dict.fromkeys(data["det"]))
     if not dets:
@@ -134,10 +137,12 @@ def validate_output(data: dict, fq_table: bool = False, review_hints: bool = Fal
         raise OutputFormatError("확신도가 숫자가 아님") from None
     out = {
         "dq": data["dq"], "det": dets, "fq": data["fq"], "pair": data["pair"], "cont": conts,
-        "p": data["p"], "z": data["z"], "sp": sps, "s": data["s"],
+        "p": data["p"], "z": "none" if multiple_z else data["z"], "sp": sps, "s": data["s"],
         "evidence": str(data["evidence"]).strip(),
         "confidence": min(1.0, max(0.0, conf)),
     }
+    if multiple_z:
+        out["z_activities"] = list(dict.fromkeys(data["z"]))
     if fq_table:
         item = data.get("fq_item")
         out["fq_item"] = item.strip() if isinstance(item, str) and item.strip() else None

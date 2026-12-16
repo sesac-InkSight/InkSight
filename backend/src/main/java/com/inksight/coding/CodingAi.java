@@ -1,5 +1,6 @@
 package com.inksight.coding;
 
+import com.inksight.exam.ExamDocument.CodingAlternative;
 import java.util.List;
 
 /**
@@ -64,7 +65,8 @@ public interface CodingAi {
     record Suggestion(String dq, List<String> determinants, String fq, boolean pair, List<String> contents,
                       boolean popular, String zActivity, List<String> specials, boolean space, String evidence,
                       double confidence, String responseMasked, String reasonMasked, String aiModel,
-                      String promptVersion, String fqItem, boolean popularFromList) {}
+                      String promptVersion, String fqItem, boolean popularFromList,
+                      List<String> zActivities, List<String> uncertainFields, List<CodingAlternative> alternatives) {}
 
     /** AI가 이 반응에 답하지 못함(형식 오류·거절 등). 그 반응만 "AI 제안 없음"으로 둔다. */
     class NoSuggestionException extends RuntimeException {

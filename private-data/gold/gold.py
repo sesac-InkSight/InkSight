@@ -170,13 +170,14 @@ def s_candidate(card: str, area: str, s_in_answer: bool):
     return ratio >= 0.20, f"흰 영역과 겹침 {ratio:.0%}"
 
 
-def load(path=HERE / "workbook.jsonl"):
+def load(path=HERE / "workbook.jsonl", *, with_space_candidates=True):
     items = []
     for line in Path(path).read_text(encoding="utf-8").splitlines():
         if line.strip():
             it = json.loads(line)
             it["gold"] = parse_code(it["ans"])
-            it["s_cand"], it["s_cand_why"] = s_candidate(it["card"], it["gold"]["area"], it["gold"]["s"])
+            if with_space_candidates:
+                it["s_cand"], it["s_cand_why"] = s_candidate(it["card"], it["gold"]["area"], it["gold"]["s"])
             items.append(it)
     return items
 
@@ -198,7 +199,7 @@ def gold_json(it) -> dict:
     return {"dq": g["dq"], "det": g["det"], "fq": g["fq"], "pair": g["pair"], "cont": g["cont"],
             "p": g["p"], "z": Z_KIND_OVERRIDE.get(it["id"]) or z_kind(it["card"], g["area"], g["z"]),
             "sp": [x for x in g["sp"] if x not in PROGRAM_SPECIALS],
-            "s": g["s"] if it["s_cand"] else False}
+            "s": g["s"]}
 
 
 def score(pred: dict, it) -> dict:

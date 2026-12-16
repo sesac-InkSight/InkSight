@@ -14,6 +14,8 @@ import tools.jackson.databind.JsonNode;
  */
 @Component
 public class RuleChecker {
+    private static final Map<String, String> Z_TABLE_KEYS = Map.of(
+            "ZW", "W", "ZA", "adjacent", "ZD", "distant", "ZS", "space");
     private final ReferenceData ref;
     private final LocationJudge judge;
 
@@ -23,13 +25,13 @@ public class RuleChecker {
     }
 
     /**
-     * @param zActivity AI가 고른 조직화 활동(ZW/ZA/ZD/ZS/null)
+     * @param zActivities AI가 확인한 조직화 활동(ZW/ZA/ZD/ZS)
      * @param fqItem    AI 서버가 형태질 표에서 고른 항목(v4). 있으면 형태질은 이미 표 값이므로 글자 맞추기로 다시 보지 않는다
      * @param popularFromList P를 평범반응 목록으로 정했는지(v5). 그렇다면 글자 맞추기로 다시 보지 않는다
      * @return 규칙 불일치 목록. code의 z 값은 이 메서드가 채운다.
      */
     public List<String> check(String card, String response, String inquiry, List<String> areaCodes, CodeLine code,
-                              String zActivity, String fqItem, boolean popularFromList) {
+                              List<String> zActivities, String fqItem, boolean popularFromList) {
         List<String> issues = new ArrayList<>();
         String text = (response == null ? "" : response) + " " + (inquiry == null ? "" : inquiry);
 
@@ -52,48 +54,26 @@ public class RuleChecker {
                                  : "평범반응: 평범반응 목록에서 찾지 못했습니다");
         }
 
-        // Z 점수
         code.z = null;
-        if (zActivity != null) {
-            // ZA·ZD는 분리된 대상이 관계를 맺을 때(발달질 + 또는 v/+), ZS는 흰 공간을 함께 쓸 때만
-            if (("ZA".equals(zActivity) || "ZD".equals(zActivity)) && !"+".equals(code.dq) && !"v/+".equals(code.dq)) {
-                issues.add("조직화: " + zActivity + "는 발달질 + 또는 v/+일 때만 줍니다(제안 " + code.dq + ")");
+        List<String> allowed = possibleZ(code);
+        if (zActivities.stream().anyMatch(z -> !allowed.contains(z))) {
+            issues.add("조직화: 반응영역·발달질·형태질·흰 공간 사용과 맞지 않는 Z 후보가 있습니다");
+        }
+        if (areaCodes.size() == 2 && zActivities.contains("ZA") != zActivities.contains("ZD")) {
+            boolean adjacent = judge.adjacent(card, areaCodes.get(0), areaCodes.get(1));
+            if (zActivities.contains("ZA") != adjacent) {
+                issues.add("조직화: 표시한 두 영역의 인접 여부를 확인해 주세요");
             }
-            if ("ZS".equals(zActivity) && !code.space) {
-                issues.add("조직화: ZS인데 흰 공간(S)을 쓰지 않았습니다");
-            }
-            if ("ZW".equals(zActivity) && !"W".equals(code.location)) {
-                issues.add("조직화: ZW인데 반응영역이 W가 아닙니다");
-            }
-            if (("ZA".equals(zActivity) || "ZD".equals(zActivity)) && areaCodes.size() >= 2) {
-                boolean adj = judge.adjacent(card, areaCodes.get(0), areaCodes.get(1));
-                if ("ZA".equals(zActivity) && !adj) {
-                    issues.add("조직화: 표시한 영역이 서로 떨어져 있습니다(ZD 후보)");
-                } else if ("ZD".equals(zActivity) && adj) {
-                    issues.add("조직화: 표시한 영역이 서로 붙어 있습니다(ZA 후보)");
+        }
+        for (String activity : allowed) {
+            if ("ZW".equals(activity) || zActivities.contains(activity)) {
+                Double value = ref.zValue(card, Z_TABLE_KEYS.get(activity));
+                if (value == null && ref.has("card-tables.json")) {
+                    issues.add("조직화: 카드 " + card + "의 " + activity + " 값을 표에서 찾지 못했습니다");
+                } else if (value != null && (code.z == null || value > code.z)) {
+                    code.z = value;
                 }
             }
-            if ("v".equals(code.dq)) {
-                issues.add("조직화: 발달질 v에는 Z 점수를 주지 않습니다");
-            }
-            Double z = ref.zValue(card, switch (zActivity) {
-                case "ZW" -> "W";
-                case "ZA" -> "adjacent";
-                case "ZD" -> "distant";
-                case "ZS" -> "space";
-                default -> "";
-            });
-            // W이면서 다른 조직화도 해당하면 더 큰 값을 준다
-            if ("W".equals(code.location) && !"v".equals(code.dq) && !"ZW".equals(zActivity)) {
-                Double w = ref.zValue(card, "W");
-                if (w != null && (z == null || w > z)) {
-                    z = w;
-                }
-            }
-            if (z == null && ref.has("card-tables.json")) {
-                issues.add("조직화: 카드 " + card + "의 Z값을 표에서 찾지 못했습니다");
-            }
-            code.z = z;
         }
         return issues;
     }
@@ -123,22 +103,37 @@ public class RuleChecker {
         return "인간표상: 표 7-1 단계로는 " + (expected == null ? "GHR·PHR 없음" : expected) + "(제안과 달라 고쳐 둠)";
     }
 
-    /** 입력한 Z 점수가 그 카드의 Z값(ZW, ZA, ZD, ZS) 가운데 하나인지 확인한다. 표가 없으면 넘어간다. */
+    /** 부호만으로 알 수 있는 Z 조건을 적용한다. 인접 여부와 흰 공간 통합은 검사자가 확인한다. */
+    private List<String> possibleZ(CodeLine code) {
+        List<String> allowed = new ArrayList<>();
+        if ("none".equals(code.fq) || "v".equals(code.dq)) {
+            return allowed;
+        }
+        if ("W".equals(code.location)) {
+            allowed.add("ZW");
+        }
+        if ("+".equals(code.dq) || "v/+".equals(code.dq)) {
+            allowed.add("ZA");
+            allowed.add("ZD");
+        }
+        if (code.space) {
+            allowed.add("ZS");
+        }
+        return allowed;
+    }
+
+    /** 입력한 값이 가능한 활동의 카드별 Z값인지 확인한다. W이면 최소 ZW 값이 적용된다. */
     public void checkZValue(String card, CodeLine code) {
         if (code.z == null || !ref.has("card-tables.json")) {
             return;
         }
-        JsonNode z = ref.get("card-tables.json").path(card).path("z");
-        List<Double> allowed = new ArrayList<>();
-        for (String k : List.of("W", "adjacent", "distant", "space")) {
-            if (z.has(k)) {
-                allowed.add(z.get(k).asDouble());
-            }
-        }
+        Double whole = "W".equals(code.location) ? ref.zValue(card, "W") : null;
+        List<Double> allowed = possibleZ(code).stream()
+                .map(activity -> ref.zValue(card, Z_TABLE_KEYS.get(activity)))
+                .filter(value -> value != null && (whole == null || value >= whole))
+                .distinct().sorted().toList();
         if (!allowed.isEmpty() && allowed.stream().noneMatch(v -> Math.abs(v - code.z) < 1e-9)) {
-            throw new CodeLine.CodeFormatException("카드 " + card + "의 Z값은 ZW " + z.path("W").asDouble()
-                    + ", ZA " + z.path("adjacent").asDouble() + ", ZD " + z.path("distant").asDouble()
-                    + ", ZS " + z.path("space").asDouble() + " 가운데 하나여야 합니다.");
+            throw new CodeLine.CodeFormatException("카드 " + card + "에서 이 부호에 가능한 Z값은 " + allowed + "입니다.");
         }
     }
 

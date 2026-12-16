@@ -58,6 +58,12 @@ class ServerCodingAiTest {
         assertThat(s.fqItem()).isEqualTo("박쥐");
         assertThat(s.promptVersion()).isEqualTo("5");
         assertThat(s.popularFromList()).isTrue();
+        assertThat(s.zActivities()).isNull();
+        assertThat(s.uncertainFields()).containsExactly("det");
+        assertThat(s.alternatives()).singleElement().satisfies(alternative -> {
+            assertThat(alternative.field()).isEqualTo("det");
+            assertThat(alternative.value()).isEqualTo("FM");
+        });
         server.verify();
     }
 

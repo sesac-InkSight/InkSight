@@ -26,7 +26,7 @@ def call_api(prompt, options, context):
     u = r.get("usage", {})
     shown = {**r["pred"], "confidence": r.get("confidence"), "evidence": r.get("evidence"),
              "uncertain": r.get("uncertain"), "fq_item": r.get("fq_item"), "p_item": r.get("p_item"),
-             "cue_kinds": r.get("cue_kinds")}
+             "cue_kinds": r.get("cue_kinds"), "z_activities": r.get("z_activities")}
     return {
         "output": json.dumps({k: v for k, v in shown.items() if v is not None}, ensure_ascii=False),
         "tokenUsage": {"prompt": u.get("input", 0) + u.get("cache_read", 0), "completion": u.get("output", 0),

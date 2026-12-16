@@ -245,6 +245,12 @@ public final class CodeLine {
     /** 카드를 알아야 하는 규칙까지 확인한다. 기호 조합 규칙({@link #validate()})을 먼저 확인한다. */
     public void validateFor(String card) {
         validate();
+        if (contents.stream().distinct().filter(Set.of("Na", "Bt", "Ls")::contains).count() > 1) {
+            throw new CodeFormatException("Na가 해당하면 Bt·Ls를 빼고, Na 없이 Bt·Ls가 함께 해당하면 하나만 적어 주세요.");
+        }
+        if (contents.contains("Xy") && contents.contains("An")) {
+            throw new CodeFormatException("Xy를 썼으면 An을 이차 내용으로 함께 적지 않습니다.");
+        }
         if (ACHROMATIC_CARDS.contains(card)
                 && Set.of("FC", "CF", "C", "Cn").stream().anyMatch(this::hasDeterminant)) {
             throw new CodeFormatException("카드 " + card + "는 무채색 카드라 유채색 결정인(FC, CF, C, Cn)을 쓸 수 없습니다.");
