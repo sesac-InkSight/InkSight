@@ -69,6 +69,7 @@ def test_ocr_provider_can_differ_from_coding_provider(monkeypatch):
 
 
 # ---- 확인 필요 행만 더 좋은 모델로 다시 읽기 ----
+import asyncio
 import io
 import json
 
@@ -150,3 +151,43 @@ def test_crop_keeps_full_width_so_right_edge_text_is_not_cut():
     with Image.open(io.BytesIO(piece)) as img:
         assert img.width == 200  # x·w가 좁아도 가로는 전체
         assert 40 <= img.height <= 70  # 세로는 y~y+h에 여백만큼
+
+
+# ---- 사진 읽기 상한(행 수·시간) ----
+def many_rows(n):
+    return json.dumps({"cards": [{"cardNo": 1, "responses": [row(f"r{i}", True, 0.01 * i) for i in range(n)]}],
+                       "unreadable": []}, ensure_ascii=False)
+
+
+def test_review_rows_are_capped():
+    again = {"responseText": "다시", "inquiryText": "읽음", "confidence": 0.9, "needsReview": False, "note": ""}
+    fake = FakeClient(script=[many_rows(5)] + [json.dumps(again, ensure_ascii=False)] * 5)
+    s = load_settings(provider="fake", backoff=0.0, prompt_version=1, ocr_review_model="rv", ocr_review_max_rows=2)
+    r = TestClient(create_app(s, fake)).post("/ocr/read", content=real_jpeg(), headers=HEADERS)
+    assert r.status_code == 200 and fake.calls == 3  # 1차 1번 + 다시 읽기 2번
+    rows = json.loads(r.json()["raw_text"])["cards"][0]["responses"]
+    assert [x["responseText"] for x in rows] == ["다시", "다시", "r2", "r3", "r4"]  # 나머지는 1차 그대로
+    assert all(x["needsReview"] for x in rows[2:])
+
+
+def test_first_read_over_budget_fails_fast():
+    class Slow(FakeClient):
+        async def read_image(self, jpeg, prompt, model=None):
+            await asyncio.sleep(5)
+
+    s = load_settings(provider="fake", backoff=0.0, prompt_version=1, ocr_budget=0.2)
+    r = TestClient(create_app(s, Slow())).post("/ocr/read", content=real_jpeg(), headers=HEADERS)
+    assert r.status_code == 502 and "오래 걸렸습니다" in r.json()["message"]
+
+
+def test_review_over_budget_returns_first_result():
+    class SlowReview(FakeClient):
+        async def read_image(self, jpeg, prompt, model=None):
+            if model:
+                await asyncio.sleep(5)
+            return await super().read_image(jpeg, prompt, model)
+
+    s = load_settings(provider="fake", backoff=0.0, prompt_version=1, ocr_review_model="rv", ocr_budget=1.2)
+    r = TestClient(create_app(s, SlowReview(script=[many_rows(2)]))).post("/ocr/read", content=real_jpeg(), headers=HEADERS)
+    assert r.status_code == 200 and r.json()["model"] == "fake-ocr"  # 다시 읽은 행이 없으니 1차 결과 그대로
+    assert [x["responseText"] for x in json.loads(r.json()["raw_text"])["cards"][0]["responses"]] == ["r0", "r1"]
