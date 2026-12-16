@@ -191,3 +191,42 @@ def test_review_over_budget_returns_first_result():
     r = TestClient(create_app(s, SlowReview(script=[many_rows(2)]))).post("/ocr/read", content=real_jpeg(), headers=HEADERS)
     assert r.status_code == 200 and r.json()["model"] == "fake-ocr"  # 다시 읽은 행이 없으니 1차 결과 그대로
     assert [x["responseText"] for x in json.loads(r.json()["raw_text"])["cards"][0]["responses"]] == ["r0", "r1"]
+
+
+# ---- 업로드 크기 한도(10MB): 다 받기 전에 끊는다 ----
+def test_oversized_body_is_rejected_by_content_length():
+    from app.main import MAX_IMAGE_BYTES
+
+    http, fake = client_with([DRAFT])
+    r = http.post("/ocr/read", content=b"x" * (MAX_IMAGE_BYTES + 1), headers=HEADERS)
+    assert r.status_code == 413 and fake.calls == 0
+
+
+def test_oversized_chunked_body_without_length_is_rejected():
+    from app.main import MAX_IMAGE_BYTES
+
+    def pieces():  # 길이 헤더 없이 조각으로 보낸다(Transfer-Encoding: chunked)
+        for _ in range(MAX_IMAGE_BYTES // 65536 + 2):
+            yield b"x" * 65536
+
+    http, fake = client_with([DRAFT])
+    r = http.post("/ocr/read", content=pieces(), headers=HEADERS)
+    assert r.status_code == 413 and fake.calls == 0
+
+
+def test_body_at_the_limit_is_accepted_and_chunks_are_joined():
+    from app.main import MAX_IMAGE_BYTES
+
+    def pieces():
+        yield JPEG
+        yield b"y" * (MAX_IMAGE_BYTES - len(JPEG))
+
+    http, fake = client_with([DRAFT])
+    r = http.post("/ocr/read", content=pieces(), headers=HEADERS)
+    assert r.status_code == 200 and fake.calls == 1
+    assert len(fake.images[0]) == MAX_IMAGE_BYTES and fake.images[0].startswith(JPEG)
+
+
+def test_empty_body_is_rejected():
+    http, _ = client_with([DRAFT])
+    assert http.post("/ocr/read", content=b"", headers=HEADERS).status_code == 422

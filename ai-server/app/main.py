@@ -88,11 +88,20 @@ def create_app(settings=None, client=None, token=None) -> FastAPI:
                          503: {"model": ErrorBody}})
     async def ocr_read(request: Request):
         """검사지 사진 한 장(JPEG 바이트)을 읽는다. Spring이 긴 변 2576px 이하로 줄여서 보낸다."""
-        jpeg = await request.body()
+        # 본문을 다 받기 전에 크기를 본다: 헤더에 적힌 길이가 한도를 넘으면 읽지 않고 거절하고,
+        # 헤더가 없거나 거짓이어도 조각으로 받다가 한도를 넘는 순간 멈춘다
+        declared = request.headers.get("content-length", "")
+        if declared.isdigit() and int(declared) > MAX_IMAGE_BYTES:
+            return JSONResponse(status_code=413, content={"message": "사진이 너무 큽니다."})
+        chunks, size = [], 0
+        async for chunk in request.stream():
+            size += len(chunk)
+            if size > MAX_IMAGE_BYTES:
+                return JSONResponse(status_code=413, content={"message": "사진이 너무 큽니다."})
+            chunks.append(chunk)
+        jpeg = b"".join(chunks)
         if not jpeg:
             return JSONResponse(status_code=422, content={"message": "사진이 비어 있습니다."})
-        if len(jpeg) > MAX_IMAGE_BYTES:
-            return JSONResponse(status_code=413, content={"message": "사진이 너무 큽니다."})
         try:
             return await ocr.read(jpeg, ocr_llm, s)
         except ocr.QuotaExceeded:
