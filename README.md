@@ -9,6 +9,40 @@
 | `frontend/` | Next.js 15.5, JavaScript, CSS Modules. 포트 3000 |
 | `private-data/` | 워크북에서 옮긴 표(저작권 자료). 저장소가 비공개라 함께 올린다. **저장소를 공개로 바꾸면 빼야 한다** |
 
+## 팀원 설치 안내 (처음 받았을 때)
+
+### 1. 준비물
+JDK 21, Node.js 20 이상, Python 3.12(AI 서버, `./dev.sh`가 가상환경을 만든다). 자세한 것은 아래 "0. 준비물".
+
+### 2. 받아서 켜기
+```bash
+git clone <저장소 주소> && cd InkSight
+./dev.sh          # Mac. 백엔드(8080) + 프런트엔드(3000) + AI 서버(8000)를 함께 켠다. Ctrl+C로 모두 끈다
+```
+- Windows는 `run.bat`이 백엔드와 프런트엔드만 켠다. AI 서버는 `ai-server`에서 따로 켜야 한다(`ai-server/README.md`). 켜지 않으면 사진 읽기는 쓸 수 없다고 안내된다.
+- 처음 켤 때 패키지를 설치하고 `frontend/.env.local`을 만든다. 브라우저는 http://localhost:3000 이다.
+- 이전에 켠 서버가 남아 "포트를 이미 쓰고 있습니다"가 나오면 `./dev.sh stop`.
+- **아무 설정 없이도 돈다.** 기본은 H2 파일 DB이고, 시연용 더미 검사·공지·문의가 자동으로 들어간다.
+
+### 3. 설정 파일 (모두 git에 올라가지 않는다. `.env.example`을 복사해 쓴다)
+| 파일 | 언제 필요한가 | 주요 값 |
+|---|---|---|
+| `frontend/.env.local` | 항상(없으면 `dev.sh`/`run.bat`이 만든다) | `NEXT_PUBLIC_API_BASE_URL`(백엔드 주소, 기본 `http://localhost:8080`) |
+| `ai-server/.env` | AI 서버를 실제 모델로 쓸 때. 없으면 `fake`(가짜 응답) | `AI_PROVIDER`, `AI_API_KEY_ANTHROPIC`/`AI_API_KEY_OPENAI`, `AI_OCR_PROVIDER` |
+| `.env`(저장소 맨 위) | MySQL을 쓰거나 암호화 키·메일을 바꿀 때. `./dev.sh`만 읽는다 | `DB_USERNAME`, `DB_PASSWORD`, `INKSIGHT_CRYPTO_KEY` 등 |
+
+- **API 키는 `ai-server/.env`에만** 넣는다. 백엔드(Spring)는 키를 모르고 AI 서버를 부를 뿐이다. 키를 채팅·문서·커밋에 적지 않는다.
+- **AI 서버 인증**: 백엔드는 `X-Internal-Token` 헤더로 공유 비밀(`AI_SERVER_TOKEN`)을 보내고, AI 서버는 값이 다르면 401로 거절한다. 같은 값을 루트 `.env`에 넣으면 `./dev.sh`가 두 서버에 함께 넘긴다(만들기: `openssl rand -hex 32`). 비우면 인증 없이 돌며 개발용이다. `./dev.sh`는 AI 서버를 `127.0.0.1`에만 연다. 다른 컴퓨터에서 닿는 곳(`--host 0.0.0.0`, 서버 배포)에서는 반드시 토큰을 채운다.
+- 사진 읽기(OCR)를 실제 AI로 쓰려면 `ai-server/.env`에 `AI_OCR_PROVIDER=anthropic`과 `AI_API_KEY_ANTHROPIC`을 넣고 `./dev.sh`로 켠다(`dev.sh`가 백엔드의 `INKSIGHT_AI_OCR_PROVIDER=server`를 알아서 정한다). 키가 없으면 "검사지 사진으로 입력"을 눌러도 안내 창만 뜬다.
+- 백엔드를 IntelliJ 등에서 따로 켜면 `.env`를 읽지 않는다. 필요한 값은 실행 구성의 환경 변수에 넣고, **이름 앞뒤에 공백이 들어가지 않게** 한다(공백이 있으면 다른 이름이 되어 값이 무시된다).
+- DB 프로필: 기본은 H2(`h2`), 내 PC의 MySQL은 `SPRING_PROFILES_ACTIVE=local`, 서버는 `mysql`.
+
+### 4. 데이터와 암호화
+- 내담자 기록(`backend/data/`)은 git에 올라가지 않는다. 받으면 빈 상태에서 시작하고, 더미 데이터는 서버가 만든다.
+- 검사 반응(DB), `data/exams/*.json`, OCR 사진은 AES-256으로 암호화해 저장한다. 개발용 프로필은 코드에 든 공개 키로 돌므로 **개발 데이터만** 안전하다. 실제 내담자 데이터는 직접 만든 키(`openssl rand -base64 32`)를 `INKSIGHT_CRYPTO_KEY`로 넣어야 하고, 키를 잃으면 데이터를 읽을 수 없다.
+- 다른 사람이 만든 암호화 데이터를 읽으려면 (1) 암호화된 파일·DB를 안전한 경로로 받고 (2) **같은 `INKSIGHT_CRYPTO_KEY`**를 별도 경로(비밀번호 관리자 등)로 받아야 한다. 키는 git에 올리지 않는다.
+- 예전에 `backend/data`가 git에 올라가 있었다. 이를 끊은 커밋을 받으면 로컬의 `backend/data` 파일이 지워질 수 있으니, **받기 전에 폴더를 복사해 둔다.**
+
 ## 실행 방법
 
 ### 한 번에 실행: `run.bat`(Windows), `./dev.sh`(Mac)
@@ -103,8 +137,8 @@ cd 4_개발/backend
 - AI 정확도 기록: `backend/data/accuracy-log.jsonl`에 AI 초안과 확정 부호만 남긴다(반응 원문은 남기지 않음).
 
 ## 실제 AI 연결(다음 단계)
-- `coding/CodingAi`, `report/ReportAi` 인터페이스를 구현하는 클래스를 추가하고 `application.yml`의 `inksight.ai.provider`를 바꾼다.
-- API 키는 환경 변수 `AI_API_KEY_OPENAI`·`AI_API_KEY_ANTHROPIC`(회사별)로만 넣는다. 파일이나 채팅에 적지 않는다.
+- 부호 제안과 사진 읽기는 Python AI 서버(`ai-server/`)가 맡는다. 백엔드는 `inksight.ai.provider`·`ocr-provider`가 `server`일 때 그 서버를 부르고, `dummy`이면 가짜 응답을 쓴다.
+- API 키는 `ai-server/.env`의 `AI_API_KEY_OPENAI`·`AI_API_KEY_ANTHROPIC`(회사별)로만 넣는다. 파일이나 채팅에 적지 않는다. 자세한 설정은 위 "팀원 설치 안내"와 `ai-server/README.md`.
 
 ## 주요 API
 

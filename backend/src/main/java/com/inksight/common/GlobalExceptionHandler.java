@@ -19,7 +19,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ErrorResponse> handleApi(ApiException e, WebRequest request) {
-        return error(e.getStatus(), e.getMessage(), request);
+        ResponseEntity<ErrorResponse> res = error(e.getStatus(), e.getMessage(), request);
+        if (e.getCode() != null && res.getBody() != null) {
+            res.getBody().setCode(e.getCode());
+        }
+        return res;
     }
 
     @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class,

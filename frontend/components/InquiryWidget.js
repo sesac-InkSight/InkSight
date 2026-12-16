@@ -20,9 +20,12 @@ export default function InquiryWidget() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
+  // 문의 종류 목록은 창을 처음 열 때 한 번만 받는다(모든 화면에서 미리 부르지 않는다). 받지 못하면 창을 다시 열 때 또 시도한다
   useEffect(() => {
+    if (!show || options) return;
+    setError("");
     api.inquiryOptions().then(setOptions).catch((e) => setError(e.message));
-  }, []);
+  }, [show, options]);
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
@@ -62,7 +65,7 @@ export default function InquiryWidget() {
       </button>
       {show && (
         <div className={styles.backdrop} onMouseDown={(e) => e.target === e.currentTarget && setShow(false)}>
-          <div className={styles.modal} role="dialog" aria-label="문의하기">
+          <div className={styles.modal} role="dialog" aria-modal="true" aria-label="문의하기">
             <div className={board.head}>
               <h1>문의하기</h1>
               <span className="ex">불편한 점이나 바라는 기능을 알려 주세요.</span>

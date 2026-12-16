@@ -145,3 +145,68 @@ def test_prompt_includes_private_rules():
 ])
 def test_masking(text, expected):
     assert mask(text) == expected
+
+
+# ---- 공유 비밀 헤더(AI_SERVER_TOKEN) ----
+def _authed_client(token="s3cret"):
+    return TestClient(create_app(settings(), FakeClient(script=[GOOD]), token=token))
+
+
+def test_requests_without_valid_token_are_rejected():
+    http = _authed_client()
+    assert http.post("/coding/suggest", json=BODY).status_code == 401
+    assert http.post("/coding/suggest", json=BODY, headers={"X-Internal-Token": "wrong"}).status_code == 401
+    assert http.post("/ocr/read", content=b"x").status_code == 401
+    assert http.get("/docs").status_code in (401, 404)  # 인증을 켜면 문서 화면은 열지 않는다
+    assert http.get("/openapi.json").status_code in (401, 404)
+    assert http.post("/coding/suggest", json=BODY, headers={"X-Internal-Token": ""}).status_code == 401
+
+
+def test_requests_with_valid_token_pass():
+    http = _authed_client()
+    r = http.post("/coding/suggest", json=BODY, headers={"X-Internal-Token": "s3cret"})
+    assert r.status_code == 200, r.text
+
+
+def test_non_ascii_token_header_does_not_crash():
+    r = _authed_client().post("/coding/suggest", json=BODY, headers={"X-Internal-Token": "비밀".encode("utf-8")})
+    assert r.status_code == 401
+
+
+def test_health_hides_details_without_token():
+    http = _authed_client()
+    assert http.get("/health").json() == {"status": "ok"}
+    full = http.get("/health", headers={"X-Internal-Token": "s3cret"}).json()
+    assert "model" in full and full["status"] == "ok"
+
+
+def test_without_token_configured_auth_is_off():
+    http = TestClient(create_app(settings(), FakeClient(script=[GOOD]), token=""))
+    assert http.post("/coding/suggest", json=BODY).status_code == 200
+    assert "model" in http.get("/health").json()
+
+
+# ---- 설정이 잘못돼 시작하지 못할 때: 트레이스백 없이 한 줄 안내 ----
+def _import_main(**env):
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    base = {k: v for k, v in os.environ.items() if not k.startswith(("AI_", "PRIVATE_DATA"))}
+    return subprocess.run([sys.executable, "-c", "import app.main"], cwd=root, env={**base, **env},
+                          capture_output=True, text=True, timeout=60)
+
+
+def test_missing_api_key_exits_with_one_line_message():
+    r = _import_main(AI_PROVIDER="anthropic", AI_API_KEY_ANTHROPIC="")
+    assert r.returncode == 1
+    assert "Traceback" not in r.stderr
+    assert r.stderr.strip().count("\n") == 0
+    assert "AI_API_KEY_ANTHROPIC" in r.stderr and ".env" in r.stderr
+
+
+def test_unknown_provider_exits_with_one_line_message():
+    r = _import_main(AI_PROVIDER="nope")
+    assert r.returncode == 1 and "Traceback" not in r.stderr and "AI_PROVIDER" in r.stderr

@@ -2,7 +2,7 @@ spring:
   application:
     name: inksight
   profiles:
-    # 개발 중에는 H2 내장 DB(h2), MySQL을 쓸 때는 SPRING_PROFILES_ACTIVE=mysql
+    # 기본은 H2 파일 DB(h2). 내 PC의 MySQL은 SPRING_PROFILES_ACTIVE=local, 서버의 MySQL은 mysql
     default: h2
   servlet:
     multipart:
@@ -43,6 +43,8 @@ inksight:
     # 사진 한 장 시간 제한(초). AI 서버가 최대 3번 요청하므로 넉넉하게
     ocr-timeout-seconds: 200
     server-url: ${AI_SERVER_URL:http://localhost:8000}
+    # AI 서버에 보내는 공유 비밀(X-Internal-Token). AI 서버의 AI_SERVER_TOKEN과 같은 값. 비우면 보내지 않는다(개발용)
+    server-token: ${AI_SERVER_TOKEN:}
     # 반응 1개 시간 제한(초). AI 서버가 LLM에 최대 3번(각 60초) 요청하므로 그보다 길게. 정답 세트 p99를 보고 줄인다
     timeout-seconds: 200
     # 동시에 요청할 반응 수. 반응 하나가 15초 안팎(v4, gpt-6.1-terra medium)이라 25개 검사가 5개씩이면 75초쯤,
@@ -79,7 +81,7 @@ inksight:
   mail-log-fallback: true
 
 ---
-# MySQL을 못 쓰는 PC용 개발 DB: 파일 H2(INKSIGHT_PROFILE=h2). 표는 같은 Flyway SQL이 만든다.
+# MySQL을 못 쓰는 PC용 개발 DB: 파일 H2(기본 프로필). 표는 같은 Flyway SQL이 만든다.
 # H2는 TEXT를 VARCHAR로 보고해 엔티티 확인(validate)이 틀리게 실패하므로 끈다. 확인은 MySQL(local)로 한다
 spring:
   config:

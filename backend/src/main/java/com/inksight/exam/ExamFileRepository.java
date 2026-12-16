@@ -4,6 +4,7 @@ import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -22,6 +23,16 @@ public interface ExamFileRepository extends JpaRepository<ExamFile, Long> {
             order by f.clientName
             """)
     List<String> suggestNames(@Param("q") String q, Pageable pageable);
+
+    /** 기록 번호를 1 올린다(무조건). 바뀐 행 수를 돌려준다 */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update ExamFile f set f.recordVersion = f.recordVersion + 1 where f.id = :id")
+    int bumpRecordVersion(@Param("id") long id);
+
+    /** 기록 번호가 base와 같을 때만 1 올린다. 0이면 그사이 다른 곳에서 기록이 바뀐 것이다 */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update ExamFile f set f.recordVersion = f.recordVersion + 1 where f.id = :id and f.recordVersion = :base")
+    int bumpRecordVersionIf(@Param("id") long id, @Param("base") long base);
 
     boolean existsByClientCode(String clientCode);
 

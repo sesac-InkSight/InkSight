@@ -50,7 +50,11 @@ public class ServerCodingAi implements CodingAi {
                 // http:// 에서 HTTP/2 업그레이드를 시도하면 uvicorn이 요청 본문을 받지 못한다. HTTP/1.1로 고정
                 HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(5)).build());
         factory.setReadTimeout(Duration.ofSeconds(ai.timeout()));
-        this.http = RestClient.builder().baseUrl(ai.serverUrl()).requestFactory(factory).build();
+        RestClient.Builder builder = RestClient.builder().baseUrl(ai.serverUrl()).requestFactory(factory);
+        if (ai.serverToken() != null && !ai.serverToken().isBlank()) {
+            builder.defaultHeader("X-Internal-Token", ai.serverToken());
+        }
+        this.http = builder.build();
         log.info("AI 서버 사용: {}", ai.serverUrl());
     }
 

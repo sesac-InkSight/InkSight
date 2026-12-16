@@ -21,6 +21,8 @@ public class ExamDocument {
     private Summary summary;
     private Report report;
     private String updatedAt;
+    /** 검사 기록의 고침 번호(DB가 기준). 화면이 자동 저장 때 되돌려 보내 두 탭의 덮어쓰기를 막는다 */
+    private long recordVersion;
 
     /** 반응 1개: 기록 화면에서 입력한 내용과 부호 */
     @Data
