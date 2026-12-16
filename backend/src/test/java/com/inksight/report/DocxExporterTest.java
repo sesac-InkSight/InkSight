@@ -20,7 +20,7 @@ class DocxExporterTest {
     void tablesSpanFullPageWidth() throws Exception {
         ExamDocument doc = new ExamDocument();
         doc.setClientCode("C-1");
-        doc.setExamDate("2026-12-13");
+        doc.setCreatedAt("2026-12-13T10:00:00");
         ExamDocument.Response r = new ExamDocument.Response();
         r.setNo(1);
         r.setCard("I");
@@ -55,7 +55,7 @@ class DocxExporterTest {
     void koreanTextUsesMalgunGothic() throws Exception {
         ExamDocument doc = new ExamDocument();
         doc.setClientCode("C-1");
-        doc.setExamDate("2026-12-13");
+        doc.setCreatedAt("2026-12-13T10:00:00");
         try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(new DocxExporter(new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards"))).export(doc)))) {
             var f = out.getParagraphs().getFirst().getRuns().getFirst().getCTR().getRPr().getRFontsArray(0);
             assertEquals("맑은 고딕", f.getEastAsia(), "한글 글꼴이 지정되어야 합니다");
@@ -69,7 +69,7 @@ class DocxExporterTest {
     void cardImagesWithMarksAreInsertedIntoTable() throws Exception {
         ExamDocument doc = new ExamDocument();
         doc.setClientCode("C-1");
-        doc.setExamDate("2026-12-13");
+        doc.setCreatedAt("2026-12-13T10:00:00");
         ExamDocument.Response part = new ExamDocument.Response();
         part.setNo(1);
         part.setCard("I");
@@ -124,7 +124,7 @@ class DocxExporterTest {
 
         ExamDocument doc = new ExamDocument();
         doc.setClientCode("C-1");
-        doc.setExamDate("2026-12-13");
+        doc.setCreatedAt("2026-12-13T10:00:00");
         DocxExporter exporter = new DocxExporter(new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards")));
         for (String ua : new String[]{mac, win}) {
             String font = DocxExporter.fontFor(ua);
@@ -142,7 +142,7 @@ class DocxExporterTest {
     void footerHasPageNumberFields() throws Exception {
         ExamDocument doc = new ExamDocument();
         doc.setClientCode("C-1");
-        doc.setExamDate("2026-12-13");
+        doc.setCreatedAt("2026-12-13T10:00:00");
         try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(new DocxExporter(new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards"))).export(doc)))) {
             var footers = out.getFooterList();
             assertEquals(1, footers.size());
@@ -158,7 +158,7 @@ class DocxExporterTest {
     void codeColumnIsOmittedUntilThereAreCodes() throws Exception {
         ExamDocument doc = new ExamDocument();
         doc.setClientCode("C-1");
-        doc.setExamDate("2026-12-13");
+        doc.setCreatedAt("2026-12-13T10:00:00");
         ExamDocument.Response r = new ExamDocument.Response();
         r.setNo(1);
         r.setCard("I");
@@ -191,7 +191,7 @@ class DocxExporterTest {
     void endsWithLogoAndInksightNote() throws Exception {
         ExamDocument doc = new ExamDocument();
         doc.setClientCode("C-1");
-        doc.setExamDate("2026-12-13");
+        doc.setCreatedAt("2026-12-13T10:00:00");
         DocxExporter exporter = new DocxExporter(new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards")));
         try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(exporter.export(doc)))) {
             var ps = out.getParagraphs();

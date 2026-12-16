@@ -2,16 +2,23 @@ package com.inksight.ocr;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.inksight.account.AccountService;
+import com.inksight.admin.AdminUserRepository;
 import com.inksight.exam.ExamDtos.CreateExamRequest;
-import com.inksight.exam.ExamFileRepository;
+import com.inksight.exam.ExamRepository;
 import com.inksight.exam.ExamService;
 import java.time.LocalDateTime;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.test.context.support.WithMockUser;
 
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:ocrrecover;MODE=MySQL")
+@WithMockUser(username = "recovery@inksight.test")
 class OcrJobRecoveryTest {
+    private static final String LOGIN = "recovery@inksight.test";
+
     @Autowired
     OcrService service;
     @Autowired
@@ -19,12 +26,23 @@ class OcrJobRecoveryTest {
     @Autowired
     ExamService exams;
     @Autowired
-    ExamFileRepository files;
+    ExamRepository records;
+    @Autowired
+    AccountService accounts;
+    @Autowired
+    AdminUserRepository users;
+
+    @BeforeEach
+    void createClinician() {
+        if (users.findByLoginId(LOGIN).isEmpty()) {
+            accounts.signup(LOGIN, "test-password-123", null);
+        }
+    }
 
     private OcrJob job(OcrStatus status, LocalDateTime createdAt) {
-        long examId = exams.create(new CreateExamRequest("R-" + System.nanoTime(), null, "2026-12-16")).getId();
+        long examId = exams.create(new CreateExamRequest("R-" + System.nanoTime())).getId();
         OcrJob j = new OcrJob();
-        j.setExam(files.findById(examId).orElseThrow());
+        j.setExam(records.findById(examId).orElseThrow());
         j.setImagePath("none.jpg");
         j.setStatus(status);
         j.setCreatedAt(createdAt);

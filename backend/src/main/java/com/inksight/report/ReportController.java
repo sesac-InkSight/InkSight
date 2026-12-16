@@ -71,7 +71,16 @@ public class ReportController {
                                            @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String userAgent) {
         ExamDocument doc = reports.forDownload(id);
         String suffix = doc.getState() == ExamState.COMPLETE ? "" : "_" + doc.getState().getLabel().replace(" ", "");
-        String name = "결과지_" + doc.getClientCode() + "_" + doc.getExamDate() + suffix + ".docx";
+        String date = doc.getCreatedAt() == null ? "" : "_" + doc.getCreatedAt().split("T", 2)[0];
+        String code = doc.getClientCode() == null ? String.valueOf(id) : doc.getClientCode();
+        String name = doc.getDownloadName();
+        if (name == null || name.isBlank()) {
+            name = "결과지_" + code + date + suffix;
+        }
+        name = name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_");
+        if (!name.toLowerCase(java.util.Locale.ROOT).endsWith(".docx")) {
+            name += ".docx";
+        }
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.attachment().filename(name, StandardCharsets.UTF_8).build().toString())

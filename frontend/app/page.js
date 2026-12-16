@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import ExamSearchInput from "@/components/ExamSearchInput";
 import NoticeBanner from "@/components/NoticeBanner";
 import TopBar from "@/components/TopBar";
@@ -10,11 +10,7 @@ import { useToast } from "@/components/Toast";
 import { api, STATES, stateIndex } from "@/lib/api";
 import styles from "./page.module.css";
 
-const today = () => {
-  const d = new Date();
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
+const dateOnly = (value) => value?.split("T")[0] ?? "-";
 
 // 진행도: 여섯 단계를 다 늘어놓지 않고, 한 블록에 지금 단계와 막대만 보인다.
 function Progress({ state }) {
@@ -70,8 +66,9 @@ export default function ClientListPage() {
       setError("");
     } catch (e) {
       setError(e.message);
+      if (e.status === 401) router.replace("/login");
     }
-  }, [query, state, page]);
+  }, [query, state, page, router]);
 
   useEffect(() => {
     load();
@@ -81,11 +78,7 @@ export default function ClientListPage() {
     e.preventDefault();
     setSaving(true);
     try {
-      const doc = await api.createExam({
-        clientCode: form.clientCode.trim(),
-        clientName: form.clientName.trim() || null,
-        examDate: form.examDate,
-      });
+      const doc = await api.createExam({ clientCode: form.clientCode.trim() });
       router.push(`/exams/${doc.id}/record`);
     } catch (err) {
       toast(err.message, "error");
@@ -93,28 +86,8 @@ export default function ClientListPage() {
     }
   };
 
-  // 이름 고치기: 칸을 벗어나거나 Enter를 누르는 즉시 저장한다. Esc는 취소.
-  const [editing, setEditing] = useState(null); // { id, value }
-  const cancelled = useRef(false);
-  const saveName = async (item) => {
-    const value = editing.value.trim();
-    setEditing(null);
-    if (cancelled.current) {
-      cancelled.current = false;
-      return;
-    }
-    if (value === (item.clientName || "")) return;
-    try {
-      const res = await api.renameClient(item.id, value);
-      setData((d) => ({ ...d, items: d.items.map((it) => (it.id === item.id ? { ...it, clientName: res.clientName } : it)) }));
-      toast("이름을 고쳤습니다.");
-    } catch (err) {
-      toast(err.message, "error");
-    }
-  };
-
   const remove = async (item) => {
-    if (!window.confirm(`${item.clientCode} (${item.examDate}) 검사 기록을 지울까요? 지운 기록은 되살릴 수 없습니다.`)) return;
+    if (!window.confirm(`${item.clientCode ?? "-"} (${dateOnly(item.createdAt)}) 검사 기록을 지울까요? 지운 기록은 되살릴 수 없습니다.`)) return;
     try {
       await api.deleteExam(item.id);
       toast("검사 기록을 지웠습니다.");
@@ -127,7 +100,7 @@ export default function ClientListPage() {
   return (
     <>
       <TopBar showListLink={false}>
-        <button className="btn pri sm" onClick={() => setForm({ clientCode: "", clientName: "", examDate: today() })}>
+        <button className="btn pri sm" onClick={() => setForm({ clientCode: "" })}>
           + 새 검사
         </button>
       </TopBar>
@@ -146,25 +119,6 @@ export default function ClientListPage() {
                 value={form.clientCode}
                 onChange={(e) => setForm({ ...form, clientCode: e.target.value })}
                 autoFocus
-              />
-            </label>
-            <label className={styles.field}>
-              <span>내담자 이름 (선택)</span>
-              <input
-                className="input"
-                maxLength={45}
-                value={form.clientName}
-                onChange={(e) => setForm({ ...form, clientName: e.target.value })}
-              />
-            </label>
-            <label className={styles.field}>
-              <span>검사일</span>
-              <input
-                className="input"
-                type="date"
-                required
-                value={form.examDate}
-                onChange={(e) => setForm({ ...form, examDate: e.target.value })}
               />
             </label>
             <div className={styles.formButtons}>
@@ -189,7 +143,7 @@ export default function ClientListPage() {
           >
             <ExamSearchInput
               className="input"
-              placeholder="내담자 코드 또는 이름"
+              placeholder="내담자 코드"
               value={q}
               onChange={setQ}
               onPick={(text) => {
@@ -223,8 +177,8 @@ export default function ClientListPage() {
             <thead>
               <tr>
                 <th style={{ width: 120 }}>내담자 코드</th>
-                <th style={{ width: 160 }}>이름</th>
-                <th style={{ width: 110 }}>검사일</th>
+                <th style={{ width: 110 }}>등록일</th>
+                <th style={{ width: 110 }}>최근 수정일</th>
                 <th style={{ width: 130 }}>작업</th>
                 <th style={{ textAlign: "right" }}>진행도</th>
                 <th style={{ width: 60 }} />
@@ -235,39 +189,9 @@ export default function ClientListPage() {
                 const act = action(item);
                 return (
                   <tr key={item.id}>
-                    <td>{item.clientCode}</td>
-                    <td>
-                      {editing?.id === item.id ? (
-                        <input
-                          className="input"
-                          autoFocus
-                          maxLength={45}
-                          aria-label="내담자 이름"
-                          value={editing.value}
-                          onChange={(e) => setEditing({ id: item.id, value: e.target.value })}
-                          onBlur={() => saveName(item)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") e.currentTarget.blur();
-                            if (e.key === "Escape") {
-                              cancelled.current = true;
-                              e.currentTarget.blur();
-                            }
-                          }}
-                        />
-                      ) : (
-                        <>
-                          {item.clientName || <span className="ex">-</span>}{" "}
-                          <button
-                            className={styles.nameEdit}
-                            title="이름 고치기"
-                            onClick={() => setEditing({ id: item.id, value: item.clientName || "" })}
-                          >
-                            수정
-                          </button>
-                        </>
-                      )}
-                    </td>
-                    <td>{item.examDate}</td>
+                    <td>{item.clientCode ?? "-"}</td>
+                    <td>{dateOnly(item.createdAt)}</td>
+                    <td>{dateOnly(item.updatedAt)}</td>
                     <td>
                       <Link href={act.href} className={`btn sm ${act.primary ? "pri" : ""}`}>
                         {act.label}

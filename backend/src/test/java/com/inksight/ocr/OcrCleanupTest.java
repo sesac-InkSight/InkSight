@@ -1,11 +1,14 @@
 package com.inksight.ocr;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.inksight.account.AccountService;
+import com.inksight.admin.AdminUserRepository;
 import com.inksight.exam.ExamDtos.CreateExamRequest;
 import com.inksight.exam.ExamService;
 import java.awt.image.BufferedImage;
@@ -16,6 +19,7 @@ import java.nio.file.attribute.FileTime;
 import java.time.Duration;
 import java.time.Instant;
 import javax.imageio.ImageIO;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,12 +27,27 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.test.context.TestSecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:ocrcleanup;MODE=MySQL")
+@WithMockUser(username = "clinician@inksight.test")
 @AutoConfigureMockMvc
 class OcrCleanupTest {
+    private static final String LOGIN = "clinician@inksight.test";
+    @Autowired AccountService accounts;
+    @Autowired AdminUserRepository users;
+
+    @BeforeEach
+    void createClinician() {
+        if (users.findByLoginId(LOGIN).isEmpty()) {
+            accounts.signup(LOGIN, "test-password-123", null);
+        }
+    }
+
     @Autowired
     MockMvc mvc;
     @Autowired
@@ -41,11 +60,11 @@ class OcrCleanupTest {
     OcrAi ai;
 
     private long upload() throws Exception {
-        long exam = exams.create(new CreateExamRequest("C-" + System.nanoTime(), null, "2026-12-13")).getId();
+        long exam = exams.create(new CreateExamRequest("C-" + System.nanoTime())).getId();
         ByteArrayOutputStream o = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(20, 20, BufferedImage.TYPE_INT_RGB), "png", o);
         var res = mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam))
-                        .file(new MockMultipartFile("file", "a.png", "image/png", o.toByteArray())))
+                        .file(new MockMultipartFile("file", "a.png", "image/png", o.toByteArray())).with(csrf()))
                 .andReturn().getResponse().getContentAsString();
         return JsonMapper.builder().build().readTree(res).get("id").asLong();
     }
@@ -80,7 +99,7 @@ class OcrCleanupTest {
         long id = upload();
         waitFor(id, "DONE");
         assertThat(imageOf(id)).exists();
-        mvc.perform(post("/api/ocr/confirm").contentType("application/json")
+        mvc.perform(post("/api/ocr/confirm").with(csrf()).contentType("application/json")
                         .content("{\"jobIds\":[" + id + "],\"cards\":[{\"cardNo\":1,\"responses\":[{\"responseText\":\"나비\",\"inquiryText\":\"\"}]}]}"))
                 .andExpect(status().isOk());
         assertThat(imageOf(id)).doesNotExist();
@@ -108,6 +127,7 @@ class OcrCleanupTest {
         Path image = imageOf(id);
         assertThat(image).exists();
 
+        SecurityContextHolder.setContext(TestSecurityContextHolder.getContext());
         service.discard(id);
 
         assertThat(jobs.existsById(id)).isFalse(); // 같은 트랜잭션에서는 작업이 지워진 것으로 보이지만

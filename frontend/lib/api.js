@@ -10,9 +10,9 @@ export class ApiError extends Error {
   }
 }
 
-// 로그인 API(/api/auth, /api/account)와 관리자 API(/api/admin)는 로그인 세션 쿠키와 CSRF 토큰이 필요하다.
+// 세션으로 보호되는 변경 요청은 CSRF 토큰이 필요하다.
 let csrf = null;
-const needsCsrf = (method, path) => method !== "GET" && /^\/api\/(auth|admin|account)\//.test(path);
+const needsCsrf = (method, path) => method !== "GET" && /^\/api\/(auth|admin|account|exams|record|ocr)(?:[/?]|$)/.test(path);
 
 async function csrfToken() {
   if (!csrf) {
@@ -28,7 +28,8 @@ export const resetCsrf = () => {
 
 async function send(method, path, body) {
   const headers = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const multipart = typeof FormData !== "undefined" && body instanceof FormData;
+  if (body !== undefined && !multipart) headers["Content-Type"] = "application/json";
   if (needsCsrf(method, path)) {
     const t = await csrfToken();
     headers[t.headerName] = t.token;
@@ -37,7 +38,7 @@ async function send(method, path, body) {
     method,
     credentials: "include",
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: multipart || body === undefined ? body : JSON.stringify(body),
   });
 }
 
@@ -90,7 +91,6 @@ export const api = {
   getRecord: (examId) => request("GET", `/api/record?${qs({ examId })}`),
   getAnalysis: (examId) => request("GET", `/api/analysis?${qs({ examId })}`),
   reopenRecord: (id) => request("POST", `/api/exams/${id}/record/reopen`),
-  renameClient: (id, clientName) => request("PATCH", `/api/exams/${id}/client-name`, { clientName }),
   deleteExam: (id) => request("DELETE", `/api/exams/${id}`),
 
   analyze: (id, force = false) => request("POST", `/api/exams/${id}/analysis${force ? "?force=true" : ""}`),
@@ -140,22 +140,7 @@ export const api = {
     const form = new FormData();
     form.append("examId", examId);
     form.append("file", file);
-    let res;
-    try {
-      res = await fetch(`${API_BASE}/api/ocr`, { method: "POST", credentials: "include", body: form });
-    } catch {
-      throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
-    }
-    if (!res.ok) {
-      let message = "사진을 올리지 못했습니다.";
-      try {
-        message = (await res.json()).message || message;
-      } catch {
-        // 본문이 JSON이 아니면 기본 문구를 쓴다
-      }
-      throw new ApiError(res.status, message);
-    }
-    return res.json();
+    return request("POST", "/api/ocr", form);
   },
   // 이 서버에서 실제 AI로 사진을 읽을 수 있는지(키·연결 설정)
   getOcrStatus: () => request("GET", "/api/ocr/status"),

@@ -1,9 +1,14 @@
 package com.inksight.common;
 
+import com.inksight.account.AccountService;
+import com.inksight.admin.AdminUser;
+import com.inksight.admin.AdminUserRepository;
 import com.inksight.exam.ExamDocument;
 import com.inksight.exam.ExamDtos.CreateExamRequest;
-import com.inksight.exam.ExamFileRepository;
+import com.inksight.exam.ExamRepository;
 import com.inksight.exam.ExamService;
+import com.inksight.exam.ExamStorage;
+import com.inksight.exam.PendingExamService;
 import com.inksight.inquiry.Inquiry;
 import com.inksight.inquiry.InquiryRepository;
 import com.inksight.inquiry.InquiryState;
@@ -12,12 +17,19 @@ import com.inksight.notice.NoticeRepository;
 import java.io.InputStream;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
@@ -25,10 +37,11 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 시연용 더미 공지 15개와 문의 15개. 표가 비어 있을 때만 한 번 넣는다.
- * 시연용 검사 10건(C-0101~C-0110, 검사 완료·부호화 전)도 넣는다. 이 내담자 코드가 하나도 없을 때만 넣는다.
- * application.yml의 inksight.demo-data가 true일 때만 동작한다(개발용 local 프로필에서만 켬).
+ * 개발용 프로필에서 시연 상담자에게 기존 시연 검사를 연결하거나 새로 등록한다.
  */
 @Component
+@Profile({"h2", "local"})
+@Order(10)
 @ConditionalOnProperty(name = "inksight.demo-data", havingValue = "true")
 public class DemoDataSeeder implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(DemoDataSeeder.class);
@@ -43,7 +56,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         {2, 12, "형태질(FQ) 규칙 불일치 표시 안내", "프로그램이 형태질 표로 다시 확인한 값과 AI 제안이 다르면 '규칙 불일치'로 표시됩니다.\n표시된 반응은 원자료를 보고 직접 판단해 주세요."},
         {3, 2, "검사 기록 화면 단축키 안내", "검사 기록 화면에서 좌우 화살표 키로 이전·다음 카드로 이동할 수 있습니다.\n영역에 그린 원에는 그린 순서대로 1, 2, 3 번호가 붙습니다."},
         {3, 6, "문의하기 기능을 열었습니다", "불편한 점이나 바라는 기능은 위쪽 [문의하기]로 보내 주세요. 소속 병원을 고르지 않으면 익명으로 접수됩니다."},
-        {3, 9, "내담자 리스트 검색 개선", "내담자 코드와 이름 일부만 입력해도 찾을 수 있게 바꿨습니다. 단계별로 거르는 기능도 함께 쓸 수 있습니다."},
+        {3, 9, "내담자 리스트 검색 개선", "내담자 코드 일부를 입력해 검색할 수 있습니다. 단계별 필터도 함께 쓸 수 있습니다."},
         {3, 15, "브라우저 권장 환경", "Chrome, Edge 최신 버전을 권장합니다. 화면 너비 1280px 이상에서 가장 보기 좋습니다."},
         {3, 20, "보고서 초안 문체 조정", "AI 보고서 초안의 문장을 가설 형태(\"~일 가능성이 있다\")로 다듬었습니다. 진단명은 쓰지 않습니다."},
         {4, 4, "자주 묻는 질문: 반응 수가 14개 미만일 때", "반응 수가 14개 미만이면 구조적 요약 해석에 주의가 필요합니다. 화면에 안내 문구가 함께 표시됩니다."},
@@ -73,18 +86,31 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     /** 시연용 검사. 반응·질문 단계는 팀이 직접 지은 문장이고, 표시 위치는 카드 영역 지도로 계산했다 */
     private static final String DEMO_EXAMS = "data/demo-exams.json";
+    private static final String DEMO_LOGIN = "demo@inksight.test";
 
     private final NoticeRepository notices;
     private final InquiryRepository inquiries;
-    private final ExamFileRepository examFiles;
+    private final ExamRepository examRecords;
     private final ExamService exams;
+    private final ExamStorage storage;
+    private final PendingExamService pending;
+    private final AdminUserRepository users;
+    private final AccountService accounts;
+    private final String demoPassword;
 
     public DemoDataSeeder(NoticeRepository notices, InquiryRepository inquiries,
-                          ExamFileRepository examFiles, ExamService exams) {
+                          ExamRepository examRecords, ExamService exams, ExamStorage storage, PendingExamService pending,
+                          AdminUserRepository users, AccountService accounts,
+                          @Value("${inksight.demo-password:}") String demoPassword) {
         this.notices = notices;
         this.inquiries = inquiries;
-        this.examFiles = examFiles;
+        this.examRecords = examRecords;
         this.exams = exams;
+        this.storage = storage;
+        this.pending = pending;
+        this.users = users;
+        this.accounts = accounts;
+        this.demoPassword = demoPassword;
     }
 
     record DemoExam(String clientCode, String examDate, List<ExamDocument.Response> responses) {}
@@ -124,20 +150,63 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     /** 검사를 만들고 반응을 저장한 뒤 [검사 완료]까지 눌러 '검사 완료(부호화 전)' 상태로 둔다 */
     private void seedExams() {
+        AdminUser owner = users.findByLoginId(DEMO_LOGIN).orElseGet(() -> demoPassword.isBlank()
+                ? null : accounts.signup(DEMO_LOGIN, demoPassword, "InkSight 시연"));
+        if (owner == null || !AdminUser.ROLE_USER.equals(owner.getRole())) {
+            log.info("시연 상담자 계정이 확인되면 시연 검사를 연결합니다.");
+            return;
+        }
+        var previous = SecurityContextHolder.getContext();
+        var context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
+                owner.getLoginId(), null, List.of(new SimpleGrantedAuthority("ROLE_USER"))));
+        SecurityContextHolder.setContext(context);
         try (InputStream in = new ClassPathResource(DEMO_EXAMS).getInputStream()) {
             List<DemoExam> list = JsonMapper.builder().build().readValue(in, new TypeReference<List<DemoExam>>() {});
-            if (list.stream().anyMatch(e -> examFiles.existsByClientCode(e.clientCode()))) {
-                return;
-            }
+            int linked = 0;
+            int created = 0;
             for (DemoExam e : list) {
-                ExamDocument doc = exams.create(new CreateExamRequest(e.clientCode(), null, e.examDate()));
+                if (examRecords.existsByUserIdAndClientCode(owner.getId(), e.clientCode())) {
+                    continue;
+                }
+                List<Long> candidates = pending.idsForCode(e.clientCode());
+                if (!candidates.isEmpty()) {
+                    for (long id : candidates) {
+                        String path = ExamStorage.fileNameOf(id);
+                        if (storage.exists(path) && sameResponses(storage.read(path).getResponses(), e.responses())
+                                && pending.assign(id, owner)) {
+                            linked++;
+                        }
+                    }
+                    continue;
+                }
+                ExamDocument doc = exams.create(new CreateExamRequest(e.clientCode()));
                 exams.saveResponses(doc.getId(), e.responses());
                 exams.complete(doc.getId());
+                created++;
             }
-            log.info("시연용 검사 {}건을 넣었습니다.", list.size());
+            log.info("시연 검사 {}건을 연결하고 {}건을 등록했습니다.", linked, created);
         } catch (Exception ex) {
-            // 시연용 검사가 없어도 서비스는 켜져야 한다
-            log.warn("시연용 검사를 넣지 못했습니다: {}", ex.getMessage());
+            log.warn("시연 검사 연결을 마치지 못했습니다: {}", ex.getClass().getSimpleName());
+        } finally {
+            SecurityContextHolder.setContext(previous);
         }
+    }
+
+    private static boolean sameResponses(List<ExamDocument.Response> actual, List<ExamDocument.Response> expected) {
+        if (actual.size() != expected.size() || expected.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < expected.size(); i++) {
+            var a = actual.get(i);
+            var b = expected.get(i);
+            // 예전 시연 데이터는 저장하면서 순번을 새로 부여했다. 목록 순서와 세 필드를 비교한다.
+            if (!Objects.equals(a.getCard(), b.getCard())
+                    || !Objects.equals(a.getResponse(), b.getResponse())
+                    || !Objects.equals(a.getInquiry(), b.getInquiry())) {
+                return false;
+            }
+        }
+        return true;
     }
 }

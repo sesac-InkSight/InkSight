@@ -1,7 +1,7 @@
 package com.inksight.ocr;
 
 import com.inksight.common.CryptoConverter;
-import com.inksight.exam.ExamFile;
+import com.inksight.exam.Exam;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
@@ -36,7 +36,7 @@ public class OcrJob {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "exam_id", nullable = false)
     @OnDelete(action = OnDeleteAction.CASCADE)
-    private ExamFile exam;
+    private Exam exam;
 
     @Column(name = "image_path", nullable = false, length = 300)
     private String imagePath;

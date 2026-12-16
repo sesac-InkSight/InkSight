@@ -3,13 +3,13 @@ package com.inksight.ocr;
 import com.inksight.common.ApiException;
 import com.inksight.common.AppProperties;
 import com.inksight.common.CryptoConverter;
-import com.inksight.exam.ExamFile;
-import com.inksight.exam.ExamFileRepository;
+import com.inksight.exam.Exam;
 import com.inksight.exam.ExamService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -33,8 +33,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
+import java.util.stream.Collectors;
 
 /**
  * 검사지 사진 읽기. 올리면 바로 작업(PENDING)을 만들어 돌려주고, AI 호출은 뒤에서 한다.
@@ -50,18 +52,19 @@ public class OcrService {
     static final long MAX_PIXELS = 100_000_000L;
     private static final Logger log = LoggerFactory.getLogger(OcrService.class);
     private final OcrJobRepository jobs;
-    private final ExamFileRepository exams;
+    private final JdbcTemplate jdbc;
     private final OcrAi ai;
     private final ExamService examService;
     private final CryptoConverter crypto;
     private final Path dir;
     private final ObjectMapper mapper = JsonMapper.builder().build();
 
-    public OcrService(OcrJobRepository jobs, ExamFileRepository exams, OcrAi ai, ExamService examService, AppProperties props, CryptoConverter crypto) {
+    public OcrService(OcrJobRepository jobs, OcrAi ai, ExamService examService, AppProperties props,
+                      CryptoConverter crypto, JdbcTemplate jdbc) {
         this.crypto = crypto;
         this.examService = examService;
         this.jobs = jobs;
-        this.exams = exams;
+        this.jdbc = jdbc;
         this.ai = ai;
         this.dir = Path.of(props.storagePath(), "ocr").toAbsolutePath().normalize();
     }
@@ -99,11 +102,14 @@ public class OcrService {
             return 0;
         }
         Instant limit = Instant.now().minus(olderThan);
+        Set<Path> pendingImages = jdbc.queryForList("select image_path from exam_pending_ocr", String.class)
+                .stream().map(path -> Path.of(path).toAbsolutePath().normalize()).collect(Collectors.toSet());
         int deleted = 0;
         try (Stream<Path> files = Files.list(dir)) {
             for (Path f : (Iterable<Path>) files.filter(Files::isRegularFile)::iterator) {
                 try {
-                    if (Files.getLastModifiedTime(f).toInstant().isBefore(limit) && Files.deleteIfExists(f)) {
+                    if (!pendingImages.contains(f) && Files.getLastModifiedTime(f).toInstant().isBefore(limit)
+                            && Files.deleteIfExists(f)) {
                         deleted++;
                     }
                 } catch (IOException e) {
@@ -187,7 +193,7 @@ public class OcrService {
     private static final List<OcrStatus> OPEN = List.of(OcrStatus.PENDING, OcrStatus.RUNNING, OcrStatus.DONE);
 
     public OcrJob create(Long examId, MultipartFile file) {
-        ExamFile exam = exams.findById(examId).orElseThrow(() -> ApiException.notFound("검사를 찾을 수 없습니다"));
+        Exam exam = examService.requireOwnedExam(examId);
         if (jobs.countByExam_IdAndStatusInAndCreatedAtAfter(examId, OPEN, LocalDateTime.now().minus(OPEN_WINDOW))
                 >= MAX_OPEN_PHOTOS) {
             throw ApiException.conflict("한 번에 올릴 수 있는 사진은 최대 " + MAX_OPEN_PHOTOS
@@ -331,6 +337,7 @@ public class OcrService {
      */
     @Transactional
     public int discardOpen(Long examId) {
+        examService.requireOwnedExam(examId);
         List<OcrJob> open = jobs.findByExam_IdAndStatusNot(examId, OcrStatus.CONFIRMED);
         open.forEach(this::deleteImage);
         jobs.deleteAll(open);
@@ -338,7 +345,9 @@ public class OcrService {
     }
 
     public OcrJob get(Long id) {
-        return jobs.findById(id).orElseThrow(() -> ApiException.notFound("작업을 찾을 수 없습니다"));
+        OcrJob job = jobs.findById(id).orElseThrow(() -> ApiException.notFound("작업을 찾을 수 없습니다"));
+        examService.requireOwnedExam(job.getExam().getId());
+        return job;
     }
 
     public byte[] image(OcrJob job) {

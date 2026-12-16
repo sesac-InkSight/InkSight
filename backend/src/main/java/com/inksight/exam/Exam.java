@@ -10,47 +10,41 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * 검사 파일 메타데이터(테이블 정의서의 FILE). 검사 내용은 로컬 JSON 파일에 있고,
- * 여기에는 목록 조회와 상태 관리에 필요한 값만 둔다.
+ * 검사 목록(EXAM). 검사 문서의 로컬 저장 키는 검사 ID로 만든다.
  */
 @Entity
-@Table(name = "file")
+@Table(name = "exam")
 @Getter
 @Setter
 @NoArgsConstructor
-public class ExamFile {
+public class Exam {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "file_id")
+    @Column(name = "exam_id")
     private Long id;
 
-    @Column(name = "client_code", nullable = false, length = 45)
+    @Column(name = "user_id", nullable = false)
+    private Long userId;
+
+    @Column(name = "client_code", length = 45)
     private String clientCode;
 
-    @Column(name = "client_name", length = 45)
-    private String clientName;
-
-    @Column(name = "exam_date", nullable = false)
-    private LocalDate examDate;
-
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false, length = 20, columnDefinition = "varchar(20)")
     private ExamState state = ExamState.WRITING;
 
-    @Column(name = "file_name", length = 200)
+    @Column(name = "file_name", length = 100)
     private String fileName;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
-    /** 검사 기록(반응)이 바뀔 때마다 늘어나는 번호. 화면이 받은 번호와 같을 때만 저장해 두 탭의 덮어쓰기를 막는다 */
     @Column(name = "record_version", nullable = false)
     private long recordVersion;
 

@@ -22,7 +22,7 @@ git clone <저장소 주소> && cd InkSight
 - Windows는 `run.bat`이 백엔드와 프런트엔드만 켠다. AI 서버는 `ai-server`에서 따로 켜야 한다(`ai-server/README.md`). 켜지 않으면 사진 읽기는 쓸 수 없다고 안내된다.
 - 처음 켤 때 패키지를 설치하고 `frontend/.env.local`을 만든다. 브라우저는 http://localhost:3000 이다.
 - 이전에 켠 서버가 남아 "포트를 이미 쓰고 있습니다"가 나오면 `./dev.sh stop`.
-- **아무 설정 없이도 돈다.** 기본은 H2 파일 DB이고, 시연용 더미 검사·공지·문의가 자동으로 들어간다.
+- 기본은 H2 파일 DB다. 시연용 공지와 문의는 자동으로 들어간다. 시연 검사도 보려면 백엔드를 처음 켤 때 `INKSIGHT_DEMO_PASSWORD`를 설정하고 `demo@inksight.test`로 로그인한다.
 
 ### 3. 설정 파일 (모두 git에 올라가지 않는다. `.env.example`을 복사해 쓴다)
 | 파일 | 언제 필요한가 | 주요 값 |
@@ -38,7 +38,7 @@ git clone <저장소 주소> && cd InkSight
 - DB 프로필: 기본은 H2(`h2`), 내 PC의 MySQL은 `SPRING_PROFILES_ACTIVE=local`, 서버는 `mysql`.
 
 ### 4. 데이터와 암호화
-- 내담자 기록(`backend/data/`)은 git에 올라가지 않는다. 받으면 빈 상태에서 시작하고, 더미 데이터는 서버가 만든다.
+- 내담자 기록(`backend/data/`)은 git에 올라가지 않는다. 새 DB는 빈 검사 목록으로 시작하며, 서버는 시연 계정에 시연 검사를 연결한다.
 - 검사 반응(DB), `data/exams/*.json`, OCR 사진은 AES-256으로 암호화해 저장한다. 개발용 프로필은 코드에 든 공개 키로 돌므로 **개발 데이터만** 안전하다. 실제 내담자 데이터는 직접 만든 키(`openssl rand -base64 32`)를 `INKSIGHT_CRYPTO_KEY`로 넣어야 하고, 키를 잃으면 데이터를 읽을 수 없다.
 - 다른 사람이 만든 암호화 데이터를 읽으려면 (1) 암호화된 파일·DB를 안전한 경로로 받고 (2) **같은 `INKSIGHT_CRYPTO_KEY`**를 별도 경로(비밀번호 관리자 등)로 받아야 한다. 키는 git에 올리지 않는다.
 - 예전에 `backend/data`가 git에 올라가 있었다. 이를 끊은 커밋을 받으면 로컬의 `backend/data` 파일이 지워질 수 있으니, **받기 전에 폴더를 복사해 둔다.**

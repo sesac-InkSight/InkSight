@@ -1,15 +1,19 @@
 package com.inksight.ocr;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 
 import com.inksight.common.ApiException;
+import com.inksight.account.AccountService;
+import com.inksight.admin.AdminUserRepository;
 import com.inksight.exam.ExamDtos.CreateExamRequest;
 import com.inksight.exam.ExamService;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import javax.imageio.ImageIO;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,12 +22,25 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:ocrfail;MODE=MySQL")
+@WithMockUser(username = "clinician@inksight.test")
 @AutoConfigureMockMvc
 class OcrFailureTest {
+    private static final String LOGIN = "clinician@inksight.test";
+    @Autowired AccountService accounts;
+    @Autowired AdminUserRepository users;
+
+    @BeforeEach
+    void createClinician() {
+        if (users.findByLoginId(LOGIN).isEmpty()) {
+            accounts.signup(LOGIN, "test-password-123", null);
+        }
+    }
+
     @Autowired
     MockMvc mvc;
     @Autowired
@@ -33,7 +50,7 @@ class OcrFailureTest {
 
     @Test
     void userFacingReasonIsKeptButOtherErrorsAreHidden() throws Exception {
-        long exam = exams.create(new CreateExamRequest("F-" + System.nanoTime(), null, "2026-12-13")).getId();
+        long exam = exams.create(new CreateExamRequest("F-" + System.nanoTime())).getId();
         ByteArrayOutputStream o = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(20, 20, BufferedImage.TYPE_INT_RGB), "png", o);
 
@@ -46,7 +63,7 @@ class OcrFailureTest {
     }
 
     private String errorOf(long exam, byte[] png) throws Exception {
-        var res = mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png)))
+        var res = mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png)).with(csrf()))
                 .andReturn().getResponse().getContentAsString();
         long id = JsonMapper.builder().build().readTree(res).get("id").asLong();
         for (int i = 0; i < 50; i++) {

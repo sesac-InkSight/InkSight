@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import styles from "./HospitalInput.module.css";
 
-// 내담자 코드·이름 검색창. 글자를 치면 저장된 내담자 코드와 이름에서 추천이 뜨고,
+// 내담자 코드 검색창. 글자를 치면 저장된 내담자 코드에서 추천이 뜨고,
 // 위아래 키 + Enter나 클릭으로 고르면 onPick(추천어)을 부른다(고른 것으로 바로 검색한다).
 // 추천에 없는 글자도 그대로 검색할 수 있다. value/onChange는 문자열이고 나머지 props는 input에 넘긴다.
 export default function ExamSearchInput({ value, onChange, onPick, ...props }) {
@@ -81,7 +81,7 @@ export default function ExamSearchInput({ value, onChange, onPick, ...props }) {
                 pick(s);
               }}
             >
-              {s.text} <span>{s.kind === "code" ? "내담자 코드" : "이름"}</span>
+              {s.text} <span>내담자 코드</span>
             </li>
           ))}
         </ul>

@@ -35,7 +35,7 @@ public class ExamCoding {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "exam_id", nullable = false)
     @OnDelete(action = OnDeleteAction.CASCADE)
-    private ExamFile exam;
+    private Exam exam;
 
     /** 카드 번호 1~10 (I~X) */
     @Column(name = "card_no", nullable = false)

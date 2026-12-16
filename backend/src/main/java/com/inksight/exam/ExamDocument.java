@@ -1,6 +1,8 @@
 package com.inksight.exam;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import java.util.ArrayList;
@@ -11,11 +13,13 @@ import lombok.Data;
 
 /** 로컬 JSON 파일에 저장하는 검사 1건의 전체 내용 */
 @Data
+@JsonIgnoreProperties({"clientName", "client_name", "examDate", "exam_date"})
 public class ExamDocument {
     private Long id;
     private String clientCode;
-    private String clientName;
-    private String examDate;
+    private String createdAt;
+    @JsonIgnore
+    private String downloadName;
     private ExamState state = ExamState.WRITING;
     private List<Response> responses = new ArrayList<>();
     private Summary summary;

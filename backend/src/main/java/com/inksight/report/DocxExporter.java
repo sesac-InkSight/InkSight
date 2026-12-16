@@ -310,8 +310,7 @@ public class DocxExporter {
 
             XWPFParagraph info = d.createParagraph();
             run(font, info, "내담자 코드: " + doc.getClientCode()
-                    + (doc.getClientName() == null ? "" : "    내담자: " + doc.getClientName())
-                    + "    검사일: " + doc.getExamDate()
+                    + "    등록일: " + (doc.getCreatedAt() == null ? "-" : doc.getCreatedAt().split("T", 2)[0])
                     + "    진행 단계: " + doc.getState().getLabel(), 10, false);
             if (doc.getState() != ExamState.COMPLETE) {
                 run(font, d.createParagraph(), "※ 작성 중인 결과지입니다. 확정되지 않은 내용이 있을 수 있습니다.", 9, false);

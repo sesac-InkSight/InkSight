@@ -8,7 +8,6 @@ import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -33,7 +32,7 @@ public class ExamController {
         return service.list(q, state, page, size);
     }
 
-    /** 검색창 자동 완성: 내담자 코드와 이름 추천어 */
+    /** 검색창 자동 완성: 본인 검사의 내담자 코드 */
     @GetMapping("/suggest")
     public List<ExamDtos.Suggestion> suggest(@RequestParam String q, @RequestParam(defaultValue = "10") int limit) {
         return service.suggest(q, limit);
@@ -50,12 +49,6 @@ public class ExamController {
     @PostMapping("/{id}/record/reopen")
     public ExamDocument reopenRecord(@PathVariable long id) {
         return service.reopenRecord(id);
-    }
-
-    /** 내담자 이름만 고친다(DB와 검사 기록 파일에 바로 반영). */
-    @PatchMapping("/{id}/client-name")
-    public ExamDtos.ClientNameRequest rename(@PathVariable long id, @Valid @RequestBody ExamDtos.ClientNameRequest req) {
-        return service.rename(id, req.clientName());
     }
 
     @DeleteMapping("/{id}")

@@ -14,7 +14,8 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.time.LocalDate;
+import com.inksight.account.AccountService;
+import org.springframework.security.core.context.SecurityContextHolder;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -27,15 +28,17 @@ import java.util.UUID;
 public class ExamService {
     public static final List<String> CARDS = List.of("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X");
 
-    private final ExamFileRepository repository;
+    private final ExamRepository repository;
     private final ExamStorage storage;
     private final ExamCodingRepository codings;
+    private final AccountService accounts;
     private final ObjectMapper mapper = JsonMapper.builder().build();
 
-    public ExamService(ExamFileRepository repository, ExamStorage storage, ExamCodingRepository codings) {
+    public ExamService(ExamRepository repository, ExamStorage storage, ExamCodingRepository codings, AccountService accounts) {
         this.repository = repository;
         this.storage = storage;
         this.codings = codings;
+        this.accounts = accounts;
     }
 
     private static double clamp(double v) {
@@ -44,41 +47,38 @@ public class ExamService {
 
     @Transactional
     public ExamDocument create(CreateExamRequest req) {
-        ExamFile file = new ExamFile();
-        file.setClientCode(req.clientCode().trim());
-        file.setClientName(req.clientName() == null || req.clientName().isBlank() ? null : req.clientName().trim());
-        file.setExamDate(LocalDate.parse(req.examDate()));
-        repository.save(file);
-        file.setFileName(ExamStorage.fileNameOf(file.getClientName(), file.getClientCode(), file.getId()));
+        Exam exam = new Exam();
+        exam.setClientCode(req.clientCode().trim());
+        exam.setUserId(ownerId());
+        repository.save(exam);
 
         ExamDocument doc = new ExamDocument();
-        doc.setId(file.getId());
-        doc.setClientCode(file.getClientCode());
-        doc.setClientName(file.getClientName());
-        doc.setExamDate(req.examDate());
+        doc.setId(exam.getId());
+        doc.setClientCode(exam.getClientCode());
+        doc.setCreatedAt(exam.getCreatedAt().withNano(0).toString());
         doc.setState(ExamState.WRITING);
-        storage.write(file.getFileName(), doc);
+        storage.write(ExamStorage.fileNameOf(exam.getId()), doc);
         return doc;
     }
 
     /**
-     * 목록: DB 메타데이터 중 로컬에 파일이 있는 것만 보여준다(정책정의서 1장). 검사일 내림차순, 같은 날은 파일 ID 역순.
+     * 목록: DB 메타데이터 중 로컬에 파일이 있는 것만 보여준다(정책정의서 1장). 등록일 내림차순, 동률이면 검사 ID 역순.
      */
     @Transactional(readOnly = true)
     public PageResult<ExamListItem> list(String q, ExamState state, int page, int size) {
         String query = q == null || q.isBlank() ? null : q.trim();
-        Page<ExamFile> result = repository.search(query, state,
+        Page<Exam> result = repository.search(ownerId(), query, state,
                 PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 50),
-                        Sort.by(Sort.Order.desc("examDate"), Sort.Order.desc("id"))));
+                        Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
         List<ExamListItem> items = new ArrayList<>();
-        for (ExamFile f : result.getContent()) {
-            if (!storage.exists(f.getFileName())) {
+        for (Exam f : result.getContent()) {
+            if (!storage.exists(ExamStorage.fileNameOf(f.getId()))) {
                 continue;
             }
             int count = f.getState().atLeast(ExamState.ENCODING)
-                    ? storage.read(f.getFileName()).getResponses().size()
+                    ? storage.read(ExamStorage.fileNameOf(f.getId())).getResponses().size()
                     : (int) codings.countByExamId(f.getId());
-            items.add(new ExamListItem(f.getId(), f.getClientCode(), f.getClientName(), f.getExamDate().toString(),
+            items.add(new ExamListItem(f.getId(), f.getClientCode(), f.getCreatedAt().withNano(0).toString(),
                     f.getState(), f.getState().getLabel(), count,
                     f.getUpdatedAt() == null ? null : f.getUpdatedAt().withNano(0).toString()));
         }
@@ -87,7 +87,7 @@ public class ExamService {
     }
 
     /**
-     * 검색창 추천어: 저장된 내담자 코드와 이름 중 입력한 글자가 든 것. 글자로 시작하는 것을 앞에 둔다.
+     * 검색창 추천어: 본인 검사의 내담자 코드 중 입력한 글자가 든 것. 글자로 시작하는 것을 앞에 둔다.
      */
     @Transactional(readOnly = true)
     public List<ExamDtos.Suggestion> suggest(String q, int limit) {
@@ -98,21 +98,23 @@ public class ExamService {
         int max = Math.clamp(limit, 1, 20);
         PageRequest page = PageRequest.of(0, max);
         List<ExamDtos.Suggestion> all = new ArrayList<>();
-        repository.suggestCodes(key, page).forEach(t -> all.add(new ExamDtos.Suggestion(t, "code")));
-        repository.suggestNames(key, page).forEach(t -> all.add(new ExamDtos.Suggestion(t, "name")));
+        repository.suggestCodes(ownerId(), key, page).forEach(t -> all.add(new ExamDtos.Suggestion(t, "code")));
         String lower = key.toLowerCase();
-        // 글자로 시작하는 것이 먼저, 그다음 가나다·알파벳 순(정렬은 안정적이라 코드가 이름보다 앞에 온다)
+        // 검색어로 시작하는 코드를 먼저 보여준다(나머지 정렬은 기존 가나다·알파벳 순).
         all.sort((a, c) -> Boolean.compare(!a.text().toLowerCase().startsWith(lower), !c.text().toLowerCase().startsWith(lower)));
         return all.stream().limit(max).toList();
     }
 
     @Transactional(readOnly = true)
     public ExamDocument get(long id) {
-        ExamFile f = file(id);
-        if (!storage.exists(f.getFileName())) {
+        Exam f = requireOwnedExam(id);
+        if (!storage.exists(ExamStorage.fileNameOf(f.getId()))) {
             throw ApiException.notFound("검사 파일을 찾을 수 없습니다. 로컬 데이터 폴더를 확인해 주세요.");
         }
-        ExamDocument doc = storage.read(f.getFileName());
+        ExamDocument doc = storage.read(ExamStorage.fileNameOf(f.getId()));
+        doc.setDownloadName(f.getFileName());
+        doc.setCreatedAt(f.getCreatedAt().withNano(0).toString());
+        doc.setUpdatedAt(f.getUpdatedAt() == null ? null : f.getUpdatedAt().withNano(0).toString());
         doc.setState(f.getState()); // 상태는 DB가 기준이다(JSON 파일은 늦게 갱신될 수 있다)
         doc.setRecordVersion(f.getRecordVersion());
         if (!f.getState().atLeast(ExamState.ENCODING)) {
@@ -137,7 +139,7 @@ public class ExamService {
         return r;
     }
 
-    private ExamCoding toEntity(ExamFile exam, ExamDocument.Response r) {
+    private ExamCoding toEntity(Exam exam, ExamDocument.Response r) {
         ExamCoding c = new ExamCoding();
         c.setExam(exam);
         c.setCardNo(CARDS.indexOf(r.getCard()) + 1);
@@ -165,11 +167,7 @@ public class ExamService {
     @Transactional
     public ExamDocument saveResponses(long id, List<ExamDocument.Response> responses, Long baseVersion) {
         // 번호 확인과 올리기를 한 번의 UPDATE로 해서 동시에 온 두 요청 중 하나만 통과한다. 올린 뒤에 읽어야 새 번호가 담긴다
-        int bumped = baseVersion == null ? repository.bumpRecordVersion(id) : repository.bumpRecordVersionIf(id, baseVersion);
-        if (bumped == 0 && baseVersion != null && repository.existsById(id)) {
-            throw new ApiException(HttpStatus.CONFLICT, "RECORD_CONFLICT",
-                    "다른 탭이나 화면에서 이 검사 기록이 먼저 바뀌었습니다. 지금 화면의 내용은 저장하지 않았습니다.");
-        }
+        bumpOwnedRecordVersion(id, baseVersion);
         ExamDocument doc = get(id);
         if (doc.getState().atLeast(ExamState.ENCODING)) {
             throw ApiException.conflict("결과지 분석을 시작한 검사는 기록을 고칠 수 없습니다.");
@@ -199,7 +197,7 @@ public class ExamService {
             sorted.get(i).setNo(i + 1);
         }
         // 반응 전체를 DB에 통째로 덮어쓴다. JSON 파일에는 검사 완료·부호화 단계로 넘어갈 때 함께 기록한다.
-        ExamFile f = file(id);
+        Exam f = requireOwnedExam(id);
         codings.deleteByExamId(id);
         List<ExamCoding> rows = sorted.stream().map(r -> toEntity(f, r)).toList();
         codings.saveAll(rows);
@@ -245,7 +243,7 @@ public class ExamService {
         if (added == 0) {
             throw ApiException.badRequest("추가할 반응이 없습니다.");
         }
-        saveResponses(id, all);
+        saveResponses(id, all, doc.getRecordVersion());
         return added;
     }
 
@@ -254,8 +252,8 @@ public class ExamService {
      */
     @Transactional
     public int replaceWords(long id, List<String[]> pairs) {
-        repository.bumpRecordVersion(id); // 기록이 바뀌므로 다른 탭이 가진 번호는 낡은 것이 된다
-        ExamFile f = file(id);
+        bumpOwnedRecordVersion(id, null);
+        Exam f = requireOwnedExam(id);
         if (f.getState().atLeast(ExamState.ENCODING)) {
             throw ApiException.conflict("결과지 분석을 시작한 검사는 기록을 고칠 수 없습니다.");
         }
@@ -301,7 +299,7 @@ public class ExamService {
             if (doc.getResponses().isEmpty()) {
                 throw ApiException.badRequest("기록된 반응이 없습니다.");
             }
-            ExamFile f = file(id);
+            Exam f = requireOwnedExam(id);
             f.setState(ExamState.EXAMINATION);
             repository.save(f);
             doc.setState(ExamState.EXAMINATION);
@@ -342,35 +340,9 @@ public class ExamService {
 
     @Transactional
     public void delete(long id) {
-        ExamFile f = file(id);
-        storage.delete(f.getFileName());
+        Exam f = requireOwnedExam(id);
+        storage.delete(ExamStorage.fileNameOf(f.getId()));
         repository.delete(f);
-    }
-
-    /**
-     * 내담자 이름을 고친다. 파일명에 이름이 들어 있으므로 새 이름의 파일을 먼저 쓰고, DB를 바꾼 뒤 옛 파일을 지운다.
-     */
-    @Transactional
-    public ExamDtos.ClientNameRequest rename(long id, String clientName) {
-        ExamFile f = file(id);
-        if (!storage.exists(f.getFileName())) {
-            throw ApiException.notFound("검사 기록 파일을 찾을 수 없습니다.");
-        }
-        String name = clientName == null || clientName.isBlank() ? null : clientName.trim();
-        String oldFile = f.getFileName();
-        String newFile = ExamStorage.fileNameOf(name, f.getClientCode(), f.getId());
-
-        ExamDocument doc = storage.read(oldFile);
-        doc.setClientName(name);
-        storage.write(newFile, doc);
-        f.setClientName(name);
-        f.setFileName(newFile);
-        f.setUpdatedAt(LocalDateTime.now());
-        repository.save(f);
-        if (!newFile.equals(oldFile)) {
-            storage.delete(oldFile);
-        }
-        return new ExamDtos.ClientNameRequest(name);
     }
 
     /**
@@ -378,15 +350,29 @@ public class ExamService {
      */
     @Transactional
     public void save(ExamDocument doc) {
-        ExamFile f = file(doc.getId());
+        Exam f = requireOwnedExam(doc.getId());
         f.setState(doc.getState());
         f.setUpdatedAt(LocalDateTime.now());
         repository.save(f);
-        storage.write(f.getFileName(), doc);
+        storage.write(ExamStorage.fileNameOf(f.getId()), doc);
     }
 
-    private ExamFile file(long id) {
-        return repository.findById(id).orElseThrow(() -> ApiException.notFound("검사를 찾을 수 없습니다."));
+    public Exam requireOwnedExam(long id) {
+        return repository.findByIdAndUserId(id, ownerId()).orElseThrow(() -> ApiException.notFound("검사를 찾을 수 없습니다."));
+    }
+
+    private void bumpOwnedRecordVersion(long id, Long baseVersion) {
+        if (repository.bumpRecordVersion(id, ownerId(), baseVersion) != 0) {
+            return;
+        }
+        requireOwnedExam(id);
+        throw new ApiException(HttpStatus.CONFLICT, "RECORD_CONFLICT",
+                "다른 탭이나 화면에서 이 검사 기록이 먼저 바뀌었습니다. 지금 화면의 내용은 저장하지 않았습니다.");
+    }
+
+    private long ownerId() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        return accounts.find(authentication == null ? null : authentication.getName()).getId();
     }
 
     /** 카드 방향을 "<", ">", "v" 가운데 하나로. 바로 본 위치(∧)나 알 수 없는 값은 null */

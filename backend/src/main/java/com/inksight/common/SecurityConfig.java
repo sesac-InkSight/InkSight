@@ -25,11 +25,11 @@ import java.util.List;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 보안 설정. 임상심리사 기능은 로그인 없이 쓰고, 관리자 경로(/api/admin/**)만 관리자 로그인이 필요하다.
+ * 검사 관련 API는 임상심리사 로그인, 관리자 API는 관리자 로그인이 필요하다.
  *
  * <ul>
  *   <li>로그인 상태는 서버 세션(JSESSIONID 쿠키)으로 유지한다. 토큰을 브라우저 저장소에 두지 않는다.</li>
- *   <li>CSRF: 쿠키로 로그인하는 관리자·로그인 요청에만 적용한다. 프런트는 GET /api/auth/csrf로 토큰을 받아
+ *   <li>프런트는 GET /api/auth/csrf로 CSRF 토큰을 받아
  *       X-CSRF-TOKEN 헤더에 담는다.</li>
  *   <li>비밀번호는 bcrypt 해시로 저장한다.</li>
  * </ul>
@@ -56,10 +56,12 @@ public class SecurityConfig {
     SecurityFilterChain filterChain(HttpSecurity http) {
         http
                 .cors(Customizer.withDefaults())
-                .csrf(c -> c.ignoringRequestMatchers("/api/exams/**", "/api/record/**", "/api/ocr/**", "/api/notices/**", "/api/inquiries/**",
+                .csrf(c -> c.ignoringRequestMatchers("/api/notices/**", "/api/inquiries/**",
                         "/api/hospitals/**", "/api/reference/**", "/h2-console/**"))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/exams/**", "/api/record/**", "/api/analysis",
+                                "/api/ocr/**").hasRole("USER")
                         .anyRequest().permitAll())
                 .securityContext(s -> s.securityContextRepository(securityContextRepository()))
                 .headers(h -> h.frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin))
@@ -68,7 +70,7 @@ public class SecurityConfig {
                 .logout(AbstractHttpConfigurer::disable)
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((req, res, ex) ->
-                                writeJson(req, res, HttpStatus.UNAUTHORIZED, "관리자 로그인이 필요합니다."))
+                                writeJson(req, res, HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."))
                         .accessDeniedHandler((req, res, ex) ->
                                 writeJson(req, res, HttpStatus.FORBIDDEN,
                                         "요청이 거부되었습니다. 페이지를 새로 고친 뒤 다시 시도해 주세요.")));

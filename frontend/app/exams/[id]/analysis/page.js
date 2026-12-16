@@ -125,7 +125,7 @@ export default function AnalysisPage() {
         ) : (
           <>
             <p className={styles.meta}>
-              검사일 {doc.examDate} · 반응 {doc.responses.length}개
+              {doc.createdAt && `등록일 ${doc.createdAt.slice(0, 10)} · `}반응 {doc.responses.length}개
               {doc.state === "EXAMINATION" && (
                 <>
                   {" · "}

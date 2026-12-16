@@ -9,14 +9,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 검사 기록을 로컬 JSON 파일로 읽고 쓴다.
- * 파일명은 정책정의서에 따라 "내담자명-내담자코드-파일ID.json"(이름이 없으면 "내담자코드-파일ID.json").
+ * 로컬 저장 키는 검사 ID로 만든다. 화면의 다운로드 파일명과 별개다.
  */
 @Component
 public class ExamStorage {
@@ -35,18 +37,16 @@ public class ExamStorage {
         }
     }
 
-    public static String fileNameOf(String clientName, String clientCode, long id) {
-        String base = (clientName == null || clientName.isBlank() ? "" : clean(clientName) + "-")
-                + clean(clientCode) + "-" + id;
-        return base + ".json";
-    }
-
-    private static String clean(String s) {
-        return s.trim().replaceAll("[\\\\/:*?\"<>|\\s]+", "_");
+    public static String fileNameOf(long id) {
+        return "exam-" + id + ".json";
     }
 
     public Path pathOf(String fileName) {
-        return dir.resolve(fileName);
+        Path path = dir.resolve(fileName).normalize();
+        if (!dir.equals(path.getParent()) || !path.getFileName().toString().equals(fileName)) {
+            throw new IllegalArgumentException("검사 저장 키가 올바르지 않습니다.");
+        }
+        return path;
     }
 
     public boolean exists(String fileName) {
@@ -64,10 +64,48 @@ public class ExamStorage {
 
     public void write(String fileName, ExamDocument doc) {
         doc.setUpdatedAt(LocalDateTime.now().withNano(0).toString());
-        Path target = pathOf(fileName);
+        writeJson(pathOf(fileName), mapper.writeValueAsString(doc));
+    }
+
+    /** 원래 문서의 나머지 필드는 그대로 복사한다. 보류 레코드가 있는 동안 재시도할 수 있다. */
+    boolean migrateLegacy(long examId, String oldName) {
+        Path target = pathOf(fileNameOf(examId));
+        Path source = oldName == null ? target : pathOf(oldName);
+        if (!Files.isRegularFile(source)) {
+            source = target;
+        }
+        if (!Files.isRegularFile(source)) {
+            return false;
+        }
+        try {
+            String original = Files.readString(source, StandardCharsets.UTF_8);
+            if (!(mapper.readTree(crypto.decrypt(original)) instanceof ObjectNode legacy)
+                    || legacy.path("id").asLong(-1) != examId) {
+                throw new IllegalStateException("보류 검사 문서의 ID가 일치하지 않습니다.");
+            }
+            ObjectNode document = legacy.deepCopy();
+            document.remove(List.of("clientName", "client_name", "examDate", "exam_date"));
+            if (!target.equals(source) && Files.exists(target)
+                    && !document.equals(mapper.readTree(crypto.decrypt(Files.readString(target, StandardCharsets.UTF_8))))) {
+                throw new IllegalStateException("같은 검사 ID의 다른 문서가 이미 있습니다.");
+            }
+            if (!target.equals(source) || !document.equals(legacy) || !crypto.isEncrypted(original)) {
+                writeJson(target, mapper.writeValueAsString(document));
+            }
+            if (!target.equals(source)) {
+                Files.delete(source);
+            }
+            return true;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private void writeJson(Path target, String json) {
+        String fileName = target.getFileName().toString();
         Path tmp = target.resolveSibling(fileName + ".tmp");
         try {
-            Files.writeString(tmp, crypto.encrypt(mapper.writeValueAsString(doc)), StandardCharsets.UTF_8);
+            Files.writeString(tmp, crypto.encrypt(json), StandardCharsets.UTF_8);
             Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -82,9 +120,7 @@ public class ExamStorage {
             for (Path f : (Iterable<Path>) files.filter(x -> x.getFileName().toString().endsWith(".json"))::iterator) {
                 String text = Files.readString(f, StandardCharsets.UTF_8);
                 if (!crypto.isEncrypted(text)) {
-                    Path tmp = f.resolveSibling(f.getFileName() + ".tmp");
-                    Files.writeString(tmp, crypto.encrypt(text), StandardCharsets.UTF_8);
-                    Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                    writeJson(f, text);
                     n++;
                 }
             }

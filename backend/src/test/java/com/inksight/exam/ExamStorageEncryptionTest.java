@@ -25,11 +25,13 @@ class ExamStorageEncryptionTest {
         ExamStorage s = storage();
         ExamDocument d = new ExamDocument();
         d.setClientCode("C-1");
-        d.setClientName("홍길동");
+        var reply = new ExamDocument.Response();
+        reply.setResponse("보존할 반응");
+        d.setResponses(java.util.List.of(reply));
         s.write("a.json", d);
         String raw = Files.readString(tmp.resolve("exams/a.json"), StandardCharsets.UTF_8);
-        assertThat(raw).startsWith("enc:v1:").doesNotContain("홍길동").doesNotContain("clientName");
-        assertThat(s.read("a.json").getClientName()).isEqualTo("홍길동");
+        assertThat(raw).startsWith("enc:v1:").doesNotContain("보존할 반응").doesNotContain("clientName");
+        assertThat(s.read("a.json").getResponses().getFirst().getResponse()).isEqualTo("보존할 반응");
     }
 
     @Test
@@ -37,10 +39,10 @@ class ExamStorageEncryptionTest {
         Files.createDirectories(tmp.resolve("exams"));
         Files.writeString(tmp.resolve("exams/old.json"), "{\"clientCode\":\"C-9\",\"clientName\":\"이름\",\"responses\":[]}");
         ExamStorage s = storage(); // 생성자 뒤 @PostConstruct는 Spring이 부르므로 직접 호출
-        assertThat(s.read("old.json").getClientName()).isEqualTo("이름"); // 평문도 읽힌다
+        assertThat(s.read("old.json").getClientCode()).isEqualTo("C-9"); // 평문도 읽힌다
         assertThat(s.encryptPlainFiles()).isEqualTo(1);
         assertThat(Files.readString(tmp.resolve("exams/old.json"))).startsWith("enc:v1:").doesNotContain("이름");
-        assertThat(s.read("old.json").getClientName()).isEqualTo("이름");
+        assertThat(s.read("old.json").getClientCode()).isEqualTo("C-9");
         assertThat(s.encryptPlainFiles()).isZero(); // 이미 암호화된 파일은 건드리지 않는다
     }
 
