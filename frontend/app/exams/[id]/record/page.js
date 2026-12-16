@@ -336,14 +336,16 @@ export default function RecordPage() {
     router.push("/");
   };
 
-  // 다음 단계로 넘어가기 직전에 기록을 Word로 저장한다. 저장에 실패해도 화면은 옮긴다
+  // 다음 단계로 넘어가기 직전에 기록을 Word로 저장한다. 저장에 실패해도 화면은 옮긴다.
+  // 읽기 전용(결과지 분석이 시작된 뒤)이면 기록이 바뀔 수 없으니 저장·다운로드 없이 그냥 옮긴다.
   const leaving = useRef(false);
   const saveWordThenGo = async (e, href) => {
+    if (!editable) return; // 링크가 그대로 화면을 옮긴다
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; // 새 탭으로 여는 클릭은 그대로 둔다
     e.preventDefault();
     if (leaving.current) return;
     leaving.current = true;
-    if (editable && !(await submit())) {
+    if (!(await submit())) {
       leaving.current = false;
       return;
     }
