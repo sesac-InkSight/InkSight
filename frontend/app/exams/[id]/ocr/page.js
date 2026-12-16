@@ -12,6 +12,8 @@ import styles from "./ocr.module.css";
 const STATUS_LABEL = { PENDING: "대기 중", RUNNING: "읽는 중", DONE: "읽기 완료", FAILED: "실패", CONFIRMED: "기록에 추가함" };
 const UNKNOWN = 0; // 카드 번호를 읽지 못한 행을 모아 보는 칸
 const MAX_PHOTOS = 10;
+const POLL_MS = 1500;
+const POLL_RETRY_MS = [1500, 3000, 6000, 8000, 8000]; // 상태 확인이 실패하면 이만큼씩 쉬었다가 다시 확인한다(모두 실패해야 멈춘다)
 const ACCEPTED_TYPES = ["image/jpeg", "image/png"];
 
 const validCard = (n) => Number.isInteger(Number(n)) && Number(n) >= 1 && Number(n) <= 10;
@@ -63,9 +65,18 @@ export default function OcrPage() {
   const [saving, setSaving] = useState(false);
   const [added, setAdded] = useState(null);
   const timers = useRef({});
+  const gone = useRef(new Set()); // 목록에서 지운 사진. 상태 확인을 더 이어 가지 않는다
+  const alive = useRef(true); // 화면을 떠난 뒤에는 상태 확인을 이어 가지 않는다
   const nextId = useRef(1);
   const nextKey = useRef(1000);
   const previews = useRef({});
+
+  useEffect(() => {
+    alive.current = true; // 개발 모드(StrictMode)는 효과를 한 번 지웠다 다시 켠다
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
   useEffect(
     () => () => {
@@ -131,6 +142,7 @@ export default function OcrPage() {
       }
     }
     clearTimeout(timers.current[itemId]);
+    gone.current.add(itemId);
     if (previews.current[itemId]) URL.revokeObjectURL(previews.current[itemId]);
     delete previews.current[itemId];
     setItems((list) => list.filter((it) => it.id !== itemId));
@@ -146,22 +158,61 @@ export default function OcrPage() {
       return copy;
     });
 
-  const poll = (itemId, jobId) => {
+  // 서버에서 받은 작업 상태를 사진에 반영한다. 끝났으면 true
+  const applyJob = (itemId, j) => {
+    if (j.status === "PENDING" || j.status === "RUNNING") {
+      patch(itemId, { job: j, error: "" });
+      return false;
+    }
+    patch(itemId, {
+      job: j,
+      error: "",
+      rows: j.status === "DONE" ? toRows(j.result).map((r) => ({ ...r, key: `${itemId}-${r.key}` })) : [],
+    });
+    return true;
+  };
+
+  // 작업 상태를 1.5초마다 확인한다. 네트워크가 잠깐 끊겨도 바로 포기하지 않고 몇 번 다시 확인한다.
+  const poll = (itemId, jobId, failures = 0) => {
+    clearTimeout(timers.current[itemId]);
     api
       .getOcr(jobId)
       .then((j) => {
-        if (j.status === "PENDING" || j.status === "RUNNING") {
-          patch(itemId, { job: j });
-          timers.current[itemId] = setTimeout(() => poll(itemId, jobId), 1500);
-        } else {
-          patch(itemId, { job: j, rows: j.status === "DONE" ? toRows(j.result).map((r) => ({ ...r, key: `${itemId}-${r.key}` })) : [] });
-        }
+        if (!alive.current || gone.current.has(itemId)) return;
+        if (!applyJob(itemId, j)) timers.current[itemId] = setTimeout(() => poll(itemId, jobId), POLL_MS);
       })
-      .catch((e) => patch(itemId, { error: e.message }));
+      .catch((e) => {
+        if (!alive.current || gone.current.has(itemId)) return;
+        if (e.status === 404) {
+          // 서버에 작업이 없다(다른 곳에서 지워짐). 새로 읽을 수 있게 작업 연결을 끊는다
+          patch(itemId, { job: null, error: "서버에 이 사진의 읽기 작업이 없습니다. '다시 읽기'를 눌러 주세요." });
+        } else if (failures < POLL_RETRY_MS.length) {
+          timers.current[itemId] = setTimeout(() => poll(itemId, jobId, failures + 1), POLL_RETRY_MS[failures]);
+        } else {
+          patch(itemId, { error: "읽는 상태를 확인하지 못했습니다. 서버에서는 계속 읽는 중일 수 있으니 '상태 다시 확인'을 눌러 주세요." });
+        }
+      });
   };
 
   const readOne = async (it) => {
     clearTimeout(timers.current[it.id]);
+    // 이미 올린 작업이 있으면 새로 올리기 전에 그 작업의 상태부터 본다(같은 사진이 두 번 읽히는 것을 막는다)
+    if (it.job && it.job.status !== "FAILED") {
+      patch(it.id, { error: "" });
+      try {
+        const j = await api.getOcr(it.job.id);
+        if (!applyJob(it.id, j)) poll(it.id, j.id);
+        return;
+      } catch (e) {
+        if (e.status !== 404) {
+          patch(it.id, { error: e.message });
+          return; // 상태를 모르면 새로 올리지 않는다
+        }
+        // 서버에 작업이 없으면 아래에서 새로 올린다
+      }
+    } else if (it.job) {
+      api.deleteOcr(it.job.id).catch(() => {}); // 실패한 작업은 치운다(열려 있는 사진 10장 제한에서도 빠진다)
+    }
     patch(it.id, { job: null, rows: [], error: "" });
     try {
       await cleanup.current;
@@ -413,7 +464,7 @@ export default function OcrPage() {
                     )}
                     {(it.job?.status === "FAILED" || it.error) && (
                       <button className="btn sm" onClick={() => readOne(it)}>
-                        다시 읽기
+                        {it.job && it.job.status !== "FAILED" ? "상태 다시 확인" : "다시 읽기"}
                       </button>
                     )}
                     {!busyOf(it) && it.job?.status !== "CONFIRMED" && (
