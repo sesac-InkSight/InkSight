@@ -28,6 +28,12 @@ public final class AccountDtos {
     public record ResetRequest(
             @NotBlank(message = EMAIL_MESSAGE) @Email(message = EMAIL_MESSAGE) String email) {}
 
+    /** 메일의 재설정 링크에 든 token과 새 비밀번호 */
+    public record ConfirmResetRequest(
+            @NotBlank(message = "재설정 링크가 올바르지 않습니다.") @Size(max = 500) String token,
+            @NotBlank(message = PASSWORD_MESSAGE) @Pattern(regexp = PASSWORD_RULE, message = PASSWORD_MESSAGE)
+            String newPassword) {}
+
     public record ChangePasswordRequest(
             @NotBlank(message = "지금 비밀번호를 입력해 주세요.") String currentPassword,
             @NotBlank(message = PASSWORD_MESSAGE) @Pattern(regexp = PASSWORD_RULE, message = PASSWORD_MESSAGE)

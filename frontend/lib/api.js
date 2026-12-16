@@ -198,6 +198,7 @@ export const api = {
     resetCsrf();
   },
   resetPassword: (email) => request("POST", "/api/account/password/reset", { email }),
+  confirmReset: (token, newPassword) => request("POST", "/api/account/password/reset/confirm", { token, newPassword }),
   changePassword: (body) => request("POST", "/api/account/password", body),
 
   // 관리자 로그인

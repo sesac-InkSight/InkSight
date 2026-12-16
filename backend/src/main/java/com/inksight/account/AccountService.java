@@ -4,24 +4,20 @@ import com.inksight.admin.AdminService;
 import com.inksight.admin.AdminUser;
 import com.inksight.admin.AdminUserRepository;
 import com.inksight.common.ApiException;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 임상심리사 계정: 가입, 로그인, 비밀번호 찾기(임시 비밀번호 메일), 비밀번호 변경 */
+/** 임상심리사 계정: 가입, 로그인, 비밀번호 찾기(재설정 링크 메일), 비밀번호 변경 */
 @Service
 public class AccountService {
-    /** 헷갈리는 글자(0/O, 1/l/I)는 뺀다 */
-    private static final String LETTERS = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ";
-    private static final String DIGITS = "23456789";
-    private static final int TEMP_LENGTH = 10;
     /** 같은 이메일로 비밀번호 찾기를 다시 하려면 1분 기다린다 */
     private static final Duration RESET_GAP = Duration.ofMinutes(1);
 
@@ -29,15 +25,19 @@ public class AccountService {
     private final AdminService logins;
     private final PasswordEncoder encoder;
     private final PasswordMailer mailer;
-    private final SecureRandom random = new SecureRandom();
+    private final ResetToken tokens;
+    private final String frontendUrl;
     private final Map<String, Instant> lastReset = new ConcurrentHashMap<>();
 
     public AccountService(AdminUserRepository users, AdminService logins, PasswordEncoder encoder,
-                          PasswordMailer mailer) {
+                          PasswordMailer mailer, ResetToken tokens,
+                          @Value("${inksight.frontend-url:${inksight.cors-origins:http://localhost:3000}}") String frontend) {
         this.users = users;
         this.logins = logins;
         this.encoder = encoder;
         this.mailer = mailer;
+        this.tokens = tokens;
+        this.frontendUrl = frontend.split(",")[0].trim().replaceAll("/+$", "");
     }
 
     static String normalize(String email) {
@@ -69,11 +69,10 @@ public class AccountService {
     }
 
     /**
-     * 가입한 이메일이면 임시 비밀번호를 만들어 메일로 보내고 비밀번호를 바꾼다.
+     * 가입한 이메일이면 비밀번호를 다시 정하는 링크를 메일로 보낸다. 비밀번호는 링크로 새 비밀번호를 정할 때만 바뀐다
+     * (남이 이메일만 알아도 본인의 비밀번호를 지울 수 없게 한다).
      * 가입하지 않은 이메일이어도 같은 응답을 돌려줘서, 어떤 이메일이 가입했는지 알 수 없게 한다.
-     * 메일을 먼저 보내고 성공했을 때만 비밀번호를 바꾼다(메일이 안 가면 기존 비밀번호가 그대로 남는다).
      */
-    @Transactional
     public void resetPassword(String email) {
         String id = normalize(email);
         Instant now = Instant.now();
@@ -81,15 +80,23 @@ public class AccountService {
         if (last != null && now.isBefore(last.plus(RESET_GAP))) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "잠시 후 다시 시도해 주세요. 메일은 1분에 한 번 보낼 수 있습니다.");
         }
+        lastReset.values().removeIf(t -> now.isAfter(t.plus(RESET_GAP))); // 기록이 계속 쌓이지 않게 지난 것은 지운다
         lastReset.put(id, now);
         AdminUser u = users.findByLoginId(id).filter(x -> AdminUser.ROLE_USER.equals(x.getRole())).orElse(null);
         if (u == null) {
             return;
         }
-        String temp = tempPassword();
-        mailer.sendTempPassword(id, temp);
-        u.setPassword(encoder.encode(temp));
-        u.setTempPassword(true);
+        mailer.sendResetLink(id, frontendUrl + "/reset-password?token=" + tokens.issue(u));
+    }
+
+    /** 메일로 받은 링크의 토큰이 맞으면 새 비밀번호로 바꾼다. 같은 링크는 한 번만 쓸 수 있다. */
+    @Transactional
+    public void confirmReset(String token, String newPassword) {
+        AdminUser u = users.findByLoginId(tokens.emailOf(token)).filter(x -> AdminUser.ROLE_USER.equals(x.getRole()))
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "재설정 링크가 만료되었거나 올바르지 않습니다. 비밀번호 찾기를 다시 해 주세요."));
+        tokens.verify(token, u);
+        u.setPassword(encoder.encode(newPassword));
+        u.setTempPassword(false);
         users.save(u);
     }
 
@@ -105,23 +112,5 @@ public class AccountService {
         u.setPassword(encoder.encode(newPassword));
         u.setTempPassword(false);
         return users.save(u);
-    }
-
-    /** 영문과 숫자가 반드시 섞인 임시 비밀번호 */
-    String tempPassword() {
-        String all = LETTERS + DIGITS;
-        char[] c = new char[TEMP_LENGTH];
-        c[0] = LETTERS.charAt(random.nextInt(LETTERS.length()));
-        c[1] = DIGITS.charAt(random.nextInt(DIGITS.length()));
-        for (int i = 2; i < c.length; i++) {
-            c[i] = all.charAt(random.nextInt(all.length()));
-        }
-        for (int i = c.length - 1; i > 0; i--) {
-            int j = random.nextInt(i + 1);
-            char t = c[i];
-            c[i] = c[j];
-            c[j] = t;
-        }
-        return new String(c);
     }
 }

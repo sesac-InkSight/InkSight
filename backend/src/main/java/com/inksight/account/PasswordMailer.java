@@ -12,7 +12,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Component;
 
 /**
- * 임시 비밀번호 메일을 보낸다. 메일 서버는 환경 변수(SPRING_MAIL_HOST 등)로만 설정한다.
+ * 비밀번호 재설정 링크 메일을 보낸다. 메일 서버는 환경 변수(SPRING_MAIL_HOST 등)로만 설정한다.
  * 메일 서버가 없으면: 개발용(inksight.mail-log-fallback=true)은 서버 로그에 남기고, 그 밖에는 실패로 알린다.
  */
 @Component
@@ -32,11 +32,11 @@ public class PasswordMailer {
         this.logFallback = logFallback;
     }
 
-    public void sendTempPassword(String to, String tempPassword) {
+    public void sendResetLink(String to, String link) {
         JavaMailSender mail = sender.getIfAvailable();
         if (mail == null) {
             if (logFallback) {
-                log.warn("[개발용] 메일 서버 설정이 없어 메일을 보내지 않았습니다. {} 의 임시 비밀번호: {}", to, tempPassword);
+                log.warn("[개발용] 메일 서버 설정이 없어 메일을 보내지 않았습니다. {} 의 비밀번호 재설정 링크: {}", to, link);
                 return;
             }
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "지금은 메일을 보낼 수 없습니다. 관리자에게 문의해 주세요.");
@@ -46,19 +46,19 @@ public class PasswordMailer {
             m.setFrom(from);
         }
         m.setTo(to);
-        m.setSubject("[InkSight] 임시 비밀번호 안내");
+        m.setSubject("[InkSight] 비밀번호 재설정 안내");
         m.setText("""
-                InkSight 비밀번호 찾기로 임시 비밀번호를 만들었습니다.
+                InkSight 비밀번호 재설정을 요청하셨습니다.
 
-                임시 비밀번호: %s
+                아래 링크에서 새 비밀번호를 정해 주세요. 링크는 30분 동안만 쓸 수 있고, 한 번 쓰면 못 씁니다.
+                %s
 
-                이 비밀번호로 로그인하면 새 비밀번호를 정하는 화면으로 이동합니다.
-                직접 요청하지 않았다면 이 메일을 무시하지 말고 관리자에게 알려 주세요.
-                """.formatted(tempPassword));
+                직접 요청하지 않았다면 이 메일을 무시하세요. 링크를 누르기 전에는 비밀번호가 바뀌지 않습니다.
+                """.formatted(link));
         try {
             mail.send(m);
         } catch (MailException e) {
-            log.warn("임시 비밀번호 메일 발송 실패: {}", e.getMessage());
+            log.warn("비밀번호 재설정 메일 발송 실패: {}", e.getMessage());
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.");
         }
     }
