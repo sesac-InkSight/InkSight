@@ -351,7 +351,7 @@ export default function OcrPage() {
         <div className={styles.warn}>
           <b>개인정보 주의</b> 올린 사진은 AI 서비스(외부)로 전송됩니다. 지금은 시험 단계이니 실제 내담자의 사진은 올리지 말고 가짜 데이터로만 쓰세요.
           <br />
-          AI가 읽은 결과는 <b>초안</b>이며, 아래에서 사진과 비교해 고치고 "기록에 추가"를 눌러야 검사 기록에 들어갑니다. 영역 표시와 부호는 AI가 정하지 않으니 기록 화면에서 직접 기록하세요.
+          AI가 읽은 결과는 <b>초안</b>이며, 아래에서 사진과 비교해 고치고 &quot;기록에 추가&quot;를 눌러야 검사 기록에 들어갑니다. 영역 표시와 부호는 AI가 정하지 않으니 기록 화면에서 직접 기록하세요.
         </div>
 
         <div className={styles.row}>
@@ -474,6 +474,7 @@ export default function OcrPage() {
                       </button>
                     )}
                   </div>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- 브라우저 안의 미리보기(blob 주소)라 next/image를 쓸 수 없다 */}
                   <img src={it.preview} alt={`${i + 1}번 사진`} className={styles.img} />
                   {it.job?.status === "FAILED" && <div className={styles.err}>{it.job.error}</div>}
                   {it.error && <div className={styles.err}>{it.error}</div>}
@@ -585,7 +586,7 @@ export default function OcrPage() {
                 )}
                 {editable && unassigned.length > 0 && <p className={styles.err}>카드를 고르지 않은 반응이 {unassigned.length}개 있습니다. 카드를 골라 주세요.</p>}
                 {tooLong && <p className={styles.err}>반응은 200자까지 입력할 수 있습니다.</p>}
-                {editable && reviewLeft > 0 && <p className={styles.hint}>노란색 행은 AI가 확신하지 못한 곳입니다. 사진과 비교해 고친 뒤 "확인했음"을 눌러 주세요.</p>}
+                {editable && reviewLeft > 0 && <p className={styles.hint}>노란색 행은 AI가 확신하지 못한 곳입니다. 사진과 비교해 고친 뒤 &quot;확인했음&quot;을 눌러 주세요.</p>}
                 {added && (
                   <div className={styles.ok}>
                     {added.cards.map((n) => CARDS[n - 1]).join(", ")}번 카드에 반응 {added.n}개를 추가했습니다. <Link href={`/exams/${id}/record`}>기록 화면에서 영역 표시하기</Link>
