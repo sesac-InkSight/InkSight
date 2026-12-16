@@ -3,9 +3,10 @@
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
 
 export class ApiError extends Error {
-  constructor(status, message) {
+  constructor(status, message, code = null) {
     super(message);
     this.status = status;
+    this.code = code; // 서버가 원인을 가려 알려 줄 때의 영문 코드. 예: RECORD_CONFLICT
   }
 }
 
@@ -54,13 +55,15 @@ async function request(method, path, body) {
   }
   if (!res.ok) {
     let message = "요청을 처리하지 못했습니다.";
+    let code = null;
     try {
       const data = await res.json();
       if (data.message) message = data.message;
+      if (data.code) code = data.code;
     } catch {
       // 본문이 JSON이 아니면 기본 문구를 쓴다
     }
-    throw new ApiError(res.status, message);
+    throw new ApiError(res.status, message, code);
   }
   const type = res.headers.get("Content-Type") || "";
   return type.includes("json") ? res.json() : null;
@@ -87,6 +90,7 @@ export const api = {
   getRecord: (examId) => request("GET", `/api/record?${qs({ examId })}`),
   getAnalysis: (examId) => request("GET", `/api/analysis?${qs({ examId })}`),
   reopenRecord: (id) => request("POST", `/api/exams/${id}/record/reopen`),
+  renameClient: (id, clientName) => request("PATCH", `/api/exams/${id}/client-name`, { clientName }),
   deleteExam: (id) => request("DELETE", `/api/exams/${id}`),
 
   analyze: (id, force = false) => request("POST", `/api/exams/${id}/analysis${force ? "?force=true" : ""}`),
@@ -127,7 +131,9 @@ export const api = {
   },
 
   // 검사 기록 자동 저장: 반응 전체를 보내 서버의 기록을 덮어쓴다
-  submitRecord: (examId, responses) => request("POST", "/api/record/submit", { examId: Number(examId), responses }),
+  // baseVersion: 마지막으로 받은 기록 번호. 그사이 다른 탭에서 기록이 바뀌었으면 서버가 409(RECORD_CONFLICT)로 거절한다
+  submitRecord: (examId, responses, baseVersion) =>
+    request("POST", "/api/record/submit", { examId: Number(examId), responses, baseVersion }),
   // 검사지 사진 읽기(OCR). 올리면 작업이 만들어지고, 결과는 getOcr로 상태를 확인해 가져온다
   // 사진은 고르는 즉시 화면에서 줄여 두므로(lib/shrinkImage) 여기서는 받은 파일을 그대로 올린다
   uploadOcr: async (examId, file) => {
@@ -160,7 +166,8 @@ export const api = {
   getOcr: (jobId) => request("GET", `/api/ocr/${jobId}`),
   confirmOcr: (jobIds, cards) => request("POST", "/api/ocr/confirm", { jobIds, cards }),
   ocrImageUrl: (jobId) => `${API_BASE}/api/ocr/${jobId}/image`,
-  autoSave: (examId, responses) => request("POST", "/api/record", { examId: Number(examId), responses }),
+  autoSave: (examId, responses, baseVersion) =>
+    request("POST", "/api/record", { examId: Number(examId), responses, baseVersion }),
 
   // 검사지에서 대체할 단어 목록: [{ from, to }]
   saveReplaceWords: (examId, words) => request("PATCH", "/api/record/words", { examId: Number(examId), words }),

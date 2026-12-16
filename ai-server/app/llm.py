@@ -147,7 +147,8 @@ class OpenAIClient(LLMClient):
         self._ocr_max_tokens = s.ocr_max_tokens
         self._effort = s.effort
 
-    # 주의: 실제 OpenAI 호출로는 아직 시험하지 못했다(키 없이 짠 코드). 처음 쓸 때 사진 한 장으로 확인한다.
+    # 주의: 실제 OpenAI 호출로는 아직 시험하지 못했다(키 없이 짠 코드). 쓰기 전에 eval/check_openai_ocr.py로
+    # 가짜 데이터 사진 한 장을 읽어 확인한다(시험하면 이 주의 문구와 main.py의 시작 경고를 지운다).
     async def read_image(self, jpeg: bytes, prompt: str, model: str | None = None) -> LLMResult:
         o = self._openai
         data_url = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()

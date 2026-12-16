@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import ExamSearchInput from "@/components/ExamSearchInput";
 import NoticeBanner from "@/components/NoticeBanner";
 import TopBar from "@/components/TopBar";
@@ -90,6 +90,26 @@ export default function ClientListPage() {
     } catch (err) {
       toast(err.message, "error");
       setSaving(false);
+    }
+  };
+
+  // 이름 고치기: 칸을 벗어나거나 Enter를 누르는 즉시 저장한다. Esc는 취소.
+  const [editing, setEditing] = useState(null); // { id, value }
+  const cancelled = useRef(false);
+  const saveName = async (item) => {
+    const value = editing.value.trim();
+    setEditing(null);
+    if (cancelled.current) {
+      cancelled.current = false;
+      return;
+    }
+    if (value === (item.clientName || "")) return;
+    try {
+      const res = await api.renameClient(item.id, value);
+      setData((d) => ({ ...d, items: d.items.map((it) => (it.id === item.id ? { ...it, clientName: res.clientName } : it)) }));
+      toast("이름을 고쳤습니다.");
+    } catch (err) {
+      toast(err.message, "error");
     }
   };
 
@@ -203,7 +223,7 @@ export default function ClientListPage() {
             <thead>
               <tr>
                 <th style={{ width: 120 }}>내담자 코드</th>
-                <th style={{ width: 110 }}>이름</th>
+                <th style={{ width: 160 }}>이름</th>
                 <th style={{ width: 110 }}>검사일</th>
                 <th style={{ width: 130 }}>작업</th>
                 <th style={{ textAlign: "right" }}>진행도</th>
@@ -216,7 +236,37 @@ export default function ClientListPage() {
                 return (
                   <tr key={item.id}>
                     <td>{item.clientCode}</td>
-                    <td>{item.clientName || <span className="ex">-</span>}</td>
+                    <td>
+                      {editing?.id === item.id ? (
+                        <input
+                          className="input"
+                          autoFocus
+                          maxLength={45}
+                          aria-label="내담자 이름"
+                          value={editing.value}
+                          onChange={(e) => setEditing({ id: item.id, value: e.target.value })}
+                          onBlur={() => saveName(item)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") e.currentTarget.blur();
+                            if (e.key === "Escape") {
+                              cancelled.current = true;
+                              e.currentTarget.blur();
+                            }
+                          }}
+                        />
+                      ) : (
+                        <>
+                          {item.clientName || <span className="ex">-</span>}{" "}
+                          <button
+                            className={styles.nameEdit}
+                            title="이름 고치기"
+                            onClick={() => setEditing({ id: item.id, value: item.clientName || "" })}
+                          >
+                            수정
+                          </button>
+                        </>
+                      )}
+                    </td>
                     <td>{item.examDate}</td>
                     <td>
                       <Link href={act.href} className={`btn sm ${act.primary ? "pri" : ""}`}>

@@ -850,7 +850,7 @@ class ReportServiceTest {
 
         /** 실제 검사 파일 저장소(ExamStorage)를 임시 폴더에 띄운다. 실제 data 폴더는 건드리지 않는다 */
         private ExamStorage storage(Path dir) {
-            return new ExamStorage(new AppProperties(dir.toString(), null, null, null, null));
+            return new ExamStorage(new AppProperties(dir.toString(), null, null, null, null), new com.inksight.common.CryptoConverter("ZGV2LW9ubHktaW5rc2lnaHQta2V5LTMyYnl0ZXMhISE="));
         }
 
         /** 실제 저장소로 썼다가 다시 읽은 문서 */
@@ -884,7 +884,8 @@ class ReportServiceTest {
             }
             String file = Files.readString(dir.resolve("exams").resolve(
                     ExamStorage.fileNameOf(null, "C-001", ID)), StandardCharsets.UTF_8);
-            assertThat(JSON.readTree(file).get("report").get("promptVersion").asString()).isEqualTo("report-v4");
+            assertThat(file).startsWith("enc:v1:").doesNotContain("report-v4");
+            assertThat(JSON.readTree(new com.inksight.common.CryptoConverter("ZGV2LW9ubHktaW5rc2lnaHQta2V5LTMyYnl0ZXMhISE=").decrypt(file)).get("report").get("promptVersion").asString()).isEqualTo("report-v4");
         }
 
         @ParameterizedTest(name = "{0}")

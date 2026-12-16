@@ -1,9 +1,12 @@
 .venv/
 __pycache__/
 .pytest_cache/
-# 평가 결과(eval/results)와 로그(eval/out)는 기록으로 올린다(비공개 레포)
-# 맨 위 .gitignore의 out/·*.log(프론트 빌드용)가 막지 않도록 여기만 예외
-!eval/out/
-!eval/out/*.log
+# 평가 산출물: 새로 생기는 결과·로그는 올리지 않는다(실행할 때마다 늘어나고, 다시 만들 수 있다).
+# 기준선·마일스톤으로 남길 결과만 골라서 `git add -f eval/results/파일.json`으로 올린다. 이미 올린 파일은 그대로다.
+eval/results/*.json
+eval/results/rescored/
+# 사용 기록(ai_feedback)에서 만든 분석은 가린 내담자 글이 들어 있을 수 있어 절대 올리지 않는다
+eval/out/feedback-report.md
+eval/out/fewshot-candidates.jsonl
 eval/node_modules/
 eval/.promptfoo/

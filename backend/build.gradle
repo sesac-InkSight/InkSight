@@ -43,6 +43,8 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// 테스트가 만드는 검사 JSON이 backend/data(내담자 기록 폴더)에 섞이지 않게 빌드 폴더로 보낸다
+	systemProperty 'inksight.storage-path', layout.buildDirectory.dir('test-data').get().asFile.absolutePath
 	// 시험은 메모리 H2에 Flyway SQL을 적용해 돌린다(application.yml의 test 프로필)
 	systemProperty 'spring.profiles.active', 'test'
 }

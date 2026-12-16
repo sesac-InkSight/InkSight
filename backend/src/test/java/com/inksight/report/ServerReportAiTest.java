@@ -1018,7 +1018,7 @@ class ServerReportAiTest {
     class RealClient {
 
         private ServerReportAi realClient(String url, Integer timeoutSeconds) {
-            AppProperties.Ai cfg = new AppProperties.Ai("server", url, timeoutSeconds, null, null, null, null);
+            AppProperties.Ai cfg = new AppProperties.Ai("server", url, timeoutSeconds, null, null, null, null, null);
             return new ServerReportAi(new AppProperties(null, null, null, null, cfg));
         }
 

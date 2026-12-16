@@ -1,0 +1,59 @@
+package com.inksight.exam;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.inksight.exam.ExamDtos.CreateExamRequest;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+
+@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:renametest;MODE=MySQL")
+@AutoConfigureMockMvc
+class ExamRenameTest {
+    @Autowired MockMvc mvc;
+    @Autowired ExamService exams;
+    @Autowired ExamFileRepository files;
+    @Autowired ExamStorage storage;
+
+    private void rename(long id, String json, int expected) throws Exception {
+        mvc.perform(patch("/api/exams/" + id + "/client-name").contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().is(expected));
+    }
+
+    @Test
+    void renameUpdatesDbAndFileAndMovesTheFile() throws Exception {
+        long id = exams.create(new CreateExamRequest("RN-001", "홍길동", "2026-12-15")).getId();
+        String oldFile = files.findById(id).orElseThrow().getFileName();
+
+        rename(id, "{\"clientName\":\"  김철수 \"}", 200);
+
+        ExamFile f = files.findById(id).orElseThrow();
+        assertThat(f.getClientName()).isEqualTo("김철수");
+        assertThat(f.getFileName()).isEqualTo("김철수-RN-001-" + id + ".json");
+        assertThat(storage.exists(oldFile)).isFalse();
+        assertThat(storage.read(f.getFileName()).getClientName()).isEqualTo("김철수");
+        mvc.perform(get("/api/exams").param("q", "RN-001"))
+                .andExpect(jsonPath("$.items[0].clientName").value("김철수"));
+
+        rename(id, "{\"clientName\":\"\"}", 200); // 비우면 이름을 지운다
+        assertThat(files.findById(id).orElseThrow().getClientName()).isNull();
+        assertThat(storage.exists("RN-001-" + id + ".json")).isTrue();
+    }
+
+    @Test
+    void tooLongOrUnknownIsRejectedInCommonFormat() throws Exception {
+        long id = exams.create(new CreateExamRequest("RN-002", null, "2026-12-15")).getId();
+        rename(id, "{\"clientName\":\"" + "가".repeat(46) + "\"}", 400);
+        mvc.perform(patch("/api/exams/999999/client-name").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"clientName\":\"a\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+    }
+}

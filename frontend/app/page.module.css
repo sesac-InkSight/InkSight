@@ -113,3 +113,19 @@
   display: flex;
   gap: 6px;
 }
+
+/* 이름 옆 "수정" 버튼: 이름 글자보다 작게 */
+.nameEdit {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+.nameEdit:hover {
+  background: #f3f4f6;
+  color: inherit;
+}

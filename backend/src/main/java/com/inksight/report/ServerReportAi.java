@@ -61,10 +61,15 @@ public class ServerReportAi implements ReportAi {
 
         factory.setReadTimeout(Duration.ofSeconds(ai.timeout()));
 
-        this.http = RestClient.builder()
+        RestClient.Builder builder = RestClient.builder()
                 .baseUrl(ai.serverUrl())
-                .requestFactory(factory)
-                .build();
+                .requestFactory(factory);
+
+        if (ai.serverToken() != null && !ai.serverToken().isBlank()) {
+            builder.defaultHeader("X-Internal-Token", ai.serverToken());
+        }
+
+        this.http = builder.build();
 
         log.info("보고서 AI 서버 사용: {}", ai.serverUrl());
     }

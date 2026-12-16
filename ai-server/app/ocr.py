@@ -70,11 +70,15 @@ def _crop(jpeg: bytes, box: dict) -> bytes | None:
         return None
 
 
-async def _review(jpeg: bytes, draft: dict, client: LLMClient, s: Settings) -> tuple[int, int, int]:
+async def _review(jpeg: bytes, draft: dict, client: LLMClient, s: Settings,
+                  seconds_left: float | None = None) -> tuple[int, int, int]:
     """1차가 "확인 필요"로 표시한 행만 잘라 더 좋은 모델로 다시 읽는다. (다시 읽은 행 수, 입력·출력 토큰)을 돌려준다.
     다시 읽기가 실패하면 그 행은 1차 결과를 그대로 둔다(비용만 더 들고 결과는 나빠지지 않는다)."""
     rows = [r for c in draft.get("cards") or [] if isinstance(c, dict) for r in c.get("responses") or []
             if isinstance(r, dict) and r.get("needsReview") and isinstance(r.get("rowBox"), dict)]
+    if len(rows) > s.ocr_review_max_rows:
+        log.warning("ocr 다시 읽기 행이 너무 많아 앞 %s행만 읽음 (표시된 행 %s)", s.ocr_review_max_rows, len(rows))
+        rows = rows[:s.ocr_review_max_rows]
     gate = asyncio.Semaphore(REVIEW_PARALLEL)
     done = {"rows": 0, "input": 0, "output": 0}
 
@@ -102,15 +106,26 @@ async def _review(jpeg: bytes, draft: dict, client: LLMClient, s: Settings) -> t
             row["confidence"] = got["confidence"]
         done["rows"] += 1
 
-    await asyncio.gather(*(one(r) for r in rows))
+    try:
+        # 시간이 다 되면 거기서 멈춘다. 이미 다시 읽은 행은 그대로 쓰고 나머지는 1차 결과를 둔다
+        await asyncio.wait_for(asyncio.gather(*(one(r) for r in rows)), timeout=seconds_left)
+    except asyncio.TimeoutError:
+        log.warning("ocr 다시 읽기 시간 초과로 중단 (다시 읽은 행 %s/%s)", done["rows"], len(rows))
     return done["rows"], done["input"], done["output"]
 
 
 async def read(jpeg: bytes, client: LLMClient, s: Settings) -> OcrResponse:
     start = time.monotonic()
     for attempt in range(1, s.max_attempts + 1):
+        left = s.ocr_budget - (time.monotonic() - start)
+        if left <= 0:
+            log.warning("ocr 시간 예산(%ss)을 넘겨 포기", s.ocr_budget)
+            raise OcrFailed("사진을 읽는 데 너무 오래 걸렸습니다. 잠시 뒤 다시 시도해 주세요.")
         try:
-            r = await client.read_image(jpeg, PROMPT)
+            r = await asyncio.wait_for(client.read_image(jpeg, PROMPT), timeout=left)
+        except asyncio.TimeoutError as e:
+            log.warning("ocr 시간 예산(%ss)을 넘겨 포기", s.ocr_budget)
+            raise OcrFailed("사진을 읽는 데 너무 오래 걸렸습니다. 잠시 뒤 다시 시도해 주세요.") from e
         except QuotaExceededError as e:
             raise QuotaExceeded(str(e)) from e
         except OutputTooLongError as e:
@@ -130,7 +145,8 @@ async def read(jpeg: bytes, client: LLMClient, s: Settings) -> OcrResponse:
             draft = _json_of(r.text) if s.ocr_review_model else None
             if draft is None:
                 return res
-            n, tokens_in, tokens_out = await _review(jpeg, draft, client, s)
+            n, tokens_in, tokens_out = await _review(jpeg, draft, client, s,
+                                                     max(1.0, s.ocr_budget - (time.monotonic() - start)))
             log.info("ocr 다시 읽음 rows=%s input=%s output=%s", n, tokens_in, tokens_out)
             res.input_tokens += tokens_in  # 다시 읽기가 실패해도 이미 쓴 토큰은 센다
             res.output_tokens += tokens_out
