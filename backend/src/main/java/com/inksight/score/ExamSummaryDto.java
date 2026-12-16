@@ -27,6 +27,9 @@ public class ExamSummaryDto {
     private Map<String, Object> selfPerception;
     private Map<String, Object> specialIndices;
 
+    /** 추가 기록 사항 */
+    private String note;
+
     public ExamSummaryDto() {
     }
 
