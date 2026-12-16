@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import ModalShell from "@/components/ModalShell";
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
 import styles from "./ReplaceWordsModal.module.css";
@@ -11,12 +12,6 @@ export default function ReplaceWordsModal({ examId, onClose, onDone }) {
   const toast = useToast();
   const [words, setWords] = useState([{ from: "", to: "" }]);
   const [sending, setSending] = useState(false);
-
-  useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && !sending && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, sending]);
 
   const edit = (i, patch) => setWords(words.map((w, j) => (j === i ? { ...w, ...patch } : w)));
 
@@ -37,7 +32,7 @@ export default function ReplaceWordsModal({ examId, onClose, onDone }) {
   };
 
   return (
-    <div className={styles.backdrop} role="dialog" aria-modal="true" aria-label="대체할 단어 입력">
+    <ModalShell className={styles.backdrop} label="대체할 단어 입력" onClose={sending ? undefined : onClose}>
       <div className={styles.modal}>
         <h2>대체할 단어 입력</h2>
         <p>검사 기록의 반응과 질문 단계 답변에서 해당 단어를 모두 찾아 바꿉니다.</p>
@@ -71,6 +66,6 @@ export default function ReplaceWordsModal({ examId, onClose, onDone }) {
           </button>
         </div>
       </div>
-    </div>
+    </ModalShell>
   );
 }

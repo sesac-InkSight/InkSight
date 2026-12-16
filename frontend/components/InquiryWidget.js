@@ -62,7 +62,7 @@ export default function InquiryWidget() {
       </button>
       {show && (
         <div className={styles.backdrop} onMouseDown={(e) => e.target === e.currentTarget && setShow(false)}>
-          <div className={styles.modal} role="dialog" aria-label="문의하기">
+          <div className={styles.modal} role="dialog" aria-modal="true" aria-label="문의하기">
             <div className={board.head}>
               <h1>문의하기</h1>
               <span className="ex">불편한 점이나 바라는 기능을 알려 주세요.</span>

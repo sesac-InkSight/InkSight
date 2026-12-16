@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import ModalShell from "@/components/ModalShell";
 import styles from "./OcrUnavailableModal.module.css";
 
 const TEXT = {
@@ -18,14 +18,8 @@ const TEXT = {
 export default function OcrUnavailableModal({ reason, onClose, closeLabel = "확인" }) {
   const t = TEXT[reason] || TEXT.UNKNOWN;
 
-  useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   return (
-    <div className={styles.backdrop} role="alertdialog" aria-modal="true" aria-label={t.title}>
+    <ModalShell className={styles.backdrop} role="alertdialog" label={t.title} onClose={onClose}>
       <div className={styles.modal}>
         <h2>{t.title}</h2>
         <p>{t.body}</p>
@@ -35,6 +29,6 @@ export default function OcrUnavailableModal({ reason, onClose, closeLabel = "확
           </button>
         </div>
       </div>
-    </div>
+    </ModalShell>
   );
 }

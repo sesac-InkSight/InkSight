@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CardCanvas from "@/components/CardCanvas";
 import ExamSteps from "@/components/ExamSteps";
+import ModalShell, { modalOpen } from "@/components/ModalShell";
 import OcrUnavailableModal from "@/components/OcrUnavailableModal";
 import TopBar from "@/components/TopBar";
 import { useToast } from "@/components/Toast";
@@ -238,6 +239,7 @@ export default function RecordPage() {
   // 글을 적는 중이 아닐 때 키보드 ←, →로도 카드를 옮긴다
   useEffect(() => {
     const onKey = (e) => {
+      if (modalOpen()) return; // 창이 떠 있는 동안에는 방향키로 카드를 넘기지 않는다
       const tag = e.target?.tagName;
       if (tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT" || e.target?.isContentEditable) return;
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -355,6 +357,13 @@ export default function RecordPage() {
     router.push(href);
   };
 
+  // Esc: 다음 화면으로 가려던 것을 취소하고 이 화면에 머문다(검사지 파일은 이미 내려받았다)
+  const cancelMove = () => {
+    setSavedTo(null);
+    setAskWords(false);
+    leaving.current = false;
+  };
+
   // 입력한 대체 단어를 서버로 보낸 뒤 화면을 옮긴다. 보내지 못하면 입력을 남겨 두고 창에 머문다
   const sendWords = async () => {
     const list = words.map((w) => ({ from: w.from.trim(), to: w.to.trim() })).filter((w) => w.from);
@@ -390,18 +399,18 @@ export default function RecordPage() {
   return (
     <>
       <TopBar client={doc.clientCode}>{editable && <span className={`pill ${status.cls}`}>{status.text}</span>}</TopBar>
-      {savedTo && (
-        <div className={styles.backdrop} role="dialog" aria-modal="true">
+      {savedTo && !askWords && (
+        <ModalShell className={styles.backdrop} label="검사지 파일 저장 안내" onClose={cancelMove}>
           <div className={styles.modal}>
             <p>검사지 원본 파일이 다운로드되었습니다. 확인하신 다음, 검사지에서 대체할 단어를 입력해주세요.</p>
             <button className="btn pri" autoFocus onClick={() => setAskWords(true)}>
               확인
             </button>
           </div>
-        </div>
+        </ModalShell>
       )}
       {savedTo && askWords && (
-        <div className={styles.backdrop} role="dialog" aria-modal="true" aria-label="대체할 단어 입력">
+        <ModalShell className={styles.backdrop} label="대체할 단어 입력" onClose={sendingWords ? undefined : cancelMove}>
           <div className={styles.modal}>
             <h2>대체할 단어 입력</h2>
             <ul className={styles.words}>
@@ -437,7 +446,7 @@ export default function RecordPage() {
               확인
             </button>
           </div>
-        </div>
+        </ModalShell>
       )}
       {ocrBlocked && <OcrUnavailableModal reason={ocrBlocked} onClose={() => setOcrBlocked(null)} />}
       <ExamSteps id={id} state={doc.state} current="record" beforeGo={saveWordThenGo} />
