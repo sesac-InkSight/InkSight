@@ -83,6 +83,7 @@ export default function RecordPage() {
   const latest = useRef(responses);
   const timer = useRef(null);
   const saving = useRef(Promise.resolve());
+  const failedNotified = useRef(false); // 자동 저장이 연달아 실패하는 동안 알림은 처음 한 번만 띄운다(그다음은 상태 알약이 알려 준다)
   // 서버에서 받은 검사로 화면을 채운다. 고칠 수 있는 단계면 반응이 없는 카드에 빈 칸을 만든다.
   const applyDoc = useCallback((d, keepCard) => {
     setDoc(d);
@@ -126,11 +127,15 @@ export default function RecordPage() {
       try {
         // 빈 칸은 저장하지 않는다. 번호는 서버가 다시 붙인다.
         await api.autoSave(id, latest.current.filter((r) => !isBlank(r)));
+        failedNotified.current = false;
         setSave("saved");
         return true;
       } catch (e) {
         setSave("error");
-        toast(e.message, "error");
+        if (!failedNotified.current) {
+          failedNotified.current = true;
+          toast(`${e.message} 4초마다 다시 시도합니다.`, "error");
+        }
         timer.current = setTimeout(flush, 4000);
         return false;
       }
@@ -230,6 +235,7 @@ export default function RecordPage() {
     setSave("saving");
     try {
       setDoc(await api.submitRecord(id, latest.current.filter((r) => !isBlank(r))));
+      failedNotified.current = false;
       setSave("saved");
       return true;
     } catch (e) {
