@@ -407,8 +407,8 @@ export default function OcrPage() {
         {error && <div className={styles.err}>{error}</div>}
         {dummy && (
           <div className={styles.err}>
-            <b>시험용 더미 모드입니다.</b> 서버가 AI를 호출하지 않고 고정된 예시 결과를 돌려줍니다. 올린 사진을 읽은 결과가 아닙니다. 실제로 읽으려면 백엔드를
-            AI 서버(ai-server)를 켜고 INKSIGHT_AI_OCR_PROVIDER=server를 넣어 다시 시작하세요.
+            <b>시험용 더미 모드입니다.</b> 서버가 AI를 호출하지 않고 고정된 예시 결과를 돌려줍니다. 올린 사진을 읽은 결과가 아닙니다. 실제로 읽으려면 AI 서버(ai-server)를 켜고,
+            백엔드를 환경 변수 INKSIGHT_AI_OCR_PROVIDER=server로 다시 시작하세요.
           </div>
         )}
 
