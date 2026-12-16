@@ -702,7 +702,6 @@ public class StructuralSummaryCalculator {
         summaryDto.setCore(v);
 
         // 관념
-        // TODO : 테스트에서 이전 score 에는 제대로 score 키 들어가 있는가 확인, ideation 에는 score 키 없는가 맞나 확인 -> 문제 있으면 v 재활용 X
         v = new HashMap<>();
         v.put("a:p", Map.of("left", a, "right", p));
         v.put("Ma:Mp", Map.of("left", ma, "right", mp));
