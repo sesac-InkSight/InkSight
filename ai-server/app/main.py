@@ -38,6 +38,9 @@ def create_app(settings=None, client=None, token=None) -> FastAPI:
     # 사진 읽기는 다른 회사를 쓸 수 있다(AI_OCR_PROVIDER). 시험처럼 client를 직접 넘기면 그것을 같이 쓴다
     ocr_llm = llm if client or s.ocr_provider == s.provider else make_client(load_settings(provider=s.ocr_provider))
     ocr_llm_provider = s.provider if ocr_llm is llm else s.ocr_provider
+    if ocr_llm_provider == "openai":
+        log.warning("사진 읽기(OCR)를 OpenAI로 쓰는 코드는 실제 호출로 시험하지 못했습니다. "
+                    "쓰기 전에 가짜 데이터 사진 한 장으로 확인하세요: python eval/check_openai_ocr.py 사진.jpg")
     if token:
         log.info("AI 서버 인증 사용: %s 헤더가 없거나 다르면 거절한다(/health 제외)", TOKEN_HEADER)
     else:

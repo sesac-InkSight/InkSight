@@ -50,6 +50,7 @@ AI_SERVER_URL=http://localhost:8000
 | `eval/run_gold.py` | 정답 세트 평가: 완전 일치율, 항목별 정확도, P/R/F1, kappa, 확신도 구간, 시간, 비용, 지난 결과와 비교 |
 | `eval/promptfooconfig.yaml` | Promptfoo로 여러 모델·버전을 한 표로 비교 |
 | `eval/feedback_report.py` | 사용 기록(ai_feedback) 오류 분석, few-shot 후보 추출 |
+| `eval/check_openai_ocr.py` | 사진 읽기를 OpenAI로 쓰기 전 확인: 가짜 데이터 사진 한 장으로 실제 호출을 한 번 보내 JSON 모양을 검사한다(`--provider fake`는 호출 없이 스크립트만 시험) |
 
 ## 정답 세트 평가
 
