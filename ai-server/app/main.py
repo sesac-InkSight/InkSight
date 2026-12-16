@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 
 from . import coding, ocr
 from .config import load_settings
-from .llm import make_client
+from .llm import FatalLLMError, make_client
 from .prompts import load_prompt
 from .schemas import ErrorBody, OcrResponse, SuggestRequest, SuggestResponse
 
@@ -113,4 +113,12 @@ def create_app(settings=None, client=None, token=None) -> FastAPI:
     return app
 
 
-app = create_app()
+def _create_app_or_exit() -> FastAPI:
+    """설정이 잘못돼 시작하지 못하면 트레이스백 대신 무엇을 고칠지 한 줄로 알리고 끝낸다(팀원이 덜 헤매게)."""
+    try:
+        return create_app()
+    except (FatalLLMError, ValueError, FileNotFoundError) as e:
+        raise SystemExit(f"AI 서버를 시작하지 못했습니다: {e} → ai-server/.env를 확인하세요(.env.example 참고)") from None
+
+
+app = _create_app_or_exit()
