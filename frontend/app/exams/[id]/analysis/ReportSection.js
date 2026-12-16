@@ -13,34 +13,81 @@ export default function ReportSection({ doc, setDoc, busy, run }) {
   const [text, setText] = useState(report?.text || "");
   const [saved, setSaved] = useState(true);
   const timer = useRef(null);
+  const textRef = useRef(text); // 가장 최근에 입력한 글(저장 요청이 나갈 때 쓴다)
+  const dirty = useRef(false); // 서버에 아직 보내지 못한 글이 있는지
+  const failed = useRef(false); // 저장이 연달아 실패하는 동안 알림을 한 번만 띄우려고
+  const chain = useRef(Promise.resolve()); // 저장 요청을 한 줄로 세워 먼저 보낸 글이 나중에 도착하는 일을 막는다
+  const reportId = useRef(doc.id);
+  reportId.current = doc.id;
 
   useEffect(() => {
     setText(report?.text || "");
+    textRef.current = report?.text || "";
+    dirty.current = false;
+    failed.current = false;
+    clearTimeout(timer.current);
     setSaved(true);
   }, [report?.aiDraft, doc.state]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  const save = async (value) => {
-    try {
-      await api.saveReport(doc.id, value);
-      setSaved(true);
-    } catch (e) {
-      toast(e.message, "error");
-    }
+  // 저장한다. 실패하면 4초 뒤에 다시 시도한다(그동안 글은 화면에 남는다). 보냈으면 true
+  const save = () => {
+    clearTimeout(timer.current);
+    chain.current = chain.current.then(async () => {
+      if (!dirty.current) return true;
+      const value = textRef.current;
+      try {
+        await api.saveReport(reportId.current, value);
+        failed.current = false;
+        if (textRef.current === value) {
+          dirty.current = false;
+          setSaved(true);
+        }
+        return true;
+      } catch (e) {
+        if (!failed.current) toast(`보고서를 저장하지 못했습니다. 다시 시도합니다. (${e.message})`, "error");
+        failed.current = true;
+        timer.current = setTimeout(save, 4000);
+        return false;
+      }
+    });
+    return chain.current;
   };
+
+  // 화면을 떠날 때 아직 보내지 못한 글이 있으면 마지막으로 한 번 보낸다
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      if (dirty.current) {
+        const value = textRef.current;
+        chain.current.then(() => api.saveReport(reportId.current, value)).catch(() => {});
+      }
+    },
+    [],
+  );
+
+  // 새로 고침·탭 닫기 때 저장하지 못한 글이 있으면 알려 준다
+  useEffect(() => {
+    if (saved) return;
+    const warn = (e) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [saved]);
 
   const onChange = (value) => {
     setText(value);
+    textRef.current = value;
+    dirty.current = true;
     setSaved(false);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => save(value), 800);
+    timer.current = setTimeout(save, 800);
   };
 
   const confirm = () =>
     run(async () => {
-      clearTimeout(timer.current);
-      await api.saveReport(doc.id, text);
+      if (!(await save())) throw new Error("보고서를 저장하지 못해 확정하지 않았습니다. 잠시 뒤 다시 눌러 주세요.");
       setDoc(await api.confirmReport(doc.id));
       toast("보고서를 확정했습니다. 이제 내려받을 수 있습니다.");
     });
