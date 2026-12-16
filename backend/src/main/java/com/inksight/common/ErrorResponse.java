@@ -17,6 +17,8 @@ public class ErrorResponse {
     private LocalDateTime timestamp;
     private String error;
     private String path;
+    /** 원인을 가리는 영문 코드(없으면 null). 예: RECORD_CONFLICT */
+    private String code;
 
     public ErrorResponse(HttpStatus httpStatus, String message, String path) {
         this.success = !httpStatus.isError();

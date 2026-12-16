@@ -18,7 +18,9 @@ import org.springframework.web.bind.annotation.RestController;
 /** 검사 기록 화면의 자동 저장. 화면이 5초마다 반응 전체를 보내면 저장된 반응을 통째로 덮어쓴다. */
 @RestController
 public class RecordController {
-    public record RecordRequest(@NotNull Long examId, @NotNull @Valid List<ExamDocument.Response> responses) {}
+    /** baseVersion: 화면이 마지막으로 받은 기록 번호(ExamDocument.recordVersion). 없으면 번호 확인 없이 덮어쓴다 */
+    public record RecordRequest(@NotNull Long examId, @NotNull @Valid List<ExamDocument.Response> responses,
+                                Long baseVersion) {}
 
     public record Word(@NotBlank String from, String to) {}
 
@@ -41,7 +43,7 @@ public class RecordController {
     @PostMapping("/api/record")
     @ResponseStatus(HttpStatus.OK)
     public ExamDocument record(@Valid @RequestBody RecordRequest body) {
-        return exams.saveResponses(body.examId(), body.responses());
+        return exams.saveResponses(body.examId(), body.responses(), body.baseVersion());
     }
 
     /** 대체할 단어 목록으로 반응(response)과 질문 단계 답변(reason)의 단어를 모두 바꾼다. 바뀐 반응 수를 돌려준다. */
@@ -57,6 +59,6 @@ public class RecordController {
      */
     @PostMapping("/api/record/submit")
     public ExamDocument submit(@Valid @RequestBody RecordRequest body) {
-        return exams.submitRecord(body.examId(), body.responses());
+        return exams.submitRecord(body.examId(), body.responses(), body.baseVersion());
     }
 }

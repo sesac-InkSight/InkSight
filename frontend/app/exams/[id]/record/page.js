@@ -46,6 +46,7 @@ const SAVE_LABEL = {
   dirty: { text: "저장 대기", cls: "p-gray" },
   saving: { text: "저장 중…", cls: "p-gray" },
   error: { text: "저장 실패 · 다시 시도 중", cls: "p-red" },
+  conflict: { text: "저장 중단 · 다른 탭에서 바뀜", cls: "p-red" },
 };
 
 const AUTOSAVE_MS = 5000;
@@ -83,10 +84,14 @@ export default function RecordPage() {
   const latest = useRef(responses);
   const timer = useRef(null);
   const saving = useRef(Promise.resolve());
+  const version = useRef(0); // 마지막으로 받은 기록 번호. 저장할 때 보내 두 탭의 덮어쓰기를 막는다
+  const conflict = useRef(false); // 다른 탭이 먼저 저장해 이 화면의 저장을 멈춘 상태
+  const [conflicted, setConflicted] = useState(false);
   const failedNotified = useRef(false); // 자동 저장이 연달아 실패하는 동안 알림은 처음 한 번만 띄운다(그다음은 상태 알약이 알려 준다)
   // 서버에서 받은 검사로 화면을 채운다. 고칠 수 있는 단계면 반응이 없는 카드에 빈 칸을 만든다.
   const applyDoc = useCallback((d, keepCard) => {
     setDoc(d);
+    version.current = d.recordVersion ?? 0;
     const saved = d.responses || [];
     const canEdit = d.state === "WRITING" || d.state === "EXAMINATION";
     const list = ordered(canEdit ? withBlankCards(saved) : saved);
@@ -119,18 +124,33 @@ export default function RecordPage() {
 
   const editable = doc && (doc.state === "WRITING" || doc.state === "EXAMINATION");
 
+  // 다른 탭이 먼저 저장했다는 답을 받았을 때: 저장을 멈추고 어느 쪽을 쓸지 묻는다
+  const stopOnConflict = useCallback(() => {
+    conflict.current = true;
+    setConflicted(true);
+    clearTimeout(timer.current);
+    timer.current = null;
+    setSave("conflict");
+  }, []);
+
   const flush = useCallback(() => {
     clearTimeout(timer.current);
     timer.current = null;
     saving.current = saving.current.then(async () => {
+      if (conflict.current) return false; // 어느 쪽을 쓸지 정하기 전에는 보내지 않는다
       setSave("saving");
       try {
         // 빈 칸은 저장하지 않는다. 번호는 서버가 다시 붙인다.
-        await api.autoSave(id, latest.current.filter((r) => !isBlank(r)));
+        const res = await api.autoSave(id, latest.current.filter((r) => !isBlank(r)), version.current);
+        version.current = res.recordVersion ?? version.current;
         failedNotified.current = false;
         setSave("saved");
         return true;
       } catch (e) {
+        if (e.code === "RECORD_CONFLICT") {
+          stopOnConflict();
+          return false;
+        }
         setSave("error");
         if (!failedNotified.current) {
           failedNotified.current = true;
@@ -141,12 +161,13 @@ export default function RecordPage() {
       }
     });
     return saving.current;
-  }, [id, toast]);
+  }, [id, toast, stopOnConflict]);
 
   const update = (next) => {
     const list = ordered(next);
     latest.current = list;
     setResponses(list);
+    if (conflict.current) return; // 저장이 멈춘 동안은 화면에서만 고치고, 어느 쪽을 쓸지 정한 뒤에 보낸다
     setSave("dirty");
     // 5초마다 한 번, 그때까지 바뀐 반응 전체를 보내 서버의 기록을 덮어쓴다(계속 쓰는 중에도 미뤄지지 않는다)
     if (!timer.current) timer.current = setTimeout(flush, AUTOSAVE_MS);
@@ -232,16 +253,55 @@ export default function RecordPage() {
     clearTimeout(timer.current);
     timer.current = null;
     await saving.current; // 이미 나간 자동 저장이 끝난 뒤에 보낸다
+    if (conflict.current) {
+      toast("다른 탭에서 기록이 바뀌었습니다. 위 안내에서 어느 쪽을 쓸지 먼저 골라 주세요.", "error");
+      return false;
+    }
     setSave("saving");
     try {
-      setDoc(await api.submitRecord(id, latest.current.filter((r) => !isBlank(r))));
+      const d = await api.submitRecord(id, latest.current.filter((r) => !isBlank(r)), version.current);
+      setDoc(d);
+      version.current = d.recordVersion ?? version.current;
       failedNotified.current = false;
       setSave("saved");
       return true;
     } catch (e) {
+      if (e.code === "RECORD_CONFLICT") {
+        stopOnConflict();
+        return false;
+      }
       setSave("error");
       toast(e.message, "error");
       return false;
+    }
+  };
+
+  // 충돌 해결 ①: 다른 탭에서 저장한 최신 기록을 불러온다(이 화면에서 고친 내용은 버린다)
+  const loadLatest = async () => {
+    try {
+      const d = await api.getRecord(id);
+      conflict.current = false;
+      setConflicted(false);
+      applyDoc(d, true);
+      setSave("saved");
+      toast("최신 기록을 불러왔습니다.");
+    } catch (e) {
+      toast(e.message, "error");
+    }
+  };
+
+  // 충돌 해결 ②: 이 화면의 내용으로 덮어쓴다(다른 탭에서 저장한 내용은 사라진다)
+  const keepMine = async () => {
+    if (!window.confirm("다른 탭에서 저장한 내용이 사라지고, 이 화면의 내용으로 바뀝니다. 계속할까요?")) return;
+    try {
+      const d = await api.getRecord(id);
+      version.current = d.recordVersion ?? 0;
+      conflict.current = false;
+      setConflicted(false);
+      setSave("dirty");
+      flush();
+    } catch (e) {
+      toast(e.message, "error");
     }
   };
 
@@ -382,6 +442,21 @@ export default function RecordPage() {
       {ocrBlocked && <OcrUnavailableModal reason={ocrBlocked} onClose={() => setOcrBlocked(null)} />}
       <ExamSteps id={id} state={doc.state} current="record" beforeGo={saveWordThenGo} />
       <main className="wrap" style={editable ? { paddingBottom: 80 } : undefined}>
+        {conflicted && (
+          <div className={styles.notice} role="alert">
+            <span>
+              <b>다른 탭이나 화면에서 이 검사 기록이 먼저 바뀌었습니다.</b> 덮어쓰지 않도록 저장을 멈췄습니다. 어느 쪽을 쓸지 골라 주세요.
+            </span>
+            <span className="sp" />
+            <button className="btn sm pri" onClick={loadLatest}>
+              최신 기록 불러오기 (이 화면의 변경은 버림)
+            </button>
+            <button className="btn sm danger" onClick={keepMine}>
+              이 화면 내용으로 덮어쓰기
+            </button>
+          </div>
+        )}
+
         {!editable && (
           <div className={styles.notice}>
             결과지 분석이 시작되어 검사 기록은 읽기만 할 수 있습니다.
