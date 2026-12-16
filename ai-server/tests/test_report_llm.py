@@ -266,8 +266,30 @@ def test_report_settings_defaults():
 
 
 def test_fake_report_provider_returns_valid_report():
+    # 가짜 LLM(AI_REPORT_PROVIDER=fake)은 실제 흐름처럼 build_user_prompt로 만든 요청에서 요약표를 읽어
+    # 그 안의 지표로 근거 점수를 만든다. 출력 형식 검사와 근거 점수 검사를 모두 통과해야 한다
+    from app.report_prompts import load_report_prompt
+    from app.report_schemas import ReportDraftRequest
+
     s = settings(provider="fake")
     client = report.make_report_client(s)
     assert client.model == "fake-report"
-    text = call(client, s)
-    assert '"content"' in text
+    request = ReportDraftRequest(examId=1, summary={"core": {"EB": "3:2", "R": 20}})
+
+    draft = asyncio.run(report.generate_report_draft(request, client, load_report_prompt(s.prompts_dir), s))
+
+    assert draft.content
+    assert draft.model == "fake-report"
+    assert draft.evidenceScores[0].scores[0].name == "core.EB"
+    assert draft.evidenceScores[0].scores[0].value == "3:2"
+
+
+def test_fake_report_provider_needs_summary_in_prompt():
+    # 요약표가 없는 요청에는 근거 점수를 만들 수 없으므로 아무 지표나 지어내지 않고 실패한다
+    s = settings(provider="fake")
+    client = report.make_report_client(s)
+
+    with pytest.raises(ReportError) as exc_info:
+        call(client, s)
+
+    assert exc_info.value.code == "OUTPUT_CHECK_FAILED"

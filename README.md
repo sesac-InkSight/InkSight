@@ -150,3 +150,70 @@ cd 4_개발/backend
 - 임상심리사 계정은 관리자와 같은 `users` 표에 role `USER`로 들어간다(테이블 정의서의 USER/ADMIN). 지금은 로그인하지 않아도 검사 기능을 쓸 수 있다. "본인 검사만 보기"는 다음 작업이다.
 - 비밀번호 찾기 메일은 SMTP로 보낸다. 메일 서버는 환경 변수로만 넣는다: `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`(Gmail이면 앱 비밀번호), `SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH=true`, `SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true`, 보내는 사람을 따로 쓰려면 `MAIL_FROM`.
 - 메일 서버 설정이 없으면: 개발용(local)은 임시 비밀번호를 서버 로그에만 남기고, 서버(mysql)에서는 "지금은 메일을 보낼 수 없습니다"로 알린다. 메일이 안 가면 기존 비밀번호는 그대로다.
+
+## 실제 AI 연결
+
+- 부호화 AI는 `coding/CodingAi` 인터페이스와 `inksight.ai.provider` 설정을 사용한다.
+- API 키는 환경 변수 `AI_API_KEY_OPENAI`·`AI_API_KEY_ANTHROPIC`(회사별)로만 넣는다. 파일이나 채팅에 적지 않는다.
+
+### 보고서 AI 초안 생성
+
+보고서 AI는 공통 AI 서버(`ai-server/`, FastAPI)에 통합되어 있으며, 부호화 및 OCR AI와 독립적으로 설정할 수 있다.
+
+#### 주요 기능
+
+- 구조적 요약표 기반 보고서 초안 및 근거 점수 생성
+- 임상심리사가 수정한 요약 점수 우선 적용
+- AI 응답의 JSON 형식, 지표명, 값 및 자료형 검증
+- 보고서 생성 모델명 및 프롬프트 버전 저장
+- 보고서 수정, 자동 저장, 확정 및 재생성
+- 토큰 사용량, 예상 API 비용 및 응답 시간 기록
+
+#### 실행 설정
+
+`ai-server/.env.example`을 참고하여 `ai-server/.env`를 설정한다.
+
+- 비용 없는 기능 시험: `AI_REPORT_PROVIDER=fake`
+- 실제 OpenAI 사용: `AI_REPORT_PROVIDER=openai`
+- 기본 OpenAI 모델: `gpt-4.1-mini`
+
+AI 서버를 실행한다.
+
+```bash
+cd ai-server
+python -m pip install -r requirements.txt
+uvicorn app.main:app --port 8000
+```
+
+Spring 백엔드 실행 전 다음 환경 변수를 설정한다(PowerShell 기준).
+
+```powershell
+$env:INKSIGHT_AI_REPORT_PROVIDER="server"
+$env:AI_SERVER_URL="http://localhost:8000"
+```
+
+Spring의 기본 보고서 AI 제공 방식은 `dummy`이다.
+
+#### 보고서 상태 관리
+
+| 동작 | 상태 변화 |
+|---|---|
+| AI 보고서 초안 생성 성공 | SUMMARY → REPORT |
+| AI 보고서 초안 생성 실패 | SUMMARY 유지 |
+| 보고서 수정 및 저장 | REPORT 유지 |
+| 보고서 확정 | REPORT → COMPLETE |
+| 확정된 보고서 다시 수정 | COMPLETE → REPORT |
+| 구조적 요약 점수 다시 수정 | REPORT 또는 COMPLETE → SUMMARY |
+
+구조적 요약 단계로 돌아가면 기존 보고서를 삭제한다. 점수를 다시 확정하면 변경된 요약표를 기반으로 새로운 보고서를 생성한다.
+
+AI 보고서는 임상심리사의 검토를 보조하는 초안이며 자동 진단 결과가 아니다.
+
+#### 상세 기술 문서
+
+- [AI 서버 및 보고서 AI 상세 문서](ai-server/README.md)
+- [프롬프트 변경 이력](ai-server/prompts/CHANGELOG.md)
+
+상세 문서에는 환경 설정, 내부 API 명세, 출력 검증, 프롬프트 버전 관리, 테스트 결과 및 트러블슈팅을 기록한다.
+
+실제 OpenAI API 호출, 비용 측정 및 임상적 해석 품질 평가는 별도로 검증할 예정이다.

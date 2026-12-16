@@ -32,7 +32,7 @@ GOOD_OUTPUT = """
                     "section": "정동",
                     "scores": [
                         {
-                            "name": "FC:CF+C",
+                            "name": "affect.FC:CF+C",
                             "value": "2:1"
                         }
                     ]
@@ -78,14 +78,14 @@ def test_draft_returns_ai_fields_and_values(client):
             "section": "정동",
             "scores": [
                 {
-                    "name": "FC:CF+C",
+                    "name": "affect.FC:CF+C",
                     "value": "2:1"
                 }
             ]
         }
     ]
     assert body["model"] == "gpt-4.1-mini"
-    assert body["promptVersion"] == "v1"
+    assert body["promptVersion"] == "v4"
 
 
 def test_draft_exam_id_zero_returns_422(client):
@@ -204,7 +204,17 @@ def test_draft_empty_content_returns_502(
 ):
     fake.script = [json.dumps({
         "content": empty_content,
-        "evidenceScores": [],
+        "evidenceScores": [
+    {
+        "section": "정동",
+        "scores": [
+            {
+                "name": "affect.FC:CF+C",
+                "value": "2:1"
+            }
+        ]
+    }
+],
     })]
 
     response = client.post(DRAFT_URL, json=VALID_REQUEST)
@@ -271,3 +281,302 @@ def test_output_schema_matches_pydantic_model():
     assert set(REPORT_OUTPUT_SCHEMA["required"]) == set(LLMReportOutput.model_fields)
     assert set(section["required"]) == set(EvidenceSection.model_fields)
     assert set(score["required"]) == set(EvidenceScore.model_fields)
+
+
+def evidence_output(name, value):
+    """근거 점수 하나를 담은 가짜 LLM 응답."""
+    return json.dumps({
+        "content": "테스트용 AI 보고서입니다.",
+        "evidenceScores": [
+            {"section": "근거", "scores": [{"name": name, "value": value}]},
+        ],
+    }, ensure_ascii=False)
+
+
+@pytest.mark.parametrize(
+    "name, value",
+    [
+        ("affect.FC:CF+C", "2:1"),
+        ("core.EB", "3:2"),
+    ],
+)
+def test_draft_accepts_evidence_from_summary(client, fake, name, value):
+    # 요약표에 있는 지표를 전체 경로와 원래 값 그대로 쓰면 통과한다
+    fake.script = [evidence_output(name, value)]
+
+    response = client.post(DRAFT_URL, json=VALID_REQUEST)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["evidenceScores"] == [
+        {"section": "근거", "scores": [{"name": name, "value": value}]},
+    ]
+
+
+@pytest.mark.parametrize(
+    "name, value, message",
+    [
+        # 전체 경로가 아닌 하위 지표 이름만 쓴 경우
+        ("FC:CF+C", "2:1", "AI 보고서에 요약표에 존재하지 않는 지표가 포함되어 있습니다."),
+        # 요약표에 없는 지표
+        ("core.Afr", "0.5", "AI 보고서에 요약표에 존재하지 않는 지표가 포함되어 있습니다."),
+        # 값이 다른 경우
+        ("core.EB", "2:3", "AI 보고서의 근거 점수가 요약표 원본과 일치하지 않습니다."),
+        # 값은 같아 보여도 자료형이 다른 경우(문자열 → 숫자)
+        ("core.R", "20", "AI 보고서의 근거 점수가 요약표 원본과 일치하지 않습니다."),
+    ],
+)
+def test_draft_rejects_evidence_not_in_summary(client, fake, name, value, message):
+    fake.script = [evidence_output(name, value)]
+    request = {**VALID_REQUEST, "summary": {**VALID_REQUEST["summary"], "core": {"EB": "3:2", "R": 20}}}
+
+    response = client.post(DRAFT_URL, json=request)
+
+    assert response.status_code == 502
+    assert response.json() == {"error": {"code": "OUTPUT_CHECK_FAILED", "message": message}}
+
+
+# ---- 실제 백엔드 구조의 요약표(v4 프롬프트 규칙) ----
+# backend StructuralSummaryCalculator + IndexEvaluator가 만드는 요약표와 키·자료형이 같은 가상 데이터.
+# - 최상위: 평평한 지표. 값은 정수·실수·문자열("3:2", "-", "0", "+1", "N/A", "4 (해당)")
+# - "상단부": 반응영역·발달질·형태질(2단 중첩)·혼합반응(문자열 목록)·쌍반응·반응내용·특수점수
+# - 임상심리사 수정값(overrides)은 프런트가 보낸 JSON 자료형 그대로 들어올 수 있어 참거짓·null도 넣는다
+# 실제 내담자 값이 아니다.
+BACKEND_SUMMARY = {
+    "R": 18,
+    "L": 0.64,
+    "EB": "3:2.5",
+    "EA": "5.5",
+    "EBPer": "N/A",
+    "eb": "4:3",
+    "es": 7,
+    "D": "0",
+    "Adj es": 6,
+    "Adj D": "-",
+    "SumC'": 1,
+    "a:p": "4:3",
+    "2AB+Art+Ay": 2,
+    "WSum6": 10,
+    "M-": 0,
+    "FC:CF+C": "2:1",
+    "Pure C": 0,
+    "SumC':WSumC": "1:2.5",
+    "Afr": 0.5,
+    "XA%": 0.83,
+    "X-%": 0.17,
+    "Zd": "+1.5",
+    "Zest": "-",
+    "W:D:Dd": "6:10:2",
+    "3r+(2)/R": 0.33,
+    "H:(H)+Hd+(Hd)": "2:3",
+    "Isol Index": "-",
+    "CDI": "4 (해당)",
+    "S-CON": 5,
+    "HVI": "해당 없음",
+    "상단부": {
+        "반응영역": {"Zf": 10, "ZSum": "31.5", "Zest": "-", "W": 6, "D": 10, "W+D": 16, "Dd": 2, "S": 2},
+        "발달질": {"+": 4, "o": 13, "v/+": 0, "v": 1},
+        "형태질": {
+            "FQx": {"+": 0, "o": 9, "u": 6, "-": 3, "none": 0},
+            "W+D": {"+": 0, "o": 9, "u": 5, "-": 2, "none": 0},
+        },
+        "혼합반응": ["M.CF", "FM.FC'"],
+        "쌍반응": 5,
+        "반응내용": {"H": 2, "(H)": 1, "Hd": 1, "(Hd)": 1},
+        "특수점수": {"DV1": 1, "INCOM1": 0, "COP": 1},
+    },
+    # overrides로 들어올 수 있는 자료형
+    "임상가 확인": True,
+    "비고 점수": None,
+}
+
+BACKEND_REQUEST = {"examId": 34, "summary": BACKEND_SUMMARY}
+
+EXISTS = "AI 보고서에 요약표에 존재하지 않는 지표가 포함되어 있습니다."
+MISMATCH = "AI 보고서의 근거 점수가 요약표 원본과 일치하지 않습니다."
+
+
+@pytest.mark.parametrize(
+    "name, value",
+    [
+        # 평평한 지표: 원본 이름과 원본 값 그대로
+        ("R", 18),
+        ("L", 0.64),
+        ("EB", "3:2.5"),
+        ("EA", "5.5"),
+        ("D", "0"),
+        ("Adj D", "-"),
+        ("EBPer", "N/A"),
+        ("Zd", "+1.5"),
+        ("CDI", "4 (해당)"),
+        ("S-CON", 5),
+        ("HVI", "해당 없음"),
+        ("임상가 확인", True),
+        ("비고 점수", None),
+        # 특수문자·공백이 들어간 지표 이름
+        ("FC:CF+C", "2:1"),
+        ("SumC'", 1),
+        ("SumC':WSumC", "1:2.5"),
+        ("2AB+Art+Ay", 2),
+        ("M-", 0),
+        ("X-%", 0.17),
+        ("XA%", 0.83),
+        ("3r+(2)/R", 0.33),
+        ("H:(H)+Hd+(Hd)", "2:3"),
+        ("Pure C", 0),
+        ("Isol Index", "-"),
+        # 중첩 지표: 실제 상위 항목을 마침표로 연결
+        ("상단부.반응영역.W+D", 16),
+        ("상단부.반응영역.ZSum", "31.5"),
+        ("상단부.반응영역.Zest", "-"),
+        ("상단부.발달질.v/+", 0),
+        ("상단부.형태질.FQx.-", 3),
+        ("상단부.형태질.W+D.none", 0),
+        ("상단부.쌍반응", 5),
+        ("상단부.반응내용.(Hd)", 1),
+    ],
+)
+def test_backend_summary_accepts_original_names_and_values(client, fake, name, value):
+    fake.script = [evidence_output(name, value)]
+
+    response = client.post(DRAFT_URL, json=BACKEND_REQUEST)
+
+    assert response.status_code == 200, response.text
+    score = response.json()["evidenceScores"][0]["scores"][0]
+    assert score == {"name": name, "value": value}
+    # 응답에서도 자료형이 바뀌지 않는다
+    assert type(score["value"]) is type(value)
+
+
+@pytest.mark.parametrize(
+    "name, value",
+    [
+        # 원본에 없는 접두어 추가
+        ("affect.FC:CF+C", "2:1"),
+        ("정동.FC:CF+C", "2:1"),
+        ("core.R", 18),
+        ("summary.EB", "3:2.5"),
+        ("상단부.R", 18),
+        # 중첩 지표의 상위 항목을 빼거나 바꿈
+        ("반응영역.W+D", 16),
+        ("W+D", 16),
+        ("상단부.형태질.-", 3),
+        ("상단부.Location.W+D", 16),
+        # 특수문자·대소문자·공백 변경
+        ("FC:CF + C", "2:1"),
+        ("FC:CF+C ", "2:1"),
+        ("fc:cf+c", "2:1"),
+        ("AdjD", "-"),
+        ("Adj_D", "-"),
+        ("SumC", 1),
+        ("SumC’", 1),
+        ("X-", 0.17),
+        ("3r+2/R", 0.33),
+        ("H:(H)+Hd+Hd", "2:3"),
+        ("PureC", 0),
+        ("s-con", 5),
+        # 목록 값과 객체 자체는 근거 지표가 아니다
+        ("상단부.혼합반응", ["M.CF", "FM.FC'"]),
+        ("상단부.혼합반응", "M.CF"),
+        ("상단부.반응영역", 16),
+    ],
+)
+def test_backend_summary_rejects_changed_names(client, fake, name, value):
+    fake.script = [evidence_output(name, value)]
+
+    response = client.post(DRAFT_URL, json=BACKEND_REQUEST)
+
+    assert response.status_code == 502
+    assert response.json() == {"error": {"code": "OUTPUT_CHECK_FAILED", "message": EXISTS}}
+
+
+@pytest.mark.parametrize(
+    "name, value",
+    [
+        # 숫자 → 문자열
+        ("R", "18"),
+        ("L", "0.64"),
+        ("SumC'", "1"),
+        ("상단부.반응영역.W+D", "16"),
+        ("상단부.형태질.FQx.-", "3"),
+        # 문자열 → 숫자
+        ("D", 0),
+        ("EA", 5.5),
+        ("상단부.반응영역.ZSum", 31.5),
+        ("Zd", 1.5),
+        # 문자열 "-" → null·0·빈 문자열
+        ("Adj D", None),
+        ("Adj D", 0),
+        ("상단부.반응영역.Zest", ""),
+        # 참거짓·null 바꿈
+        ("임상가 확인", "true"),
+        ("임상가 확인", 1),
+        ("비고 점수", "null"),
+        ("비고 점수", 0),
+        ("M-", False),
+        # 값 자체를 바꿈(반올림·부호·설명 추가)
+        ("L", 0.6),
+        ("Zd", "1.5"),
+        ("CDI", 4),
+        ("CDI", "4"),
+        ("EB", "3:2.50"),
+    ],
+)
+def test_backend_summary_rejects_converted_values(client, fake, name, value):
+    fake.script = [evidence_output(name, value)]
+
+    response = client.post(DRAFT_URL, json=BACKEND_REQUEST)
+
+    assert response.status_code == 502
+    assert response.json() == {"error": {"code": "OUTPUT_CHECK_FAILED", "message": MISMATCH}}
+
+
+def test_backend_summary_number_int_and_float_are_same_json_number(client, fake):
+    # JSON에서 18과 18.0은 같은 숫자다(same_score_value 기존 규칙). 문자열 "18"만 막는다
+    fake.script = [evidence_output("R", 18.0)]
+
+    response = client.post(DRAFT_URL, json=BACKEND_REQUEST)
+
+    assert response.status_code == 200, response.text
+
+
+def test_backend_summary_mixed_sections(client, fake):
+    # 평평한 지표와 중첩 지표를 여러 영역에 섞어 써도 원본 그대로면 통과한다
+    output = {
+        "content": "테스트용 AI 보고서입니다.",
+        "evidenceScores": [
+            {"section": "통제", "scores": [{"name": "D", "value": "0"}, {"name": "Adj D", "value": "-"}]},
+            {"section": "정동", "scores": [{"name": "FC:CF+C", "value": "2:1"}, {"name": "Afr", "value": 0.5}]},
+            {"section": "처리", "scores": [{"name": "상단부.반응영역.Zf", "value": 10}, {"name": "Zest", "value": "-"}]},
+        ],
+    }
+    fake.script = [json.dumps(output, ensure_ascii=False)]
+
+    response = client.post(DRAFT_URL, json=BACKEND_REQUEST)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["evidenceScores"] == output["evidenceScores"]
+    assert response.json()["promptVersion"] == "v4"
+
+
+def test_backend_summary_sent_to_llm_with_original_types(client, fake):
+    # 사용자 프롬프트에 요약표가 자료형 그대로(JSON) 들어가야 모델이 따라 쓸 수 있다
+    client.post(DRAFT_URL, json=BACKEND_REQUEST)
+
+    assert '"D": "0"' in fake.last_user
+    assert '"R": 18' in fake.last_user
+    assert '"Adj D": "-"' in fake.last_user
+    assert '"임상가 확인": true' in fake.last_user
+    assert '"비고 점수": null' in fake.last_user
+    assert '"SumC\'": 1' in fake.last_user
+
+
+def test_fake_report_provider_with_backend_summary(monkeypatch):
+    # API 키 없는 가짜 보고서 LLM도 실제 구조의 요약표로 통과한다(유료 API 호출 없음)
+    for name in ("AI_REPORT_PROVIDER", "AI_REPORT_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    http = TestClient(create_app(report_settings(provider="fake", backoff=0.0)))
+
+    response = http.post(DRAFT_URL, json=BACKEND_REQUEST)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["evidenceScores"][0]["scores"] == [{"name": "R", "value": 18}]

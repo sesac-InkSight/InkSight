@@ -13,7 +13,9 @@ from app.report import report_settings
 
 DRAFT_URL = "/internal/reports/draft"
 VALID_REQUEST = {"examId": 12, "summary": {"core": {"EB": "3:2"}}}
-GOOD_OUTPUT = '{"content": "팀 서버에서 만든 보고서", "evidenceScores": []}'
+# 근거 점수는 최소 1개이고, name은 요약표 전체 경로(core.EB), value는 원래 값과 자료형 그대로여야 한다
+GOOD_OUTPUT = ('{"content": "팀 서버에서 만든 보고서", "evidenceScores": '
+               '[{"section": "핵심", "scores": [{"name": "core.EB", "value": "3:2"}]}]}')
 
 
 @pytest.fixture
@@ -49,7 +51,10 @@ def test_report_works_inside_team_app(team_http):
     r = team_http.post(DRAFT_URL, json=VALID_REQUEST)
     assert r.status_code == 200, r.text
     assert r.json()["content"] == "팀 서버에서 만든 보고서"
-    assert r.json()["model"] == "gpt-4.1-mini" and r.json()["promptVersion"] == "v1"
+    assert r.json()["model"] == "gpt-4.1-mini" and r.json()["promptVersion"] == "v4"
+    assert r.json()["evidenceScores"] == [
+        {"section": "핵심", "scores": [{"name": "core.EB", "value": "3:2"}]}
+    ]
 
 
 def test_report_keeps_its_error_format_inside_team_app(team_http):

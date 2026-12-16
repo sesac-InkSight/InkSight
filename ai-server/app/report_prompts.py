@@ -13,10 +13,9 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-REPORT_PROMPT_VERSION = 1
-# API 응답 promptVersion 칸에 그대로 나가는 값. 기존 "v1" 형식을 유지한다
+REPORT_PROMPT_VERSION = 4
+# API 응답 promptVersion 칸에 나가는 값
 PROMPT_VERSION = f"v{REPORT_PROMPT_VERSION}"
-
 
 @dataclass(frozen=True)
 class ReportPrompt:

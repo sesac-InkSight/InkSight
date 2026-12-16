@@ -21,17 +21,17 @@ class EvidenceScore(BaseModel):
 
 class EvidenceSection(BaseModel):
     section: str
-    scores: list[EvidenceScore]
+    scores: list[EvidenceScore] = Field(min_length=1)
 
 
 class LLMReportOutput(BaseModel):
     content: str
-    evidenceScores: list[EvidenceSection]
+    evidenceScores: list[EvidenceSection] = Field(min_length=1)
 
 
 class ReportDraftResponse(BaseModel):
     content: str
-    evidenceScores: list[EvidenceSection]
+    evidenceScores: list[EvidenceSection] = Field(min_length=1)
     model: str
     promptVersion: str
 
