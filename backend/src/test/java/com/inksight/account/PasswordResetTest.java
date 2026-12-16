@@ -9,12 +9,23 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import com.inksight.admin.AdminUser;
 import com.inksight.common.ApiException;
 import java.time.Duration;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+@AutoConfigureMockMvc
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:resettest;MODE=MySQL")
 class PasswordResetTest {
     @Autowired AccountService accounts;
@@ -70,5 +81,41 @@ class PasswordResetTest {
             assertThatThrownBy(() -> accounts.confirmReset(bad, "NewPassw0rd1")).isInstanceOf(ApiException.class);
         }
         assertThat(accounts.login("reset-c@example.com", "Passw0rdA")).isNotNull();
+    }
+
+    @Autowired MockMvc mvc;
+
+    private MockHttpSession login(String email, String password) throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        mvc.perform(post("/api/account/login").with(csrf()).session(session).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}")).andExpect(status().isOk());
+        return session;
+    }
+
+    private void assertLoggedIn(MockHttpSession session, boolean expected) throws Exception {
+        mvc.perform(get("/api/account/me").session(session)).andExpect(jsonPath("$.loggedIn").value(expected));
+    }
+
+    @Test
+    void resetEndsAlreadyOpenSessionsButNotTheNextLogin() throws Exception {
+        AdminUser u = accounts.signup("reset-d@example.com", "Passw0rdA", null);
+        MockHttpSession open = login("reset-d@example.com", "Passw0rdA");
+        assertLoggedIn(open, true);
+
+        accounts.confirmReset(tokens.issue(u), "NewPassw0rd1");
+
+        assertLoggedIn(open, false); // 재설정 전에 열려 있던 세션은 끊긴다
+        assertLoggedIn(login("reset-d@example.com", "NewPassw0rd1"), true); // 새 비밀번호로 다시 로그인하면 된다
+    }
+
+    @Test
+    void anotherAccountsSessionIsNotAffected() throws Exception {
+        AdminUser a = accounts.signup("reset-e@example.com", "Passw0rdA", null);
+        accounts.signup("reset-f@example.com", "Passw0rdA", null);
+        MockHttpSession other = login("reset-f@example.com", "Passw0rdA");
+
+        accounts.confirmReset(tokens.issue(a), "NewPassw0rd1");
+
+        assertLoggedIn(other, true);
     }
 }

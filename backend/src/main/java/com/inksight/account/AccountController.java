@@ -31,9 +31,12 @@ public class AccountController {
 
     private final AccountService accounts;
     private final SecurityContextRepository contextRepository;
+    private final SessionRevoker sessions;
 
-    public AccountController(AccountService accounts, SecurityContextRepository contextRepository) {
+    public AccountController(AccountService accounts, SecurityContextRepository contextRepository,
+                             SessionRevoker sessions) {
         this.accounts = accounts;
+        this.sessions = sessions;
         this.contextRepository = contextRepository;
     }
 
@@ -114,7 +117,7 @@ public class AccountController {
         ctx.setAuthentication(auth);
         SecurityContextHolder.setContext(ctx);
         // 세션 고정 공격을 막으려고 로그인할 때 세션 번호를 바꾼다
-        req.getSession(true);
+        sessions.markLogin(req.getSession(true));
         req.changeSessionId();
         contextRepository.saveContext(ctx, req, res);
         return toMe(u);

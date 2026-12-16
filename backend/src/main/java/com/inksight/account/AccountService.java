@@ -26,17 +26,19 @@ public class AccountService {
     private final PasswordEncoder encoder;
     private final PasswordMailer mailer;
     private final ResetToken tokens;
+    private final SessionRevoker sessions;
     private final String frontendUrl;
     private final Map<String, Instant> lastReset = new ConcurrentHashMap<>();
 
     public AccountService(AdminUserRepository users, AdminService logins, PasswordEncoder encoder,
-                          PasswordMailer mailer, ResetToken tokens,
+                          PasswordMailer mailer, ResetToken tokens, SessionRevoker sessions,
                           @Value("${inksight.frontend-url:${inksight.cors-origins:http://localhost:3000}}") String frontend) {
         this.users = users;
         this.logins = logins;
         this.encoder = encoder;
         this.mailer = mailer;
         this.tokens = tokens;
+        this.sessions = sessions;
         this.frontendUrl = frontend.split(",")[0].trim().replaceAll("/+$", "");
     }
 
@@ -89,7 +91,7 @@ public class AccountService {
         mailer.sendResetLink(id, frontendUrl + "/reset-password?token=" + tokens.issue(u));
     }
 
-    /** 메일로 받은 링크의 토큰이 맞으면 새 비밀번호로 바꾼다. 같은 링크는 한 번만 쓸 수 있다. */
+    /** 메일로 받은 링크의 토큰이 맞으면 새 비밀번호로 바꾸고 기존 로그인 세션을 끊는다. 같은 링크는 한 번만 쓸 수 있다. */
     @Transactional
     public void confirmReset(String token, String newPassword) {
         AdminUser u = users.findByLoginId(tokens.emailOf(token)).filter(x -> AdminUser.ROLE_USER.equals(x.getRole()))
@@ -98,6 +100,7 @@ public class AccountService {
         u.setPassword(encoder.encode(newPassword));
         u.setTempPassword(false);
         users.save(u);
+        sessions.revokeAll(u.getLoginId()); // 비밀번호를 잃어버린 상황이므로 이미 열려 있는 로그인은 모두 끊는다
     }
 
     @Transactional
