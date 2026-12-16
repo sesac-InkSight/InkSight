@@ -174,6 +174,7 @@ export default function OcrPage() {
 
   // 작업 상태를 1.5초마다 확인한다. 네트워크가 잠깐 끊겨도 바로 포기하지 않고 몇 번 다시 확인한다.
   const poll = (itemId, jobId, failures = 0) => {
+    if (!alive.current || gone.current.has(itemId)) return; // 화면을 떠났거나 지운 사진이면 타이머를 새로 만들지 않는다
     clearTimeout(timers.current[itemId]);
     api
       .getOcr(jobId)
