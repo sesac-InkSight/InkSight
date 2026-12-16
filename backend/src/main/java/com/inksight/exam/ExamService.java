@@ -1,6 +1,7 @@
 package com.inksight.exam;
 
 import com.inksight.common.ApiException;
+import org.springframework.http.HttpStatus;
 import com.inksight.exam.ExamDtos.CreateExamRequest;
 import com.inksight.exam.ExamDtos.ExamListItem;
 import com.inksight.exam.ExamDtos.PageResult;
@@ -113,6 +114,7 @@ public class ExamService {
         }
         ExamDocument doc = storage.read(f.getFileName());
         doc.setState(f.getState()); // 상태는 DB가 기준이다(JSON 파일은 늦게 갱신될 수 있다)
+        doc.setRecordVersion(f.getRecordVersion());
         if (!f.getState().atLeast(ExamState.ENCODING)) {
             // 부호화 전에는 자동 저장한 반응이 DB(EXAM_CODING)에 있다. 부호화가 시작되면 JSON 파일이 기준이 된다.
             doc.setResponses(codings.findByExamIdOrderByCardNoAscResponseNoAsc(id).stream().map(this::toResponse).toList());
@@ -153,6 +155,21 @@ public class ExamService {
      */
     @Transactional
     public ExamDocument saveResponses(long id, List<ExamDocument.Response> responses) {
+        return saveResponses(id, responses, null);
+    }
+
+    /**
+     * 자동 저장(낙관적 잠금). baseVersion은 화면이 마지막으로 받은 기록 번호다. 그사이 다른 탭·화면에서 기록이 바뀌어
+     * 번호가 다르면 덮어쓰지 않고 409(RECORD_CONFLICT)를 돌려준다. null이면 확인 없이 저장한다(서버 안에서 쓰는 경우).
+     */
+    @Transactional
+    public ExamDocument saveResponses(long id, List<ExamDocument.Response> responses, Long baseVersion) {
+        // 번호 확인과 올리기를 한 번의 UPDATE로 해서 동시에 온 두 요청 중 하나만 통과한다. 올린 뒤에 읽어야 새 번호가 담긴다
+        int bumped = baseVersion == null ? repository.bumpRecordVersion(id) : repository.bumpRecordVersionIf(id, baseVersion);
+        if (bumped == 0 && baseVersion != null && repository.existsById(id)) {
+            throw new ApiException(HttpStatus.CONFLICT, "RECORD_CONFLICT",
+                    "다른 탭이나 화면에서 이 검사 기록이 먼저 바뀌었습니다. 지금 화면의 내용은 저장하지 않았습니다.");
+        }
         ExamDocument doc = get(id);
         if (doc.getState().atLeast(ExamState.ENCODING)) {
             throw ApiException.conflict("결과지 분석을 시작한 검사는 기록을 고칠 수 없습니다.");
@@ -237,6 +254,7 @@ public class ExamService {
      */
     @Transactional
     public int replaceWords(long id, List<String[]> pairs) {
+        repository.bumpRecordVersion(id); // 기록이 바뀌므로 다른 탭이 가진 번호는 낡은 것이 된다
         ExamFile f = file(id);
         if (f.getState().atLeast(ExamState.ENCODING)) {
             throw ApiException.conflict("결과지 분석을 시작한 검사는 기록을 고칠 수 없습니다.");
@@ -273,7 +291,12 @@ public class ExamService {
      */
     @Transactional
     public ExamDocument submitRecord(long id, List<ExamDocument.Response> responses) {
-        ExamDocument doc = saveResponses(id, responses);
+        return submitRecord(id, responses, null);
+    }
+
+    @Transactional
+    public ExamDocument submitRecord(long id, List<ExamDocument.Response> responses, Long baseVersion) {
+        ExamDocument doc = saveResponses(id, responses, baseVersion);
         if (doc.getState() == ExamState.WRITING) {
             if (doc.getResponses().isEmpty()) {
                 throw ApiException.badRequest("기록된 반응이 없습니다.");

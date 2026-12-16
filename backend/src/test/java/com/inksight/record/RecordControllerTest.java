@@ -122,4 +122,81 @@ class RecordControllerTest {
         org.junit.jupiter.api.Assertions.assertEquals("비밀나비", r.getResponse());
         org.junit.jupiter.api.Assertions.assertEquals("비밀이유", r.getInquiry());
     }
+
+    // ---- 낙관적 잠금: 두 탭이 같은 검사를 열어 나중에 저장한 쪽이 조용히 덮어쓰지 못하게 한다 ----
+    private String bodyAt(long examId, String text, Object baseVersion) {
+        return "{\"examId\":" + examId + ",\"baseVersion\":" + baseVersion
+                + ",\"responses\":[{\"card\":\"I\",\"response\":\"" + text + "\"}]}";
+    }
+
+    private long versionOf(long id) throws Exception {
+        String json = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/record")
+                        .param("examId", String.valueOf(id)))
+                .andReturn().getResponse().getContentAsString();
+        return com.jayway.jsonpath.JsonPath.parse(json).read("$.recordVersion", Long.class);
+    }
+
+    @Test
+    void saveWithCurrentVersionSucceedsAndReturnsNextVersion() throws Exception {
+        long id = exams.create(new CreateExamRequest("T-" + System.nanoTime(), null, "2026-12-11")).getId();
+        long v0 = versionOf(id);
+        mvc.perform(post("/api/record").contentType(MediaType.APPLICATION_JSON).content(bodyAt(id, "나비", v0)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recordVersion").value(v0 + 1));
+        // 돌려받은 번호로 이어서 저장할 수 있다
+        mvc.perform(post("/api/record").contentType(MediaType.APPLICATION_JSON).content(bodyAt(id, "박쥐", v0 + 1)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recordVersion").value(v0 + 2));
+    }
+
+    @Test
+    void staleVersionIsRejectedAndNothingIsOverwritten() throws Exception {
+        long id = exams.create(new CreateExamRequest("T-" + System.nanoTime(), null, "2026-12-11")).getId();
+        long v0 = versionOf(id);
+        // 탭 A가 먼저 저장
+        mvc.perform(post("/api/record").contentType(MediaType.APPLICATION_JSON).content(bodyAt(id, "탭A", v0)))
+                .andExpect(status().isOk());
+        // 탭 B는 아직 v0을 들고 있다 → 거절
+        mvc.perform(post("/api/record").contentType(MediaType.APPLICATION_JSON).content(bodyAt(id, "탭B", v0)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("RECORD_CONFLICT"));
+        org.junit.jupiter.api.Assertions.assertEquals("탭A", exams.get(id).getResponses().getFirst().getResponse());
+        org.junit.jupiter.api.Assertions.assertEquals(v0 + 1, versionOf(id)); // 거절된 요청은 번호도 올리지 않는다
+    }
+
+    @Test
+    void submitAlsoChecksVersion() throws Exception {
+        long id = exams.create(new CreateExamRequest("T-" + System.nanoTime(), null, "2026-12-11")).getId();
+        long v0 = versionOf(id);
+        mvc.perform(post("/api/record").contentType(MediaType.APPLICATION_JSON).content(bodyAt(id, "탭A", v0)))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/record/submit").contentType(MediaType.APPLICATION_JSON).content(bodyAt(id, "탭B", v0)))
+                .andExpect(status().isConflict());
+        org.junit.jupiter.api.Assertions.assertEquals(com.inksight.exam.ExamState.WRITING, exams.get(id).getState()); // 검사 완료로도 넘어가지 않는다
+    }
+
+    @Test
+    void requestWithoutVersionStillOverwrites() throws Exception {
+        long id = exams.create(new CreateExamRequest("T-" + System.nanoTime(), null, "2026-12-11")).getId();
+        long v0 = versionOf(id);
+        mvc.perform(post("/api/record").contentType(MediaType.APPLICATION_JSON).content(body(id, "나비")))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/record").contentType(MediaType.APPLICATION_JSON).content(body(id, "박쥐")))
+                .andExpect(status().isOk());
+        org.junit.jupiter.api.Assertions.assertEquals(v0 + 2, versionOf(id)); // 번호를 안 보내도 번호는 오른다
+    }
+
+    @Test
+    void otherRecordChangesInvalidateOpenTabs() throws Exception {
+        long id = exams.create(new CreateExamRequest("T-" + System.nanoTime(), null, "2026-12-11")).getId();
+        mvc.perform(post("/api/record").contentType(MediaType.APPLICATION_JSON).content(body(id, "나비")))
+                .andExpect(status().isOk());
+        long v = versionOf(id);
+        exams.appendResponses(id, java.util.Map.of(2, java.util.List.<String[]>of(new String[] {"사진 반응", ""}))); // 사진 읽기 추가
+        mvc.perform(post("/api/record").contentType(MediaType.APPLICATION_JSON).content(bodyAt(id, "낡은 탭", v)))
+                .andExpect(status().isConflict());
+        long v2 = versionOf(id);
+        exams.replaceWords(id, java.util.List.<String[]>of(new String[] {"사진", "그림"})); // 단어 대체
+        org.junit.jupiter.api.Assertions.assertEquals(v2 + 1, versionOf(id));
+    }
 }

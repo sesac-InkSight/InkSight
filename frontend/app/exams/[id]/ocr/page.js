@@ -12,6 +12,8 @@ import styles from "./ocr.module.css";
 const STATUS_LABEL = { PENDING: "대기 중", RUNNING: "읽는 중", DONE: "읽기 완료", FAILED: "실패", CONFIRMED: "기록에 추가함" };
 const UNKNOWN = 0; // 카드 번호를 읽지 못한 행을 모아 보는 칸
 const MAX_PHOTOS = 10;
+const POLL_MS = 1500;
+const POLL_RETRY_MS = [1500, 3000, 6000, 8000, 8000]; // 상태 확인이 실패하면 이만큼씩 쉬었다가 다시 확인한다(모두 실패해야 멈춘다)
 const ACCEPTED_TYPES = ["image/jpeg", "image/png"];
 
 const validCard = (n) => Number.isInteger(Number(n)) && Number(n) >= 1 && Number(n) <= 10;
@@ -63,9 +65,18 @@ export default function OcrPage() {
   const [saving, setSaving] = useState(false);
   const [added, setAdded] = useState(null);
   const timers = useRef({});
+  const gone = useRef(new Set()); // 목록에서 지운 사진. 상태 확인을 더 이어 가지 않는다
+  const alive = useRef(true); // 화면을 떠난 뒤에는 상태 확인을 이어 가지 않는다
   const nextId = useRef(1);
   const nextKey = useRef(1000);
   const previews = useRef({});
+
+  useEffect(() => {
+    alive.current = true; // 개발 모드(StrictMode)는 효과를 한 번 지웠다 다시 켠다
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
   useEffect(
     () => () => {
@@ -131,6 +142,7 @@ export default function OcrPage() {
       }
     }
     clearTimeout(timers.current[itemId]);
+    gone.current.add(itemId);
     if (previews.current[itemId]) URL.revokeObjectURL(previews.current[itemId]);
     delete previews.current[itemId];
     setItems((list) => list.filter((it) => it.id !== itemId));
@@ -146,22 +158,62 @@ export default function OcrPage() {
       return copy;
     });
 
-  const poll = (itemId, jobId) => {
+  // 서버에서 받은 작업 상태를 사진에 반영한다. 끝났으면 true
+  const applyJob = (itemId, j) => {
+    if (j.status === "PENDING" || j.status === "RUNNING") {
+      patch(itemId, { job: j, error: "" });
+      return false;
+    }
+    patch(itemId, {
+      job: j,
+      error: "",
+      rows: j.status === "DONE" ? toRows(j.result).map((r) => ({ ...r, key: `${itemId}-${r.key}` })) : [],
+    });
+    return true;
+  };
+
+  // 작업 상태를 1.5초마다 확인한다. 네트워크가 잠깐 끊겨도 바로 포기하지 않고 몇 번 다시 확인한다.
+  const poll = (itemId, jobId, failures = 0) => {
+    if (!alive.current || gone.current.has(itemId)) return; // 화면을 떠났거나 지운 사진이면 타이머를 새로 만들지 않는다
+    clearTimeout(timers.current[itemId]);
     api
       .getOcr(jobId)
       .then((j) => {
-        if (j.status === "PENDING" || j.status === "RUNNING") {
-          patch(itemId, { job: j });
-          timers.current[itemId] = setTimeout(() => poll(itemId, jobId), 1500);
-        } else {
-          patch(itemId, { job: j, rows: j.status === "DONE" ? toRows(j.result).map((r) => ({ ...r, key: `${itemId}-${r.key}` })) : [] });
-        }
+        if (!alive.current || gone.current.has(itemId)) return;
+        if (!applyJob(itemId, j)) timers.current[itemId] = setTimeout(() => poll(itemId, jobId), POLL_MS);
       })
-      .catch((e) => patch(itemId, { error: e.message }));
+      .catch((e) => {
+        if (!alive.current || gone.current.has(itemId)) return;
+        if (e.status === 404) {
+          // 서버에 작업이 없다(다른 곳에서 지워짐). 새로 읽을 수 있게 작업 연결을 끊는다
+          patch(itemId, { job: null, error: "서버에 이 사진의 읽기 작업이 없습니다. '다시 읽기'를 눌러 주세요." });
+        } else if (failures < POLL_RETRY_MS.length) {
+          timers.current[itemId] = setTimeout(() => poll(itemId, jobId, failures + 1), POLL_RETRY_MS[failures]);
+        } else {
+          patch(itemId, { error: "읽는 상태를 확인하지 못했습니다. 서버에서는 계속 읽는 중일 수 있으니 '상태 다시 확인'을 눌러 주세요." });
+        }
+      });
   };
 
   const readOne = async (it) => {
     clearTimeout(timers.current[it.id]);
+    // 이미 올린 작업이 있으면 새로 올리기 전에 그 작업의 상태부터 본다(같은 사진이 두 번 읽히는 것을 막는다)
+    if (it.job && it.job.status !== "FAILED") {
+      patch(it.id, { error: "" });
+      try {
+        const j = await api.getOcr(it.job.id);
+        if (!applyJob(it.id, j)) poll(it.id, j.id);
+        return;
+      } catch (e) {
+        if (e.status !== 404) {
+          patch(it.id, { error: e.message });
+          return; // 상태를 모르면 새로 올리지 않는다
+        }
+        // 서버에 작업이 없으면 아래에서 새로 올린다
+      }
+    } else if (it.job) {
+      api.deleteOcr(it.job.id).catch(() => {}); // 실패한 작업은 치운다(열려 있는 사진 10장 제한에서도 빠진다)
+    }
     patch(it.id, { job: null, rows: [], error: "" });
     try {
       await cleanup.current;
@@ -180,7 +232,11 @@ export default function OcrPage() {
   };
 
   // 사진 순서대로 합친 행. 카드 안에서의 순서는 사진 순서, 사진 안의 순서다.
-  const rows = items.flatMap((it) => it.rows.map((r) => ({ ...r, itemId: it.id, photo: items.indexOf(it) + 1 })));
+  // 이미 기록에 추가한 사진의 행(locked)은 화면에 남겨 두되 읽기 전용이고, 다시 저장하는 대상에서는 뺀다(중복 저장 방지).
+  const rows = items.flatMap((it) =>
+    it.rows.map((r) => ({ ...r, itemId: it.id, photo: items.indexOf(it) + 1, locked: it.job?.status === "CONFIRMED" })),
+  );
+  const openRows = rows.filter((r) => !r.locked);
 
   const editRow = (itemId, key, p) =>
     patch(itemId, (it) => ({ rows: it.rows.map((r) => (r.key === key ? { ...r, ...p } : r)) }));
@@ -223,12 +279,12 @@ export default function OcrPage() {
   // 반응이 있는 카드만 경고(확인 필요)와 정상으로 나눈다. 반응이 없는 카드는 색을 칠하지 않는다
   const statusOf = (n) => (count(n) === 0 ? "" : needsCheck(n) ? styles.tabWarn : styles.tabOk);
   const shown = rows.filter((r) => r.card === tab);
-  const filled = rows.filter((r) => r.responseText.trim());
+  const filled = openRows.filter((r) => r.responseText.trim());
   const unassigned = filled.filter((r) => r.card === UNKNOWN);
   const reviewLeft = filled.filter((r) => r.needsReview).length;
-  const tooLong = rows.some((r) => r.responseText.length > 200);
+  const tooLong = openRows.some((r) => r.responseText.length > 200);
   const cardsInUse = [...new Set(filled.map((r) => r.card))].filter((n) => n !== UNKNOWN).sort((a, b) => a - b);
-  const everyRowBlank = reviewing && rows.length > 0 && filled.length === 0;
+  const everyRowBlank = reviewing && openRows.length > 0 && filled.length === 0;
   const canSave = reviewing && !anyBusy && !anyFailed && !notStarted && filled.length > 0 && !tooLong && unassigned.length === 0 && !saving;
 
   // 처음 읽힌 카드로 탭을 옮긴다
@@ -295,7 +351,7 @@ export default function OcrPage() {
         <div className={styles.warn}>
           <b>개인정보 주의</b> 올린 사진은 AI 서비스(외부)로 전송됩니다. 지금은 시험 단계이니 실제 내담자의 사진은 올리지 말고 가짜 데이터로만 쓰세요.
           <br />
-          AI가 읽은 결과는 <b>초안</b>이며, 아래에서 사진과 비교해 고치고 "기록에 추가"를 눌러야 검사 기록에 들어갑니다. 영역 표시와 부호는 AI가 정하지 않으니 기록 화면에서 직접 기록하세요.
+          AI가 읽은 결과는 <b>초안</b>이며, 아래에서 사진과 비교해 고치고 &quot;기록에 추가&quot;를 눌러야 검사 기록에 들어갑니다. 영역 표시와 부호는 AI가 정하지 않으니 기록 화면에서 직접 기록하세요.
         </div>
 
         <div className={styles.row}>
@@ -351,8 +407,8 @@ export default function OcrPage() {
         {error && <div className={styles.err}>{error}</div>}
         {dummy && (
           <div className={styles.err}>
-            <b>시험용 더미 모드입니다.</b> 서버가 AI를 호출하지 않고 고정된 예시 결과를 돌려줍니다. 올린 사진을 읽은 결과가 아닙니다. 실제로 읽으려면 백엔드를
-            AI 서버(ai-server)를 켜고 INKSIGHT_AI_OCR_PROVIDER=server를 넣어 다시 시작하세요.
+            <b>시험용 더미 모드입니다.</b> 서버가 AI를 호출하지 않고 고정된 예시 결과를 돌려줍니다. 올린 사진을 읽은 결과가 아닙니다. 실제로 읽으려면 AI 서버(ai-server)를 켜고,
+            백엔드를 환경 변수 INKSIGHT_AI_OCR_PROVIDER=server로 다시 시작하세요.
           </div>
         )}
 
@@ -409,7 +465,7 @@ export default function OcrPage() {
                     )}
                     {(it.job?.status === "FAILED" || it.error) && (
                       <button className="btn sm" onClick={() => readOne(it)}>
-                        다시 읽기
+                        {it.job && it.job.status !== "FAILED" ? "상태 다시 확인" : "다시 읽기"}
                       </button>
                     )}
                     {!busyOf(it) && it.job?.status !== "CONFIRMED" && (
@@ -418,6 +474,7 @@ export default function OcrPage() {
                       </button>
                     )}
                   </div>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- 브라우저 안의 미리보기(blob 주소)라 next/image를 쓸 수 없다 */}
                   <img src={it.preview} alt={`${i + 1}번 사진`} className={styles.img} />
                   {it.job?.status === "FAILED" && <div className={styles.err}>{it.job.error}</div>}
                   {it.error && <div className={styles.err}>{it.error}</div>}
@@ -471,22 +528,22 @@ export default function OcrPage() {
                 {shown.length === 0 && <p className={styles.hint}>이 카드에서 읽은 반응이 없습니다.</p>}
                 <ol className={styles.rows}>
                   {shown.map((r, i) => (
-                    <li key={r.key} className={r.needsReview ? styles.review : ""}>
+                    <li key={r.key} className={r.needsReview && !r.locked ? styles.review : ""}>
                       <div className={styles.rowHead}>
                         <b>{i + 1}</b>
                         {items.length > 1 && <span className={styles.memo}>{r.photo}번 사진</span>}
-                        {r.needsReview ? (
+                        {r.needsReview && !r.locked ? (
                           <span className={styles.flag}>확인 필요{r.note ? ` · ${r.note}` : ""}</span>
                         ) : (
                           r.note && <span className={styles.memo}>메모 · {r.note}</span>
                         )}
                         <span className="sp" />
-                        {r.needsReview && editable && (
+                        {r.needsReview && editable && !r.locked && (
                           <button className="btn sm" onClick={() => editRow(r.itemId, r.key, { needsReview: false })}>
                             확인했음
                           </button>
                         )}
-                        {editable && (
+                        {editable && !r.locked && (
                           <button className="btn sm danger" onClick={() => removeRow(r.itemId, r.key)}>
                             삭제
                           </button>
@@ -496,14 +553,14 @@ export default function OcrPage() {
                         className={styles.input}
                         placeholder="반응"
                         value={r.responseText}
-                        disabled={!editable}
+                        disabled={!editable || r.locked}
                         onChange={(e) => editRow(r.itemId, r.key, { responseText: e.target.value })}
                       />
                       <input
                         className={styles.input}
                         placeholder="질문 단계"
                         value={r.inquiryText}
-                        disabled={!editable}
+                        disabled={!editable || r.locked}
                         onChange={(e) => editRow(r.itemId, r.key, { inquiryText: e.target.value })}
                       />
                     </li>
@@ -529,7 +586,7 @@ export default function OcrPage() {
                 )}
                 {editable && unassigned.length > 0 && <p className={styles.err}>카드를 고르지 않은 반응이 {unassigned.length}개 있습니다. 카드를 골라 주세요.</p>}
                 {tooLong && <p className={styles.err}>반응은 200자까지 입력할 수 있습니다.</p>}
-                {editable && reviewLeft > 0 && <p className={styles.hint}>노란색 행은 AI가 확신하지 못한 곳입니다. 사진과 비교해 고친 뒤 "확인했음"을 눌러 주세요.</p>}
+                {editable && reviewLeft > 0 && <p className={styles.hint}>노란색 행은 AI가 확신하지 못한 곳입니다. 사진과 비교해 고친 뒤 &quot;확인했음&quot;을 눌러 주세요.</p>}
                 {added && (
                   <div className={styles.ok}>
                     {added.cards.map((n) => CARDS[n - 1]).join(", ")}번 카드에 반응 {added.n}개를 추가했습니다. <Link href={`/exams/${id}/record`}>기록 화면에서 영역 표시하기</Link>

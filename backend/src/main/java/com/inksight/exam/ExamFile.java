@@ -50,6 +50,10 @@ public class ExamFile {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
+    /** 검사 기록(반응)이 바뀔 때마다 늘어나는 번호. 화면이 받은 번호와 같을 때만 저장해 두 탭의 덮어쓰기를 막는다 */
+    @Column(name = "record_version", nullable = false)
+    private long recordVersion;
+
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 

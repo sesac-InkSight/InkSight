@@ -2,6 +2,7 @@ package com.inksight.ocr;
 
 import com.inksight.common.ApiException;
 import com.inksight.common.AppProperties;
+import com.inksight.common.CryptoConverter;
 import com.inksight.exam.ExamFile;
 import com.inksight.exam.ExamFileRepository;
 import com.inksight.exam.ExamService;
@@ -45,15 +46,19 @@ public class OcrService {
      * AI에 보내는 사진의 긴 변 상한(px)
      */
     static final int MAX_SIDE = 2576;
+    /** 올릴 수 있는 사진의 최대 화소 수(가로×세로). 휴대폰 사진(약 1,200만~2,000만 화소)보다 넉넉하다 */
+    static final long MAX_PIXELS = 100_000_000L;
     private static final Logger log = LoggerFactory.getLogger(OcrService.class);
     private final OcrJobRepository jobs;
     private final ExamFileRepository exams;
     private final OcrAi ai;
     private final ExamService examService;
+    private final CryptoConverter crypto;
     private final Path dir;
     private final ObjectMapper mapper = JsonMapper.builder().build();
 
-    public OcrService(OcrJobRepository jobs, ExamFileRepository exams, OcrAi ai, ExamService examService, AppProperties props) {
+    public OcrService(OcrJobRepository jobs, ExamFileRepository exams, OcrAi ai, ExamService examService, AppProperties props, CryptoConverter crypto) {
+        this.crypto = crypto;
         this.examService = examService;
         this.jobs = jobs;
         this.exams = exams;
@@ -111,6 +116,40 @@ public class OcrService {
         return deleted;
     }
 
+    /** 이 서버가 시작된 시각. 이보다 전에 시작된 "읽는 중" 작업은 이전 서버가 하다 멈춘 것이다. */
+    private final LocalDateTime startedAt = LocalDateTime.now();
+    private static final List<OcrStatus> RUNNING_STATES = List.of(OcrStatus.PENDING, OcrStatus.RUNNING);
+    /** 읽는 중으로 이 시간이 넘으면 멈춘 것으로 본다(AI 서버 시간 제한 200초보다 충분히 길다) */
+    static final Duration STUCK_AFTER = Duration.ofMinutes(10);
+
+    /**
+     * 서버를 껐다 켜면 뒤에서 읽던 작업은 사라지는데 DB에는 PENDING·RUNNING이 남아 화면이 영원히 "읽는 중"에 머문다.
+     * 시작할 때 이전 서버가 남긴 작업을 모두 실패로 바꿔 사용자가 "다시 읽기"를 할 수 있게 한다.
+     */
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationStartedEvent.class)
+    @Transactional
+    public int failOrphanedJobs() {
+        int n = jobs.failStuck(RUNNING_STATES, OcrStatus.FAILED, "서버가 다시 시작되어 읽기가 중단되었습니다. 다시 읽어 주세요.",
+                LocalDateTime.now(), startedAt);
+        if (n > 0) {
+            log.warn("서버 시작 전에 멈춘 OCR 작업 {}건을 실패로 바꿨습니다", n);
+        }
+        return n;
+    }
+
+    /** 실행 중에도 AI 호출이 끝나지 않고 멈춘 작업(스레드가 죽은 경우 등)을 실패로 바꾼다. */
+    @Scheduled(initialDelay = 60_000, fixedDelay = 60_000)
+    @Transactional
+    public int failStuckJobs() {
+        LocalDateTime now = LocalDateTime.now();
+        int n = jobs.failStuck(RUNNING_STATES, OcrStatus.FAILED, "읽기가 너무 오래 걸려 중단했습니다. 다시 읽어 주세요.",
+                now, now.minus(STUCK_AFTER));
+        if (n > 0) {
+            log.warn("{} 넘게 멈춘 OCR 작업 {}건을 실패로 바꿨습니다", STUCK_AFTER, n);
+        }
+        return n;
+    }
+
     @Scheduled(initialDelay = 60_000, fixedDelay = 3_600_000)
     void cleanUp() {
         int n = deleteStaleImages(STALE_AFTER);
@@ -161,7 +200,7 @@ public class OcrService {
         Path path = dir.resolve(UUID.randomUUID() + ".jpg");
         try {
             Files.createDirectories(dir);
-            Files.write(path, jpeg);
+            Files.write(path, crypto.encryptBytes(jpeg)); // 디스크에는 암호화해서 둔다
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -182,10 +221,7 @@ public class OcrService {
             if (!jpg && !png) {
                 throw ApiException.badRequest("JPEG 또는 PNG 사진만 올릴 수 있습니다");
             }
-            BufferedImage src = ImageIO.read(new ByteArrayInputStream(raw));
-            if (src == null) {
-                throw ApiException.badRequest("사진을 읽을 수 없습니다");
-            }
+            BufferedImage src = decodeBounded(raw);
             int w = src.getWidth(), h = src.getHeight();
             double scale = Math.min(1.0, (double) MAX_SIDE / Math.max(w, h));
             int nw = Math.max(1, (int) Math.round(w * scale)), nh = Math.max(1, (int) Math.round(h * scale));
@@ -196,11 +232,55 @@ public class OcrService {
             g.fillRect(0, 0, nw, nh);
             g.drawImage(src, 0, 0, nw, nh, null);
             g.dispose();
+            // 휴대폰이 누인 채 저장한 사진을 EXIF 방향대로 세운다(다시 저장하면 그 표시가 사라지므로 미리 돌려 둔다)
+            out = ExifOrientation.apply(out, jpg ? ExifOrientation.of(raw) : 1);
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
             ImageIO.write(out, "jpg", bos);
             return bos.toByteArray();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * 사진을 메모리에 올리기 전에 헤더에서 가로·세로만 먼저 확인한다. 파일은 10MB 이하여도 압축률이 높은 사진(예: 한 색으로 채운 수만 픽셀 PNG)은
+     * 풀면 수 GB가 되어 서버 메모리를 바닥낼 수 있다(압축 폭탄).
+     * - 화소 수가 MAX_PIXELS를 넘으면 거절한다.
+     * - 그보다 작아도 긴 변이 MAX_SIDE의 2배를 넘으면 줄여서 읽는다(부분 추출). 전체 크기로 풀지 않으므로 메모리가 일정하다.
+     */
+    static BufferedImage decodeBounded(byte[] raw) throws IOException {
+        try (var in = ImageIO.createImageInputStream(new ByteArrayInputStream(raw))) {
+            var readers = ImageIO.getImageReaders(in);
+            if (!readers.hasNext()) {
+                throw ApiException.badRequest("사진을 읽을 수 없습니다");
+            }
+            var reader = readers.next();
+            try {
+                reader.setInput(in, true, true);
+                int w = reader.getWidth(0), h = reader.getHeight(0);
+                if (w <= 0 || h <= 0) {
+                    throw ApiException.badRequest("사진을 읽을 수 없습니다");
+                }
+                if ((long) w * h > MAX_PIXELS) {
+                    throw ApiException.badRequest("사진이 너무 큽니다(" + w + "×" + h + "). 가로·세로 합쳐 "
+                            + MAX_PIXELS / 1_000_000 + "백만 화소 이하로 줄여 올려 주세요.");
+                }
+                var param = reader.getDefaultReadParam();
+                int step = Math.max(1, Math.max(w, h) / MAX_SIDE);
+                if (step > 1) {
+                    param.setSourceSubsampling(step, step, 0, 0);
+                }
+                BufferedImage img = reader.read(0, param);
+                if (img == null) {
+                    throw ApiException.badRequest("사진을 읽을 수 없습니다");
+                }
+                return img;
+            } catch (javax.imageio.IIOException e) {
+                // 깨진 파일, 지원하지 않는 색 형식(CMYK 등)
+                throw ApiException.badRequest("사진을 읽을 수 없습니다. 다른 사진으로 올려 주세요.");
+            } finally {
+                reader.dispose();
+            }
         }
     }
 
@@ -263,7 +343,7 @@ public class OcrService {
 
     public byte[] image(OcrJob job) {
         try {
-            return Files.readAllBytes(Path.of(job.getImagePath()));
+            return crypto.decryptBytes(Files.readAllBytes(Path.of(job.getImagePath())));
         } catch (IOException e) {
             throw ApiException.notFound("사진 파일을 찾을 수 없습니다");
         }
@@ -282,7 +362,7 @@ public class OcrService {
         job.setUpdatedAt(LocalDateTime.now());
         jobs.save(job);
         try {
-            OcrAi.Result r = ai.read(Files.readAllBytes(Path.of(job.getImagePath())));
+            OcrAi.Result r = ai.read(crypto.decryptBytes(Files.readAllBytes(Path.of(job.getImagePath()))));
             job.setModel(r.model());
             job.setInputTokens(r.inputTokens());
             job.setOutputTokens(r.outputTokens());

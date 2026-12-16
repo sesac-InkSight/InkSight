@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import CardCanvas from "@/components/CardCanvas";
 import { useToast } from "@/components/Toast";
 import { api, cardImage } from "@/lib/api";
@@ -41,12 +41,23 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
   const confirmedCount = doc.responses.filter((r) => r.coding?.confirmed).length;
   const total = doc.responses.length;
 
+  // 서버 값이 바뀐 줄만 입력칸을 서버 값으로 맞춘다. 서버 값이 그대로인 줄은 사용자가 고치던 글을 지키지 않으면
+  // 한 줄을 수락할 때마다(doc이 새로 바뀔 때마다) 다른 줄에 고쳐 둔 값이 사라진다.
+  const serverCodes = useRef({});
   useEffect(() => {
-    const next = {};
+    const before = serverCodes.current;
+    const now = {};
     doc.responses.forEach((r) => {
-      next[r.id] = r.coding?.code || "";
+      now[r.id] = r.coding?.code || "";
     });
-    setDrafts(next);
+    serverCodes.current = now;
+    setDrafts((cur) => {
+      const next = {};
+      for (const id of Object.keys(now)) {
+        next[id] = id in cur && before[id] === now[id] ? cur[id] : now[id];
+      }
+      return next;
+    });
   }, [doc]);
 
   const toggle = (rid) => {
@@ -215,7 +226,7 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                                 value={drafts[r.id] ?? ""}
                                 placeholder="예: W+ Mpo (H) Cg 1.0 GHR"
                                 onChange={(e) => setDrafts({ ...drafts, [r.id]: e.target.value })}
-                                onKeyDown={(e) => e.key === "Enter" && accept(r)}
+                                onKeyDown={(e) => e.key === "Enter" && !busy && (drafts[r.id] || "").trim() && accept(r)}
                               />
                               <button className="btn sm pri" disabled={busy || !(drafts[r.id] || "").trim()} onClick={() => accept(r)}>
                                 {changed ? "고쳐서 확정" : "수락"}

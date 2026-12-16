@@ -69,6 +69,7 @@ def test_ocr_provider_can_differ_from_coding_provider(monkeypatch):
 
 
 # ---- 확인 필요 행만 더 좋은 모델로 다시 읽기 ----
+import asyncio
 import io
 import json
 
@@ -150,3 +151,82 @@ def test_crop_keeps_full_width_so_right_edge_text_is_not_cut():
     with Image.open(io.BytesIO(piece)) as img:
         assert img.width == 200  # x·w가 좁아도 가로는 전체
         assert 40 <= img.height <= 70  # 세로는 y~y+h에 여백만큼
+
+
+# ---- 사진 읽기 상한(행 수·시간) ----
+def many_rows(n):
+    return json.dumps({"cards": [{"cardNo": 1, "responses": [row(f"r{i}", True, 0.01 * i) for i in range(n)]}],
+                       "unreadable": []}, ensure_ascii=False)
+
+
+def test_review_rows_are_capped():
+    again = {"responseText": "다시", "inquiryText": "읽음", "confidence": 0.9, "needsReview": False, "note": ""}
+    fake = FakeClient(script=[many_rows(5)] + [json.dumps(again, ensure_ascii=False)] * 5)
+    s = load_settings(provider="fake", backoff=0.0, prompt_version=1, ocr_review_model="rv", ocr_review_max_rows=2)
+    r = TestClient(create_app(s, fake)).post("/ocr/read", content=real_jpeg(), headers=HEADERS)
+    assert r.status_code == 200 and fake.calls == 3  # 1차 1번 + 다시 읽기 2번
+    rows = json.loads(r.json()["raw_text"])["cards"][0]["responses"]
+    assert [x["responseText"] for x in rows] == ["다시", "다시", "r2", "r3", "r4"]  # 나머지는 1차 그대로
+    assert all(x["needsReview"] for x in rows[2:])
+
+
+def test_first_read_over_budget_fails_fast():
+    class Slow(FakeClient):
+        async def read_image(self, jpeg, prompt, model=None):
+            await asyncio.sleep(5)
+
+    s = load_settings(provider="fake", backoff=0.0, prompt_version=1, ocr_budget=0.2)
+    r = TestClient(create_app(s, Slow())).post("/ocr/read", content=real_jpeg(), headers=HEADERS)
+    assert r.status_code == 502 and "오래 걸렸습니다" in r.json()["message"]
+
+
+def test_review_over_budget_returns_first_result():
+    class SlowReview(FakeClient):
+        async def read_image(self, jpeg, prompt, model=None):
+            if model:
+                await asyncio.sleep(5)
+            return await super().read_image(jpeg, prompt, model)
+
+    s = load_settings(provider="fake", backoff=0.0, prompt_version=1, ocr_review_model="rv", ocr_budget=1.2)
+    r = TestClient(create_app(s, SlowReview(script=[many_rows(2)]))).post("/ocr/read", content=real_jpeg(), headers=HEADERS)
+    assert r.status_code == 200 and r.json()["model"] == "fake-ocr"  # 다시 읽은 행이 없으니 1차 결과 그대로
+    assert [x["responseText"] for x in json.loads(r.json()["raw_text"])["cards"][0]["responses"]] == ["r0", "r1"]
+
+
+# ---- 업로드 크기 한도(10MB): 다 받기 전에 끊는다 ----
+def test_oversized_body_is_rejected_by_content_length():
+    from app.main import MAX_IMAGE_BYTES
+
+    http, fake = client_with([DRAFT])
+    r = http.post("/ocr/read", content=b"x" * (MAX_IMAGE_BYTES + 1), headers=HEADERS)
+    assert r.status_code == 413 and fake.calls == 0
+
+
+def test_oversized_chunked_body_without_length_is_rejected():
+    from app.main import MAX_IMAGE_BYTES
+
+    def pieces():  # 길이 헤더 없이 조각으로 보낸다(Transfer-Encoding: chunked)
+        for _ in range(MAX_IMAGE_BYTES // 65536 + 2):
+            yield b"x" * 65536
+
+    http, fake = client_with([DRAFT])
+    r = http.post("/ocr/read", content=pieces(), headers=HEADERS)
+    assert r.status_code == 413 and fake.calls == 0
+
+
+def test_body_at_the_limit_is_accepted_and_chunks_are_joined():
+    from app.main import MAX_IMAGE_BYTES
+
+    def pieces():
+        yield JPEG
+        yield b"y" * (MAX_IMAGE_BYTES - len(JPEG))
+
+    http, fake = client_with([DRAFT])
+    r = http.post("/ocr/read", content=pieces(), headers=HEADERS)
+    assert r.status_code == 200 and fake.calls == 1
+    assert len(fake.images[0]) == MAX_IMAGE_BYTES and fake.images[0].startswith(JPEG)
+
+
+def test_empty_body_is_rejected():
+    http, _ = client_with([DRAFT])
+    assert http.post("/ocr/read", content=b"", headers=HEADERS).status_code == 422
