@@ -111,7 +111,6 @@ export const api = {
   saveReport: (id, text) => request("PUT", `/api/exams/${id}/report`, { text }),
   confirmReport: (id) => request("POST", `/api/exams/${id}/report/confirm`),
   reopenReport: (id) => request("POST", `/api/exams/${id}/report/reopen`),
-  docxUrl: (id) => `${API_BASE}/api/exams/${id}/report.docx`,
   // Word 파일을 받아 바로 저장한다(화면을 옮기기 전에 끝까지 받아야 할 때)
   downloadDocx: async (id) => {
     let res;
