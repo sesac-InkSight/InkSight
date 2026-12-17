@@ -254,12 +254,8 @@ public class CodingService {
     public ExamDocument updateCode(long examId, String responseId, String text) {
         ExamDocument doc = editable(examId);
         Response r = find(doc, responseId);
-        CodeLine code;
-        try {
-            code = parseFor(r, text);
-        } catch (CodeLine.CodeFormatException e) {
-            throw ApiException.badRequest("올바른 기호를 입력해 주세요. " + e.getMessage());
-        }
+        ParsedCode parsed = parseFor(r, text);
+        CodeLine code = parsed.code();
         Coding c = r.getCoding() == null ? new Coding() : r.getCoding();
         c.setCode(code.format());
         if (!Objects.equals(c.getLocation(), code.location)) {
@@ -267,8 +263,7 @@ public class CodingService {
         }
         c.setLocation(code.location);
         c.setLocationUncertain(false);
-        confirm(doc, r, c);
-        return save(doc);
+        return saveConfirmation(doc, r, c, parsed.notice());
     }
 
     /** [수락]: 제안된 부호를 그대로 확정한다. */
@@ -279,34 +274,37 @@ public class CodingService {
         if (c == null || c.getCode() == null) {
             throw ApiException.badRequest("제안된 부호가 없습니다. 부호를 직접 입력해 주세요.");
         }
-        CodeLine code;
-        try {
-            code = parseFor(r, c.getCode());
-        } catch (CodeLine.CodeFormatException e) {
-            throw ApiException.badRequest("올바른 기호를 입력해 주세요. " + e.getMessage());
-        }
+        ParsedCode parsed = parseFor(r, c.getCode());
         if (c.isLocationUncertain()) {
             throw ApiException.badRequest("반응영역을 확인해야 합니다. [수정]으로 반응영역을 정해 주세요.");
         }
-        c.setCode(code.format());
-        confirm(doc, r, c);
-        return save(doc);
+        c.setCode(parsed.code().format());
+        return saveConfirmation(doc, r, c, parsed.notice());
     }
 
     /** 부호를 읽고 카드에 맞는지(무채색 카드의 색채, GHR·PHR, Z값)까지 확인한다. */
-    private CodeLine parseFor(Response r, String text) {
-        CodeLine code = CodeLine.parse(text);
-        rules.applyHumanCode(r.getCard(), code);
-        code.validateFor(r.getCard());
-        rules.checkZValue(r.getCard(), code);
-        return code;
+    private ParsedCode parseFor(Response r, String text) {
+        try {
+            CodeLine code = CodeLine.parse(text);
+            String notice = rules.applyHumanCode(r.getCard(), code, true);
+            code.validateFor(r.getCard());
+            rules.checkZValue(r.getCard(), code);
+            return new ParsedCode(code, notice);
+        } catch (CodeLine.CodeFormatException e) {
+            throw ApiException.badRequest("올바른 기호를 입력해 주세요. " + e.getMessage());
+        }
     }
 
-    private void confirm(ExamDocument doc, Response r, Coding c) {
+    private record ParsedCode(CodeLine code, String notice) {}
+
+    private ExamDocument saveConfirmation(ExamDocument doc, Response r, Coding c, String notice) {
         c.setConfirmed(true);
         c.setStatus(DONE);
         r.setCoding(c);
         accuracyLog.record(doc, r);
+        exams.save(doc);
+        doc.setConfirmationNotice(notice);
+        return doc;
     }
 
     /** 확정을 취소하고 다시 고칠 수 있게 한다. */

@@ -54,15 +54,50 @@ class CodingConfirmationTest {
     }
 
     @Test
+    void zIsRejectedBeforeSavingForVagueDevelopmentOrNoFormQuality() {
+        assertThatThrownBy(() -> service.updateCode(1, "r1", "Wv Fo A 1.0"))
+                .isInstanceOf(ApiException.class).hasMessageContaining("발달질 v에는 Z 점수를 주지 않습니다");
+        assertThatThrownBy(() -> service.updateCode(1, "r1", "Wo Y A 1.0"))
+                .isInstanceOf(ApiException.class).hasMessageContaining("형태가 없는 반응에는 Z 점수를 주지 않습니다");
+        assertThat(coding.isConfirmed()).isFalse();
+        assertThat(coding.getCode()).isEqualTo("Do Fo A");
+        verify(exams, never()).save(doc);
+    }
+
+    @Test
     void manualCorrectionRecalculatesHumanCodeAndClearsOldLocationNumbers() {
-        service.updateCode(1, "r1", "Wo Fo H 1.0 PHR");
+        org.mockito.Mockito.doAnswer(call -> {
+            assertThat(call.<ExamDocument>getArgument(0).getConfirmationNotice()).isNull();
+            return null;
+        }).when(exams).save(doc);
+        ExamDocument saved = service.updateCode(1, "r1", "Wo Fo H 1.0 PHR");
         assertThat(coding.getAreaCodes()).isEmpty();
         assertThat(coding.getCode()).isEqualTo("Wo Fo H 1.0 GHR");
         assertThat(coding.isConfirmed()).isTrue();
+        assertThat(saved.getConfirmationNotice()).contains("GHR로 보정했습니다");
         verify(exams).save(doc);
 
         var summary = new StructuralSummaryCalculator(ref, new IndexEvaluator())
                 .calculate(List.of(new StructuralSummaryCalculator.Item("I", coding.getCode())));
         assertThat(summary.getValues()).containsEntry("GHR:PHR", "1:0");
+    }
+
+    @Test
+    void acceptingAProposalReportsAnAutomaticallyAddedHumanCode() {
+        coding.setCode("Do Fo H");
+
+        ExamDocument saved = service.accept(1, "r1");
+
+        assertThat(coding.getCode()).isEqualTo("Do Fo H GHR");
+        assertThat(saved.getConfirmationNotice()).contains("GHR을 추가했습니다");
+        verify(exams).save(doc);
+    }
+
+    @Test
+    void acceptingAnAlreadyCorrectProposalOmitsTheNotice() {
+        ExamDocument saved = service.accept(1, "r1");
+
+        assertThat(saved.getConfirmationNotice()).isNull();
+        verify(exams).save(doc);
     }
 }

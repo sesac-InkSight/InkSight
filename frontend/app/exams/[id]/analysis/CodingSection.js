@@ -91,10 +91,12 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
     run(async () => {
       const draft = (drafts[r.id] ?? r.coding?.code ?? "").trim();
       if (!draft) return;
-      if (draft !== r.coding?.code || r.coding?.locationUncertain) {
-        setDoc(await api.updateCode(id, r.id, draft));
-      } else {
-        setDoc(await api.acceptCode(id, r.id));
+      const saved = draft !== r.coding?.code || r.coding?.locationUncertain
+        ? await api.updateCode(id, r.id, draft)
+        : await api.acceptCode(id, r.id);
+      setDoc(saved);
+      if (saved.confirmationNotice) {
+        toast(saved.confirmationNotice);
       }
       setDrafts((current) => {
         const next = { ...current };

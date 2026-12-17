@@ -1,6 +1,7 @@
 package com.inksight.exam;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import java.util.ArrayList;
@@ -23,6 +24,11 @@ public class ExamDocument {
     private String updatedAt;
     /** 검사 기록의 고침 번호(DB가 기준). 화면이 자동 저장 때 되돌려 보내 두 탭의 덮어쓰기를 막는다 */
     private long recordVersion;
+
+    /** 부호 확정 응답에만 보내는 저장 직후 안내. 검사 기록에는 저장하지 않는다. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private String confirmationNotice;
 
     /** 반응 1개: 기록 화면에서 입력한 내용과 부호 */
     @Data

@@ -28,12 +28,15 @@ def review_stats(runs, ids):
     - 놓친 오류: 틀렸는데 확인 필요 표시도 없는 칸 비율(임상가가 그냥 넘길 위험)
     - 표시 비율: 확인 필요로 표시한 칸 비율(너무 많으면 쓸모없음)
     - 대안 적중: 틀린 칸 중 AI가 낸 대안이 정답인 비율"""
-    cells = missed = flagged = wrong = alt_hit = 0
+    responses = flagged_responses = cells = missed = flagged = flagged_wrong = wrong = alt_hit = 0
     for run in runs:
         for i in ids:
             r = run[i]
             if r["pred"] is not None and "uncertain" not in r:
                 return None
+            if r["pred"] is not None:
+                responses += 1
+                flagged_responses += any(f in r.get("uncertain", []) for f in FIELDS)
             for f in FIELDS:
                 cells += 1
                 fl = f in r.get("uncertain", [])
@@ -41,8 +44,22 @@ def review_stats(runs, ids):
                 if not r["correct"][f]:
                     wrong += 1
                     missed += not fl
+                    flagged_wrong += fl
                     alt_hit += bool(r.get("alt_correct", {}).get(f))
-    return {"missed": missed / cells, "flag": flagged / cells, "alt": alt_hit / wrong if wrong else 0.0}
+    return {"missed": missed / cells, "flag": flagged / cells, "alt": alt_hit / wrong if wrong else 0.0,
+            "flagged_responses": (flagged_responses, responses), "flagged_wrong": (flagged_wrong, flagged)}
+
+
+def show_review_stats(label, stats):
+    if stats is None:
+        print(f"  {label}: 저장된 검토 표시가 없습니다.")
+        return
+    marked, responses = stats["flagged_responses"]
+    wrong, flags = stats["flagged_wrong"]
+    marked_rate = f"{marked / responses:.2%}" if responses else "해당 없음"
+    wrong_rate = f"{wrong / flags:.2%}" if flags else "해당 없음"
+    print(f"  {label}: 표시된 응답 {marked}/{responses} ({marked_rate}), "
+          f"표시된 칸 중 오답 {wrong}/{flags} ({wrong_rate})")
 
 
 def special_stats(runs, ids):
@@ -143,6 +160,9 @@ def main():
     print(f"  빠뜨린 코드(한 번 평균): {sa['miss']} → {sb['miss']}")
     print(f"  잘못 붙인 코드(한 번 평균): {sa['extra']} → {sb['extra']}")
     va, vb = review_stats(ra, ids), review_stats(rb, ids)
+    print("저장된 AI 검토 표시 (Java 화면 상태는 포함하지 않음):")
+    show_review_stats("기준", va)
+    show_review_stats("새 버전", vb)
     if va and vb:
         print("검토 도움 지표 (칸 단위):")
         print(f"  놓친 오류(틀렸는데 표시 없음): {va['missed']:.1%} → {vb['missed']:.1%}")

@@ -85,6 +85,10 @@ public class RuleChecker {
      * @return 불일치 문구(없으면 null)
      */
     public String applyHumanCode(String card, CodeLine code) {
+        return applyHumanCode(card, code, false);
+    }
+
+    public String applyHumanCode(String card, CodeLine code, boolean reportAddition) {
         String expected = code.expectedHumanCode(card);
         boolean hadG = code.specials.contains("GHR");
         boolean hadP = code.specials.contains("PHR");
@@ -93,14 +97,15 @@ public class RuleChecker {
             code.specials.add(expected);
         }
         if (!hadG && !hadP) {
-            return null;
+            return reportAddition && expected != null ? "표 7-1에 따라 인간표상 부호 " + expected + "을 추가했습니다." : null;
         }
         boolean same = expected == null ? !hadG && !hadP
                 : "GHR".equals(expected) ? hadG && !hadP : hadP && !hadG;
         if (same) {
             return null;
         }
-        return "인간표상: 표 7-1 단계로는 " + (expected == null ? "GHR·PHR 없음" : expected) + "(제안과 달라 고쳐 둠)";
+        return expected == null ? "표 7-1에 따라 인간표상 부호를 제거했습니다."
+                : "표 7-1에 따라 인간표상 부호를 " + expected + "로 보정했습니다.";
     }
 
     /** 부호만으로 알 수 있는 Z 조건을 적용한다. 인접 여부와 흰 공간 통합은 검사자가 확인한다. */
