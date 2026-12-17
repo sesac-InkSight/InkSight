@@ -84,8 +84,9 @@ export default function TopBar({ client, children, showListLink = true }) {
         <div className={styles.account}>
           {me.loggedIn ? (
             <>
-              <Link href="/account/password" className={styles.email} title="비밀번호 변경">
-                {me.email}
+              <span className={styles.email}>{me.email}</span>
+              <Link href="/account/password" className="btn sm">
+                비밀번호 변경
               </Link>
               <button type="button" className="btn sm" onClick={logout}>
                 로그아웃
