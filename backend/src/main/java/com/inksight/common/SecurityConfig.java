@@ -1,5 +1,7 @@
 package com.inksight.common;
 
+import com.inksight.account.RevokedSessionFilter;
+import com.inksight.account.SessionRevoker;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
@@ -14,6 +16,7 @@ import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -38,9 +41,11 @@ import tools.jackson.databind.json.JsonMapper;
 @EnableWebSecurity
 public class SecurityConfig {
     private final AppProperties props;
+    private final SessionRevoker sessionRevoker;
 
-    public SecurityConfig(AppProperties props) {
+    public SecurityConfig(AppProperties props, SessionRevoker sessionRevoker) {
         this.props = props;
+        this.sessionRevoker = sessionRevoker;
     }
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -60,15 +65,20 @@ public class SecurityConfig {
                         "/api/hospitals/**", "/api/reference/**", "/h2-console/**"))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        // 사진 읽기는 AI 비용이 들어서 로그인한 사람만 쓴다. 상태 확인만 열어 두어 화면이 이유를 안내할 수 있게 한다
+                        .requestMatchers("/api/ocr/status").permitAll()
+                        .requestMatchers("/api/ocr/**").hasAnyRole("ADMIN", "USER")
                         .anyRequest().permitAll())
                 .securityContext(s -> s.securityContextRepository(securityContextRepository()))
+                .addFilterAfter(new RevokedSessionFilter(sessionRevoker), SecurityContextHolderFilter.class)
                 .headers(h -> h.frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin))
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((req, res, ex) ->
-                                writeJson(req, res, HttpStatus.UNAUTHORIZED, "관리자 로그인이 필요합니다."))
+                                writeJson(req, res, HttpStatus.UNAUTHORIZED,
+                                        req.getRequestURI().startsWith("/api/admin") ? "관리자 로그인이 필요합니다." : "로그인이 필요합니다."))
                         .accessDeniedHandler((req, res, ex) ->
                                 writeJson(req, res, HttpStatus.FORBIDDEN,
                                         "요청이 거부되었습니다. 페이지를 새로 고친 뒤 다시 시도해 주세요.")));

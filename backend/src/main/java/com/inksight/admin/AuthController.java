@@ -60,7 +60,7 @@ public class AuthController {
     @PostMapping("/login")
     public AdminDtos.Me login(@Valid @RequestBody AdminDtos.LoginRequest body, HttpServletRequest req,
                               HttpServletResponse res) {
-        AdminUser u = admins.authenticate(body.loginId(), body.password());
+        AdminUser u = admins.authenticate(body.loginId(), body.password(), req.getRemoteAddr());
         return logIn(u, req, res);
     }
 

@@ -114,6 +114,25 @@ class DocxExporterTest {
     }
 
     @Test
+    void tellsWhenCardImagesAreMissing() throws Exception {
+        ExamDocument doc = new ExamDocument();
+        doc.setClientCode("C-1");
+        doc.setExamDate("2026-01-01");
+        doc.setState(com.inksight.exam.ExamState.COMPLETE);
+        ExamDocument.Response r = new ExamDocument.Response();
+        r.setNo(1);
+        r.setCard("I");
+        r.setResponse("박쥐");
+        doc.getResponses().add(r);
+        CardImageRenderer none = new CardImageRenderer(java.nio.file.Path.of("/no-such-folder/cards")) {
+            @Override public byte[] render(ExamDocument.Response x) { return null; }
+        };
+        try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(new DocxExporter(none).export(doc)))) {
+            assertTrue(out.getParagraphs().stream().anyMatch(p -> p.getText().contains("카드 그림 1개를 넣지 못했습니다")));
+        }
+    }
+
+    @Test
     void fontFollowsDownloaderDevice() throws Exception {
         String mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15";
         String win = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36";

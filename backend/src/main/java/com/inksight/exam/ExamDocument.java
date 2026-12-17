@@ -123,5 +123,6 @@ public class ExamDocument {
         private Map<String, String> basis = new LinkedHashMap<>();
         private boolean confirmed;
         private String aiModel;
+        private String promptVersion;
     }
 }

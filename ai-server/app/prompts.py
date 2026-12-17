@@ -9,7 +9,6 @@
 import hashlib
 import re
 from dataclasses import dataclass
-from functools import lru_cache
 from pathlib import Path
 
 _INCLUDE = re.compile(r"\{\{\s*include:\s*([^}]+?)\s*\}\}")
@@ -84,8 +83,26 @@ def latest_version(prompts_dir: Path) -> int:
     return max(nums)
 
 
-@lru_cache(maxsize=16)
+# (경로, 버전) → (읽은 파일들의 수정 시각, 프롬프트). 프롬프트 파일이나 넣은 규칙 파일이 바뀌면 다시 읽는다
+_cache: dict[tuple, tuple[dict, Prompt]] = {}
+
+
+def _stamps(files) -> dict:
+    return {f: f.stat().st_mtime_ns if f.exists() else None for f in files}
+
+
 def load_prompt(prompts_dir: Path, private_dir: Path, version: int) -> Prompt:
+    key = (prompts_dir, private_dir, version)
+    hit = _cache.get(key)
+    if hit and _stamps(hit[0]) == hit[0]:
+        return hit[1]
+    files = [prompts_dir / f"coding-v{version}.md"]
+    prompt = _load(prompts_dir, private_dir, version, files)
+    _cache[key] = (_stamps(files), prompt)
+    return prompt
+
+
+def _load(prompts_dir: Path, private_dir: Path, version: int, files: list) -> Prompt:
     path = prompts_dir / f"coding-v{version}.md"
     if not path.exists():
         raise FileNotFoundError(f"프롬프트 파일이 없습니다: {path}")
@@ -104,6 +121,7 @@ def load_prompt(prompts_dir: Path, private_dir: Path, version: int) -> Prompt:
             raise ValueError(f"private-data 밖의 파일은 넣을 수 없습니다: {m.group(1)}")
         if not target.exists():
             raise FileNotFoundError(f"프롬프트가 넣을 파일이 없습니다: {target} (PRIVATE_DATA_PATH 확인)")
+        files.append(target)
         body = target.read_text(encoding="utf-8")
         # 규칙 파일 맨 위 제목·출처 안내(> 인용)는 모델에 필요 없으므로 뺀다
         lines = [ln for ln in body.splitlines() if not ln.startswith(("# ", ">"))]

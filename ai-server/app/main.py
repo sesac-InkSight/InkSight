@@ -1,3 +1,4 @@
+
 """InkSight AI 서버 (FastAPI). Spring만 부르는 내부 서버다. 외부에 열지 않는다.
 
 실행: uvicorn app.main:app --port 8000
@@ -14,6 +15,11 @@ from . import coding, ocr
 from .config import load_settings
 from .llm import FatalLLMError, make_client
 from .prompts import load_prompt
+
+# [보고서 추가] 보고서 전용 설정 및 API 라우터
+from .report import report_settings
+from .report_api import create_report_router
+
 from .schemas import ErrorBody, OcrResponse, SuggestRequest, SuggestResponse
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -21,16 +27,33 @@ log = logging.getLogger("inksight")
 
 MAX_IMAGE_BYTES = 10 * 1024 * 1024  # Spring의 업로드 한도(10MB)와 같다
 
-
 TOKEN_HEADER = "X-Internal-Token"  # Spring이 보내는 공유 비밀 헤더. 값은 환경 변수 AI_SERVER_TOKEN(양쪽이 같아야 한다)
 
 
-def create_app(settings=None, client=None, token=None) -> FastAPI:
+def create_app(
+    settings=None,
+    client=None,
+    token=None,
+    report_config=None,  # [보고서 추가] 보고서 전용 설정
+    report_client=None,  # [보고서 추가] 보고서 전용 LLM 클라이언트
+) -> FastAPI:
     """token: 이 서버를 부르는 쪽이 헤더로 보내야 하는 공유 비밀. 비우면 인증 없이 동작한다(개발용, 127.0.0.1에서만 켠다).
     None이면 환경 변수 AI_SERVER_TOKEN을 읽는다."""
     s = settings or load_settings()
     token = (os.getenv("AI_SERVER_TOKEN", "") if token is None else token).strip()
     prompt = load_prompt(s.prompts_dir, s.private_data_dir, s.prompt_version)
+    latest = [prompt]
+
+    def current_prompt():
+        """요청마다 파일 수정 시각을 보고, 바뀌었으면 다시 읽는다. 고치다 만 파일이면 직전 프롬프트를 계속 쓴다."""
+        try:
+            p = load_prompt(s.prompts_dir, s.private_data_dir, s.prompt_version)
+            if p is not latest[0]:
+                log.info("프롬프트 다시 읽음: v%s (%s)", p.version, p.fingerprint)
+                latest[0] = p
+        except (OSError, ValueError) as e:
+            log.error("프롬프트를 다시 읽지 못해 직전 것을 씁니다: %s", e)
+        return latest[0]
     llm = client or make_client(s)
     log.info("AI 서버 시작: provider=%s model=%s prompt=v%s (%s)", s.provider, llm.model, prompt.version,
              prompt.fingerprint)
@@ -71,6 +94,7 @@ def create_app(settings=None, client=None, token=None) -> FastAPI:
         # 인증 없이 부르면 살아 있는지만 알려 준다(모델·프롬프트 정보는 숨긴다)
         if not request.state.authorized:
             return {"status": "ok"}
+        prompt = current_prompt()
         return {"status": "ok", "provider": s.provider, "model": llm.model,
                 "prompt_version": prompt.version, "prompt_fingerprint": prompt.fingerprint,
                 "ocr_provider": ocr_llm_provider, "ocr_model": ocr_llm.ocr_model}
@@ -79,7 +103,7 @@ def create_app(settings=None, client=None, token=None) -> FastAPI:
               responses={422: {"model": ErrorBody}, 502: {"model": ErrorBody}, 503: {"model": ErrorBody}})
     async def suggest(req: SuggestRequest):
         try:
-            return await coding.suggest(req, llm, prompt, s)
+            return await coding.suggest(req, llm, current_prompt(), s)
         except coding.QuotaExceeded:
             log.error("LLM 사용 한도 초과: 관리자가 API 키 한도를 올려야 합니다")
             return JSONResponse(status_code=503, content={"message": "AI 사용 한도를 넘었습니다."})
@@ -112,6 +136,14 @@ def create_app(settings=None, client=None, token=None) -> FastAPI:
             return JSONResponse(status_code=503, content={"message": "AI 사용 한도를 넘었습니다."})
         except ocr.OcrFailed as e:
             return JSONResponse(status_code=e.status, content={"message": e.message})
+
+    # [보고서 추가] 보고서 초안 생성 API 등록
+    app.include_router(
+        create_report_router(
+            report_config or report_settings(),
+            report_client,
+        )
+    )
 
     return app
 

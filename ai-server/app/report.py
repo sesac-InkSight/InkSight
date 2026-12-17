@@ -1,0 +1,571 @@
+"""보고서 초안 생성: 요약표 → 프롬프트 → LLM 호출 → 출력 및 근거 점수 검사.
+
+팀 공통 모듈을 그대로 쓴다.
+- 설정: app/config.py load_settings
+- LLM 호출: app/llm.py make_client / LLMClient.complete
+- 재요청: SDK 자동 재시도는 끄고 이 모듈에서 한 곳에서 한다.
+
+보고서만의 값:
+- 모델 gpt-4.1-mini, reasoning effort 없음
+- 처음 포함 최대 2번 요청
+- 출력 형식이나 근거 점수가 올바르지 않으면 재요청하지 않고 실패
+- 오류 응답 형식 {"error": {"code", "message"}} 유지
+- 토큰 사용량·캐시 토큰·비용·걸린 시간을 로그로 남긴다.
+- 요약표 원문과 보고서 본문은 로그에 남기지 않는다.
+"""
+
+import asyncio
+import json
+import logging
+import math
+import os
+import time
+from typing import Any
+
+from pydantic import ValidationError
+
+from .config import Settings, load_settings
+from .llm import (
+    FakeClient,
+    FatalLLMError,
+    LLMClient,
+    LLMResult,
+    QuotaExceededError,
+    RetryableLLMError,
+    make_client,
+)
+
+
+from .report_prompts import ReportPrompt, build_user_prompt
+from .report_schemas import (
+    REPORT_OUTPUT_SCHEMA,
+    LLMReportOutput,
+    ReportDraftRequest,
+    ReportDraftResponse,
+)
+
+
+log = logging.getLogger("inksight.report")
+
+REPORT_PROVIDER = "openai"
+REPORT_MODEL = "gpt-4.1-mini"
+
+# 처음 요청 포함 최대 횟수
+REPORT_MAX_ATTEMPTS = 2
+
+# 보고서 생성 요청의 최대 출력 토큰
+REPORT_MAX_TOKENS = 4096
+
+FAKE_REPORT_MODEL = "fake-report"
+
+# 모델별 100만 토큰당 가격(USD)
+MODEL_PRICES = {
+    "gpt-4.1-mini": {
+        "input": 0.40,
+        "cached_input": 0.10,
+        "output": 1.60,
+    },
+}
+
+LLM_CALL_FAILED_MESSAGE = "AI 보고서 생성 요청에 실패했습니다."
+
+
+class ReportError(Exception):
+    def __init__(
+        self,
+        status_code: int,
+        code: str,
+        message: str,
+    ):
+        self.status_code = status_code
+        self.code = code
+        self.message = message
+        super().__init__(message)
+
+
+def llm_call_failed() -> ReportError:
+    return ReportError(
+        status_code=502,
+        code="LLM_CALL_FAILED",
+        message=LLM_CALL_FAILED_MESSAGE,
+    )
+
+
+def quota_exceeded() -> ReportError:
+    return ReportError(
+        status_code=503,
+        code="QUOTA_EXCEEDED",
+        message="AI 사용 한도를 초과했습니다. 관리자에게 문의해 주세요.",
+    )
+
+
+def output_check_failed(message: str) -> ReportError:
+    return ReportError(
+        status_code=502,
+        code="OUTPUT_CHECK_FAILED",
+        message=message,
+    )
+
+
+def report_settings(**override) -> Settings:
+    """팀 load_settings를 쓰고 보고서만의 설정을 덮어쓴다."""
+    provider = (
+        override.pop("provider", None)
+        or os.getenv("AI_REPORT_PROVIDER")
+        or REPORT_PROVIDER
+    ).lower()
+
+    model = (
+        override.pop("model", None)
+        or os.getenv("AI_REPORT_MODEL")
+    )
+
+    if not model:
+        model = {
+            "openai": REPORT_MODEL,
+            "fake": FAKE_REPORT_MODEL,
+        }.get(provider)
+
+    values = dict(
+        effort="",
+        max_attempts=REPORT_MAX_ATTEMPTS,
+        max_tokens=REPORT_MAX_TOKENS,
+    )
+
+    values.update(override)
+
+    return load_settings(
+        provider=provider,
+        model=model,
+        **values,
+    )
+
+
+def is_scalar(value: Any) -> bool:
+    """근거 점수로 사용할 수 있는 JSON 단일 값인지 확인한다."""
+    if type(value) is float:
+        return math.isfinite(value)
+
+    return (
+        value is None
+        or type(value) in (str, int, bool)
+    )
+
+
+def flatten_summary(summary: dict[str, Any]) -> dict[str, Any]:
+    """중첩된 요약표를 전체 경로를 사용하는 지표 사전으로 변환한다."""
+    flattened: dict[str, Any] = {}
+    ambiguous: set[str] = set()
+
+    def visit(data: dict, prefix: str = "") -> None:
+        for key, value in data.items():
+            path = f"{prefix}.{key}" if prefix else key
+
+            if isinstance(value, dict):
+                visit(value, path)
+
+            elif is_scalar(value):
+                if path in flattened or path in ambiguous:
+                    flattened.pop(path, None)
+                    ambiguous.add(path)
+                else:
+                    flattened[path] = value
+
+    visit(summary)
+
+    return flattened
+
+
+def same_score_value(expected: Any, actual: Any) -> bool:
+    """요약표 원본과 AI 근거 점수의 값 및 자료형을 비교한다."""
+    if not is_scalar(expected) or not is_scalar(actual):
+        return False
+
+    # JSON 숫자는 정수와 실수를 같은 숫자 자료형으로 취급한다.
+    if (
+        type(expected) in (int, float)
+        and type(actual) in (int, float)
+    ):
+        return expected == actual
+
+    # 문자열, 참거짓, null은 자료형까지 일치해야 한다.
+    return type(expected) is type(actual) and expected == actual
+
+
+def validate_evidence_scores(
+    output: LLMReportOutput,
+    summary: dict[str, Any],
+) -> None:
+    """AI가 반환한 근거 점수가 실제 요약표와 일치하는지 검사한다."""
+    available_scores = flatten_summary(summary)
+
+    if not output.evidenceScores:
+        raise output_check_failed(
+            "AI 보고서에 근거 점수가 없습니다."
+        )
+
+    for section in output.evidenceScores:
+        if not section.section.strip():
+            raise output_check_failed(
+                "AI 보고서의 근거 영역 이름이 비어 있습니다."
+            )
+
+        if not section.scores:
+            raise output_check_failed(
+                "AI 보고서의 근거 영역에 지표가 없습니다."
+            )
+
+        for score in section.scores:
+            if not score.name.strip():
+                raise output_check_failed(
+                    "AI 보고서의 근거 지표 이름이 비어 있습니다."
+                )
+
+            if score.name not in available_scores:
+                raise output_check_failed(
+                    "AI 보고서에 요약표에 존재하지 않는 지표가 포함되어 있습니다."
+                )
+
+            expected = available_scores[score.name]
+
+            if not same_score_value(expected, score.value):
+                raise output_check_failed(
+                    "AI 보고서의 근거 점수가 요약표 원본과 일치하지 않습니다."
+                )
+
+
+class FakeReportClient(FakeClient):
+    """API 키 없이 보고서 생성 및 근거 점수 검증을 시험한다."""
+
+    async def complete(
+        self,
+        system: str,
+        user: str,
+        schema: dict = REPORT_OUTPUT_SCHEMA,
+    ) -> LLMResult:
+
+        if self.script:
+            return await super().complete(system, user, schema)
+
+        self.calls += 1
+        self.last_user = user
+
+        # 사용자 프롬프트에서 실제 요약표 JSON을 읽는다.
+        _, marker, summary_text = user.partition(
+            "[구조적 요약표]\n"
+        )
+
+        if not marker:
+            raise output_check_failed(
+                "가짜 LLM이 요약표를 찾지 못했습니다."
+            )
+
+        try:
+            summary, _ = json.JSONDecoder().raw_decode(
+                summary_text.lstrip()
+            )
+        except json.JSONDecodeError:
+            raise output_check_failed(
+                "가짜 LLM이 요약표를 읽지 못했습니다."
+            ) from None
+
+        if not isinstance(summary, dict):
+            raise output_check_failed(
+                "가짜 LLM의 요약표 형식이 올바르지 않습니다."
+            )
+
+        available_scores = flatten_summary(summary)
+
+        if not available_scores:
+            raise output_check_failed(
+                "요약표에 사용할 수 있는 근거 지표가 없습니다."
+            )
+
+        # 실제 요약표의 첫 번째 지표를 테스트용 근거로 사용한다.
+        name, value = next(iter(available_scores.items()))
+
+        sample = {
+            "content": (
+                "가짜 LLM: 실제 요약표의 지표를 사용한 "
+                "테스트용 보고서입니다. 임상적 해석은 포함하지 않습니다."
+            ),
+            "evidenceScores": [
+                {
+                    "section": "테스트 근거",
+                    "scores": [
+                        {
+                            "name": name,
+                            "value": value,
+                        }
+                    ],
+                }
+            ],
+        }
+
+        return LLMResult(
+            json.dumps(sample, ensure_ascii=False),
+            {
+                "input": len(system) + len(user),
+                "output": 30,
+            },
+        )
+
+
+def make_report_client(s: Settings) -> LLMClient:
+    """키가 없으면 팀 make_client가 FatalLLMError를 던진다."""
+    if s.provider == "fake":
+        return FakeReportClient(s)
+
+    return make_client(s)
+
+
+def calculate_cost(
+    model: str,
+    input_tokens: int,
+    output_tokens: int,
+    cached_tokens: int = 0,
+) -> float | None:
+
+    prices = MODEL_PRICES.get(model)
+
+    if prices is None:
+        return None
+
+    normal_tokens = input_tokens - cached_tokens
+
+    input_cost = (
+        normal_tokens / 1_000_000 * prices["input"]
+    )
+
+    cached_cost = (
+        cached_tokens / 1_000_000 * prices["cached_input"]
+    )
+
+    output_cost = (
+        output_tokens / 1_000_000 * prices["output"]
+    )
+
+    return input_cost + cached_cost + output_cost
+
+
+def _log_usage(
+    model: str,
+    usage: dict,
+    elapsed_time: float,
+    attempts: int,
+    exam_id: int | None,
+) -> None:
+    """팀 LLMResult.usage를 기존 보고서 로그 항목으로 변환한다."""
+    if not usage:
+        log.info(
+            "report exam=%s model=%s, usage=None, "
+            "elapsed_time=%.2f, attempts=%s",
+            exam_id,
+            model,
+            elapsed_time,
+            attempts,
+        )
+
+        return
+
+    cached_tokens = usage.get("cache_read")
+
+    input_tokens = (
+        usage.get("input", 0)
+        + (cached_tokens or 0)
+        + usage.get("cache_write", 0)
+    )
+
+    output_tokens = usage.get("output", 0)
+    total_tokens = input_tokens + output_tokens
+
+    cost = None
+
+    if cached_tokens is not None:
+        cost = calculate_cost(
+            model=model,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            cached_tokens=cached_tokens,
+        )
+
+    log.info(
+        "report exam=%s model=%s, input_tokens=%s, output_tokens=%s, "
+        "total_tokens=%s, cached_tokens=%s, "
+        "elapsed_time=%.2f, cost_usd=%s, attempts=%s",
+        exam_id,
+        model,
+        input_tokens,
+        output_tokens,
+        total_tokens,
+        cached_tokens,
+        elapsed_time,
+        cost,
+        attempts,
+    )
+
+
+async def call_llm(
+    client: LLMClient,
+    s: Settings,
+    system_prompt: str,
+    user_prompt: str,
+    exam_id: int | None = None,
+) -> str:
+    """LLM에 보고서를 요청하고 응답 문자열을 반환한다."""
+    start_time = time.perf_counter()
+    delay = s.backoff
+    result = None
+
+    for attempt in range(1, s.max_attempts + 1):
+        try:
+            result = await client.complete(
+                system_prompt,
+                user_prompt,
+                REPORT_OUTPUT_SCHEMA,
+            )
+            break
+
+        except QuotaExceededError:
+            log.error(
+                "report exam=%s LLM 사용 한도 초과: "
+                "관리자가 API 키 한도를 올려야 합니다.",
+                exam_id,
+            )
+            raise quota_exceeded() from None
+
+        except FatalLLMError as e:
+            log.warning(
+                "report exam=%s LLM 호출 실패(다시 요청 안 함): %s",
+                exam_id,
+                type(e).__name__,
+            )
+            raise llm_call_failed() from None
+
+        except RetryableLLMError as e:
+            log.warning(
+                "report exam=%s LLM 다시 요청 %s/%s: %s",
+                exam_id,
+                attempt,
+                s.max_attempts,
+                type(e).__name__,
+            )
+
+            if attempt == s.max_attempts:
+                raise llm_call_failed() from None
+
+            await asyncio.sleep(delay)
+            delay *= 2
+
+    if result is None:
+        raise llm_call_failed()
+
+    elapsed_time = time.perf_counter() - start_time
+
+    _log_usage(
+        client.model,
+        result.usage,
+        elapsed_time,
+        attempt,
+        exam_id,
+    )
+
+    output_text = result.text
+
+    if not output_text or not output_text.strip():
+        raise output_check_failed(
+            "AI가 빈 보고서를 생성했습니다."
+        )
+
+    return output_text
+
+
+async def generate_report_draft(
+    request: ReportDraftRequest,
+    client: LLMClient,
+    prompt: ReportPrompt,
+    s: Settings,
+) -> ReportDraftResponse:
+
+    # 검증기와 동일한 기준으로 사용 가능한 근거 지표를 추출한다.
+    available_scores = flatten_summary(request.summary)
+
+    # 사용할 수 있는 근거가 없으면 LLM을 호출하지 않는다.
+    if not available_scores:
+        raise output_check_failed(
+            "요약표에 사용할 수 있는 근거 지표가 없습니다."
+        )
+
+    # 유효하지 않은 JSON 값이 포함된 요약표는 LLM에 전달하지 않는다.
+    try:
+        summary_json = json.dumps(
+            request.summary,
+            ensure_ascii=False,
+            indent=2,
+            allow_nan=False,
+        )
+
+        allowed_evidence_json = json.dumps(
+            available_scores,
+            ensure_ascii=False,
+            indent=2,
+            allow_nan=False,
+        )
+
+    except (ValueError, TypeError):
+        raise ReportError(
+            status_code=422,
+            code="INVALID_SUMMARY",
+            message="요약표에 올바르지 않은 JSON 값이 포함되어 있습니다.",
+        ) from None
+
+    # 시스템 프롬프트와 동일한 버전의 사용자 메시지를 생성한다.
+    user_prompt = build_user_prompt(
+        summary=summary_json,
+        allowed_evidence=allowed_evidence_json,
+        version=prompt.version,
+    )
+
+    output_text = await call_llm(
+        client,
+        s,
+        system_prompt=prompt.text,
+        user_prompt=user_prompt,
+        exam_id=request.examId,
+    )
+
+    try:
+        output_data = json.loads(output_text)
+
+    except json.JSONDecodeError:
+        raise output_check_failed(
+            "AI 보고서 응답이 올바른 JSON 형식이 아닙니다."
+        ) from None
+
+    try:
+        validated_output = LLMReportOutput.model_validate(
+            output_data
+        )
+
+    except ValidationError:
+        raise output_check_failed(
+            "AI 보고서 응답의 데이터 구조가 올바르지 않습니다."
+        ) from None
+
+    if not validated_output.content.strip():
+        raise output_check_failed(
+            "AI 보고서 본문이 비어 있습니다."
+        )
+
+    # AI 근거 점수와 실제 구조적 요약표를 비교한다.
+    validate_evidence_scores(
+        validated_output,
+        request.summary,
+    )
+
+    return ReportDraftResponse(
+        content=validated_output.content,
+        evidenceScores=validated_output.evidenceScores,
+        model=client.model,
+        promptVersion=prompt.label,
+    )

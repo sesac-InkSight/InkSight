@@ -135,6 +135,8 @@ cd 4_개발/backend
 - 한꺼번에 수락하는 버튼은 두지 않는다. 반응마다 [수락] 또는 [고쳐서 확정]을 누른다.
 - AI에는 내담자 이름을 보내지 않는다.
 - AI 정확도 기록: `backend/data/accuracy-log.jsonl`에 AI 초안과 확정 부호만 남긴다(반응 원문은 남기지 않음).
+- 사진 읽기(OCR) 횟수 제한: 사진 읽기는 로그인한 계정만 쓸 수 있고(상태 확인 `/api/ocr/status`만 열려 있다), 관리자 계정은 횟수 제한이 없다. 개발·시험 중 AI 토큰을 아끼려고 임상심리사 계정은 계정당 사진 10장까지만 읽는다. 한 장 올릴 때마다 1회이고 지워도 돌아오지 않는다. 사진 읽기 화면에 들어올 때 창으로 알리고, 횟수를 다 쓰면 429(`OCR_LIMIT_REACHED`)로 거절한다. `INKSIGHT_OCR_LIMIT_PER_ACCOUNT`로 바꾸고 0이면 제한이 없다. 횟수는 서버 메모리에 있어 다시 켜면 0으로 돌아간다.
+- 감사 기록: 누가 어떤 내담자 검사를 열람·수정·삭제·내려받았는지 `backend/data/audit/audit-날짜.jsonl`에 한 줄씩 남긴다(시각, 로그인 계정 또는 `anonymous`, IP, 동작, 주소, 검사 번호, 결과 코드). 이름·반응 같은 내용은 적지 않는다. 화면이 계속 부르는 상태 확인은 남기지 않고, 자동 저장은 같은 검사에 5분에 한 번만 남긴다. 보존 기간은 기본 730일(2년)이고(`INKSIGHT_AUDIT_RETENTION_DAYS`로 변경, 0이면 지우지 않음), 지난 날짜의 파일은 하루에 한 번 자동으로 지운다. 접속기록 보관 기준(1~2년 이상)은 기관 상황에 맞게 확인한다.
 
 ## 실제 AI 연결(다음 단계)
 - 부호 제안과 사진 읽기는 Python AI 서버(`ai-server/`)가 맡는다. 백엔드는 `inksight.ai.provider`·`ocr-provider`가 `server`일 때 그 서버를 부르고, `dummy`이면 가짜 응답을 쓴다.
@@ -167,8 +169,9 @@ cd 4_개발/backend
 | GET | `/api/notices/latest`, `/api/notices/{id}` | 누구나 | 가장 최근에 쓴 공지 1개(없으면 204, 처음 화면 공지 띠) / 공지 하나 |
 | GET | `/api/account/me` | 누구나 | 임상심리사 로그인 상태(이메일, 소속 병원, 임시 비밀번호 여부) |
 | POST | `/api/account/signup`, `/login`, `/logout` | - | 임상심리사 회원가입(이메일이 아이디, 비밀번호 영문+숫자 8자 이상, 소속 병원 선택) / 로그인 / 로그아웃 |
-| POST | `/api/account/password/reset` | - | 비밀번호 찾기: 가입한 이메일이면 임시 비밀번호를 메일로 보낸다(가입 여부와 상관없이 같은 답, 같은 이메일은 1분에 한 번) |
-| POST | `/api/account/password` | 임상심리사 | 비밀번호 변경. 임시 비밀번호로 로그인하면 화면이 이리로 보낸다 |
+| POST | `/api/account/password/reset` | - | 비밀번호 찾기: 가입한 이메일이면 재설정 링크(30분, 한 번만)를 메일로 보낸다. 링크를 누르기 전에는 비밀번호가 바뀌지 않는다(가입 여부와 상관없이 같은 답, 같은 이메일은 1분에 한 번) |
+| POST | `/api/account/password/reset/confirm` | - | 메일 링크의 token과 새 비밀번호로 비밀번호를 바꾼다 |
+| POST | `/api/account/password` | 임상심리사 | 비밀번호 변경(지금 비밀번호 확인) |
 | GET | `/api/inquiries/options` | 누구나 | 문의 종류·관련 기능 목록 |
 | GET | `/api/hospitals?q=&limit=` | 누구나 | 소속 병원 찾기(지금은 임시 병원 100곳, `hospital/HospitalDirectory`를 외부 API로 바꿀 자리) |
 | POST | `/api/inquiries` | 누구나 | 문의 쓰기. 병원을 비우면 "익명" |
@@ -183,4 +186,114 @@ cd 4_개발/backend
 - `/api/auth/**`, `/api/account/**`, `/api/admin/**`의 POST·PUT·PATCH·DELETE는 `X-CSRF-TOKEN` 헤더가 필요하다(프런트 `lib/api.js`가 알아서 붙인다).
 - 임상심리사 계정은 관리자와 같은 `users` 표에 role `USER`로 들어간다(테이블 정의서의 USER/ADMIN). 지금은 로그인하지 않아도 검사 기능을 쓸 수 있다. "본인 검사만 보기"는 다음 작업이다.
 - 비밀번호 찾기 메일은 SMTP로 보낸다. 메일 서버는 환경 변수로만 넣는다: `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`(Gmail이면 앱 비밀번호), `SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH=true`, `SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true`, 보내는 사람을 따로 쓰려면 `MAIL_FROM`.
-- 메일 서버 설정이 없으면: 개발용(local)은 임시 비밀번호를 서버 로그에만 남기고, 서버(mysql)에서는 "지금은 메일을 보낼 수 없습니다"로 알린다. 메일이 안 가면 기존 비밀번호는 그대로다.
+- 메일 서버 설정이 없으면: 개발용(local)은 재설정 링크를 서버 로그에만 남기고, 서버(mysql)에서는 "지금은 메일을 보낼 수 없습니다"로 알린다. 재설정 링크는 `INKSIGHT_FRONTEND_URL`(없으면 `cors-origins`의 첫 주소) 기준으로 만든다. 메일이 안 가도 기존 비밀번호는 그대로다.
+
+## 실제 AI 연결
+
+- 부호화 AI는 `coding/CodingAi` 인터페이스와 `inksight.ai.provider` 설정을 사용한다.
+- API 키는 환경 변수 `AI_API_KEY_OPENAI`·`AI_API_KEY_ANTHROPIC`(회사별)로만 넣는다. 파일이나 채팅에 적지 않는다.
+
+### 보고서 AI 초안 생성
+
+보고서 AI는 공통 AI 서버(`ai-server/`, FastAPI)에 통합되어 있으며, 부호화 및 OCR AI와 독립적으로 설정할 수 있다.
+
+#### 주요 기능
+
+- 구조적 요약표 기반 보고서 초안 및 근거 점수 생성
+- 임상심리사가 수정한 요약 점수 우선 적용
+- AI 응답의 JSON 형식, 지표명, 값 및 자료형 검증
+- 보고서 생성 모델명 및 프롬프트 버전 저장
+- 보고서 수정, 자동 저장, 확정 및 재생성
+- 토큰 사용량, 예상 API 비용 및 응답 시간 기록
+- 동일 검사에 대한 중복 보고서 생성 요청 차단
+- 허용 근거 지표 목록 기반 출력 정확성 강화
+- AI 생성 실패 시 SUMMARY 상태 유지
+
+#### 실행 설정
+
+`ai-server/.env.example`을 참고하여 `ai-server/.env`를 설정한다.
+
+- 비용 없는 기능 시험: `AI_REPORT_PROVIDER=fake`
+- 실제 OpenAI 사용: `AI_REPORT_PROVIDER=openai`
+- 기본 OpenAI 모델: `gpt-4.1-mini`
+- 현재 보고서 프롬프트: v6
+- 최대 출력 토큰: 4,096
+- 최대 호출 횟수: 최초 호출 포함 2회
+
+AI 서버를 실행한다.
+
+```bash
+cd ai-server
+python -m pip install -r requirements.txt
+uvicorn app.main:app --port 8000
+```
+
+Spring 백엔드 실행 전 다음 환경 변수를 설정한다(PowerShell 기준).
+
+```powershell
+$env:INKSIGHT_AI_REPORT_PROVIDER="server"
+$env:AI_SERVER_URL="http://localhost:8000"
+```
+
+Spring의 기본 보고서 AI 제공 방식은 `dummy`이다.
+
+#### 보고서 상태 관리
+
+| 동작 | 상태 변화 |
+|---|---|
+| AI 보고서 초안 생성 성공 | SUMMARY → REPORT |
+| AI 보고서 초안 생성 실패 | SUMMARY 유지 |
+| 보고서 수정 및 저장 | REPORT 유지 |
+| 보고서 확정 | REPORT → COMPLETE |
+| 확정된 보고서 다시 수정 | COMPLETE → REPORT |
+| 구조적 요약 점수 다시 수정 | REPORT 또는 COMPLETE → SUMMARY |
+
+구조적 요약 단계로 돌아가면 기존 보고서를 삭제한다. 점수를 다시 확정하면 변경된 요약표를 기반으로 새로운 보고서를 생성한다.
+
+AI 보고서는 임상심리사의 검토를 보조하는 초안이며 자동 진단 결과가 아니다.
+
+#### 상세 기술 문서
+
+- [AI 서버 및 보고서 AI 상세 문서](ai-server/README.md)
+- [프롬프트 변경 이력](ai-server/prompts/CHANGELOG.md)
+
+상세 문서에는 환경 설정, 내부 API 명세, 출력 검증, 프롬프트 버전 관리, 테스트 결과 및 트러블슈팅을 기록한다.
+
+#### 실제 API 검증 결과
+
+2026-12-16~17 기준 동일한 가상 구조적 요약표를 사용하여 실제 OpenAI API를 버전별 1회씩 검증하였다.
+
+| 항목 | v4 | v5 | v6 |
+|---|---:|---:|---:|
+| HTTP 상태 | 502 | 502 | 200 |
+| 근거 지표 경로 일치 | 5/25 | 39/41 | 38/38 |
+| 경로 정확도 | 20.0% | 95.1% | 100.0% |
+
+- v6 근거 지표의 값 및 자료형 일치: 38/38
+- v6 LLM 호출 시간: 14.58초
+- v6 예상 API 비용: $0.0033448
+- 전체 3회 호출 예상 비용: $0.0083108
+
+위 결과는 단일 가상 요약표에 대한 검증 결과이며 임상적 해석 정확도를 의미하지 않는다.
+
+현재 보고서는 객관적인 점수 기술 중심의 초안이다. 검증된 임상적 해석 기준 연동, 보고서 수동 저장 기능, 다양한 평가 데이터셋을 활용한 품질 검증은 후속 작업으로 진행한다.
+
+#### 최종 회귀 테스트 결과
+
+2026-12-17 기준 최신 develop(6ca7978)을 통합한 커밋 da00225에서 검증하였다.
+
+| 테스트 | 통과 |
+|---|---:|
+| Python AI 서버 전체 | 528/528 |
+| Spring 백엔드 전체 | 415/415 |
+| 프런트엔드 화면 테스트 | 17/17 |
+| 보고서 실서버 E2E | 48/48 |
+| v6 응답 재생 실서버 E2E | 8/8 |
+| 계정 및 인증 실서버 E2E | 31/31 |
+| 합계 | 1047/1047 |
+
+실패 및 스킵은 0개이며 Spring 빌드, Next.js 빌드, ESLint 검증에 성공하였다.
+최종 회귀 테스트에서는 실제 유료 API를 호출하지 않았다.
+
+실서버 E2E는 H2 및 로컬 모의 AI 서버를 사용하였다.
+MySQL, 실제 SMTP 발송 및 실제 브라우저 클릭 E2E는 미검증 상태이다.

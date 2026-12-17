@@ -41,6 +41,31 @@ async function send(method, path, body) {
   });
 }
 
+// 실패한 응답에서 서버가 준 사유(message, code)를 읽어 ApiError로 만든다. 본문이 JSON이 아니면 fallback 문구를 쓴다
+async function failure(res, fallback = "요청을 처리하지 못했습니다.") {
+  let message = fallback;
+  let code = null;
+  try {
+    const data = await res.json();
+    if (data.message) message = data.message;
+    if (data.code) code = data.code;
+  } catch {
+    // 본문이 JSON이 아니면 기본 문구를 쓴다
+  }
+  return new ApiError(res.status, message, code);
+}
+
+// 로그인 상태를 묻거나 로그인·가입·재설정을 하는 요청은 401이 "틀린 입력"이나 "로그인 안 됨"이라는 정상 답이라 화면을 옮기지 않는다
+const AUTH_FLOW = /^\/api\/(auth|account)\/(me|login|logout|signup|signup-open|password\/reset)/;
+// 검사 기록 화면은 입력 중인 내용을 지키려고 옮기지 않는다. 화면이 안내를 띄우고, 다른 탭에서 로그인하면 저장이 이어진다
+const AUTH_PAGES = /^\/((admin\/)?(login|signup|forgot-password|reset-password)|exams\/\d+\/record)(\/|$)/;
+
+// 로그인이 풀린 채 다른 요청이 401을 받으면 해당 로그인 화면으로 보낸다. 이미 로그인 관련 화면이면 그대로 둔다
+function redirectToLogin(path) {
+  if (typeof window === "undefined" || AUTH_FLOW.test(path) || AUTH_PAGES.test(window.location.pathname)) return;
+  window.location.assign(path.startsWith("/api/admin") ? "/admin/login" : "/login");
+}
+
 async function request(method, path, body) {
   let res;
   try {
@@ -54,16 +79,8 @@ async function request(method, path, body) {
     throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
   }
   if (!res.ok) {
-    let message = "요청을 처리하지 못했습니다.";
-    let code = null;
-    try {
-      const data = await res.json();
-      if (data.message) message = data.message;
-      if (data.code) code = data.code;
-    } catch {
-      // 본문이 JSON이 아니면 기본 문구를 쓴다
-    }
-    throw new ApiError(res.status, message, code);
+    if (res.status === 401) redirectToLogin(path);
+    throw await failure(res);
   }
   const type = res.headers.get("Content-Type") || "";
   return type.includes("json") ? res.json() : null;
@@ -93,7 +110,9 @@ export const api = {
   renameClient: (id, clientName) => request("PATCH", `/api/exams/${id}/client-name`, { clientName }),
   deleteExam: (id) => request("DELETE", `/api/exams/${id}`),
 
+  // 분석은 뒤에서 돈다. analyze가 시작을 알리면 analysisStatus로 끝났는지 확인한다
   analyze: (id, force = false) => request("POST", `/api/exams/${id}/analysis${force ? "?force=true" : ""}`),
+  analysisStatus: (id) => request("GET", `/api/exams/${id}/analysis/status`),
   updateCode: (id, rid, code) => request("PUT", `/api/exams/${id}/responses/${rid}/code`, { code }),
   acceptCode: (id, rid) => request("POST", `/api/exams/${id}/responses/${rid}/accept`),
   unconfirmCode: (id, rid) => request("POST", `/api/exams/${id}/responses/${rid}/unconfirm`),
@@ -106,7 +125,6 @@ export const api = {
   saveReport: (id, text) => request("PUT", `/api/exams/${id}/report`, { text }),
   confirmReport: (id) => request("POST", `/api/exams/${id}/report/confirm`),
   reopenReport: (id) => request("POST", `/api/exams/${id}/report/reopen`),
-  docxUrl: (id) => `${API_BASE}/api/exams/${id}/report.docx`,
   // Word 파일을 받아 바로 저장한다(화면을 옮기기 전에 끝까지 받아야 할 때)
   downloadDocx: async (id) => {
     let res;
@@ -115,7 +133,7 @@ export const api = {
     } catch {
       throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
     }
-    if (!res.ok) throw new ApiError(res.status, "Word 파일을 만들지 못했습니다.");
+    if (!res.ok) throw await failure(res, "Word 파일을 만들지 못했습니다.");
     const blob = await res.blob();
     const cd = res.headers.get("Content-Disposition") || "";
     const m = /filename\*=UTF-8''([^;]+)/i.exec(cd);
@@ -198,6 +216,7 @@ export const api = {
     resetCsrf();
   },
   resetPassword: (email) => request("POST", "/api/account/password/reset", { email }),
+  confirmReset: (token, newPassword) => request("POST", "/api/account/password/reset/confirm", { token, newPassword }),
   changePassword: (body) => request("POST", "/api/account/password", body),
 
   // 관리자 로그인
@@ -239,7 +258,7 @@ export const api = {
     } catch {
       throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
     }
-    if (!res.ok) throw new ApiError(res.status, "기록을 내려받지 못했습니다.");
+    if (!res.ok) throw await failure(res, "기록을 내려받지 못했습니다.");
     const blob = await res.blob();
     const m = /filename="([^"]+)"/i.exec(res.headers.get("Content-Disposition") || "");
     const url = URL.createObjectURL(blob);

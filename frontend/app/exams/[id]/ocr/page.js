@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import OcrLimitModal from "@/components/OcrLimitModal";
 import OcrUnavailableModal from "@/components/OcrUnavailableModal";
 import TopBar from "@/components/TopBar";
 import { api, CARDS } from "@/lib/api";
@@ -45,13 +46,20 @@ export default function OcrPage() {
   const router = useRouter();
   const [blocked, setBlocked] = useState(null); // 사진 읽기를 쓸 수 없을 때 그 이유. 값이 있으면 이 화면을 쓸 수 없다
   const [checked, setChecked] = useState(false);
+  const [quota, setQuota] = useState({ limit: 0, used: 0 }); // 계정당 사진 읽기 한도(0이면 제한 없음)와 쓴 횟수
+  const [quotaNotice, setQuotaNotice] = useState(false); // 들어올 때 한도를 알리는 창
+  const refreshQuota = () => api.getOcrStatus().then((s) => setQuota({ limit: s.limit || 0, used: s.used || 0 })).catch(() => {});
   // 이 화면에서는 이전에 올려 둔 사진 목록을 되살리지 못하므로, 들어올 때 서버에 남은 작업을 지운다. 올리기 전에 끝나야 한다
   const cleanup = useRef(Promise.resolve());
 
   useEffect(() => {
     api
       .getOcrStatus()
-      .then((s) => setBlocked(s.available ? null : s.reason || "UNKNOWN"))
+      .then((s) => {
+        setBlocked(s.available ? null : s.reason || "UNKNOWN");
+        setQuota({ limit: s.limit || 0, used: s.used || 0 });
+        setQuotaNotice(s.available && s.limit > 0);
+      })
       .catch(() => setBlocked("UNKNOWN"))
       .finally(() => setChecked(true));
     cleanup.current = api.discardOpenOcr(id).catch(() => {}); // 실패해도 화면은 쓸 수 있다
@@ -222,6 +230,8 @@ export default function OcrPage() {
       poll(it.id, j.id);
     } catch (e) {
       patch(it.id, { error: e.message });
+    } finally {
+      refreshQuota(); // 쓴 횟수를 다시 받는다(올리기에 실패해도 한도를 모두 쓴 경우가 있다)
     }
   };
 
@@ -340,9 +350,15 @@ export default function OcrPage() {
   return (
     <>
       <TopBar />
+      {quotaNotice && <OcrLimitModal limit={quota.limit} used={quota.used} onClose={() => setQuotaNotice(false)} />}
       <main className="wrap">
         <div className={styles.head}>
           <h1>검사지 사진으로 입력</h1>
+          {quota.limit > 0 && (
+            <span className="ex" title="개발·시험 중에는 계정당 사진 읽기 횟수를 제한합니다">
+              사진 읽기 남은 횟수 <b>{Math.max(0, quota.limit - quota.used)}</b> / {quota.limit}
+            </span>
+          )}
           <Link href={`/exams/${id}/record`} className="btn sm">
             ← 기록 화면으로
           </Link>
