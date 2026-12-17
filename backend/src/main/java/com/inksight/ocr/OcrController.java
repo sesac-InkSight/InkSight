@@ -1,7 +1,7 @@
 package com.inksight.ocr;
 
+import com.inksight.admin.AdminUser;
 import com.inksight.common.AppProperties;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -36,43 +36,55 @@ public class OcrController {
         this.quota = quota;
     }
 
-    /** 횟수를 세는 단위: 로그인한 계정, 로그인하지 않았으면 접속 IP */
-    private static String quotaKey(Authentication auth, HttpServletRequest req) {
-        boolean known = auth != null && auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken);
-        return known ? "account:" + auth.getName() : "ip:" + req.getRemoteAddr();
+    private static boolean loggedIn(Authentication auth) {
+        return auth != null && auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken);
+    }
+
+    /** 관리자는 횟수 제한이 없다 */
+    private static boolean admin(Authentication auth) {
+        return loggedIn(auth) && auth.getAuthorities().stream().anyMatch(a -> ("ROLE_" + AdminUser.ROLE_ADMIN).equals(a.getAuthority()));
     }
 
     /**
-     * reason: PROVIDER_OFF(OCR이 AI 서버에 연결되어 있지 않음, 더미 모드) | OCR_LIMIT_REACHED(횟수를 모두 씀). available이 true일 때만 null.
-     * limit: 계정당 사진 읽기 한도(0이면 제한 없음), used: 이 계정이 쓴 횟수
+     * reason: LOGIN_REQUIRED(로그인하지 않음) | PROVIDER_OFF(OCR이 AI 서버에 연결되어 있지 않음, 더미 모드) | OCR_LIMIT_REACHED(횟수를 모두 씀).
+     * available이 true일 때만 null. limit: 계정당 사진 읽기 한도(0이면 제한 없음, 관리자는 늘 0), used: 이 계정이 쓴 횟수
      */
     public record Availability(boolean available, String reason, int limit, int used) {}
 
     /** 화면이 "검사지 사진으로 입력"을 열기 전에 실제 AI로 읽을 수 있는 환경인지 확인한다. */
     @GetMapping("/ocr/status")
-    public Availability status(Authentication auth, HttpServletRequest req) {
-        int used = quota.used(quotaKey(auth, req));
+    public Availability status(Authentication auth) {
+        if (!loggedIn(auth)) {
+            return new Availability(false, "LOGIN_REQUIRED", 0, 0);
+        }
+        int limit = admin(auth) ? 0 : quota.limit();
+        int used = quota.used("account:" + auth.getName());
         if (props.ai() == null || !"server".equals(props.ai().ocrProvider())) {
-            return new Availability(false, "PROVIDER_OFF", quota.limit(), used);
+            return new Availability(false, "PROVIDER_OFF", limit, used);
         }
-        if (quota.limit() > 0 && used >= quota.limit()) {
-            return new Availability(false, OcrQuota.LIMIT_REACHED, quota.limit(), used);
+        if (limit > 0 && used >= limit) {
+            return new Availability(false, OcrQuota.LIMIT_REACHED, limit, used);
         }
-        return new Availability(true, null, quota.limit(), used);
+        return new Availability(true, null, limit, used);
     }
 
 
     /** 사진을 올린다. 저장하고 바로 작업 번호를 돌려주며, 읽기는 뒤에서 한다. */
     @PostMapping("/ocr")
     public ResponseEntity<OcrDtos.Job> upload(@RequestParam Long examId, @RequestParam("file") MultipartFile file,
-                                              Authentication auth, HttpServletRequest req) {
-        String key = quotaKey(auth, req);
-        quota.use(key);
+                                              Authentication auth) {
+        String key = "account:" + auth.getName(); // 로그인하지 않으면 SecurityConfig가 여기까지 오기 전에 거절한다
+        boolean counted = !admin(auth);
+        if (counted) {
+            quota.use(key);
+        }
         OcrJob job;
         try {
             job = service.create(examId, file);
         } catch (RuntimeException e) {
-            quota.refund(key); // 사진을 받지 못했으면 AI를 부르지 않았으므로 횟수를 쓰지 않은 것으로 한다
+            if (counted) {
+                quota.refund(key); // 사진을 받지 못했으면 AI를 부르지 않았으므로 횟수를 쓰지 않은 것으로 한다
+            }
             throw e;
         }
         service.run(job.getId());

@@ -11,6 +11,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -23,6 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:ocrfail;MODE=MySQL")
 @AutoConfigureMockMvc
+@WithMockUser(roles = "USER") // 사진 읽기는 로그인한 사람만 쓴다
 class OcrFailureTest {
     @Autowired
     MockMvc mvc;

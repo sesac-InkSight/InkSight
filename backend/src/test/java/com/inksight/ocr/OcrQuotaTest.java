@@ -18,11 +18,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 @AutoConfigureMockMvc
 @SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:ocrquota;MODE=MySQL", "inksight.ai.ocr-provider=dummy",
         "inksight.ocr-limit-per-account=2"})
+@WithMockUser(roles = "USER")
 class OcrQuotaTest {
     @Autowired MockMvc mvc;
     @Autowired ExamService exams;
@@ -65,5 +68,31 @@ class OcrQuotaTest {
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("OCR_LIMIT_REACHED"));
         mvc.perform(get("/api/ocr/status")).andExpect(jsonPath("$.used").value(2));
+    }
+
+    private byte[] png() throws Exception {
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(50, 50, BufferedImage.TYPE_INT_ARGB), "png", o);
+        return o.toByteArray();
+    }
+
+    @Test
+    @WithAnonymousUser
+    void loggedOutCannotUploadButStatusExplainsWhy() throws Exception {
+        long exam = exams.create(new CreateExamRequest("L-" + System.nanoTime(), null, "2026-12-13")).getId();
+        mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png())))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/ocr/status")).andExpect(status().isOk()).andExpect(jsonPath("$.reason").value("LOGIN_REQUIRED"));
+    }
+
+    @Test
+    @WithMockUser(username = "boss", roles = "ADMIN")
+    void adminIsNotLimited() throws Exception {
+        long exam = exams.create(new CreateExamRequest("A-" + System.nanoTime(), null, "2026-12-13")).getId();
+        for (int i = 0; i < 4; i++) { // 한도(2)를 넘겨도 계속 받는다
+            mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png())))
+                    .andExpect(status().isAccepted());
+        }
+        mvc.perform(get("/api/ocr/status")).andExpect(jsonPath("$.limit").value(0)).andExpect(jsonPath("$.used").value(0));
     }
 }

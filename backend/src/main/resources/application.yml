@@ -48,7 +48,7 @@ inksight:
   # 기본 730일(2년): 민감한 정보를 다루므로 접속기록 보관 기준(1~2년 이상)에 맞춰 넉넉히 잡았다. INKSIGHT_AUDIT_RETENTION_DAYS로 바꾼다
   audit-retention-days: ${INKSIGHT_AUDIT_RETENTION_DAYS:730}
   # 개발·시험 중 AI 토큰을 아끼려고 계정당 사진 읽기(OCR) 횟수를 제한한다. 사진 한 장 올릴 때마다 1회. 0이면 제한 없음.
-  # 로그인하지 않았으면 접속 IP 기준이다. 서버를 다시 켜면 횟수는 0으로 돌아간다. 운영에 낼 때는 INKSIGHT_OCR_LIMIT_PER_ACCOUNT=0
+  # 로그인하지 않으면 사진 읽기를 쓸 수 없고, 관리자 계정은 제한이 없다. 서버를 다시 켜면 횟수는 0으로 돌아간다. 운영에 낼 때는 INKSIGHT_OCR_LIMIT_PER_ACCOUNT=0
   ocr-limit-per-account: ${INKSIGHT_OCR_LIMIT_PER_ACCOUNT:10}
   # 비밀번호 재설정 메일의 링크 주소는 cors-origins의 첫 주소다. 다르면 환경 변수 INKSIGHT_FRONTEND_URL로 바꾼다
   # 결과지(docx)에 넣을 카드 그림(card1.jpg ~ card10.jpg)이 있는 폴더. 화면이 쓰는 그림과 같은 파일이다

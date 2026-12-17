@@ -14,6 +14,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -23,6 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:ocrtest;MODE=MySQL", "inksight.ai.ocr-provider=dummy", "inksight.ocr-limit-per-account=0"})
 @AutoConfigureMockMvc
+@WithMockUser(roles = "USER") // 사진 읽기는 로그인한 사람만 쓴다
 class OcrControllerTest {
     @Autowired
     MockMvc mvc;
