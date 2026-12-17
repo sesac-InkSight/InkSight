@@ -35,12 +35,17 @@ const fmt = (v) =>
   : "positive" in v ? (v["positive"] ? "양성" : "음성") + (v["score"] != null ? ` (${v["score"]}개 일치)` : "")
   : Object.entries(v).map(([a, b]) => `${a} ${b}`).join(", ");
 
+const fmtKey = (v) =>
+  v instanceof Object && "positive" in v
+    ? v["score"] != null ? `${v["score"]}${v["positive"] ? " (해당)" : ""}` : v["positive"] ? "해당" : "해당 없음"
+    : fmt(v);
+
 // ② 구조적 요약. 프로그램이 계산한 값이며, 임상심리사가 값을 직접 고칠 수 있다.
 export default function SummarySection({ doc, setDoc, busy, run }) {
   const toast = useToast();
   const [full, setFull] = useState(false);
   const [edits, setEdits] = useState({});
-  const summary = doc.summary; console.log(summary)
+  const summary = doc.summary;
   const editing = doc.state === "SUMMARY";
   const reached = summary && ["SUMMARY", "REPORT", "COMPLETE"].includes(doc.state);
 
@@ -51,13 +56,22 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
   const dirty = Object.keys(edits).length > 0;
 
   // 저장할 값: 원래 숫자였던 칸에 숫자를 넣었으면 숫자로 바꿔서 보낸다
-  const payload = () => {
+   const payload = () => {
     const out = {};
     for (const [category, values] of Object.entries(edits)) {
       out[category] = {};
       for (const [k, v] of Object.entries(values)) {
-        const n = Number(v);
-        out[category][k] = typeof summary[category]?.[k] === "number" && v.trim() !== "" && !Number.isNaN(n) ? n : v;
+        const o = summary[category]?.[k];
+        if (o instanceof Object && "left" in o) {
+          // "1:0" → { left: 1, right: 0 } (한쪽을 비우면 그쪽은 지금 값 유지)
+          const [l = "", r = ""] = v.split(":").map((x) => x.trim());
+          out[category][k] = {
+            left: l === "" ? o["left"] : toType(l, o["left"]),
+            right: r === "" ? o["right"] : toType(r, o["right"]),
+          };
+        } else {
+          out[category][k] = toType(v, o);
+        }
       }
     }
     return out;
@@ -86,13 +100,13 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
   const cell = (category, k) => {
     const original = summary[category]?.[k];
     const overridden = edits[category]?.[k] !== undefined;
-    if (editing && full && !(original instanceof Object)) {
+    if (editing && full && (!(original instanceof Object) || "left" in original)) {
       const shown = edits[category]?.[k] ?? "";
       return (
         <input
           className={`${styles.vInput} ${overridden ? styles.edited : ""}`}
           value={shown}
-          placeholder={String(original ?? "")}
+          placeholder={fmt(original)}
           onChange={(e) => {
             const next = { ...edits, [category]: { ...edits[category] } };
             if (e.target.value === "") delete next[category][k];
@@ -105,7 +119,7 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
     }
     return (
       <span className={`${styles.v} ${isPositive(original) ? styles.yes : ""} ${overridden ? styles.edited : ""}`} title={original?.met?.length ? `일치한 항목\n${original.met.join("\n")}` : undefined}>
-        {fmt(original)}
+        {full ? fmt(original) : fmtKey(original)}
       </span>
     );
   };
@@ -136,11 +150,9 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
 
       {reached && (
         <div className={styles.secB}>
-          {summary.notes?.length > 0 && (
+          {summary["note"] && (
             <ul className={styles.notes}>
-              {summary.notes.map((n, i) => (
-                <li key={i}>{n}</li>
-              ))}
+              <li>{summary["note"]}</li>
             </ul>
           )}
 
@@ -250,6 +262,7 @@ function Pairs({ title, map, cols = 1 }) {
 
 function UpperTables({ upper }) {
   if (!upper) return null;
+  const determinants = upper["determinants"] || {};
   const fq = upper["fq"] || {};
   const groups = Object.keys(fq);
   const levels = groups.length ? Object.keys(fq[groups[0]]) : [];
@@ -279,12 +292,34 @@ function UpperTables({ upper }) {
             ))}
           </tbody>
         </table>
-        {/* <h6 style={{ marginTop: 10 }}>혼합반응</h6>
-        <div className="ex">{upper["혼합반응"]?.length ? upper["혼합반응"].join(", ") : "없음"}</div>
-        <h6 style={{ marginTop: 10 }}>쌍반응 (2)</h6>
-        <div className="ex">{upper["쌍반응"]}</div> */}
       </div>
-      <Pairs title="결정인" map={upper["determinants"]?.["single"]} cols={2} />
+      <div className={styles.sb}>
+        <h6>결정인</h6>
+        <div className="ex" style={{ margin: "6px 0 2px", fontWeight: 600 }}>혼합</div>
+        {determinants["blends"]?.length ? (
+          determinants["blends"].map((b, i) => (
+            <div key={i} className={styles.p}>
+              <span>{b}</span>
+            </div>
+          ))
+        ) : (
+          <div className="ex">없음</div>
+        )}
+        <div className="ex" style={{ margin: "10px 0 2px", fontWeight: 600 }}>단일</div>
+        <div className={styles.pairGrid} style={{ gridTemplateColumns: "repeat(2, 1fr)" }}>
+          {Object.entries(determinants["single"] || {}).map(([k, v]) => (
+            <div key={k} className={styles.p}>
+              <span>{k}</span>
+              <span className={styles.v}>{fmt(v)}</span>
+            </div>
+          ))}
+        </div>
+        <div className="ex" style={{ margin: "10px 0 2px", fontWeight: 600 }}>쌍반응</div>
+        <div className={styles.p}>
+          <span>(2)</span>
+          <span className={styles.v}>{fmt(determinants["pair"])}</span>
+        </div>
+      </div>
       <Pairs title="반응내용" map={upper["contents"]} cols={3} />
       <Pairs title="접근방식" map={upper["approach"]} cols={2} />
       <Pairs title="특수점수" map={upper["specialScores"]} cols={2} />
