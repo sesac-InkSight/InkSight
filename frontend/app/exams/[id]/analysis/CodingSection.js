@@ -27,6 +27,9 @@ const STATUS_LABEL = {
 const LEGACY_STATUS = Object.fromEntries(Object.entries(STATUS_LABEL).map(([code, ko]) => [ko, code]));
 const statusOf = (c) => (c.status ? LEGACY_STATUS[c.status] || c.status : "");
 
+const POLL_LIMIT_MS = 10 * 60 * 1000; // 상태 확인을 이어 가는 최대 시간
+const POLL_MISSES = 5; // 연달아 이만큼 실패하면 알린다
+
 // ① 부호 검토. AI가 제안한 부호를 반응마다 확인하고 확정한다(한꺼번에 수락하는 버튼은 두지 않는다).
 export default function CodingSection({ doc, setDoc, busy, run }) {
   const toast = useToast();
@@ -76,9 +79,20 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
   }, []);
   const startAnalysis = async (force) => {
     await api.analyze(id, force);
+    const giveUp = Date.now() + POLL_LIMIT_MS;
+    let misses = 0; // 상태 확인이 연달아 실패한 횟수. 서버는 분석을 계속하므로 잠깐의 실패로 멈추지 않는다
     while (alive.current) {
       await new Promise((resolve) => setTimeout(resolve, 2000));
-      const s = await api.analysisStatus(id);
+      if (Date.now() > giveUp) throw new Error("분석이 너무 오래 걸립니다. 잠시 후 화면을 새로 고쳐 확인해 주세요.");
+      let s;
+      try {
+        s = await api.analysisStatus(id);
+        misses = 0;
+      } catch (e) {
+        // 연결 끊김(0)과 서버 오류(5xx)만 다시 시도한다. 로그인 풀림·없는 검사 같은 오류는 바로 알린다
+        if ((e.status === 0 || e.status >= 500) && ++misses < POLL_MISSES) continue;
+        throw e;
+      }
       if (s.status === "FAILED") throw new Error(s.error || "분석하지 못했습니다. 잠시 후 다시 시도해 주세요.");
       if (s.status === "NONE") throw new Error("분석이 중단되었습니다. 다시 시도해 주세요.");
       if (s.status === "DONE") {
