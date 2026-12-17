@@ -88,6 +88,7 @@ export default function RecordPage() {
   const version = useRef(0); // 마지막으로 받은 기록 번호. 저장할 때 보내 두 탭의 덮어쓰기를 막는다
   const conflict = useRef(false); // 다른 탭이 먼저 저장해 이 화면의 저장을 멈춘 상태
   const [conflicted, setConflicted] = useState(false);
+  const [loggedOut, setLoggedOut] = useState(false); // 저장하다 로그인이 풀렸음을 알게 된 상태. 다시 로그인하면 저장이 이어진다
   const failedNotified = useRef(false); // 자동 저장이 연달아 실패하는 동안 알림은 처음 한 번만 띄운다(그다음은 상태 알약이 알려 준다)
   // 서버에서 받은 검사로 화면을 채운다. 고칠 수 있는 단계면 반응이 없는 카드에 빈 칸을 만든다.
   const applyDoc = useCallback((d, keepCard) => {
@@ -145,6 +146,7 @@ export default function RecordPage() {
         const res = await api.autoSave(id, latest.current.filter((r) => !isBlank(r)), version.current);
         version.current = res.recordVersion ?? version.current;
         failedNotified.current = false;
+        setLoggedOut(false);
         setSave("saved");
         return true;
       } catch (e) {
@@ -153,7 +155,11 @@ export default function RecordPage() {
           return false;
         }
         setSave("error");
-        if (!failedNotified.current) {
+        setLoggedOut(e.status === 401);
+        if (e.status === 401) {
+          // 안내 띠가 알려 주므로 알림은 띄우지 않는다. 글은 화면에 남고 4초마다 다시 보낸다
+          failedNotified.current = true;
+        } else if (!failedNotified.current) {
           failedNotified.current = true;
           toast(`${e.message} 4초마다 다시 시도합니다.`, "error");
         }
@@ -453,6 +459,18 @@ export default function RecordPage() {
       {ocrBlocked && <OcrUnavailableModal reason={ocrBlocked} onClose={() => setOcrBlocked(null)} />}
       <ExamSteps id={id} state={doc.state} current="record" beforeGo={saveWordThenGo} />
       <main className="wrap" style={editable ? { paddingBottom: 80 } : undefined}>
+        {loggedOut && (
+          <div className={styles.notice} role="alert">
+            <span>
+              <b>로그인이 풀려 저장하지 못하고 있습니다.</b> 적은 내용은 이 화면에 그대로 있습니다. 새 탭에서 로그인하면 이 화면은
+              닫지 않아도 저장이 이어집니다.
+            </span>
+            <span className="sp" />
+            <a className="btn sm pri" href="/login" target="_blank" rel="noopener noreferrer">
+              새 탭에서 로그인
+            </a>
+          </div>
+        )}
         {conflicted && (
           <div className={styles.notice} role="alert">
             <span>
