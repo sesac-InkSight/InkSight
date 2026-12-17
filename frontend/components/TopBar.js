@@ -11,12 +11,17 @@ import styles from "./TopBar.module.css";
 export default function TopBar({ client, children, showListLink = true }) {
   const toast = useToast();
   const [me, setMe] = useState(null);
+  const [admin, setAdmin] = useState(false); // 관리자로 로그인해 있으면 로그인·회원가입 버튼을 보이지 않는다
 
   useEffect(() => {
     api
       .accountMe()
       .then(setMe)
       .catch(() => setMe({ loggedIn: false }));
+    api
+      .me()
+      .then((m) => setAdmin(!!m.loggedIn))
+      .catch(() => {});
   }, []);
 
   const logout = async () => {
@@ -50,7 +55,7 @@ export default function TopBar({ client, children, showListLink = true }) {
         <Link href="/notices">공지사항</Link>
         <Link href="/admin">관리자</Link>
       </nav>
-      {me && (
+      {me && !(admin && !me.loggedIn) && (
         <div className={styles.account}>
           {me.loggedIn ? (
             <>
