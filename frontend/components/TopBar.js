@@ -68,7 +68,7 @@ export default function TopBar({ client, children, showListLink = true }) {
       )}
       <nav className={styles.links}>
         <Link href="/notices">공지사항</Link>
-        <Link href="/admin">관리자</Link>
+        {!me?.loggedIn && <Link href="/admin">관리자</Link>}
       </nav>
       {adminHere && (
         <div className={styles.account}>
