@@ -55,6 +55,16 @@ async function failure(res, fallback = "요청을 처리하지 못했습니다."
   return new ApiError(res.status, message, code);
 }
 
+// 로그인 상태를 묻거나 로그인·가입·재설정을 하는 요청은 401이 "틀린 입력"이나 "로그인 안 됨"이라는 정상 답이라 화면을 옮기지 않는다
+const AUTH_FLOW = /^\/api\/(auth|account)\/(me|login|logout|signup|signup-open|password\/reset)/;
+const AUTH_PAGES = /^\/(admin\/)?(login|signup|forgot-password|reset-password)(\/|$)/;
+
+// 로그인이 풀린 채 다른 요청이 401을 받으면 해당 로그인 화면으로 보낸다. 이미 로그인 관련 화면이면 그대로 둔다
+function redirectToLogin(path) {
+  if (typeof window === "undefined" || AUTH_FLOW.test(path) || AUTH_PAGES.test(window.location.pathname)) return;
+  window.location.assign(path.startsWith("/api/admin") ? "/admin/login" : "/login");
+}
+
 async function request(method, path, body) {
   let res;
   try {
@@ -67,7 +77,10 @@ async function request(method, path, body) {
   } catch {
     throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
   }
-  if (!res.ok) throw await failure(res);
+  if (!res.ok) {
+    if (res.status === 401) redirectToLogin(path);
+    throw await failure(res);
+  }
   const type = res.headers.get("Content-Type") || "";
   return type.includes("json") ? res.json() : null;
 }
