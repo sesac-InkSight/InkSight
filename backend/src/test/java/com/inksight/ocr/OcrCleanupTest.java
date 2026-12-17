@@ -17,6 +17,7 @@ import java.time.Duration;
 import java.time.Instant;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,6 +29,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:ocrcleanup;MODE=MySQL")
 @AutoConfigureMockMvc
+@WithMockUser(roles = "USER") // 사진 읽기는 로그인한 사람만 쓴다
 class OcrCleanupTest {
     @Autowired
     MockMvc mvc;
