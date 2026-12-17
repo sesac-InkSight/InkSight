@@ -211,9 +211,10 @@ public class DocxExporter {
     }
 
     private static void run(String font, XWPFParagraph p, String text, int size, boolean bold) {
-        if (!p.getCTP().isSetPPr() || !p.getCTP().getPPr().isSetSpacing() || !p.getCTP().getPPr().getSpacing().isSetLine()) {
-            lineSpacing(p.getCTP().isSetPPr() && p.getCTP().getPPr().isSetSpacing() ? p.getCTP().getPPr().getSpacing()
-                    : (p.getCTP().isSetPPr() ? p.getCTP().getPPr() : p.getCTP().addNewPPr()).addNewSpacing());
+        CTPPr ppr = p.getCTP().isSetPPr() ? p.getCTP().getPPr() : p.getCTP().addNewPPr();
+        CTSpacing sp = ppr.isSetSpacing() ? ppr.getSpacing() : ppr.addNewSpacing();
+        if (!sp.isSetLine()) {
+            lineSpacing(sp);
         }
         XWPFRun r = p.createRun();
         setFont(font, r.getCTR().isSetRPr() ? r.getCTR().getRPr() : r.getCTR().addNewRPr());
