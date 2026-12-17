@@ -1,0 +1,308 @@
+# tests/report-frontend — 보고서 화면 프런트 회귀 테스트
+
+#32(보고서 수동 저장), PR #31(구조적 요약 확정 오류, 계정 페이지), PR #36(Word 다운로드 및 인증 오류)의 프런트 동작을 검증하는 **독립 테스트 패키지**다.
+
+- `frontend/package.json`, `frontend/package-lock.json`은 건드리지 않는다. 이 폴더에 따로 `package.json`과 `package-lock.json`을 둔다.
+- 운영 코드는 **읽기만** 한다. 테스트를 실행할 때마다 `frontend/`의 최신 코드를 임시 폴더 `app-copy/`로 새로 복사해서 렌더링한다.
+- 실제 백엔드, AI 서버, 유료 API는 부르지 않는다. API는 가짜 서버(`fakeServer32.js`)나 `fetch` 가로채기로 대신한다.
+
+## 구성
+
+```
+tests/report-frontend/
+├─ package.json / package-lock.json   독립 의존성 (vitest 3.2.7, react 19.1.0 = frontend와 같은 버전)
+├─ vitest.config.js                    기본 회귀 대상: tests/** (195개)
+├─ vitest.legacy.config.js             보관용 구 자동 저장 테스트 전용
+├─ .gitignore                          app-copy, node_modules, .env, 로그, 결과물, 검사 데이터 제외
+├─ scripts/
+│  ├─ prepare-app-copy.mjs             frontend → app-copy 새로 복사(실행 준비 스크립트)
+│  └─ global-setup.mjs                 vitest 시작 시 위 스크립트를 자동 실행
+├─ stubs/                              next/link, next/navigation 대체본
+├─ e2e/captured_errors.json            PR #31 테스트가 쓰는 백엔드 오류 응답 표본(로컬 서버에서 수집, 개인 정보 없음)
+├─ tests/                              ← 기본 회귀 대상
+│  ├─ issue32/
+│  │  ├─ fakeServer32.js               가짜 API 서버
+│  │  ├─ manual-save.test.js           #32 최종 단위 테스트 85개
+│  │  └─ issue32-v2.test.js            #32 v2 단위 테스트 69개
+│  ├─ pr31_regression/
+│  │  ├─ summary-confirm-errors.test.js  9개
+│  │  └─ account-pages.test.js           8개
+│  └─ pr36_integration/
+│     └─ word-download-auth.test.js      24개
+├─ legacy/autosave/                    보관용(기본 실행 제외) 구 자동 저장 테스트 29개 + fakeServer.js
+├─ browser-e2e/                        실브라우저 E2E(별도 실행, 별도 package.json)
+│  └─ pr36/
+│     ├─ pr36_browser_check.mjs         Word 다운로드 및 401 브라우저 검증
+│     └─ stub_backend.mjs               로컬 모의 백엔드
+└─ tools/                              일반 회귀 테스트가 아닌 관찰·변이 시험 도구
+   ├─ backend_filler_probe.mjs
+   └─ mutate.py
+```
+
+| 묶음 | 파일 | 개수 | 기본 실행 |
+|---|---|---:|:---:|
+| #32 최종 | tests/issue32/manual-save.test.js | 85 | O |
+| #32 v2 | tests/issue32/issue32-v2.test.js | 69 | O |
+| PR #31 회귀 | tests/pr31_regression/*.test.js | 17 | O |
+| PR #36 회귀 | tests/pr36_integration/word-download-auth.test.js | 24 | O |
+| **합계** | | **195** | |
+| 구 자동 저장(보관) | legacy/autosave/report.test.js | 29 | X |
+
+## 실행 방법
+
+필요한 것: Node.js 20.11 이상, npm. (작성 시 Node 24.20.0 / npm 11.19.0에서 확인)
+
+```bash
+cd tests/report-frontend
+npm ci          # 처음 한 번 (이 폴더의 package-lock.json 기준)
+npm test        # 195개 실행. 시작할 때 frontend → app-copy 를 자동으로 새로 복사한다
+```
+
+| 명령 | 내용 |
+|---|---|
+| `npm test` | 기본 회귀 195개 |
+| `npm run test:issue32` | #32만 (154개) |
+| `npm run test:pr31` | PR #31만 (17개) |
+| `npx vitest run tests/pr36_integration` | PR #36만 (24개) |
+| `npm run copy-app` | app-copy 만 새로 만들기(테스트 실행 없음) |
+| `npm run test:legacy-autosave` | 보관용 구 자동 저장 테스트(현재 코드에선 실패가 정상, 아래 참고) |
+
+frontend가 `../../frontend`가 아닌 곳에 있으면 `FRONTEND_DIR`로 지정한다.
+
+```bash
+FRONTEND_DIR=/path/to/repo/frontend npm test          # bash
+$env:FRONTEND_DIR="C:\path\to\repo\frontend"; npm test   # PowerShell
+```
+
+> npm 11에서 `esbuild ... install scripts not yet covered by allowScripts` 경고가 나올 수 있다. 플랫폼별 esbuild 바이너리 패키지로 동작하므로 테스트 실행에는 지장이 없다(작성 시 확인).
+
+### 오래된 운영 코드 복사본을 쓰지 않는 장치
+
+- `vitest.config.js`의 `globalSetup`이 **매 실행마다** `app-copy/`를 지우고 `frontend/`의 `app/`, `components/`, `lib/`, `jsconfig.json`을 다시 복사한다. `npm test`든 `npx vitest run ...`이든 같다.
+- 복사 결과는 `app-copy/.app-copy.json`(복사 시각, 파일 수, 전체 sha256)에 남고, 실행 첫 줄에 `[app-copy] ... 파일 N개 새로 복사 (tree sha256 …)`가 찍힌다.
+- frontend를 찾지 못하면 테스트를 시작하지 않고 멈춘다(예전 복사본으로 넘어가지 않는다).
+- `REPORT_FE_SKIP_COPY=1`은 `tools/mutate.py`(변이 시험) 전용 예외다. 일반 회귀 테스트에는 쓰지 않는다.
+- frontend의 react 버전과 이 패키지의 react 버전이 다르면 경고를 찍는다.
+
+## 저장소 반영 방법
+
+1. 이 폴더를 저장소 루트의 `tests/report-frontend/`에 그대로 둔다. `node_modules/`, `app-copy/`는 옮기지 않는다(있어도 `.gitignore`로 빠진다).
+2. 저장소 루트에서 `git status`로 아래만 추가되는지 확인한다. `frontend/` 아래는 바뀌지 않아야 한다.
+3. `cd tests/report-frontend && npm ci && npm test` → `Tests 195 passed (195)`.
+
+커밋 대상: `README.md`, `.gitignore`, `package.json`, `package-lock.json`, `vitest.config.js`, `vitest.legacy.config.js`, `scripts/`, `stubs/`, `e2e/captured_errors.json`, `tests/`, `legacy/`, `browser-e2e/`(`package.json`, `package-lock.json`, `*.mjs`), `tools/`.
+
+커밋 제외(`.gitignore`): `app-copy/`, `node_modules/`, `.env*`, `*.log`, `results/`, `browser-e2e/*_result.json`, `browser-e2e/dl/`, `*.docx`, `*.png`, `data/`, `*.mv.db`.
+
+## 기존 실패 테스트와 제외 사유
+
+### 1. #32 최종 85개 중 13개: 기대값 변경(정책 변경, 결함 아님)
+
+ReportSection.js 2차 수정 전 기대값 그대로 돌리면 85개 중 **72 성공 / 13 실패**였다. 아래 정책 변경에 맞춰 기대값만 바꿨고, 테스트 삭제나 조건 완화는 없다(검증 항목은 오히려 늘었다). 각 위치에 `[v2 정책 변경]` / `[v2 결함 해소]` 주석으로 근거가 있다.
+
+| 테스트 | 이전 기대 | 바뀐 기대 | 근거 |
+|---|---|---|---|
+| 2-7 | 실패 후 되돌리면 '✓ 저장 완료', 저장 비활성 | '저장 결과 확인 필요 · 다시 저장', 저장 활성, 재저장하면 완료 | `dirty = … \|\| saveUncertain` |
+| 2-7b (관찰) | 화면 '저장 완료' ↔ 서버 다른 글 | 되돌려도 확인 필요, 재저장하면 서버와 화면 일치 | 이전 관찰 문제 해결 |
+| 3-4 | "저장되었지만 확정 결과를 확인하지 못했습니다" | getAnalysis 1회 후 "보고서 내용은 저장되었지만 확정하지 못했습니다" | 확정 오류 시 상태 조회 |
+| 3-6 ×4 | 응답 불일치 → '저장 완료 · 확정 실패' | 조회 결과 서버 COMPLETE → 완료 화면 | 같음(실제 REPORT인 경우는 v2 B3/B4/B8에서 검증) |
+| 3-6b (관찰) | 재시도하면 409로 막힘 | 재시도 없이 완료 화면, 추가 POST 0 | 이전 관찰 문제 해결 |
+| 3-7c ×3 (관찰) | U+3164 / U+115F·U+1160 / U+2800 → 확정 활성 | 비활성, API 0 | 채움 문자 정규식 추가 |
+| 5-1b | 실패 후 되돌리면 이동 경고 해제 | 되돌려도 유지, 재저장 성공 후 해제 | needsProtection |
+| 5-5b 일부 | target="_TOP" → 확인창 없음 | 확인창 1회 | `_top`·`_parent` 가드 추가 |
+
+### 2. 구 자동 저장 테스트 29개: 보관만, 기본 실행 제외
+
+`legacy/autosave/report.test.js`는 #32 이전의 **자동 저장**(입력 후 일정 시간 뒤 PUT)을 전제로 한다. #32에서 저장 방식이 **수동 저장**으로 바뀌어 기대 동작 자체가 다르므로 현재 코드에서 돌리면 실패하는 것이 정상이다. 이력 보존용으로만 두고 `tests/` 밖에 있어 `npm test`에 포함되지 않는다. 마지막 #32 재검증에서도 지시에 따라 실행하지 않았다.
+
+### 3. 브라우저 E2E
+
+| 스크립트 | 결과(2026-12-17 재검증) | 비고 |
+|---|---|---|
+| e2e4_issue32_v2.mjs | 73 / 73 | #32 v2 신규 |
+| e2e3_issue32_v2.mjs | 60 / 60 | F 블록 1곳 기대값 변경(위 3-6과 같은 이유) |
+| e2e.mjs | 37 / 37 | 재사용, 수정 없음 |
+| e2e2.mjs | 26 / 27 | **#11 SPA 뒤로 가기 실패** — 이미 알려진 문제(이동 가드가 history 이동을 못 잡음), 재조사 대상 아님 |
+
+- 수정 전 `e2e3_issue32.mjs`는 F 블록에서 `waitStatus("확정 실패")` 시간 초과로 중단(43 PASS 후)됐다. 정책 변경 때문이며 `e2e3_issue32_v2.mjs`가 이를 대체하므로 패키지에는 v2만 넣었다.
+
+### 4. 변이 시험
+
+14종 중 13종 검출. **M10**(초안 복원 핸들러의 불확실 가드 제거)은 React가 `disabled` 기준으로 클릭을 막고 onChange도 같은 가드를 가져 관찰할 수 없는 등가 변이(결함 아님).
+
+## 브라우저 E2E (별도 실행)
+
+단위 테스트와 달리 **실제 서버가 필요**하다. 공용·운영 DB에 대고 돌리지 말 것: `seed.mjs`가 매번 가상 검사(`clientCode: "E2E-TEST"`)를 만든다.
+
+준비
+
+1. 백엔드(Spring): H2 프로필, AI는 `dummy`(application.yml 기본값), 포트 18080, CORS에 `http://localhost:13000` 허용. **새 H2 파일 DB를 따로 지정**할 것.
+   - 예: `SERVER_PORT=18080 SPRING_PROFILES_ACTIVE=h2 SPRING_DATASOURCE_URL="jdbc:h2:file:<임시폴더>/inksight;MODE=MySQL" INKSIGHT_STORAGEPATH=<임시폴더>/data INKSIGHT_CRYPTO_KEY=<임의 32바이트 base64> INKSIGHT_CORS_ORIGINS=http://localhost:13000 java -jar backend/build/libs/inksight-0.0.1-SNAPSHOT.jar`
+2. 프런트: `cd frontend && npm run build && NEXT_PUBLIC_API_BASE_URL=http://localhost:18080 npx next start -p 13000`
+3. 로컬에 Google Chrome 설치(스크립트가 `channel: "chrome"` 사용). `e2e3_issue32_v2.mjs`의 Word 검사에는 `unzip` 명령이 필요하다.
+
+실행
+
+```bash
+cd tests/report-frontend/browser-e2e
+npm ci
+node e2e4_issue32_v2.mjs            # #32 v2 (73)
+node e2e3_issue32_v2.mjs            # #32 수동 저장 (60)
+node e2e2.mjs                       # 재사용 (27, #11 실패는 알려진 문제)
+node e2e.mjs $(node seed.mjs | node -pe "JSON.parse(require('fs').readFileSync(0)).id")   # 재사용 (37), 검사 id 인자 필요
+```
+
+- 주소가 다르면 `E2E_FE_URL`(기본 `http://localhost:13000`), `E2E_API_URL`(기본 `http://localhost:18080`)로 바꾼다.
+- 결과 `*_result.json`, 내려받은 `dl/*.docx`는 커밋 대상이 아니다.
+
+## tools/ — 일반 회귀 테스트가 아님
+
+| 파일 | 용도 | 실행 |
+|---|---|---|
+| `backend_filler_probe.mjs` | **관찰용**. 백엔드 확정 API가 채움 문자(U+3164, U+115F, U+1160, U+2800, U+FFA0)만 있는 보고서를 막는지 직접 호출로 확인. 합격/불합격 판정 없음(INFO 출력) | E2E와 같은 서버 준비 후 `node tools/backend_filler_probe.mjs` (browser-e2e 의 `npm ci` 불필요) |
+| `mutate.py` | **변이 시험**. app-copy의 ReportSection.js에만 변이 14종을 넣고 `tests/issue32`를 돌린 뒤 원복. 운영 코드는 건드리지 않음 | `npm ci` 후 패키지 폴더에서 `python tools/mutate.py` (수 분 소요) |
+
+## 재현 환경의 한계
+
+1. 단위 테스트는 jsdom + 가짜 API 서버다. 실제 네트워크, 브라우저 렌더링, Spring 동작은 검증하지 않는다. `next/link`, `next/navigation`, Toast, 일부 하위 컴포넌트(ReplaceWordsModal, CodingSection)는 대체본·mock이다.
+2. app-copy는 `app/`, `components/`, `lib/`, `jsconfig.json`만 복사한다. Next 설정(`next.config.mjs`), 환경 변수, `public/`은 반영되지 않는다. CSS는 `css: false`로 처리하지 않는다.
+3. 테스트 의존성(react 19.1.0)은 frontend와 같은 버전으로 고정했지만 frontend 의존성이 바뀌면 이 패키지도 함께 맞춰야 한다(다르면 경고 출력).
+4. `e2e/captured_errors.json`은 특정 시점 로컬 백엔드에서 수집한 오류 응답 표본이다. 백엔드 오류 문구가 바뀌면 PR #31 테스트도 갱신해야 한다.
+5. 브라우저 E2E의 장애 재현은 Playwright 가로채기(응답 유실, 위조, 500)이고 실제 네트워크 단절이나 서버 장애가 아니다. Chrome, 로컬 Spring, next start가 필요해 CI에 바로 넣기 어렵다.
+6. 백엔드 `ReportService.confirm`은 채움 문자만 있는 보고서 확정을 200으로 허용한다(프런트만 막음). `backend_filler_probe.mjs`로 관찰만 했고 이 패키지는 고치지 않는다.
+7. 미수정 보고서 확정 POST 대기 중 이동 보호 없음(v2 D6), SPA 뒤로/앞으로 가기·`router.push` 미보호(5-8, e2e2 #11)는 알려진 한계로 테스트에 관찰 항목으로 남아 있다.
+8. 테스트 파일은 Windows(Git Bash/PowerShell)에서 확인했다. macOS/Linux에서는 실행해 보지 않았다(경로는 모두 상대 경로·`path` API 사용).
+
+## PR #36 통합 검증 및 트러블슈팅
+
+### 1. 검증 환경 및 최종 결과
+
+2026-12-17, develop(0d876d5)을 통합한 #32 작업 브랜치에서 검증하였다.
+
+| 테스트 | 통과 |
+|---|---:|
+| #32 수동 저장 기본 | 85/85 |
+| #32 수동 저장 안정성 개선 | 69/69 |
+| PR #31 구조적 요약 확정 오류 | 9/9 |
+| PR #31 계정 페이지 | 8/8 |
+| PR #36 Word 다운로드 및 인증 오류 | 24/24 |
+| 단위 테스트 합계 | 195/195 |
+
+- 원본 프로젝트에서 npm ci 및 npm test 실행 성공
+- 테스트 파일 5개, 테스트 195개 통과
+- 실패 0개, 스킵 0개
+- 실행 시간 6.85초
+- 최신 frontend 파일 68개를 app-copy로 복사하여 검증
+- 실제 유료 AI API 호출 없음
+
+별도 격리 환경에서 수행한 PR #36 집중 검증:
+
+| 검증 | 결과 |
+|---|---:|
+| Chrome 및 로컬 모의 백엔드 | 13/13 |
+| 실제 Spring 요청 | 8/8 |
+| Next.js 빌드 | 성공 |
+| ESLint | 오류 0개, 경고 0개 |
+
+위 브라우저 및 Spring 검증은 단위 테스트 195개와 별도의 검증이다. 브라우저 스크립트를 최종 패키지 위치로 옮긴 이후에는 재실행하지 않았다.
+
+### 2. Word 다운로드 방식 변경에 따른 회귀 테스트 실패
+
+PR #36 통합 직후 기존 단위 테스트 171개 중 165개가 통과하고 6개가 실패하였다.
+
+원인:
+
+- 기존 테스트는 Word 다운로드를 링크와 docxUrl 호출로 검증하였다.
+- PR #36은 다운로드 버튼과 downloadDocx API 호출 방식으로 변경하였다.
+- 기존 테스트의 요소 검색 및 API mock이 변경된 인터페이스와 일치하지 않았다.
+
+해결:
+
+- fakeServer32.js의 Word 다운로드 mock을 downloadDocx 방식으로 변경하였다.
+- manual-save.test.js와 issue32-v2.test.js의 Word 요소 검색 조건을 버튼으로 변경하였다.
+- 6-6 테스트는 downloadDocx(1) 호출 1회, 확인창 없음, 링크 아님, 오류 알림 없음으로 검증하였다.
+- 기존 테스트 삭제, 스킵 추가 또는 검증 조건 완화는 수행하지 않았다.
+- 보관용 legacy/autosave 테스트는 수정하지 않았다.
+
+기존 테스트 171개와 신규 테스트 24개를 합쳐 최종 195개 전체 통과를 확인하였다.
+
+### 3. Word 다운로드 및 오류 처리 검증
+
+- 쿠키를 포함한 다운로드 요청
+- 서버가 제공하는 한글 파일명 처리
+- 다운로드용 Blob URL 해제
+- 중복 다운로드 요청 방지
+- 다운로드 중 다른 보고서 작업 차단
+- 404, 409, 500 응답의 서버 오류 메시지 표시
+- 비정상 오류 응답 및 네트워크 실패 처리
+- 다운로드 실패 후 재시도 가능 여부
+
+### 4. 인증 만료 및 미저장 내용 보호
+
+401 응답은 모의 API 응답으로 검증하였다.
+
+- 저장 요청이 401로 실패하면 확정 요청을 진행하지 않는다.
+- 미저장 내용이 있는 상태에서 로그인 화면으로 이동할 경우 브라우저 이동 경고가 발생한다.
+- 이동을 취소하면 편집 내용이 유지된다.
+- 다른 탭에서 재로그인한 뒤 저장을 다시 시도할 수 있다.
+- 이동을 허용하면 저장하지 않은 내용이 유실될 수 있다.
+- Word 다운로드의 401 오류는 오류 알림으로 표시한다.
+
+실제 Spring의 검사 API는 현재 비로그인 접근을 허용하므로 실제 세션 만료에 따른 검사 API의 401 응답은 검증하지 못하였다.
+
+인증 및 검사별 접근 권한은 공통 보안 영역의 후속 개선 사항이다.
+
+### 5. React act 경고
+
+최종 단위 테스트 실행 중 manual-save.test.js의 6-6 Word 다운로드 테스트에서 React act 경고가 1건 발생하였다.
+
+비동기 상태 갱신을 테스트가 충분히 기다리지 않은 것으로 추정된다. 테스트 자체는 통과하였으나 비동기 검증 방식의 개선이 필요하다.
+
+### 6. 테스트 의존성 보안 취약점
+
+2026-12-17 npm audit 결과:
+
+- moderate 1건, critical 2건
+- @vitest/mocker: 경로 탐색 및 코드 삽입 관련 취약점
+- tinypool: Prototype Pollution 및 원격 코드 실행 관련 취약점
+- vitest: 취약한 하위 의존성 사용
+
+관련 보안 권고:
+
+- https://github.com/advisories/GHSA-82fw-gwwq-j7x9
+- https://github.com/advisories/GHSA-qxg6-89mg-rqv8
+- https://github.com/advisories/GHSA-5gmw-xhrv-c9v3
+- https://github.com/advisories/GHSA-85c8-ppgw-ccpr
+
+현재 독립 테스트 패키지는 Vitest 3.2.7을 사용한다. npm audit은 Vitest 5.1.2로의 메이저 버전 변경을 제안하였다.
+
+호환성 검증 없이 npm audit fix --force를 실행하지 않는다. 의존성 개선 전까지 신뢰할 수 있는 로컬 코드만 테스트하며 테스트 서버를 외부에 노출하지 않는다.
+
+운영 frontend의 package.json 및 package-lock.json은 변경하지 않았다. 위 audit 결과는 독립 테스트 패키지에 대한 결과이며 운영 frontend의 보안 검증 결과가 아니다.
+
+### 7. 남은 검증 범위
+
+- 실제 Spring Word 파일의 브라우저 다운로드
+- 실제 세션 만료에 따른 검사 API의 인증 오류
+- Firefox, Safari 및 모바일 브라우저
+- SPA 뒤로/앞으로 가기 및 프로그램 방식의 이동 보호
+- 미수정 보고서의 확정 요청 처리 중 이동 보호
+- 동일 검사에 대한 여러 탭의 동시 수정
+- 백엔드 직접 호출 시 채움 문자 검증
+- 최종 패키지 위치에서 PR #36 브라우저 스크립트 재실행
+
+공통 백엔드 및 팀원 담당 코드는 이번 작업에서 수정하지 않았다.
+
+#### PR #37 통합 후 최종 재검증 (2026-12-17)
+
+- 기준 develop: 52aab40
+- OCR 횟수 제한 및 인증 정책 변경 반영
+- 최신 frontend 파일 69개 복사
+- 테스트 파일 5/5 통과
+- 전체 단위 테스트 195/195 통과
+- 실패 및 스킵 0개
+- 실행 시간: 18.57초
+- 기존 React act 경고 1건 유지
+- 실제 유료 AI API 호출 없음
+- 공통 백엔드 및 다른 팀원 담당 코드 수정 없음
+- PR #37 통합 후 브라우저 E2E 및 실제 Spring 요청은 재실행하지 않음

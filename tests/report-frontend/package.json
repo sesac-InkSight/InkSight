@@ -1,0 +1,26 @@
+{
+  "name": "report-frontend-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "#32 보고서 수동 저장 + PR #31 프런트 회귀 단위 테스트 (frontend 패키지와 독립)",
+  "type": "module",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "copy-app": "node scripts/prepare-app-copy.mjs",
+    "test": "vitest run",
+    "test:issue32": "vitest run tests/issue32",
+    "test:pr31": "vitest run tests/pr31_regression",
+    "test:legacy-autosave": "vitest run --config vitest.legacy.config.js"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@vitejs/plugin-react": "4.7.0",
+    "jsdom": "26.1.0",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "vitest": "3.2.7"
+  }
+}

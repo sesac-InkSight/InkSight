@@ -5,103 +5,418 @@ import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
 import styles from "./analysis.module.css";
 
-// ③ 보고서 작성. AI 초안(가설 형태, 진단명 없음)을 임상심리사가 고쳐서 확정한다.
+// 공백, 제어 문자, 채움 문자만 있는 보고서는 확정하지 않는다.
+function hasReportContent(value) {
+  return value.replace(
+    /[\s\p{Cf}\p{Cc}\p{Default_Ignorable_Code_Point}\u115F\u1160\u2800\u3164\uFFA0]/gu,
+    "",
+  ).length > 0;
+}
+
+// ③ 보고서 작성. AI 초안을 임상심리사가 수정하고 수동 저장한 뒤 확정한다.
 export default function ReportSection({ doc, setDoc, busy, run }) {
+  const report = doc.report;
+
+  return (
+    <ReportEditor
+      key={JSON.stringify([doc.id, doc.state, report?.aiDraft])}
+      doc={doc}
+      setDoc={setDoc}
+      busy={busy}
+      run={run}
+    />
+  );
+}
+
+function ReportEditor({ doc, setDoc, busy, run }) {
   const toast = useToast();
   const report = doc.report;
   const editing = doc.state === "REPORT";
+
   const [text, setText] = useState(report?.text || "");
-  const [saved, setSaved] = useState(true);
-  const timer = useRef(null);
-  const textRef = useRef(text); // 가장 최근에 입력한 글(저장 요청이 나갈 때 쓴다)
-  const dirty = useRef(false); // 서버에 아직 보내지 못한 글이 있는지
-  const failed = useRef(false); // 저장이 연달아 실패하는 동안 알림을 한 번만 띄우려고
-  const chain = useRef(Promise.resolve()); // 저장 요청을 한 줄로 세워 먼저 보낸 글이 나중에 도착하는 일을 막는다
-  const reportId = useRef(doc.id);
-  reportId.current = doc.id;
+  const [savedText, setSavedText] = useState(report?.text || "");
+  const [operation, setOperation] = useState(null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [saveUncertain, setSaveUncertain] = useState(false);
+  const [confirmFailed, setConfirmFailed] = useState(false);
+  const [confirmUncertain, setConfirmUncertain] = useState(false);
+
+  const actionLock = useRef(false);
+  const active = useRef(false);
+
+  const dirty = text !== savedText || saveUncertain;
+  const needsProtection = dirty || confirmUncertain;
+  const blocked = busy || operation !== null;
+  const canConfirm = hasReportContent(text);
 
   useEffect(() => {
-    setText(report?.text || "");
-    textRef.current = report?.text || "";
-    dirty.current = false;
-    failed.current = false;
-    clearTimeout(timer.current);
-    setSaved(true);
-  }, [report?.aiDraft, doc.state]); // eslint-disable-line react-hooks/exhaustive-deps
+    active.current = true;
 
-  // 저장한다. 실패하면 4초 뒤에 다시 시도한다(그동안 글은 화면에 남는다). 보냈으면 true
-  const save = () => {
-    clearTimeout(timer.current);
-    chain.current = chain.current.then(async () => {
-      if (!dirty.current) return true;
-      const value = textRef.current;
-      try {
-        await api.saveReport(reportId.current, value);
-        failed.current = false;
-        if (textRef.current === value) {
-          dirty.current = false;
-          setSaved(true);
-        }
-        return true;
-      } catch (e) {
-        if (!failed.current) toast(`보고서를 저장하지 못했습니다. 다시 시도합니다. (${e.message})`, "error");
-        failed.current = true;
-        timer.current = setTimeout(save, 4000);
-        return false;
-      }
-    });
-    return chain.current;
-  };
+    return () => {
+      active.current = false;
+    };
+  }, []);
 
-  // 화면을 떠날 때 아직 보내지 못한 글이 있으면 마지막으로 한 번 보낸다
-  useEffect(
-    () => () => {
-      clearTimeout(timer.current);
-      if (dirty.current) {
-        const value = textRef.current;
-        chain.current.then(() => api.saveReport(reportId.current, value)).catch(() => {});
-      }
-    },
-    [],
-  );
-
-  // 새로 고침·탭 닫기 때 저장하지 못한 글이 있으면 알려 준다
+  // 미저장 내용 또는 확인되지 않은 요청 결과가 있으면 이동 전에 경고한다.
   useEffect(() => {
-    if (saved) return;
+    if (!editing || !needsProtection) return;
+
     const warn = (e) => {
       e.preventDefault();
       e.returnValue = "";
     };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [saved]);
 
+    window.addEventListener("beforeunload", warn);
+
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [editing, needsProtection]);
+
+  // 현재 탭에서 다른 페이지로 이동하는 링크를 보호한다.
+  // 새 탭 열기, 다운로드, 동일 페이지 내 이동은 차단하지 않는다.
+  useEffect(() => {
+    if (!editing || !needsProtection) return;
+
+    const warnNavigation = (e) => {
+      if (
+        e.defaultPrevented ||
+        e.button !== 0 ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.shiftKey ||
+        e.altKey
+      ) {
+        return;
+      }
+
+      const link =
+        e.target instanceof Element
+          ? e.target.closest("a[href]")
+          : null;
+
+      if (!link || link.hasAttribute("download")) return;
+
+      const target = link.getAttribute("target")?.toLowerCase();
+
+      if (
+        target &&
+        !["_self", "_top", "_parent"].includes(target)
+      ) {
+        return;
+      }
+
+      const destination = new URL(link.href, window.location.href);
+      const current = new URL(window.location.href);
+
+      if (!["http:", "https:"].includes(destination.protocol)) return;
+
+      if (
+        destination.origin === current.origin &&
+        destination.pathname === current.pathname &&
+        destination.search === current.search
+      ) {
+        return;
+      }
+
+      // 외부 사이트 이동은 beforeunload의 기본 경고에 맡긴다.
+      if (destination.origin !== current.origin) return;
+
+      if (actionLock.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        toast("보고서 처리 중입니다. 잠시 후 이동해 주세요.", "error");
+        return;
+      }
+
+      const leave = window.confirm(
+        confirmUncertain
+          ? "보고서 확정 결과가 확인되지 않았습니다. 이 화면에서 이동할까요?"
+          : "저장하지 않은 보고서 수정 내용이 있습니다. 저장하지 않고 이동할까요?",
+      );
+
+      if (!leave) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+
+    document.addEventListener("click", warnNavigation, true);
+
+    return () => {
+      document.removeEventListener("click", warnNavigation, true);
+    };
+  }, [editing, needsProtection, confirmUncertain, toast]);
+
+  // 입력 내용만 변경한다. 자동 저장 요청은 보내지 않는다.
+  // 저장 여부가 불확실한 상태는 입력을 변경해도 해제하지 않는다.
   const onChange = (value) => {
+    if (actionLock.current || busy || confirmUncertain) return;
+
     setText(value);
-    textRef.current = value;
-    dirty.current = true;
-    setSaved(false);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(save, 800);
+    setSaveFailed(false);
+    setConfirmFailed(false);
   };
 
-  const confirm = () =>
-    run(async () => {
-      if (!(await save())) throw new Error("보고서를 저장하지 못해 확정하지 않았습니다. 잠시 뒤 다시 눌러 주세요.");
-      setDoc(await api.confirmReport(doc.id));
+  // 저장 및 확정 요청의 중복 실행을 방지한다.
+  const execute = async (type, task) => {
+    if (busy || actionLock.current) return;
+
+    actionLock.current = true;
+    setOperation(type);
+
+    try {
+      await run(task);
+    } finally {
+      actionLock.current = false;
+
+      if (active.current) {
+        setOperation(null);
+      }
+    }
+  };
+
+  // 서버 저장에 성공한 경우에만 저장 완료 상태로 변경한다.
+  const persist = async (value) => {
+    try {
+      const updated = await api.saveReport(doc.id, value);
+
+      if (!active.current) return false;
+
+      if (
+        !updated ||
+        updated.id !== doc.id ||
+        updated.state !== "REPORT" ||
+        updated.report?.text !== value
+      ) {
+        throw new Error("저장 응답이 요청한 보고서 내용과 일치하지 않습니다.");
+      }
+
+      setDoc(updated);
+      setSavedText(updated.report.text);
+      setSaveFailed(false);
+      setSaveUncertain(false);
+      setConfirmFailed(false);
+      setConfirmUncertain(false);
+
+      return true;
+    } catch {
+      if (active.current) {
+        setSaveFailed(true);
+        setSaveUncertain(true);
+        setConfirmFailed(false);
+      }
+
+      return false;
+    }
+  };
+
+  // 수동 저장 버튼
+  const save = () => {
+    if (!editing || !dirty || confirmUncertain) return;
+
+    return execute("saving", async () => {
+      const success = await persist(text);
+
+      if (!active.current) return;
+
+      if (!success) {
+        throw new Error(
+          "보고서를 저장하지 못했습니다. 작성 내용은 유지됩니다. 다시 저장해 주세요.",
+        );
+      }
+
+      toast("보고서를 저장했습니다.");
+    });
+  };
+
+  // 확정 응답에 문제가 발생하면 서버의 실제 보고서 상태를 조회한다.
+  const reconcileConfirmation = async (value) => {
+    let latest;
+
+    try {
+      latest = await api.getAnalysis(doc.id);
+    } catch {
+      if (!active.current) return "inactive";
+      return "unknown";
+    }
+
+    if (!active.current) return "inactive";
+
+    if (
+      !latest ||
+      latest.id !== doc.id ||
+      latest.report?.text !== value ||
+      latest.report?.aiDraft !== report?.aiDraft
+    ) {
+      return "unknown";
+    }
+
+    if (latest.state === "COMPLETE") {
+      setConfirmFailed(false);
+      setConfirmUncertain(false);
+      setDoc(latest);
+
+      return "complete";
+    }
+
+    if (latest.state === "REPORT") {
+      setDoc(latest);
+      setSavedText(latest.report.text);
+      setSaveFailed(false);
+      setSaveUncertain(false);
+      setConfirmFailed(true);
+      setConfirmUncertain(false);
+
+      return "report";
+    }
+
+    return "unknown";
+  };
+
+  // 미저장 수정 내용이 있으면 먼저 저장하고, 성공한 경우에만 확정한다.
+  const confirm = () => {
+    if (!editing || !canConfirm) return;
+
+    return execute("confirming", async () => {
+      // 이전 확정 결과가 불확실하면 중복 확정 요청보다 상태 조회를 우선한다.
+      if (confirmUncertain) {
+        const result = await reconcileConfirmation(text);
+
+        if (!active.current || result === "inactive") return;
+
+        if (result === "complete") {
+          toast("보고서가 확정된 것을 확인했습니다.");
+          return;
+        }
+
+        if (result === "report") {
+          throw new Error(
+            "보고서가 아직 확정되지 않았습니다. 다시 확정해 주세요.",
+          );
+        }
+
+        throw new Error(
+          "보고서 확정 결과를 확인하지 못했습니다. 다시 확인하거나 화면을 새로고침해 주세요.",
+        );
+      }
+
+      setConfirmFailed(false);
+
+      if (dirty) {
+        const success = await persist(text);
+
+        if (!active.current) return;
+
+        if (!success) {
+          throw new Error(
+            "보고서를 저장하지 못해 확정하지 않았습니다. 다시 시도해 주세요.",
+          );
+        }
+      }
+
+      if (!active.current) return;
+
+      let updated;
+
+      try {
+        updated = await api.confirmReport(doc.id);
+
+        if (
+          !updated ||
+          updated.id !== doc.id ||
+          updated.state !== "COMPLETE" ||
+          updated.report?.text !== text
+        ) {
+          throw new Error("보고서 확정 응답이 예상한 내용과 일치하지 않습니다.");
+        }
+      } catch {
+        if (!active.current) return;
+
+        const result = await reconcileConfirmation(text);
+
+        if (!active.current || result === "inactive") return;
+
+        if (result === "complete") {
+          toast("보고서가 확정된 것을 확인했습니다.");
+          return;
+        }
+
+        if (result === "report") {
+          throw new Error(
+            "보고서 내용은 저장되었지만 확정하지 못했습니다. 다시 시도해 주세요.",
+          );
+        }
+
+        setConfirmFailed(true);
+        setConfirmUncertain(true);
+
+        throw new Error(
+          "보고서 확정 결과를 확인하지 못했습니다. 확정 상태를 다시 확인하거나 화면을 새로고침해 주세요.",
+        );
+      }
+
+      if (!active.current) return;
+
+      setConfirmFailed(false);
+      setConfirmUncertain(false);
+      setDoc(updated);
       toast("보고서를 확정했습니다. 이제 내려받을 수 있습니다.");
     });
+  };
 
-  const reopen = () => run(async () => setDoc(await api.reopenReport(doc.id)));
+  const reopen = () =>
+    execute("reopening", async () => {
+      const updated = await api.reopenReport(doc.id);
 
-  const download = () => run(() => api.downloadDocx(doc.id)); // 실패하면 run이 서버 사유를 알림으로 보여 준다
+      if (active.current) {
+        setDoc(updated);
+      }
+    });
 
+  // Word 다운로드 실패 시 서버 오류 사유를 알림으로 표시한다.
+  const download = () => run(() => api.downloadDocx(doc.id));
+
+  // 초안 복원은 화면의 편집 내용만 변경한다.
   const restoreDraft = () => {
-    if (!window.confirm("고친 내용을 버리고 AI 초안으로 되돌릴까요?")) return;
+    if (blocked || actionLock.current || confirmUncertain) return;
+
+    if (!window.confirm("고친 내용을 버리고 AI 초안으로 되돌릴까요?")) {
+      return;
+    }
+
     onChange(report.aiDraft || "");
   };
 
-  const reached = report && (doc.state === "REPORT" || doc.state === "COMPLETE");
+  const reached =
+    report && (doc.state === "REPORT" || doc.state === "COMPLETE");
+
+  const statusText =
+    operation === "saving"
+      ? "저장 중"
+      : operation === "confirming"
+        ? "확정 처리 중"
+        : confirmUncertain
+          ? "확정 결과 확인 필요"
+          : saveFailed
+            ? "저장 실패"
+            : saveUncertain
+              ? "저장 결과 확인 필요 · 다시 저장"
+              : confirmFailed
+                ? "저장 완료 · 확정 실패"
+                : dirty
+                  ? "미저장 변경 사항"
+                  : "✓ 저장 완료";
+
+  const statusClass =
+    operation ||
+    saveFailed ||
+    saveUncertain ||
+    confirmFailed ||
+    confirmUncertain ||
+    dirty
+      ? "p-gray"
+      : "p-ok";
 
   return (
     <section
@@ -112,14 +427,26 @@ export default function ReportSection({ doc, setDoc, busy, run }) {
       <div className={styles.secH}>
         <span className={styles.num}>3</span>
         <h2>보고서 작성</h2>
-        <span className="pill p-ai">AI 초안 · 가설 형태 · 진단명 없음</span>
+        <span className="pill p-ai">
+          AI 초안 · 임상심리사 검토 필요
+        </span>
         <span className="sp" />
-        {editing && <span className={`pill ${saved ? "p-ok" : "p-gray"}`}>{saved ? "✓ 자동 저장됨" : "저장 대기"}</span>}
+        {editing && (
+          <span
+            className={`pill ${statusClass}`}
+            role="status"
+            aria-live="polite"
+          >
+            {statusText}
+          </span>
+        )}
       </div>
 
       {!reached && (
         <div className={styles.secB}>
-          <div className={styles.locked}>구조적 요약 점수를 확정하면 AI가 여기에 보고서 초안을 작성합니다.</div>
+          <div className={styles.locked}>
+            구조적 요약점수를 확정하면 AI가 여기에 보고서 초안을 작성합니다.
+          </div>
         </div>
       )}
 
@@ -127,9 +454,17 @@ export default function ReportSection({ doc, setDoc, busy, run }) {
         <div className={styles.secB}>
           <div className={styles.repGrid}>
             <div>
-              <h3 className={styles.docTitle}>해석 보고서 {editing ? "초안 (직접 고칠 수 있음)" : ""}</h3>
+              <h3 className={styles.docTitle}>
+                해석 보고서 {editing ? "초안 (직접 고칠 수 있음)" : ""}
+              </h3>
               {editing ? (
-                <textarea className={`input ${styles.docText}`} value={text} onChange={(e) => onChange(e.target.value)} rows={14} />
+                <textarea
+                  className={`input ${styles.docText}`}
+                  value={text}
+                  onChange={(e) => onChange(e.target.value)}
+                  disabled={blocked || confirmUncertain}
+                  rows={14}
+                />
               ) : (
                 <div className={styles.docRead}>{report.text}</div>
               )}
@@ -146,7 +481,9 @@ export default function ReportSection({ doc, setDoc, busy, run }) {
                   ))}
                 </tbody>
               </table>
-              {report.aiModel && <p className="ex">초안 작성: {report.aiModel}</p>}
+              {report.aiModel && (
+                <p className="ex">초안 작성: {report.aiModel}</p>
+              )}
             </aside>
           </div>
         </div>
@@ -156,23 +493,55 @@ export default function ReportSection({ doc, setDoc, busy, run }) {
         <div className={styles.secF}>
           {editing ? (
             <>
-              <span className={styles.note}>고칠 내용이 없으면 그대로 확정합니다. 확정한 보고서만 내려받을 수 있습니다.</span>
+              <span className={styles.note}>
+                {confirmUncertain
+                  ? "확정 상태를 확인한 뒤 보고서를 수정하거나 확정해 주세요."
+                  : "수정한 내용은 보고서 저장 버튼으로 저장해 주세요. 확정한 보고서만 내려받을 수 있습니다."}
+              </span>
+
               {text !== report.aiDraft && (
-                <button className="btn sm" disabled={busy} onClick={restoreDraft}>
+                <button
+                  className="btn sm"
+                  disabled={blocked || confirmUncertain}
+                  onClick={restoreDraft}
+                >
                   AI 초안으로 되돌리기
                 </button>
               )}
-              <button className="btn ok" disabled={busy || !text.trim()} onClick={confirm}>
-                보고서 확정
+
+              <button
+                className="btn sm"
+                disabled={blocked || !dirty || confirmUncertain}
+                onClick={save}
+              >
+                {operation === "saving" ? "저장 중..." : "보고서 저장"}
+              </button>
+
+              <button
+                className="btn ok"
+                disabled={blocked || !canConfirm}
+                onClick={confirm}
+              >
+                {operation === "confirming"
+                  ? confirmUncertain
+                    ? "확인 중..."
+                    : "확정 중..."
+                  : confirmUncertain
+                    ? "확정 상태 확인"
+                    : "보고서 확정"}
               </button>
             </>
           ) : (
             <>
               <span className={styles.note}>✓ 작성 완료</span>
-              <button className="btn sm" disabled={busy} onClick={reopen}>
+              <button
+                className="btn sm"
+                disabled={blocked}
+                onClick={reopen}
+              >
                 보고서 다시 고치기
               </button>
-              <button className="btn pri" onClick={download}>
+              <button className="btn pri" disabled={blocked} onClick={download}>
                 ⤓ Word (.docx) 내려받기
               </button>
             </>

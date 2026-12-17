@@ -1,0 +1,25 @@
+# 실행할 때마다 frontend 에서 새로 복사되는 임시 운영 코드 복사본
+app-copy/
+
+# 의존성
+node_modules/
+browser-e2e/node_modules/
+
+# 비밀 값
+.env
+.env.*
+
+# 실행 로그·결과물
+*.log
+results/
+coverage/
+browser-e2e/*_result.json
+browser-e2e/dl/
+browser-e2e/*.png
+tools/*.txt
+
+# 실제 검사 데이터·로컬 DB
+data/
+*.mv.db
+*.trace.db
+*.docx
