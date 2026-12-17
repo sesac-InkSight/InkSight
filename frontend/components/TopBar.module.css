@@ -43,6 +43,3 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.email:hover {
-  color: var(--accent);
-}

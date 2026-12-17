@@ -65,9 +65,12 @@ public class SecurityConfig {
                         "/api/hospitals/**", "/api/reference/**", "/h2-console/**"))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        // 사진 읽기는 AI 비용이 들어서 로그인한 사람만 쓴다. 상태 확인만 열어 두어 화면이 이유를 안내할 수 있게 한다
+                        // 사진 읽기 상태 확인만 열어 두어, 로그인하지 않은 화면이 이유를 안내할 수 있게 한다
                         .requestMatchers("/api/ocr/status").permitAll()
-                        .requestMatchers("/api/ocr/**").hasAnyRole("ADMIN", "USER")
+                        // 검사 기록·분석·결과지·사진 읽기·참고 자료는 로그인한 임상심리사나 관리자만 쓴다.
+                        // 공지, 문의, 병원 이름 추천, 로그인·가입 API는 로그인 전에도 열려 있다
+                        .requestMatchers("/api/exams/**", "/api/record/**", "/api/analysis/**", "/api/ocr/**", "/api/reference/**")
+                        .hasAnyRole("ADMIN", "USER")
                         .anyRequest().permitAll())
                 .securityContext(s -> s.securityContextRepository(securityContextRepository()))
                 .addFilterAfter(new RevokedSessionFilter(sessionRevoker), SecurityContextHolderFilter.class)

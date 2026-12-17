@@ -45,6 +45,9 @@ export default function AdminFrame({ children }) {
         <span className="ex">
           관리자 <b>{me.loginId}</b>
         </span>
+        <Link href="/admin/password" className="btn sm">
+          비밀번호 변경
+        </Link>
         <button className="btn sm" onClick={logout}>
           로그아웃
         </button>

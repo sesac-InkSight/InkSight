@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import Logo from "./Logo";
 import { useToast } from "./Toast";
@@ -11,12 +12,18 @@ import styles from "./TopBar.module.css";
 export default function TopBar({ client, children, showListLink = true }) {
   const toast = useToast();
   const [me, setMe] = useState(null);
+  const pathname = usePathname();
+  const [admin, setAdmin] = useState(null); // 관리자로 로그인해 있으면 로그인·회원가입 대신 관리자 아이디와 로그아웃을 보인다
 
   useEffect(() => {
     api
       .accountMe()
       .then(setMe)
       .catch(() => setMe({ loggedIn: false }));
+    api
+      .me()
+      .then((m) => setAdmin(m.loggedIn ? m : null))
+      .catch(() => {});
   }, []);
 
   const logout = async () => {
@@ -28,6 +35,19 @@ export default function TopBar({ client, children, showListLink = true }) {
       toast(err.message, "error");
     }
   };
+
+  const adminLogout = async () => {
+    try {
+      await api.logout();
+      setAdmin(null);
+      toast("로그아웃했습니다.");
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  };
+
+  // 관리자 화면(/admin)은 AdminFrame이 아이디와 로그아웃을 이미 넣으므로 여기서는 그 밖의 화면에서만 보인다
+  const adminHere = admin && !me?.loggedIn && !pathname.startsWith("/admin");
 
   return (
     <header className={styles.top}>
@@ -41,21 +61,35 @@ export default function TopBar({ client, children, showListLink = true }) {
       )}
       <span className="sp" />
       {children}
-      {showListLink && (
+      {showListLink && (me?.loggedIn || admin) && (
         <Link href="/" className="btn sm">
           내담자 리스트
         </Link>
       )}
       <nav className={styles.links}>
         <Link href="/notices">공지사항</Link>
-        <Link href="/admin">관리자</Link>
+        {!me?.loggedIn && <Link href="/admin">관리자</Link>}
       </nav>
-      {me && (
+      {adminHere && (
+        <div className={styles.account}>
+          <span className="ex">
+            관리자 <b>{admin.loginId}</b>
+          </span>
+          <Link href="/admin/password" className="btn sm">
+            비밀번호 변경
+          </Link>
+          <button type="button" className="btn sm" onClick={adminLogout}>
+            로그아웃
+          </button>
+        </div>
+      )}
+      {me && !admin && (
         <div className={styles.account}>
           {me.loggedIn ? (
             <>
-              <Link href="/account/password" className={styles.email} title="비밀번호 변경">
-                {me.email}
+              <span className={styles.email}>{me.email}</span>
+              <Link href="/account/password" className="btn sm">
+                비밀번호 변경
               </Link>
               <button type="button" className="btn sm" onClick={logout}>
                 로그아웃

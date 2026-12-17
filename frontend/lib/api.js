@@ -245,6 +245,7 @@ export const api = {
   createNotice: (body) => request("POST", "/api/admin/notices", body),
   updateNotice: (id, body) => request("PUT", `/api/admin/notices/${id}`, body),
   deleteNotice: (id) => request("DELETE", `/api/admin/notices/${id}`),
+  changeAdminPassword: (body) => request("POST", "/api/admin/users/password", body),
   adminUsers: () => request("GET", "/api/admin/users"),
   addAdmin: (body) => request("POST", "/api/admin/users", body),
   // AI 정확도: 수락률·항목별/카드별 수정률·확신도별·버전별
