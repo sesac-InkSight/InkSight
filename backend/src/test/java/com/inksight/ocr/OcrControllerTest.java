@@ -21,7 +21,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.json.JsonMapper;
 
-@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:ocrtest;MODE=MySQL", "inksight.ai.ocr-provider=dummy"})
+@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:ocrtest;MODE=MySQL", "inksight.ai.ocr-provider=dummy", "inksight.ocr-limit-per-account=0"})
 @AutoConfigureMockMvc
 class OcrControllerTest {
     @Autowired

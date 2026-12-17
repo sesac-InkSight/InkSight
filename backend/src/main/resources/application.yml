@@ -21,6 +21,22 @@ spring:
 
 server:
   port: 8080
+  servlet:
+    session:
+      # 로그인 세션 시간 제한: 마지막 요청으로부터 이만큼 지나면 로그인이 풀린다(검사 기록은 자동 저장이라 쓰는 동안은 이어진다)
+      timeout: 30m
+      cookie:
+        # JavaScript가 쿠키를 읽지 못하게 한다(XSS로 세션을 훔치는 것을 막는다)
+        http-only: true
+        # 다른 사이트에서 보낸 요청에는 쿠키를 붙이지 않는다(CSRF 방어를 겹쳐 둔다). 화면과 서버가 다른 "사이트"(도메인이 다름)에
+        # 있으면 로그인이 안 되므로 SESSION_COOKIE_SAME_SITE=none 으로 바꾸고 secure도 켠다(none은 secure가 있어야 브라우저가 받는다).
+        # localhost:3000 과 localhost:8080 은 같은 사이트라 lax로 된다.
+        same-site: ${SESSION_COOKIE_SAME_SITE:lax}
+        # HTTPS로만 쿠키를 보낸다. 개발(http://localhost)에서는 꺼 두고, 서버(mysql 프로필)에서는 기본으로 켠다
+        secure: ${SESSION_COOKIE_SECURE:false}
+  # 로그인 잠금은 접속 IP(getRemoteAddr)를 기준으로 한다. 리버스 프록시 뒤에서 돌리면 모든 요청이 프록시 IP로 보이므로,
+  # 믿을 수 있는 프록시일 때만 server.forward-headers-strategy=framework 와 server.tomcat.remoteip.internal-proxies 를 설정한다.
+  # (아무 곳에서나 오는 X-Forwarded-For를 그냥 믿으면 IP를 속여 잠금을 피할 수 있다)
 
 inksight:
   # 내담자 검사 기록(JSON)을 저장하는 폴더
@@ -28,6 +44,12 @@ inksight:
   # 저작권 자료(형태질 표, 평범반응, Z값, 영역 지도, 요약 계산표). 저작권 자료라 비공개 저장소에만 둔다
   private-data-path: ../private-data
   cors-origins: http://localhost:3000
+  # 감사 기록(누가 어떤 검사를 열람·수정·삭제했는지) 보존 일수. 지난 날짜의 파일은 하루에 한 번 지운다. 0이면 지우지 않는다.
+  # 기본 730일(2년): 민감한 정보를 다루므로 접속기록 보관 기준(1~2년 이상)에 맞춰 넉넉히 잡았다. INKSIGHT_AUDIT_RETENTION_DAYS로 바꾼다
+  audit-retention-days: ${INKSIGHT_AUDIT_RETENTION_DAYS:730}
+  # 개발·시험 중 AI 토큰을 아끼려고 계정당 사진 읽기(OCR) 횟수를 제한한다. 사진 한 장 올릴 때마다 1회. 0이면 제한 없음.
+  # 로그인하지 않았으면 접속 IP 기준이다. 서버를 다시 켜면 횟수는 0으로 돌아간다. 운영에 낼 때는 INKSIGHT_OCR_LIMIT_PER_ACCOUNT=0
+  ocr-limit-per-account: ${INKSIGHT_OCR_LIMIT_PER_ACCOUNT:10}
   # 비밀번호 재설정 메일의 링크 주소는 cors-origins의 첫 주소다. 다르면 환경 변수 INKSIGHT_FRONTEND_URL로 바꾼다
   # 결과지(docx)에 넣을 카드 그림(card1.jpg ~ card10.jpg)이 있는 폴더. 화면이 쓰는 그림과 같은 파일이다
   card-image-path: ../frontend/public/cards
