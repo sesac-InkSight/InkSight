@@ -17,12 +17,16 @@ import org.springframework.transaction.annotation.Transactional;
 public class AdminService {
     private static final int MAX_FAILURES = 5;
     private static final Duration LOCK = Duration.ofMinutes(5);
+    /** 마지막 실패로부터 이만큼 지나면 실패 횟수를 처음부터 센다(기록도 지운다) */
+    private static final Duration FAILURE_WINDOW = Duration.ofMinutes(10);
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final AdminUserRepository users;
     private final PasswordEncoder encoder;
-    /** 아이디별 로그인 실패 기록. 5번 틀리면 5분 동안 막는다(서버를 다시 켜면 초기화). */
+    /** 아이디별 로그인 실패 기록. 5번 틀리면 5분 동안 막는다(서버를 다시 켜면 초기화). 지난 기록은 지우고 개수에 상한을 둔다. */
     private final Map<String, Failures> failures = new ConcurrentHashMap<>();
+    /** 기록해 둘 아이디 수의 상한. 없는 아이디를 계속 보내도 메모리가 무한히 늘지 않게 한다 */
+    int maxTracked = 10_000;
     /** 아이디가 없을 때도 비밀번호 비교 시간을 비슷하게 맞추려는 값 */
     private final String dummyHash;
 
@@ -81,9 +85,11 @@ public class AdminService {
         AdminUser u = users.findByLoginId(loginId).filter(x -> role.equals(x.getRole())).orElse(null);
         boolean ok = encoder.matches(password, u == null ? dummyHash : u.getPassword());
         if (u == null || !ok) {
+            prune();
             failures.compute(key, (k, old) -> {
-                Failures n = old == null || old.lockedUntil != null ? new Failures() : old;
+                Failures n = old == null || old.lockedUntil != null || old.expired(Instant.now()) ? new Failures() : old;
                 n.count++;
+                n.lastAt = Instant.now();
                 if (n.count >= MAX_FAILURES) {
                     n.lockedUntil = Instant.now().plus(LOCK);
                 }
@@ -102,8 +108,33 @@ public class AdminService {
                 .toList();
     }
 
+    /** 상한을 넘으면 지난 기록부터 지우고, 그래도 넘으면 오래된 것부터 지운다. */
+    private void prune() {
+        if (failures.size() < maxTracked) {
+            return;
+        }
+        Instant now = Instant.now();
+        failures.values().removeIf(f -> f.expired(now));
+        if (failures.size() >= maxTracked) {
+            failures.entrySet().stream()
+                    .sorted(java.util.Comparator.comparing(e -> e.getValue().lastAt))
+                    .limit(failures.size() - maxTracked + 1L)
+                    .map(Map.Entry::getKey).toList().forEach(failures::remove);
+        }
+    }
+
+    int trackedFailures() {
+        return failures.size();
+    }
+
     private static final class Failures {
         int count;
         Instant lockedUntil;
+        Instant lastAt = Instant.now();
+
+        /** 잠금이 끝났거나 마지막 실패가 오래됐으면 더 기억할 필요가 없다 */
+        boolean expired(Instant now) {
+            return lockedUntil != null ? now.isAfter(lockedUntil) : now.isAfter(lastAt.plus(FAILURE_WINDOW));
+        }
     }
 }

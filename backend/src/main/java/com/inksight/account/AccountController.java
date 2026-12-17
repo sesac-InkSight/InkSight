@@ -31,9 +31,12 @@ public class AccountController {
 
     private final AccountService accounts;
     private final SecurityContextRepository contextRepository;
+    private final SessionRevoker sessions;
 
-    public AccountController(AccountService accounts, SecurityContextRepository contextRepository) {
+    public AccountController(AccountService accounts, SecurityContextRepository contextRepository,
+                             SessionRevoker sessions) {
         this.accounts = accounts;
+        this.sessions = sessions;
         this.contextRepository = contextRepository;
     }
 
@@ -78,7 +81,14 @@ public class AccountController {
     @PostMapping("/password/reset")
     public AccountDtos.Message reset(@Valid @RequestBody AccountDtos.ResetRequest body) {
         accounts.resetPassword(body.email());
-        return new AccountDtos.Message("가입한 이메일이면 임시 비밀번호를 보냈습니다. 메일함(스팸함 포함)을 확인해 주세요.");
+        return new AccountDtos.Message("가입한 이메일이면 비밀번호 재설정 링크를 보냈습니다. 메일함(스팸함 포함)을 확인해 주세요.");
+    }
+
+    /** 메일의 링크로 들어와 새 비밀번호를 정한다. 같은 링크는 한 번만 쓸 수 있다 */
+    @PostMapping("/password/reset/confirm")
+    public AccountDtos.Message confirmReset(@Valid @RequestBody AccountDtos.ConfirmResetRequest body) {
+        accounts.confirmReset(body.token(), body.newPassword());
+        return new AccountDtos.Message("비밀번호를 바꿨습니다. 새 비밀번호로 로그인해 주세요.");
     }
 
     /** 로그인한 임상심리사의 비밀번호 변경 */
@@ -107,7 +117,7 @@ public class AccountController {
         ctx.setAuthentication(auth);
         SecurityContextHolder.setContext(ctx);
         // 세션 고정 공격을 막으려고 로그인할 때 세션 번호를 바꾼다
-        req.getSession(true);
+        sessions.markLogin(req.getSession(true));
         req.changeSessionId();
         contextRepository.saveContext(ctx, req, res);
         return toMe(u);
