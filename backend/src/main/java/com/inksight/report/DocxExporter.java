@@ -42,10 +42,12 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 검사를 Word(.docx)로 만든다. 어느 단계에서든 내려받을 수 있고, 아직 없는 부분은 "아직 작성되지 않음"으로 적는다.
@@ -67,6 +69,13 @@ public class DocxExporter {
     private static final int MARGIN = 1134; // 2cm
     private static final int CONTENT_WIDTH = PAGE_WIDTH - 2 * MARGIN;
     private static final String NOT_YET = "아직 작성되지 않음";
+    private static final Map<String, String> SUMMARY_LABELS = Map.ofEntries(
+        Map.entry("location", "반응영역"), Map.entry("fq", "형태질"), Map.entry("determinants", "결정인"),
+        Map.entry("contents", "반응내용"), Map.entry("approach", "접근방식"), Map.entry("specialScores", "특수점수"),
+        Map.entry("core", "핵심 (Core)"), Map.entry("ideation", "관념 (Ideation)"), Map.entry("affect", "정서 (Affect)"),
+        Map.entry("mediation", "중재 (Mediation)"), Map.entry("processing", "처리 (Processing)"), Map.entry("interpersonal", "대인관계 (Interpersonal)"),
+        Map.entry("selfPerception", "자기지각 (Self-perception)"), Map.entry("specialIndices", "특수지표")
+    );
     private final CardImageRenderer cards;
 
     public DocxExporter(CardImageRenderer cards) {
@@ -295,6 +304,151 @@ public class DocxExporter {
         run(font, p, text, 9, bold);
     }
 
+    /**
+     * 구조적 요약 섹션 소제목. 소제목만 쪽 끝에 남고 표가 다음 쪽으로 넘어가지 않게 다음 단락과 붙여 둔다.
+     */
+    private static void summaryLabel(String font, XWPFDocument d, String text) {
+        XWPFParagraph p = d.createParagraph();
+        p.setSpacingBefore(160);
+        p.setKeepNext(true);
+        run(font, p, text, 10, true);
+    }
+
+    /**
+     * 구조적 요약 값 하나를 결과지에 적을 글자로 바꾼다.
+     * {left, right} → "7:4", 특수지표 → "6" / "4 (해당)" / "해당 없음", 목록 → "W, D", 1.0 → "1"
+     */
+    private static String summaryText(Object v) {
+        if (v == null) {
+            return "-";
+        }
+        if (v instanceof List<?> list) {
+            return list.isEmpty() ? "-" : list.stream().map(String::valueOf).collect(Collectors.joining(", "));
+        }
+        if (v instanceof Map<?, ?> m) {
+            if (m.containsKey("left") && m.containsKey("right")) {
+                return summaryText(m.get("left")) + ":" + summaryText(m.get("right"));
+            }
+            if (m.containsKey("positive")) {
+                boolean positive = Boolean.TRUE.equals(m.get("positive"));
+                Object score = m.get("score");
+                if (score != null) {
+                    return score + (positive ? " (해당)" : "");
+                }
+                return positive ? "해당" : "해당 없음";
+            }
+            return m.entrySet().stream()
+                .map(x -> x.getKey() + " " + summaryText(x.getValue()))
+                .collect(Collectors.joining(", "));
+        }
+        if (v instanceof Double || v instanceof Float) {
+            return new BigDecimal(v.toString()).stripTrailingZeros().toPlainString();
+        }
+        return String.valueOf(v);
+    }
+
+    /**
+     * 섹션을 (항목, 값) 목록으로 편다. location 의 DQ 처럼 안에 항목이 더 있으면 "DQ +" 식으로 풀어 적는다.
+     */
+    private static List<String[]> summaryRows(Map<?, ?> section) {
+        List<String[]> rows = new ArrayList<>();
+        section.forEach((k, v) -> {
+            if (v instanceof Map<?, ?> sub && !sub.containsKey("left") && !sub.containsKey("positive")) {
+                sub.forEach((sk, sv) -> rows.add(new String[]{k + " " + sk, summaryText(sv)}));
+            } else {
+                rows.add(new String[]{String.valueOf(k), summaryText(v)});
+            }
+        });
+        return rows;
+    }
+
+    /**
+     * 결정인: 혼합 → 단일 결정인들 → (2) 순서로 적는다.
+     */
+    private static List<String[]> determinantRows(Map<?, ?> det) {
+        List<String[]> rows = new ArrayList<>();
+        Object blends = det.get("blends");
+        rows.add(new String[]{"혼합", blends instanceof List<?> l && l.isEmpty() ? "없음" : summaryText(blends)});
+        if (det.get("single") instanceof Map<?, ?> single) {
+            single.forEach((k, v) -> rows.add(new String[]{String.valueOf(k), summaryText(v)}));
+        }
+        rows.add(new String[]{"(2)", summaryText(det.get("pair"))});
+        return rows;
+    }
+
+    /**
+     * (항목, 값)을 한 줄에 3쌍씩 표로 적는다. 항목 칸은 굵게.
+     */
+    private static void pairTable(String font, XWPFDocument d, List<String[]> rows) {
+        int perRow = 3;
+        int lines = (rows.size() + perRow - 1) / perRow;
+        if (lines == 0) {
+            return;
+        }
+        XWPFTable t = d.createTable(lines, perRow * 2);
+        fullWidth(t, 18, 15, 18, 15, 18, 16);
+        borders(t);
+        for (int i = 0; i < rows.size(); i++) {
+            cell(font, t, i / perRow, (i % perRow) * 2, rows.get(i)[0], true);
+            cell(font, t, i / perRow, (i % perRow) * 2 + 1, rows.get(i)[1], false);
+        }
+        compact(t);
+    }
+
+    /**
+     * 형태질: 행 = 수준(+, o, u, -, none), 열 = 그룹(FQx, MQual, W+D). 머리줄은 옅은 회색.
+     */
+    private static void fqTable(String font, XWPFDocument d, Map<?, ?> fq) {
+        List<Object> groups = new ArrayList<>(fq.keySet());
+        if (groups.isEmpty() || !(fq.get(groups.getFirst()) instanceof Map<?, ?> first)) {
+            return;
+        }
+        List<Object> levels = new ArrayList<>(first.keySet());
+
+        XWPFTable t = d.createTable(levels.size() + 1, groups.size() + 1);
+        int[] percents = new int[groups.size() + 1];
+        percents[0] = 25;
+        for (int i = 1; i < percents.length; i++) {
+            percents[i] = 75 / groups.size();
+        }
+        fullWidth(t, percents);
+        borders(t);
+        for (XWPFTableCell head : t.getRow(0).getTableCells()) {
+            head.setColor("F2F2F2");
+        }
+        for (int c = 0; c < groups.size(); c++) {
+            cell(font, t, 0, c + 1, String.valueOf(groups.get(c)), true);
+        }
+        for (int r = 0; r < levels.size(); r++) {
+            cell(font, t, r + 1, 0, String.valueOf(levels.get(r)), true);
+            for (int c = 0; c < groups.size(); c++) {
+                Object g = fq.get(groups.get(c));
+                cell(font, t, r + 1, c + 1, summaryText(g instanceof Map<?, ?> gm ? gm.get(levels.get(r)) : null), false);
+            }
+        }
+        compact(t);
+    }
+
+    /**
+     * 구조적 요약 표를 촘촘하게: 칸 안 줄 간격 1배, 단락 앞뒤 간격 0, 칸 위아래 여백을 줄인다.
+     * borders() 가 칸 여백을 설정하므로 borders() 와 칸 내용 채우기가 끝난 뒤에 부른다.
+     */
+    private static void compact(XWPFTable t) {
+        t.setCellMargins(20, 80, 20, 80); // 위, 왼쪽, 아래, 오른쪽(twip)
+        for (XWPFTableRow row : t.getRows()) {
+            for (XWPFTableCell c : row.getTableCells()) {
+                for (XWPFParagraph p : c.getParagraphs()) {
+                    CTPPr ppr = p.getCTP().isSetPPr() ? p.getCTP().getPPr() : p.getCTP().addNewPPr();
+                    CTSpacing sp = ppr.isSetSpacing() ? ppr.getSpacing() : ppr.addNewSpacing();
+                    sp.setLine(BigInteger.valueOf(240));
+                    sp.setLineRule(STLineSpacingRule.AUTO);
+                    sp.setBefore(BigInteger.ZERO);
+                    sp.setAfter(BigInteger.ZERO);
+                }
+            }
+        }
+    }
+
     public byte[] export(ExamDocument doc) {
         return export(doc, FONT_WINDOWS);
     }
@@ -363,25 +517,29 @@ public class DocxExporter {
             }
 
             heading(font, d, "2. 구조적 요약 (주요 값)");
-            Map<String, Object> summary = doc.getSummary() == null ? Map.of() : ReportService.effectiveSummary(doc);
-            List<Map.Entry<String, Object>> rows = new ArrayList<>();
-            for (Map.Entry<String, Object> e : summary.entrySet()) {
-                if (!(e.getValue() instanceof Map) && !(e.getValue() instanceof List)) {
-                    rows.add(e);
-                }
-            }
-            int perRow = 3;
-            int lines = (rows.size() + perRow - 1) / perRow;
-            if (lines > 0) {
-                XWPFTable t = d.createTable(lines, perRow * 2);
-                fullWidth(t, 18, 15, 18, 15, 18, 16);
-                borders(t);
-                for (int i = 0; i < rows.size(); i++) {
-                    cell(font, t, i / perRow, (i % perRow) * 2, rows.get(i).getKey(), true);
-                    cell(font, t, i / perRow, (i % perRow) * 2 + 1, String.valueOf(rows.get(i).getValue()), false);
-                }
-            } else {
+            if (doc.getSummary() == null) {
                 run(font, d.createParagraph(), NOT_YET, 10, false);
+            } else {
+                Map<String, Object> summary = ReportService.effectiveSummary(doc);
+                for (Map.Entry<String, Object> e : summary.entrySet()) {
+                    if (!(e.getValue() instanceof Map<?, ?> section) || section.isEmpty()) {
+                        continue;
+                    }
+                    // 섹션 소제목 (반응영역, 형태질, ...)
+                    summaryLabel(font, d, SUMMARY_LABELS.getOrDefault(e.getKey(), e.getKey()));
+
+                    if ("fq".equals(e.getKey())) {
+                        fqTable(font, d, section);                      // 형태질: 수준 × 그룹 표
+                    } else if ("determinants".equals(e.getKey())) {
+                        pairTable(font, d, determinantRows(section));   // 결정인: 혼합 / 단일 / (2)
+                    } else {
+                        pairTable(font, d, summaryRows(section));
+                    }
+                }
+                String note = doc.getSummary().getNote();
+                if (note != null && !note.isBlank()) {
+                    run(font, d.createParagraph(), "※ " + note, 9, false);
+                }
             }
 
             heading(font, d, "3. 해석");

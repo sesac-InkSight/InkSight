@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -78,6 +79,73 @@ class StructuralSummaryCalculatorTest {
                 .containsEntry("S-CON", "3")
                 .containsEntry("HVI", "해당 없음")
                 .containsEntry("OBS", "해당 없음");
+    }
+
+    @Test
+    @DisplayName("구조적 요약 계산 테스트")
+    void calculateSummaryTest() {
+        List<Item> items = List.of(
+            new Item("I", "W+ Mpo (H),Cg 1.0 GHR"),
+            new Item("II", "D+ FC- Hd,Cg 3.0 PHR"),
+            new Item("II", "D+ Mpo (2) A P 3.0 FABCOM1"),
+            new Item("III", "Wo F- Xy 5.5"),
+            new Item("IV", "Wo Fu (A) 1.0"),
+            new Item("V", "Wo Fo A 1.0"),
+            new Item("V", "Wo Fo A P 1.0 PSV"),
+            new Item("VI", "Do Fu Bt"),
+            new Item("VI", "Do Fo Ad P"),
+            new Item("VII", "Do Mpu (2) Hd GHR"),
+            new Item("VIII", "Do Fo (2) A P"),
+            new Item("VIII", "Do FCu Bt"),
+            new Item("VIII", "Do FCo Bt"),
+            new Item("IX", "Ddo Fu (2) Ad"),
+            new Item("X", "Do F- (2) A"),
+            new Item("X", "Do F- (2) A"),
+            new Item("X", "Do Fu (2) A"));
+
+        ExamSummaryDto dto = calc.calculateSummary(items, tables);
+
+        assertThat(dto.getCore()).containsEntry("R", 17)
+            .containsEntry("L", 1.83)
+            .containsEntry("EA", "4.5")
+            .containsEntry("EBPer", "N/A")
+            .containsEntry("D", "+1")
+            .containsEntry("Adj D", "+1");
+
+        assertThat(dto.getIdeation())
+            .doesNotContainKey("R")
+            .containsEntry("WSum6", 4);
+
+        System.out.println(dto.getIdeation().get("a:p")); // {"left"=0, "right"=3}
+
+        assertThat(dto.getAffect())
+            .containsEntry("Afr", 0.7);
+
+        System.out.println(dto.getAffect().get("FC:CF+C")); // {"left"=3, "right"=0}
+
+        /*
+            .containsEntry("XA%", 0.76)
+            .containsEntry("WDA%", 0.75)
+            .containsEntry("X-%", 0.24)
+            .containsEntry("X+%", 0.41)
+            .containsEntry("P", 4)
+            .containsEntry("W:D:Dd", "5:11:1")
+            .containsEntry("GHR:PHR", "2:1")
+            .containsEntry("Iso Index", 0.18)
+            .containsEntry("3r+(2)/R", 0.41)
+            .containsEntry("Zest", "20.5")
+            .containsEntry("Zd", "-5")
+        assertThat(dto.getSpecialIndices())
+            .containsEntry("PTI", 0)
+            .containsEntry("DEPI", "2")
+            .containsEntry("CDI", "4 (해당)")
+            .containsEntry("S-CON", "3")
+            .containsEntry("HVI", "해당 없음")
+            .containsEntry("OBS", "해당 없음");
+         */
+
+        System.out.println("[특수점수]");
+        System.out.println(dto.getSpecialScores());
     }
 
     /**

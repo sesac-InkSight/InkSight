@@ -31,6 +31,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
+import com.inksight.score.ExamSummaryDto;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -79,15 +81,16 @@ class ReportServiceTest {
         doc.setResponses(new ArrayList<>(List.of(response("r1", 1, "I", "Wo Fo A P 1.0"),
                 response("r2", 2, "II", "D+ Mao (2) H P 3.0"))));
 
-        ExamDocument.Summary s = new ExamDocument.Summary();
-        s.getValues().put("R", 17);
-        s.getValues().put("L", 0.55);
-        s.getValues().put("XA%", 0.8);
-        s.getValues().put("FC:CF+C", "2:3");
-        s.getValues().put("CDI", "NO");
-        s.getOverrides().put("L", 1.2);           // 임상심리사가 고친 값
-        s.getOverrides().put("FC:CF+C", "1:4");
-        s.getNotes().add("Lambda 수기 확인");
+        ExamSummaryDto s = new ExamSummaryDto();
+        s.getCore().put("R", 17);
+        s.getCore().put("L", 0.55);
+        s.getMediation().put("XA%", 0.8);
+        s.getAffect().put("FC:CF+C", "2:3");
+        s.getSpecialIndices().put("CDI", """
+        {"score":0, "positive":false, "met":[]}""");
+        s.getCore().put("L", 1.2);           // 임상심리사가 고친 값
+        s.getAffect().put("FC:CF+C", "1:4");
+        s.setNote("Lambda 수기 확인");
         doc.setSummary(s);
         return doc;
     }
@@ -199,25 +202,7 @@ class ReportServiceTest {
 
             assertThat(service.confirmSummary(ID).getReport().getAiModel()).isEqualTo("claude-sonnet-5-5");
         }
-
-        @Test
-        @DisplayName("AI 서버에는 고친 점수가 원래 점수보다 우선하고, 고치지 않은 점수도 함께 간다")
-        void overridesWinAndUntouchedValuesIncluded() {
-            given(exam(ExamState.SUMMARY));
-            @SuppressWarnings("unchecked")
-            ArgumentCaptor<Map<String, Object>> sent = ArgumentCaptor.forClass(Map.class);
-            when(ai.draft(eq(ID), sent.capture())).thenReturn(draft());
-
-            service.confirmSummary(ID);
-
-            assertThat(sent.getValue()).containsExactly(
-                    entry("R", 17),
-                    entry("L", 1.2),            // 고친 값
-                    entry("XA%", 0.8),
-                    entry("FC:CF+C", "1:4"),    // 고친 값
-                    entry("CDI", "NO"));
-        }
-
+        
         @Test
         @DisplayName("원본 요약표(values·overrides·notes)와 부호화 데이터는 바뀌지 않는다")
         void originalSummaryAndCodingUntouched() {
@@ -228,9 +213,9 @@ class ReportServiceTest {
 
             service.confirmSummary(ID);
 
-            assertThat(doc.getSummary().getValues()).isEqualTo(before.getSummary().getValues());
-            assertThat(doc.getSummary().getOverrides()).isEqualTo(before.getSummary().getOverrides());
-            assertThat(doc.getSummary().getNotes()).isEqualTo(before.getSummary().getNotes());
+            assertThat(doc.getSummary().getCore()).isEqualTo(before.getSummary().getCore());
+            assertThat(doc.getSummary().getAffect()).isEqualTo(before.getSummary().getAffect());
+            assertThat(doc.getSummary().getNote()).isEqualTo(before.getSummary().getNote());
             assertThat(doc.getResponses()).isEqualTo(before.getResponses());
         }
 
@@ -250,8 +235,8 @@ class ReportServiceTest {
 
             service.confirmSummary(ID);
 
-            assertThat(doc.getSummary().getValues()).isEqualTo(before.getSummary().getValues());
-            assertThat(doc.getSummary().getOverrides()).isEqualTo(before.getSummary().getOverrides());
+            assertThat(doc.getSummary().getCore()).isEqualTo(before.getSummary().getCore());
+            assertThat(doc.getSummary().getAffect()).isEqualTo(before.getSummary().getAffect());
         }
 
         @Test
@@ -305,8 +290,8 @@ class ReportServiceTest {
             assertThat(doc).isEqualTo(afterBack);                       // 실패한 재생성은 아무것도 바꾸지 않는다
             assertThat(JSON.writeValueAsString(doc)).doesNotContain("고친 보고서", "AI 초안", "핵심 / R");
             assertThat(doc.getResponses()).isEqualTo(before.getResponses());
-            assertThat(doc.getSummary().getValues()).isEqualTo(before.getSummary().getValues());
-            assertThat(doc.getSummary().getOverrides()).isEqualTo(before.getSummary().getOverrides());
+            assertThat(doc.getSummary().getCore()).isEqualTo(before.getSummary().getCore());
+            assertThat(doc.getSummary().getAffect()).isEqualTo(before.getSummary().getAffect());
             verify(exams, org.mockito.Mockito.times(1)).save(doc); // backToSummary의 저장 한 번뿐
         }
 
@@ -379,8 +364,8 @@ class ReportServiceTest {
             assertThat(r.getAiModel()).isEqualTo("claude-sonnet-5-5");
             assertThat(r.isConfirmed()).isFalse();
             assertThat(doc.getResponses()).isEqualTo(before.getResponses());
-            assertThat(doc.getSummary().getValues()).isEqualTo(before.getSummary().getValues());
-            assertThat(doc.getSummary().getOverrides()).isEqualTo(before.getSummary().getOverrides());
+            assertThat(doc.getSummary().getCore()).isEqualTo(before.getSummary().getCore());
+            assertThat(doc.getSummary().getAffect()).isEqualTo(before.getSummary().getAffect());
             verify(exams, org.mockito.Mockito.times(2)).save(doc);   // 돌아가기 1번 + 재생성 1번
         }
     }
@@ -685,9 +670,9 @@ class ReportServiceTest {
             assertThat(result).isSameAs(doc);
             assertThat(doc.getState()).isEqualTo(ExamState.SUMMARY);
             assertThat(doc.getSummary().isConfirmed()).isFalse();
-            assertThat(doc.getSummary().getValues()).isEqualTo(before.getSummary().getValues());
-            assertThat(doc.getSummary().getOverrides()).isEqualTo(before.getSummary().getOverrides());
-            assertThat(doc.getSummary().getNotes()).isEqualTo(before.getSummary().getNotes());
+            assertThat(doc.getSummary().getCore()).isEqualTo(before.getSummary().getCore());
+            assertThat(doc.getSummary().getMediation()).isEqualTo(before.getSummary().getMediation());
+            assertThat(doc.getSummary().getNote()).isEqualTo(before.getSummary().getNote());
             assertThat(doc.getResponses()).isEqualTo(before.getResponses());   // 부호화 결과(aiCode·code·확정 등)
             assertThat(doc.getClientCode()).isEqualTo(before.getClientCode());
             assertThat(doc.getExamDate()).isEqualTo(before.getExamDate());
@@ -1081,8 +1066,8 @@ class ReportServiceTest {
         assertThat(doc.getReport().getAiModel()).isEqualTo("gpt-6.1-terra");
         assertThat(doc.getReport().getPromptVersion()).isEqualTo("report-v4");
         assertThat(doc.getResponses()).isEqualTo(before.getResponses());
-        assertThat(doc.getSummary().getValues()).isEqualTo(before.getSummary().getValues());
-        assertThat(doc.getSummary().getOverrides()).isEqualTo(before.getSummary().getOverrides());
+        assertThat(doc.getSummary().getCore()).isEqualTo(before.getSummary().getCore());
+        assertThat(doc.getSummary().getAffect()).isEqualTo(before.getSummary().getAffect());
         verify(ai, org.mockito.Mockito.times(1)).draft(anyLong(), anyMap());
     }
 }

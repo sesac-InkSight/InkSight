@@ -6,25 +6,39 @@ import { api } from "@/lib/api";
 import styles from "./analysis.module.css";
 
 const KEY_BOXES = [
-  ["핵심", ["R", "L", "EB", "EA", "D", "Adj D"]],
-  ["중재", ["XA%", "WDA%", "X+%", "X-%", "P"]],
-  ["정서", ["FC:CF+C", "SumC':WSumC", "Afr", "Blends:R"]],
-  ["대인관계", ["COP", "AG", "GHR:PHR", "Pure H", "Isol Index"]],
-  ["특수지표", ["S-CON", "PTI", "DEPI", "CDI", "HVI", "OBS"]],
+  ["핵심", "core", ["R", "L", "EB", "EA", "D", "Adj D"]],
+  ["중재", "mediation", ["XA%", "WDA%", "X+%", "X-%", "P"]],
+  ["정서", "affect", ["FC:CF+C", "SumC':WSumC", "Afr", "Blends:R"]],
+  ["대인관계", "interpersonal", ["COP", "AG", "GHR:PHR", "Pure H", "Iso Index"]],
+  ["특수지표", "specialIndices", ["S-CON", "PTI", "DEPI", "CDI", "HVI", "OBS"]],
 ];
 
 const GROUPS = [
-  ["핵심 (Core)", ["R", "L", "EB", "EA", "EBPer", "eb", "es", "D", "Adj es", "Adj D", "FM", "m", "SumC'", "SumT", "SumV", "SumY"]],
-  ["관념 (Ideation)", ["a:p", "Ma:Mp", "2AB+Art+Ay", "MOR", "Sum6", "Lv2", "WSum6", "M-", "Mnone"]],
-  ["정서 (Affect)", ["FC:CF+C", "Pure C", "SumC':WSumC", "Afr", "S", "Blends:R", "CP"]],
-  ["중재 (Mediation)", ["XA%", "WDA%", "X-%", "S-", "P", "X+%", "Xu%"]],
-  ["처리 (Processing)", ["Zf", "ZSum", "Zest", "Zd", "W:D:Dd", "W:M", "PSV", "DQ+", "DQv"]],
-  ["대인관계 (Interpersonal)", ["COP", "AG", "GHR:PHR", "a:p", "Food", "SumT", "Human Cont", "Pure H", "PER", "Isol Index"]],
-  ["자기지각 (Self-perception)", ["3r+(2)/R", "Fr+rF", "SumV", "FD", "An+Xy", "MOR", "H:(H)+Hd+(Hd)"]],
-  ["특수지표", ["PTI", "DEPI", "CDI", "S-CON", "HVI", "OBS"]],
+  ["핵심 (Core)", "core", ["R", "L", "EB", "EA", "EBPer", "eb", "es", "D", "Adj es", "Adj D", "FM", "m", "SumC'", "SumT", "SumV", "SumY"]],
+  ["관념 (Ideation)", "ideation", ["a:p", "Ma:Mp", "2AB+Art+Ay", "MOR", "Sum6", "Lv2", "WSum6", "M-", "Mnone"]],
+  ["정서 (Affect)", "affect", ["FC:CF+C", "Pure C", "SumC':WSumC", "Afr", "S", "Blends:R", "CP"]],
+  ["중재 (Mediation)", "mediation", ["XA%", "WDA%", "X-%", "S-", "P", "X+%", "Xu%"]],
+  ["처리 (Processing)", "processing", ["Zf", "Zd", "W:D:Dd", "W:M", "PSV", "DQ+", "DQv"]],
+  ["대인관계 (Interpersonal)", "interpersonal", ["COP", "AG", "GHR:PHR", "a:p", "Food", "SumT", "Human Cont", "Pure H", "PER", "Iso Index"]],
+  ["자기지각 (Self-perception)", "selfPerception", ["3r+(2)/R", "Fr+rF", "SumV", "FD", "An+Xy", "H:(H)+Hd+(Hd)"]],
+  ["특수지표", "specialIndices", ["PTI", "DEPI", "CDI", "S-CON", "HVI", "OBS"]],
 ];
 
-const isPositive = (v) => typeof v === "string" && (v.includes("(해당)") || v === "해당");
+const isPositive = (v) => v?.positive === true;
+
+// 값 표시: {left, right} → "7:4", 특수지표 → "음성 (4개 일치)", 목록 → "W, D"
+const fmt = (v) =>
+  v === null || v === undefined ? "-"
+  : Array.isArray(v) ? v.join(", ")
+  : typeof v !== "object" ? String(v)
+  : "left" in v ? `${v["left"]}:${v["right"]}`
+  : "positive" in v ? (v["positive"] ? "양성" : "음성") + (v["score"] != null ? ` (${v["score"]}개 일치)` : "")
+  : Object.entries(v).map(([a, b]) => `${a} ${b}`).join(", ");
+
+const fmtKey = (v) =>
+  v instanceof Object && "positive" in v
+    ? v["score"] != null ? `${v["score"]}${v["positive"] ? " (해당)" : ""}` : v["positive"] ? "해당" : "해당 없음"
+    : fmt(v);
 
 // ② 구조적 요약. 프로그램이 계산한 값이며, 임상심리사가 값을 직접 고칠 수 있다.
 export default function SummarySection({ doc, setDoc, busy, run }) {
@@ -36,11 +50,32 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
   const reached = summary && ["SUMMARY", "REPORT", "COMPLETE"].includes(doc.state);
 
   useEffect(() => {
-    setEdits(summary ? { ...summary.overrides } : {});
+    setEdits({});
   }, [summary]);
 
-  const value = (k) => (summary.overrides?.[k] ?? summary.values?.[k]);
-  const dirty = summary && JSON.stringify(edits) !== JSON.stringify(summary.overrides || {});
+  const dirty = Object.keys(edits).length > 0;
+
+  // 저장할 값: 원래 숫자였던 칸에 숫자를 넣었으면 숫자로 바꿔서 보낸다
+   const payload = () => {
+    const out = {};
+    for (const [category, values] of Object.entries(edits)) {
+      out[category] = {};
+      for (const [k, v] of Object.entries(values)) {
+        const o = summary[category]?.[k];
+        if (o instanceof Object && "left" in o) {
+          // "1:0" → { left: 1, right: 0 } (한쪽을 비우면 그쪽은 지금 값 유지)
+          const [l = "", r = ""] = v.split(":").map((x) => x.trim());
+          out[category][k] = {
+            left: l === "" ? o["left"] : toType(l, o["left"]),
+            right: r === "" ? o["right"] : toType(r, o["right"]),
+          };
+        } else {
+          out[category][k] = toType(v, o);
+        }
+      }
+    }
+    return out;
+  };
 
   const saveEdits = () =>
     run(async () => {
@@ -62,28 +97,29 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
     run(async () => setDoc(await api.reopenSummary(doc.id)));
   };
 
-  const cell = (k) => {
-    const original = summary.values?.[k];
-    const overridden = summary.overrides?.[k] !== undefined;
-    if (editing && full) {
-      const shown = edits[k] ?? "";
+  const cell = (category, k) => {
+    const original = summary[category]?.[k];
+    const overridden = edits[category]?.[k] !== undefined;
+    if (editing && full && (!(original instanceof Object) || "left" in original)) {
+      const shown = edits[category]?.[k] ?? "";
       return (
         <input
-          className={`${styles.vInput} ${edits[k] !== undefined && edits[k] !== "" ? styles.edited : ""}`}
+          className={`${styles.vInput} ${overridden ? styles.edited : ""}`}
           value={shown}
-          placeholder={String(original ?? "")}
+          placeholder={fmt(original)}
           onChange={(e) => {
-            const next = { ...edits };
-            if (e.target.value === "") delete next[k];
-            else next[k] = e.target.value;
+            const next = { ...edits, [category]: { ...edits[category] } };
+            if (e.target.value === "") delete next[category][k];
+            else next[category][k] = e.target.value;
+            if (Object.keys(next[category]).length === 0) delete next[category];
             setEdits(next);
           }}
         />
       );
     }
     return (
-      <span className={`${styles.v} ${isPositive(value(k)) ? styles.yes : ""} ${overridden ? styles.edited : ""}`} title={overridden ? `계산값 ${original}` : undefined}>
-        {String(value(k) ?? "-")}
+      <span className={`${styles.v} ${isPositive(original) ? styles.yes : ""} ${overridden ? styles.edited : ""}`} title={original?.met?.length ? `일치한 항목\n${original.met.join("\n")}` : undefined}>
+        {full ? fmt(original) : fmtKey(original)}
       </span>
     );
   };
@@ -114,23 +150,21 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
 
       {reached && (
         <div className={styles.secB}>
-          {summary.notes?.length > 0 && (
+          {summary["note"] && (
             <ul className={styles.notes}>
-              {summary.notes.map((n, i) => (
-                <li key={i}>{n}</li>
-              ))}
+              <li>{summary["note"]}</li>
             </ul>
           )}
 
           {!full && (
             <div className={styles.keyRow}>
-              {KEY_BOXES.map(([title, keys]) => (
+              {KEY_BOXES.map(([title, category, keys]) => (
                 <div key={title} className={styles.kbox}>
                   <h5>{title}</h5>
                   {keys.map((k) => (
                     <div key={k} className={styles.kv}>
                       <span>{k}</span>
-                      {cell(k)}
+                      {cell(category, k)}
                     </div>
                   ))}
                 </div>
@@ -146,15 +180,15 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
                   노란색으로 표시됩니다.
                 </p>
               )}
-              <UpperTables upper={summary.values["상단부"]} />
+              <UpperTables upper={summary} />
               <div className={styles.sheet}>
-                {GROUPS.map(([title, keys]) => (
+                {GROUPS.map(([title, category, keys]) => (
                   <div key={title} className={styles.sb}>
                     <h6>{title}</h6>
                     {keys.map((k) => (
                       <div key={k} className={styles.p}>
                         <span>{k}</span>
-                        {cell(k)}
+                        {cell(category, k)}
                       </div>
                     ))}
                   </div>
@@ -200,12 +234,27 @@ function Pairs({ title, map, cols = 1 }) {
     <div className={styles.sb}>
       <h6>{title}</h6>
       <div className={styles.pairGrid} style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
-        {Object.entries(map || {}).map(([k, v]) => (
-          <div key={k} className={styles.p}>
-            <span>{k}</span>
-            <span className={styles.v}>{String(v)}</span>
-          </div>
-        ))}
+        {Object.entries(map || {}).map(([k, v]) =>
+          // 안에 항목이 더 있는 값(location 의 DQ 등)은 하위 항목을 한 줄씩 들여 써서 보여준다
+          v instanceof Object && !Array.isArray(v) && !("left" in v) && !("positive" in v) ? (
+            <div key={k} style={{ gridColumn: "1 / -1" }}>
+              <div className={styles.p}>
+                <span>{k}</span>
+              </div>
+              {Object.entries(v).map(([sk, sv]) => (
+                <div key={sk} className={styles.p} style={{ paddingLeft: 12 }}>
+                  <span>{sk}</span>
+                  <span className={styles.v}>{fmt(sv)}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div key={k} className={styles.p}>
+              <span>{k}</span>
+              <span className={styles.v}>{fmt(v)}</span>
+            </div>
+          )
+        )}
       </div>
     </div>
   );
@@ -213,13 +262,14 @@ function Pairs({ title, map, cols = 1 }) {
 
 function UpperTables({ upper }) {
   if (!upper) return null;
-  const fq = upper["형태질"] || {};
+  const determinants = upper["determinants"] || {};
+  const fq = upper["fq"] || {};
   const groups = Object.keys(fq);
   const levels = groups.length ? Object.keys(fq[groups[0]]) : [];
   return (
     <div className={styles.upper}>
-      <Pairs title="반응영역" map={upper["반응영역"]} />
-      <Pairs title="발달질 (DQ)" map={upper["발달질"]} />
+      <Pairs title="반응영역" map={upper["location"]} />
+      {/* <Pairs title="발달질 (DQ)" map={upper["발달질"]} /> */}
       <div className={styles.sb}>
         <h6>형태질</h6>
         <table className={styles.ftab}>
@@ -242,14 +292,37 @@ function UpperTables({ upper }) {
             ))}
           </tbody>
         </table>
-        <h6 style={{ marginTop: 10 }}>혼합반응</h6>
-        <div className="ex">{upper["혼합반응"]?.length ? upper["혼합반응"].join(", ") : "없음"}</div>
-        <h6 style={{ marginTop: 10 }}>쌍반응 (2)</h6>
-        <div className="ex">{upper["쌍반응"]}</div>
       </div>
-      <Pairs title="단일 결정인" map={upper["단일 결정인"]} cols={2} />
-      <Pairs title="반응내용" map={upper["반응내용"]} cols={3} />
-      <Pairs title="특수점수" map={upper["특수점수"]} cols={2} />
+      <div className={styles.sb}>
+        <h6>결정인</h6>
+        <div className="ex" style={{ margin: "6px 0 2px", fontWeight: 600 }}>혼합</div>
+        {determinants["blends"]?.length ? (
+          determinants["blends"].map((b, i) => (
+            <div key={i} className={styles.p}>
+              <span>{b}</span>
+            </div>
+          ))
+        ) : (
+          <div className="ex">없음</div>
+        )}
+        <div className="ex" style={{ margin: "10px 0 2px", fontWeight: 600 }}>단일</div>
+        <div className={styles.pairGrid} style={{ gridTemplateColumns: "repeat(2, 1fr)" }}>
+          {Object.entries(determinants["single"] || {}).map(([k, v]) => (
+            <div key={k} className={styles.p}>
+              <span>{k}</span>
+              <span className={styles.v}>{fmt(v)}</span>
+            </div>
+          ))}
+        </div>
+        <div className="ex" style={{ margin: "10px 0 2px", fontWeight: 600 }}>쌍반응</div>
+        <div className={styles.p}>
+          <span>(2)</span>
+          <span className={styles.v}>{fmt(determinants["pair"])}</span>
+        </div>
+      </div>
+      <Pairs title="반응내용" map={upper["contents"]} cols={3} />
+      <Pairs title="접근방식" map={upper["approach"]} cols={1} />
+      <Pairs title="특수점수" map={upper["specialScores"]} cols={2} />
     </div>
   );
 }

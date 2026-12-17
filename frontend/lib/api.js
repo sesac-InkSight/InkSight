@@ -119,7 +119,7 @@ export const api = {
   confirmCoding: (id) => request("POST", `/api/exams/${id}/coding/confirm`),
   reopenCoding: (id) => request("POST", `/api/exams/${id}/coding/reopen`),
 
-  saveSummary: (id, overrides) => request("PUT", `/api/exams/${id}/summary`, overrides),
+  saveSummary: (id, overrides) => request("PUT", `/api/summaries/${id}`, overrides),
   confirmSummary: (id) => request("POST", `/api/exams/${id}/summary/confirm`),
   reopenSummary: (id) => request("POST", `/api/exams/${id}/summary/reopen`),
   saveReport: (id, text) => request("PUT", `/api/exams/${id}/report`, { text }),
