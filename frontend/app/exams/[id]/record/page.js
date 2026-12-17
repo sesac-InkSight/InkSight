@@ -394,7 +394,7 @@ export default function RecordPage() {
       <>
         <TopBar />
         <main className="wrap">
-          <div className="error">{error}</div>
+          <div className="error" role="alert">{error}</div>
         </main>
       </>
     );
