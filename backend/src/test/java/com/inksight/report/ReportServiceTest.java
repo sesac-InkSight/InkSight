@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.inksight.score.ExamSummaryDto;
+import com.inksight.score.ExamSummaryRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -60,13 +61,16 @@ class ReportServiceTest {
 
     private ExamService exams;
     private ReportAi ai;
+    /** DB(exam_summary) 대역: 검사 파일과 같은 요약표 값을 돌려준다(기존 시험의 전제 유지) */
+    private ExamSummaryRepository summaries;
     private ReportService service;
 
     @BeforeEach
     void setUp() {
         exams = mock(ExamService.class);
         ai = mock(ReportAi.class);
-        service = new ReportService(exams, ai);
+        summaries = ReportSummaryTestSupport.repositoryOf(id -> exam(ExamState.SUMMARY).getSummary());
+        service = new ReportService(exams, ai, summaries);
     }
 
     // ───────────────────────── 시험 데이터 ─────────────────────────
@@ -383,7 +387,7 @@ class ReportServiceTest {
         void useServerReportAi() {
             RestClient.Builder builder = RestClient.builder().baseUrl("http://ai");
             aiServer = MockRestServiceServer.bindTo(builder).build();
-            service = new ReportService(exams, new ServerReportAi(builder.build()));
+            service = new ReportService(exams, new ServerReportAi(builder.build()), summaries);
         }
 
         private void aiReplies(String body) {
@@ -1011,7 +1015,7 @@ class ReportServiceTest {
         @DisplayName("DummyReportAi(버전 null)로 초안 생성·수정·확정·다시 고치기·저장/읽기가 모두 정상이고 버전은 null로 남는다")
         void dummyAiNullVersion(@TempDir Path dir) {
             DummyReportAi dummy = new DummyReportAi();
-            service = new ReportService(exams, dummy);
+            service = new ReportService(exams, dummy, summaries);
             ExamStorage storage = storage(dir);
             ExamDocument doc = exam(ExamState.SUMMARY);
             given(doc);

@@ -5,6 +5,9 @@ import com.inksight.exam.ExamDocument;
 import com.inksight.exam.ExamDocument.Report;
 import com.inksight.exam.ExamService;
 import com.inksight.exam.ExamState;
+import com.inksight.score.ExamSummary;
+import com.inksight.score.ExamSummaryDto;
+import com.inksight.score.ExamSummaryRepository;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -20,11 +23,17 @@ public class ReportService {
 
     private final ExamService exams;
     private final ReportAi ai;
+    private final ExamSummaryRepository summaryRepository;
     private final Set<Long> generatingExamIds = ConcurrentHashMap.newKeySet();
 
-    public ReportService(ExamService exams, ReportAi ai) {
+    public ReportService(
+            ExamService exams,
+            ReportAi ai,
+            ExamSummaryRepository summaryRepository
+    ) {
         this.exams = exams;
         this.ai = ai;
+        this.summaryRepository = summaryRepository;
     }
 
     /** 구조적 요약 값(고친 값 반영) */
@@ -32,6 +41,25 @@ public class ReportService {
         Map<String, Map<String, Object>> sections = doc.getSummary().sections();
         Map<String, Object> m = new LinkedHashMap<>(sections);
         return m;
+    }
+
+    /** DB에 저장된 최종 요약표를 조회하고 기존 부가 정보를 보존한다. */
+    private ExamSummaryDto loadLatestSummary(ExamDocument doc) {
+        ExamSummary summary = summaryRepository.findByExamId(doc.getId());
+
+        if (summary == null) {
+            throw ApiException.notFound("저장된 구조적 요약을 찾을 수 없습니다.");
+        }
+
+        ExamSummaryDto latest = ExamSummaryDto.from(summary);
+        ExamSummaryDto previous = doc.getSummary();
+
+        if (previous != null) {
+            latest.setNote(previous.getNote());
+            latest.setConfirmed(previous.isConfirmed());
+        }
+
+        return latest;
     }
 
     /** [점수 확정]: 구조적 요약을 확정하고 AI 보고서 초안을 만든다. */
@@ -50,9 +78,13 @@ public class ReportService {
                 throw ApiException.conflict("구조적 요약 단계가 아닙니다.");
             }
 
+            // 검사 파일의 이전 점수가 아닌 DB의 최종 요약표를 사용한다.
+            ExamSummaryDto latestSummary = loadLatestSummary(doc);
+            Map<String, Object> summary = new LinkedHashMap<>(latestSummary.sections());
+
             ReportAi.Draft draft;
             try {
-                draft = ai.draft(examId, effectiveSummary(doc));
+                draft = ai.draft(examId, summary);
             } catch (ApiException e) {
                 throw e;
             } catch (RuntimeException e) {
@@ -67,7 +99,9 @@ public class ReportService {
                 );
             }
 
-            doc.getSummary().setConfirmed(true);
+            // AI 생성 성공 후 사용한 최종 요약표를 검사 문서에 보존한다.
+            latestSummary.setConfirmed(true);
+            doc.setSummary(latestSummary);
 
             Report report = new Report();
             report.setAiDraft(draft.text());
@@ -85,7 +119,7 @@ public class ReportService {
         }
     }
 
-    /** 보고서 글 저장(자동 저장). 부호와 점수는 이 단계에서 바꾸지 않는다. */
+    /** 보고서 글 수동 저장. 부호와 점수는 이 단계에서 바꾸지 않는다. */
     public ExamDocument saveText(long examId, String text) {
         ExamDocument doc = exams.get(examId);
         if (doc.getState() != ExamState.REPORT || doc.getReport() == null) {
@@ -145,8 +179,16 @@ public class ReportService {
         return doc;
     }
 
-    /** Word로 내려받을 검사. 어느 단계든 내려받을 수 있다(아직 없는 부분은 비워 둔다). */
+    /** Word로 내려받을 검사. 어느 단계든 내려받을 수 있다. */
     public ExamDocument forDownload(long examId) {
-        return exams.get(examId);
+        ExamDocument doc = exams.get(examId);
+
+        // 요약표 작성 중에는 DB의 최신 값을 사용한다.
+        // 보고서 작성 이후에는 AI 생성 당시 확정한 요약표를 유지한다.
+        if (doc.getState() == ExamState.SUMMARY && doc.getSummary() != null) {
+            doc.setSummary(loadLatestSummary(doc));
+        }
+
+        return doc;
     }
 }
