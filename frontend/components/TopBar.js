@@ -61,7 +61,7 @@ export default function TopBar({ client, children, showListLink = true }) {
       )}
       <span className="sp" />
       {children}
-      {showListLink && (
+      {showListLink && (me?.loggedIn || admin) && (
         <Link href="/" className="btn sm">
           내담자 리스트
         </Link>
