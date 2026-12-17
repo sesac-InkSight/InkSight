@@ -27,6 +27,8 @@ const STATUS_LABEL = {
 const LEGACY_STATUS = Object.fromEntries(Object.entries(STATUS_LABEL).map(([code, ko]) => [ko, code]));
 const statusOf = (c) => (c.status ? LEGACY_STATUS[c.status] || c.status : "");
 
+// 부호는 영문·숫자·기호로만 쓴다. 한글은 입력하거나 붙여 넣어도 지운다
+const HANGUL = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/g;
 const POLL_LIMIT_MS = 10 * 60 * 1000; // 상태 확인을 이어 가는 최대 시간
 const POLL_MISSES = 5; // 연달아 이만큼 실패하면 알린다
 
@@ -261,8 +263,11 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                                 className={`input code ${styles.codeInput}`}
                                 value={drafts[r.id] ?? ""}
                                 placeholder="예: W+ Mpo (H) Cg 1.0 GHR"
-                                onChange={(e) => setDrafts({ ...drafts, [r.id]: e.target.value })}
-                                onKeyDown={(e) => e.key === "Enter" && !busy && (drafts[r.id] || "").trim() && accept(r)}
+                                onChange={(e) => setDrafts({ ...drafts, [r.id]: e.target.value.replace(HANGUL, "") })}
+                                // 한글 조합 중 Enter는 글자를 확정하는 키라서 "수락"으로 보지 않는다
+                                onKeyDown={(e) =>
+                                  e.key === "Enter" && !e.nativeEvent.isComposing && !busy && (drafts[r.id] || "").trim() && accept(r)
+                                }
                               />
                               <button className="btn sm pri" disabled={busy || !(drafts[r.id] || "").trim()} onClick={() => accept(r)}>
                                 {changed ? "고쳐서 확정" : "수락"}
