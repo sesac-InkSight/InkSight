@@ -117,13 +117,12 @@ public class ExamSummaryDto {
 
         this.sections().forEach((section, target) -> {
             Map<String, Object> source = sources.get(section);
-            if(source == null) throw new ApiException(HttpStatus.BAD_REQUEST, section + " 값이 존재하지 않습니다.");
-
-            source.forEach((k, v) -> {
-                if (target.containsKey(k) && v != null && !String.valueOf(v).isBlank()) {
-                    target.put(k, v);
-                }
-            });
+            if(source != null)
+                source.forEach((k, v) -> {
+                    if (target.containsKey(k) && v != null && !String.valueOf(v).isBlank()) {
+                        target.put(k, v);
+                    }
+                });
         });
     }
 

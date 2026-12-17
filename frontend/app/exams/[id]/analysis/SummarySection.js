@@ -321,7 +321,7 @@ function UpperTables({ upper }) {
         </div>
       </div>
       <Pairs title="반응내용" map={upper["contents"]} cols={3} />
-      <Pairs title="접근방식" map={upper["approach"]} cols={2} />
+      <Pairs title="접근방식" map={upper["approach"]} cols={1} />
       <Pairs title="특수점수" map={upper["specialScores"]} cols={2} />
     </div>
   );

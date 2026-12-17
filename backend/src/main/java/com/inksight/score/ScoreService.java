@@ -53,12 +53,12 @@ public class ScoreService {
 
     /** 임상심리사가 고친 값을 저장한다. */
     @Transactional
-    public ExamDocument saveOverrides(ExamSummaryDto overrides) {
-        ExamDocument doc = exams.get(overrides.getExamId());
+    public ExamDocument saveOverrides(long examId, ExamSummaryDto overrides) {
+        ExamDocument doc = exams.get(examId);
         if (doc.getState() != ExamState.SUMMARY || doc.getSummary() == null) {
             throw ApiException.conflict("구조적 요약 단계에서만 값을 고칠 수 있습니다.");
         }
-        ExamSummary summary = summaryRepository.findById(overrides.getSummaryId()).orElse(null);
+        ExamSummary summary = summaryRepository.findByExamId(examId);
         if(summary == null) throw new ApiException(HttpStatus.NOT_FOUND, "수정하려는 요약표가 존재하지 않습니다.");
 
         ExamSummaryDto dto = ExamSummaryDto.from(summary);
