@@ -16,6 +16,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.inksight.common.ApiException;
 import com.inksight.common.AppProperties;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -92,6 +93,10 @@ class ServerReportAiTest {
     private static final String MISSING_VALUE = "보고서 근거 점수의 값이 누락되었습니다.";
     private static final String DUPLICATE = "보고서 근거 점수가 중복되었습니다.";
     private static final String UNPROCESSABLE = "보고서 AI 서버의 응답을 처리하지 못했습니다.";
+    /** PR #31 추가 수정: 사용자에게는 관리자 문의 안내만(AI_SERVER_TOKEN 안내는 서버 로그에만) */
+    private static final String AUTH_FAILED_MSG = "AI 서비스 연결에 문제가 발생했습니다. 관리자에게 문의해 주세요.";
+    private static final String QUOTA_MSG = "AI 사용 한도를 초과했습니다. 관리자에게 문의해 주세요.";
+    private static final String UNAVAILABLE_MSG = "현재 보고서 AI 서비스를 사용할 수 없습니다. 잠시 후 다시 시도하거나 관리자에게 문의해 주세요.";
 
     /** 영역 S, 지표 X 하나에 value 자리만 바꿔 넣는다 */
     private static String single(String valueJson) {
@@ -102,7 +107,7 @@ class ServerReportAiTest {
     private void expectFailure(String evidence, String message) {
         respond(reply(evidence));
         assertThatThrownBy(() -> ai.draft(1, summary()))
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(ApiException.class)
                 .hasMessage(message)
                 .hasNoCause();
         server.verify();
@@ -544,7 +549,7 @@ class ServerReportAiTest {
 
             ReportAi.Draft[] result = new ReportAi.Draft[1];
             assertThatThrownBy(() -> result[0] = ai.draft(1, summary()))
-                    .isInstanceOf(IllegalStateException.class)
+                    .isInstanceOf(ApiException.class)
                     .hasMessage(DUPLICATE);
             assertThat(result[0]).isNull();
         }
@@ -637,7 +642,7 @@ class ServerReportAiTest {
         void emptyBody() {
             server.expect(requestTo(URL)).andRespond(withSuccess("", MediaType.APPLICATION_JSON));
             assertThatThrownBy(() -> ai.draft(1, summary()))
-                    .isInstanceOf(IllegalStateException.class).hasMessage(INVALID);
+                    .isInstanceOf(ApiException.class).hasMessage(INVALID);
         }
 
         @Test
@@ -645,7 +650,7 @@ class ServerReportAiTest {
         void noContent() {
             server.expect(requestTo(URL)).andRespond(withNoContent());
             assertThatThrownBy(() -> ai.draft(1, summary()))
-                    .isInstanceOf(IllegalStateException.class).hasMessage(INVALID);
+                    .isInstanceOf(ApiException.class).hasMessage(INVALID);
         }
 
         @Test
@@ -653,7 +658,7 @@ class ServerReportAiTest {
         void emptyObject() {
             respond("{}");
             assertThatThrownBy(() -> ai.draft(1, summary()))
-                    .isInstanceOf(IllegalStateException.class).hasMessage(INVALID);
+                    .isInstanceOf(ApiException.class).hasMessage(INVALID);
         }
 
         @ParameterizedTest(name = "{0} 누락")
@@ -665,7 +670,7 @@ class ServerReportAiTest {
             respond(JSON.writeValueAsString(m));
 
             assertThatThrownBy(() -> ai.draft(1, summary()))
-                    .isInstanceOf(IllegalStateException.class).hasMessage(INVALID);
+                    .isInstanceOf(ApiException.class).hasMessage(INVALID);
         }
 
         @ParameterizedTest(name = "{0} = null")
@@ -677,7 +682,7 @@ class ServerReportAiTest {
             respond(JSON.writeValueAsString(m));
 
             assertThatThrownBy(() -> ai.draft(1, summary()))
-                    .isInstanceOf(IllegalStateException.class).hasMessage(INVALID);
+                    .isInstanceOf(ApiException.class).hasMessage(INVALID);
         }
 
         @ParameterizedTest(name = "{0} 공백")
@@ -689,7 +694,7 @@ class ServerReportAiTest {
             respond(JSON.writeValueAsString(m));
 
             assertThatThrownBy(() -> ai.draft(1, summary()))
-                    .isInstanceOf(IllegalStateException.class).hasMessage(INVALID);
+                    .isInstanceOf(ApiException.class).hasMessage(INVALID);
         }
     }
 
@@ -718,7 +723,7 @@ class ServerReportAiTest {
 
         private void expectUnprocessable(int examId) {
             Throwable e = catchThrowable(() -> ai.draft(examId, summary()));
-            assertThat(e).isInstanceOf(IllegalStateException.class)
+            assertThat(e).isInstanceOf(ApiException.class)
                     .hasMessage(UNPROCESSABLE)
                     .hasNoCause();
             assertThat(e.getSuppressed()).isEmpty();
@@ -801,7 +806,7 @@ class ServerReportAiTest {
 
             Throwable e = catchThrowable(() -> ai.draft(77, summary()));
 
-            assertThat(e).isInstanceOf(IllegalStateException.class)
+            assertThat(e).isInstanceOf(ApiException.class)
                     .isNotInstanceOf(RestClientException.class)
                     .hasMessage(UNPROCESSABLE)
                     .hasNoCause();
@@ -833,7 +838,7 @@ class ServerReportAiTest {
             respond(body);
             Throwable e = catchThrowable(() -> ai.draft(5, summary()));
 
-            assertThat(e).isInstanceOf(IllegalStateException.class).hasMessage(UNPROCESSABLE).hasNoCause();
+            assertThat(e).isInstanceOf(ApiException.class).hasMessage(UNPROCESSABLE).hasNoCause();
             assertThat(chainText(e)).doesNotContain("SECRET");
             assertThat(warnMessages()).hasSize(1).allSatisfy(m -> assertThat(m)
                     .startsWith("보고서 AI 서버 응답 처리 실패")
@@ -861,7 +866,7 @@ class ServerReportAiTest {
 
             Throwable e = catchThrowable(() -> ai.draft(9, summary()));
 
-            assertThat(e).isInstanceOf(IllegalStateException.class)
+            assertThat(e).isInstanceOf(ApiException.class)
                     .hasMessage("보고서 AI 서버가 오류를 반환했습니다.").hasNoCause();
             assertThat(warnMessages()).hasSize(1).allSatisfy(m -> assertThat(m)
                     .startsWith("보고서 AI 서버 응답 오류")
@@ -950,10 +955,21 @@ class ServerReportAiTest {
             server.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.valueOf(status))
                     .contentType(MediaType.APPLICATION_JSON).body("{\"message\":\"AI 서버 내부 사정\"}"));
 
+            // PR #31: 401 → 503(AI_SERVER_AUTH_FAILED, 관리자 문의 안내), 429·503 → 503(사용 불가 안내), 그 밖 → 502
+            String msg = switch (status) {
+                case 401 -> AUTH_FAILED_MSG;
+                case 429, 503 -> UNAVAILABLE_MSG;
+                default -> "보고서 AI 서버가 오류를 반환했습니다.";
+            };
+            HttpStatus expected = (status == 401 || status == 429 || status == 503)
+                    ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.BAD_GATEWAY;
+            String expectedCode = status == 401 ? "AI_SERVER_AUTH_FAILED" : null;  // 본문에 QUOTA_EXCEEDED 없음
             assertThatThrownBy(() -> ai.draft(1, summary()))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessage("보고서 AI 서버가 오류를 반환했습니다.")
-                    .hasNoCause();
+                    .isInstanceOf(ApiException.class)
+                    .hasMessage(msg)
+                    .hasNoCause()
+                    .satisfies(x -> assertThat(((ApiException) x).getStatus()).isEqualTo(expected))
+                    .satisfies(x -> assertThat(((ApiException) x).getCode()).isEqualTo(expectedCode));
         }
 
         @Test
@@ -963,7 +979,7 @@ class ServerReportAiTest {
                 throw new ConnectException("Connection refused");
             });
             assertThatThrownBy(() -> ai.draft(1, summary()))
-                    .isInstanceOf(IllegalStateException.class)
+                    .isInstanceOf(ApiException.class)
                     .hasMessage("보고서 AI 서버와 통신하지 못했습니다.");
         }
 
@@ -974,7 +990,7 @@ class ServerReportAiTest {
                 throw new HttpConnectTimeoutException("HTTP connect timed out");
             });
             assertThatThrownBy(() -> ai.draft(1, summary()))
-                    .isInstanceOf(IllegalStateException.class)
+                    .isInstanceOf(ApiException.class)
                     .hasMessage("보고서 AI 서버 연결 시간이 초과되었습니다.");
         }
 
@@ -985,7 +1001,7 @@ class ServerReportAiTest {
                 throw new HttpTimeoutException("request timed out");
             });
             assertThatThrownBy(() -> ai.draft(1, summary()))
-                    .isInstanceOf(IllegalStateException.class)
+                    .isInstanceOf(ApiException.class)
                     .hasMessage("보고서 AI 서버 응답 시간이 초과되었습니다.");
         }
 
@@ -996,7 +1012,7 @@ class ServerReportAiTest {
                 throw new SocketTimeoutException("Read timed out");
             });
             assertThatThrownBy(() -> ai.draft(1, summary()))
-                    .isInstanceOf(IllegalStateException.class)
+                    .isInstanceOf(ApiException.class)
                     .hasMessage("보고서 AI 서버 응답 시간이 초과되었습니다.");
         }
 
@@ -1064,7 +1080,7 @@ class ServerReportAiTest {
             ServerReportAi real = realClient("http://127.0.0.1:" + port, 5);
 
             assertThatThrownBy(() -> real.draft(1, summary()))
-                    .isInstanceOf(IllegalStateException.class)
+                    .isInstanceOf(ApiException.class)
                     .hasMessage("보고서 AI 서버와 통신하지 못했습니다.");
         }
 
@@ -1094,7 +1110,7 @@ class ServerReportAiTest {
                 long start = System.nanoTime();
 
                 assertThatThrownBy(() -> real.draft(1, summary()))
-                        .isInstanceOf(IllegalStateException.class)
+                        .isInstanceOf(ApiException.class)
                         .hasMessage("보고서 AI 서버 응답 시간이 초과되었습니다.");
                 assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(8));
             } finally {
@@ -1132,6 +1148,173 @@ class ServerReportAiTest {
             } finally {
                 local.stop(0);
             }
+        }
+    }
+
+    // ───────────────────────── PR #31 추가 수정: 인증 실패·사용 한도 초과 오류 코드 ─────────────────────────
+
+    @Nested
+    @DisplayName("PR #31 추가 수정: AI_SERVER_AUTH_FAILED·QUOTA_EXCEEDED 오류 코드")
+    class ErrorCodes {
+        private static final String TOKEN_MARK = "internal-token-SECRET-5a9e";
+        private static final String KEY_MARK = "sk-proj-FAKE-KEY-SECRET-77c3";
+        private static final String EXAM_MARK = "EXAM-RAW-SECRET-Wo-Fo-C-001";
+
+        private Logger aiLog;
+        private ListAppender<ILoggingEvent> logs;
+
+        @BeforeEach
+        void attach() {
+            aiLog = (Logger) LoggerFactory.getLogger(ServerReportAi.class);
+            logs = new ListAppender<>();
+            logs.start();
+            aiLog.addAppender(logs);
+        }
+
+        @AfterEach
+        void detach() {
+            aiLog.detachAppender(logs);
+        }
+
+        private ApiException fail(HttpStatus status, MediaType type, String body) {
+            var resp = withStatus(status);
+            if (type != null) {
+                resp = resp.contentType(type);
+            }
+            if (body != null) {
+                resp = resp.body(body);
+            }
+            server.expect(org.springframework.test.web.client.ExpectedCount.once(), requestTo(URL)).andRespond(resp);
+            Throwable t = catchThrowable(() -> ai.draft(1, summary()));
+            server.verify(); // 정확히 1번 요청(재시도 없음)
+            assertThat(t).isInstanceOf(ApiException.class).hasNoCause();
+            return (ApiException) t;
+        }
+
+        private void assertNoSecret(ApiException e) {
+            assertThat(e.getMessage()).doesNotContain(TOKEN_MARK, KEY_MARK, EXAM_MARK, "sk-", "AI_SERVER_TOKEN");
+            for (ILoggingEvent ev : logs.list) {
+                assertThat(ev.getFormattedMessage()).doesNotContain(TOKEN_MARK, KEY_MARK, EXAM_MARK, "sk-");
+                assertThat(ev.getThrowableProxy()).as("로그에 예외(응답 원문 포함 가능) 없음").isNull();
+            }
+        }
+
+        @Test
+        @DisplayName("401 → 503 AI_SERVER_AUTH_FAILED, 사용자 문구는 관리자 문의만, AI_SERVER_TOKEN 안내는 로그에만")
+        void authFailed() {
+            ApiException e = fail(HttpStatus.UNAUTHORIZED, MediaType.APPLICATION_JSON,
+                    "{\"message\":\"인증이 필요합니다. " + TOKEN_MARK + "\"}");
+            assertThat(e.getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+            assertThat(e.getCode()).isEqualTo("AI_SERVER_AUTH_FAILED");
+            assertThat(e.getMessage()).isEqualTo(AUTH_FAILED_MSG).doesNotContain("AI_SERVER_TOKEN", "토큰", "401");
+            assertThat(logs.list).anySatisfy(ev -> {
+                assertThat(ev.getLevel()).isEqualTo(Level.WARN);
+                assertThat(ev.getFormattedMessage()).contains("AI_SERVER_TOKEN", "examId=1");
+            });
+            assertNoSecret(e);
+        }
+
+        @Test
+        @DisplayName("401 본문이 비어 있어도 AI_SERVER_AUTH_FAILED")
+        void authFailedEmptyBody() {
+            ApiException e = fail(HttpStatus.UNAUTHORIZED, null, null);
+            assertThat(e.getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+            assertThat(e.getCode()).isEqualTo("AI_SERVER_AUTH_FAILED");
+            assertThat(e.getMessage()).isEqualTo(AUTH_FAILED_MSG);
+        }
+
+        @Test
+        @DisplayName("Python 503 {error:{code:QUOTA_EXCEEDED}} → Spring 503 QUOTA_EXCEEDED")
+        void quotaExceeded() {
+            ApiException e = fail(HttpStatus.SERVICE_UNAVAILABLE, MediaType.APPLICATION_JSON,
+                    "{\"error\":{\"code\":\"QUOTA_EXCEEDED\",\"message\":\"AI 사용 한도를 초과했습니다. " + KEY_MARK + " " + EXAM_MARK + "\"}}");
+            assertThat(e.getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+            assertThat(e.getCode()).isEqualTo("QUOTA_EXCEEDED");
+            assertThat(e.getMessage()).isEqualTo(QUOTA_MSG);
+            assertNoSecret(e);
+        }
+
+        @Test
+        @DisplayName("QUOTA_EXCEEDED는 charset 붙은 JSON·추가 필드가 있어도 인식")
+        void quotaExceededWithCharsetAndExtraFields() {
+            ApiException e = fail(HttpStatus.SERVICE_UNAVAILABLE, MediaType.parseMediaType("application/json; charset=utf-8"),
+                    "{\"extra\":1,\"error\":{\"message\":\"x\",\"code\":\"QUOTA_EXCEEDED\",\"detail\":{\"a\":[1,2]}}}");
+            assertThat(e.getCode()).isEqualTo("QUOTA_EXCEEDED");
+            assertThat(e.getMessage()).isEqualTo(QUOTA_MSG);
+        }
+
+        @ParameterizedTest(name = "503 {0} → 일반 503(코드 없음)")
+        @CsvSource(delimiter = '|', value = {
+                "빈 본문|",
+                "공백 본문|'   '",
+                "잘못된 JSON|{not json",
+                "잘린 JSON|{\"error\":{\"code\":\"QUOTA_EXC",
+                "HTML|<html>Service Unavailable</html>",
+                "다른 오류 코드|{\"error\":{\"code\":\"LLM_CALL_FAILED\",\"message\":\"m\"}}",
+                "소문자 코드|{\"error\":{\"code\":\"quota_exceeded\"}}",
+                "최상위 code|{\"code\":\"QUOTA_EXCEEDED\"}",
+                "error가 문자열|{\"error\":\"QUOTA_EXCEEDED\"}",
+                "code가 숫자|{\"error\":{\"code\":503}}",
+                "code가 null|{\"error\":{\"code\":null}}",
+                "code가 객체|{\"error\":{\"code\":{\"v\":\"QUOTA_EXCEEDED\"}}}",
+                "배열|[{\"error\":{\"code\":\"QUOTA_EXCEEDED\"}}]",
+                "JSON null|null",
+                "message만|{\"message\":\"AI 사용 한도를 넘었습니다.\"}",
+        })
+        void generic503(String name, String body) {
+            MediaType type = body != null && body.startsWith("<") ? MediaType.TEXT_HTML : MediaType.APPLICATION_JSON;
+            ApiException e = fail(HttpStatus.SERVICE_UNAVAILABLE, type, body);
+            assertThat(e.getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+            assertThat(e.getCode()).as(name).isNull();
+            assertThat(e.getMessage()).isEqualTo(UNAVAILABLE_MSG);
+            assertNoSecret(e);
+        }
+
+        @Test
+        @DisplayName("잘못된 JSON 본문 속 비밀값은 메시지·로그에 남지 않는다")
+        void invalidJsonWithSecretsNotLogged() {
+            ApiException e = fail(HttpStatus.SERVICE_UNAVAILABLE, MediaType.APPLICATION_JSON,
+                    "{broken " + TOKEN_MARK + " " + KEY_MARK + " " + EXAM_MARK);
+            assertThat(e.getCode()).isNull();
+            assertNoSecret(e);
+        }
+
+        @ParameterizedTest(name = "HTTP {0} + QUOTA_EXCEEDED 본문 → {1}, 코드 없음(503만 한도 초과로 본다)")
+        @CsvSource({"429, 503", "500, 502", "502, 502", "504, 502"})
+        void quotaBodyOnOtherStatusIsNotQuota(int status, int expected) {
+            ApiException e = fail(HttpStatus.valueOf(status), MediaType.APPLICATION_JSON,
+                    "{\"error\":{\"code\":\"QUOTA_EXCEEDED\",\"message\":\"x\"}}");
+            assertThat(e.getStatus().value()).isEqualTo(expected);
+            assertThat(e.getCode()).isNull();
+        }
+
+        @Test
+        @DisplayName("401 본문에 QUOTA_EXCEEDED가 있어도 인증 실패가 우선")
+        void authWinsOverQuotaBody() {
+            ApiException e = fail(HttpStatus.UNAUTHORIZED, MediaType.APPLICATION_JSON,
+                    "{\"error\":{\"code\":\"QUOTA_EXCEEDED\"}}");
+            assertThat(e.getCode()).isEqualTo("AI_SERVER_AUTH_FAILED");
+        }
+
+        @Test
+        @DisplayName("200 빈 응답 → 502(유효하지 않음), 코드 없음")
+        void emptySuccessBody() {
+            server.expect(requestTo(URL)).andRespond(withSuccess("", MediaType.APPLICATION_JSON));
+            Throwable t = catchThrowable(() -> ai.draft(1, summary()));
+            assertThat(t).isInstanceOf(ApiException.class);
+            assertThat(((ApiException) t).getStatus()).isEqualTo(HttpStatus.BAD_GATEWAY);
+            assertThat(((ApiException) t).getCode()).isNull();
+        }
+
+        @Test
+        @DisplayName("200 잘못된 JSON → 502(응답 처리 실패), 원문 미노출")
+        void malformedSuccessBody() {
+            server.expect(requestTo(URL)).andRespond(withSuccess("{\"content\":\"" + EXAM_MARK + "\", broken",
+                    MediaType.APPLICATION_JSON));
+            Throwable t = catchThrowable(() -> ai.draft(1, summary()));
+            assertThat(t).isInstanceOf(ApiException.class).hasMessage(UNPROCESSABLE).hasNoCause();
+            assertThat(((ApiException) t).getStatus()).isEqualTo(HttpStatus.BAD_GATEWAY);
+            assertNoSecret((ApiException) t);
         }
     }
 }

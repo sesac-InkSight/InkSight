@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.inksight.common.ApiException;
 import com.inksight.common.AppProperties;
 import com.sun.net.httpserver.HttpServer;
 import java.io.OutputStream;
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 
 /**
  * 실제 운영 생성자 ServerReportAi(AppProperties)가 X-Internal-Token을 어떻게 보내는지
@@ -30,6 +32,9 @@ class ServerReportAiTokenTest {
     private static final String SECRET = "isolated-secret-" + System.nanoTime();
     private static final String REPLY = "{\"content\":\"초안\",\"model\":\"fake-report\",\"promptVersion\":\"v4\","
             + "\"evidenceScores\":[{\"section\":\"핵심\",\"scores\":[{\"name\":\"R\",\"value\":17}]}]}";
+
+    /** 사용자 문구: 관리자 문의만. AI_SERVER_TOKEN 설정 확인 안내는 서버 로그에만 남는다. */
+    private static final String AUTH_FAILED_MSG = "AI 서비스 연결에 문제가 발생했습니다. 관리자에게 문의해 주세요.";
 
     private HttpServer server;
     private final List<List<String>> received = Collections.synchronizedList(new ArrayList<>());
@@ -100,31 +105,41 @@ class ServerReportAiTokenTest {
     @Test
     void nullTokenSendsNoHeaderAndAuthFailureBlocks() {
         assertThatThrownBy(() -> real(null).draft(1, summary()))
-                .isInstanceOf(IllegalStateException.class).hasMessage("보고서 AI 서버가 오류를 반환했습니다.");
+                .isInstanceOf(ApiException.class).hasMessage(AUTH_FAILED_MSG)  // PR #31 추가 수정: 401 → 503 AI_SERVER_AUTH_FAILED
+                .satisfies(x -> assertThat(((ApiException) x).getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE))
+                .satisfies(x -> assertThat(((ApiException) x).getCode()).isEqualTo("AI_SERVER_AUTH_FAILED"));
         assertThat(received).containsExactly((List<String>) null);
+        assertThat(logs.list).anySatisfy(e -> assertThat(e.getFormattedMessage()).contains("AI_SERVER_TOKEN"));
     }
 
     @Test
     void emptyTokenSendsNoHeader() {
-        assertThatThrownBy(() -> real("").draft(1, summary())).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> real("").draft(1, summary())).isInstanceOf(ApiException.class);
         assertThat(received).containsExactly((List<String>) null);
     }
 
     @Test
     void blankTokenSendsNoHeader() {
-        assertThatThrownBy(() -> real("   ").draft(1, summary())).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> real("   ").draft(1, summary())).isInstanceOf(ApiException.class);
         assertThat(received).containsExactly((List<String>) null);
     }
 
     @Test
     void wrongTokenRejectedAndNotLogged() {
         assertThatThrownBy(() -> real("wrong-" + SECRET.hashCode()).draft(1, summary()))
-                .isInstanceOf(IllegalStateException.class).hasMessage("보고서 AI 서버가 오류를 반환했습니다.");
+                .isInstanceOf(ApiException.class).hasMessage(AUTH_FAILED_MSG)  // PR #31 추가 수정: 401 → 503 AI_SERVER_AUTH_FAILED
+                .satisfies(x -> assertThat(((ApiException) x).getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE))
+                .satisfies(x -> assertThat(((ApiException) x).getCode()).isEqualTo("AI_SERVER_AUTH_FAILED"));
         assertThat(logs.list).anySatisfy(e -> assertThat(e.getFormattedMessage()).contains("401"));
+        // 설정 확인 안내(AI_SERVER_TOKEN)는 로그에만 있고 토큰 값은 없다
+        assertThat(logs.list).anySatisfy(e -> assertThat(e.getFormattedMessage()).contains("AI_SERVER_TOKEN"));
         assertNoSecretInLogs();
         for (ILoggingEvent e : logs.list) {
             assertThat(e.getFormattedMessage()).doesNotContain("wrong-");
         }
+        assertThatThrownBy(() -> real("wrong2-" + SECRET).draft(1, summary()))
+                .satisfies(x -> assertThat(x.getMessage()).doesNotContain(SECRET, "wrong2-", "AI_SERVER_TOKEN"));
+        assertNoSecretInLogs();
     }
 
     @Test

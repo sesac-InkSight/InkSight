@@ -148,6 +148,18 @@ class ReportServiceTest {
         assertThat(((ApiException) e).getStatus()).isEqualTo(HttpStatus.CONFLICT);
     }
 
+    /** PR #31: AI 호출 실패(일반 RuntimeException)는 503 */
+    private static void assertUnavailable(Throwable e) {
+        assertThat(e).isInstanceOf(ApiException.class);
+        assertThat(((ApiException) e).getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+    }
+
+    /** PR #31: AI 서버 응답 검증 실패는 502 */
+    private static void assertBadGateway(Throwable e) {
+        assertThat(e).isInstanceOf(ApiException.class);
+        assertThat(((ApiException) e).getStatus()).isEqualTo(HttpStatus.BAD_GATEWAY);
+    }
+
     // ───────────────────────── 초안 생성 ─────────────────────────
 
     @Nested
@@ -253,7 +265,7 @@ class ReportServiceTest {
 
             Throwable e = org.assertj.core.api.Assertions.catchThrowable(() -> service.confirmSummary(ID));
 
-            assertConflict(e);
+            assertUnavailable(e);
             assertThat(e).hasMessage("분석하지 못했습니다. 잠시 후 다시 시도해 주세요.");
             assertThat(doc.getState()).isEqualTo(ExamState.SUMMARY);
             assertThat(doc.getSummary().isConfirmed()).isFalse();
@@ -269,7 +281,7 @@ class ReportServiceTest {
             when(ai.draft(eq(ID), anyMap()))
                     .thenThrow(new org.springframework.web.client.RestClientException("JSON parse error"));
 
-            assertThatThrownBy(() -> service.confirmSummary(ID)).satisfies(ReportServiceTest::assertConflict);
+            assertThatThrownBy(() -> service.confirmSummary(ID)).satisfies(ReportServiceTest::assertUnavailable);
             verify(exams, never()).save(any());
         }
 
@@ -286,7 +298,7 @@ class ReportServiceTest {
             ExamDocument afterBack = copy(doc);
             Throwable e = org.assertj.core.api.Assertions.catchThrowable(() -> service.confirmSummary(ID));
 
-            assertConflict(e);
+            assertUnavailable(e);
             assertThat(doc.getState()).isEqualTo(ExamState.SUMMARY);
             assertThat(doc.getSummary().isConfirmed()).isFalse();
             assertThat(doc.getReport()).isNull();
@@ -447,8 +459,8 @@ class ReportServiceTest {
 
             Throwable e = org.assertj.core.api.Assertions.catchThrowable(() -> service.confirmSummary(ID));
 
-            assertConflict(e);
-            assertThat(e).hasMessage("분석하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+            assertBadGateway(e);
+            assertThat(e.getMessage()).startsWith("보고서 ").doesNotContain("C-001", "반응", "Wo Fo");  // PR #31: ServerReportAi 메시지 그대로
             assertThat(doc.getState()).isEqualTo(ExamState.SUMMARY);
             assertThat(doc.getSummary().isConfirmed()).isFalse();
             assertThat(doc.getReport()).isNull();
@@ -467,7 +479,7 @@ class ReportServiceTest {
 
             service.backToSummary(ID);
             ExamDocument afterBack = copy(doc);
-            assertThatThrownBy(() -> service.confirmSummary(ID)).satisfies(ReportServiceTest::assertConflict);
+            assertThatThrownBy(() -> service.confirmSummary(ID)).satisfies(ReportServiceTest::assertBadGateway);
 
             assertThat(doc).isEqualTo(afterBack);
             assertThat(doc.getState()).isEqualTo(ExamState.SUMMARY);
@@ -791,7 +803,7 @@ class ReportServiceTest {
             };
             when(ai.draft(eq(ID), anyMap())).thenThrow(ex);
 
-            assertThatThrownBy(() -> service.confirmSummary(ID)).satisfies(ReportServiceTest::assertConflict);
+            assertThatThrownBy(() -> service.confirmSummary(ID)).satisfies(ReportServiceTest::assertUnavailable);
 
             List<ILoggingEvent> logs = failureLogs();
             assertThat(logs).hasSize(1);
@@ -819,7 +831,7 @@ class ReportServiceTest {
             when(ai.draft(eq(ID), anyMap())).thenThrow(new IllegalStateException("AI 오류: " + SECRET));
 
             service.backToSummary(ID);
-            assertThatThrownBy(() -> service.confirmSummary(ID)).satisfies(ReportServiceTest::assertConflict);
+            assertThatThrownBy(() -> service.confirmSummary(ID)).satisfies(ReportServiceTest::assertUnavailable);
 
             assertThat(failureLogs()).singleElement().satisfies(ev -> {
                 assertThat(ev.getFormattedMessage())

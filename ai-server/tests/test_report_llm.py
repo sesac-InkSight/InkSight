@@ -246,15 +246,18 @@ def test_retryable_error_gives_up_after_two_attempts():
     assert client.calls == 2
 
 
-@pytest.mark.parametrize("error", [FatalLLMError("답변 거절"), QuotaExceededError("HTTP 429 사용 한도 초과")])
-def test_fatal_and_quota_errors_are_not_retried(error):
+@pytest.mark.parametrize("error, status, code", [
+    (FatalLLMError("답변 거절"), 502, "LLM_CALL_FAILED"),
+    (QuotaExceededError("HTTP 429 사용 한도 초과"), 503, "QUOTA_EXCEEDED"),  # PR #31 리뷰 반영: 한도 초과는 503
+])
+def test_fatal_and_quota_errors_are_not_retried(error, status, code):
     client = FakeClient(settings(), script=[error, "테스트 보고서"])
 
     with pytest.raises(ReportError) as exc_info:
         call(client)
 
-    assert exc_info.value.status_code == 502
-    assert exc_info.value.code == "LLM_CALL_FAILED"
+    assert exc_info.value.status_code == status
+    assert exc_info.value.code == code
     assert client.calls == 1
 
 

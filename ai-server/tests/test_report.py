@@ -85,7 +85,7 @@ def test_draft_returns_ai_fields_and_values(client):
         }
     ]
     assert body["model"] == "gpt-4.1-mini"
-    assert body["promptVersion"] == "v4"
+    assert body["promptVersion"] == "v6"
 
 
 def test_draft_exam_id_zero_returns_422(client):
@@ -555,7 +555,7 @@ def test_backend_summary_mixed_sections(client, fake):
 
     assert response.status_code == 200, response.text
     assert response.json()["evidenceScores"] == output["evidenceScores"]
-    assert response.json()["promptVersion"] == "v4"
+    assert response.json()["promptVersion"] == "v6"
 
 
 def test_backend_summary_sent_to_llm_with_original_types(client, fake):

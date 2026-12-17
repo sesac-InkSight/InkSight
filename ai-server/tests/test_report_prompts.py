@@ -14,7 +14,9 @@ SYSTEM_PROMPT = load_report_prompt(ROOT / "prompts").text
 def test_prompt_version():
     # v3: 근거 점수 name을 요약표 전체 경로로 쓰게 했다(app/report.py validate_evidence_scores와 같은 규칙)
     # v4: 실제 백엔드 요약표(최상위 평평한 지표 + 상단부 중첩)에 맞춰 name·value 규칙을 보완했다
-    assert PROMPT_VERSION == "v4"
+    # v5: 첫 실제 API 응답이 중첩 경로를 section/name으로 나눠 써서 해석 제한·경로 규칙을 보강했다
+    # v6: v5 실제 응답이 배열 원소를 근거 점수로 써서 서버 허용 목록을 사용자 메시지에 넣었다
+    assert PROMPT_VERSION == "v6"
 
 
 def test_current_prompt_is_loaded_by_default():
@@ -33,7 +35,7 @@ def test_system_prompt():
 def test_build_user_prompt():
     summary = "R: 20, Lambda: 0.5"
 
-    result = build_user_prompt(summary)
+    result = build_user_prompt(summary, "{\"R\": 20}")
 
     assert summary in result
     assert "보고서 초안" in result

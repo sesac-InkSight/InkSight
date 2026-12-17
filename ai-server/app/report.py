@@ -13,6 +13,7 @@
 - 토큰 사용량·캐시 토큰·비용·걸린 시간을 로그로 남긴다.
 - 요약표 원문과 보고서 본문은 로그에 남기지 않는다.
 """
+
 import asyncio
 import json
 import logging
@@ -33,6 +34,8 @@ from .llm import (
     RetryableLLMError,
     make_client,
 )
+
+
 from .report_prompts import ReportPrompt, build_user_prompt
 from .report_schemas import (
     REPORT_OUTPUT_SCHEMA,
@@ -40,6 +43,7 @@ from .report_schemas import (
     ReportDraftRequest,
     ReportDraftResponse,
 )
+
 
 log = logging.getLogger("inksight.report")
 
@@ -49,8 +53,8 @@ REPORT_MODEL = "gpt-4.1-mini"
 # 처음 요청 포함 최대 횟수
 REPORT_MAX_ATTEMPTS = 2
 
-# gpt-4.1-mini 최대 출력 토큰
-REPORT_MAX_TOKENS = 32768
+# 보고서 생성 요청의 최대 출력 토큰
+REPORT_MAX_TOKENS = 4096
 
 FAKE_REPORT_MODEL = "fake-report"
 
@@ -84,6 +88,14 @@ def llm_call_failed() -> ReportError:
         status_code=502,
         code="LLM_CALL_FAILED",
         message=LLM_CALL_FAILED_MESSAGE,
+    )
+
+
+def quota_exceeded() -> ReportError:
+    return ReportError(
+        status_code=503,
+        code="QUOTA_EXCEEDED",
+        message="AI 사용 한도를 초과했습니다. 관리자에게 문의해 주세요.",
     )
 
 
@@ -353,6 +365,7 @@ def _log_usage(
             elapsed_time,
             attempts,
         )
+
         return
 
     cached_tokens = usage.get("cache_read")
@@ -419,7 +432,7 @@ async def call_llm(
                 "관리자가 API 키 한도를 올려야 합니다.",
                 exam_id,
             )
-            raise llm_call_failed() from None
+            raise quota_exceeded() from None
 
         except FatalLLMError as e:
             log.warning(
@@ -474,13 +487,44 @@ async def generate_report_draft(
     s: Settings,
 ) -> ReportDraftResponse:
 
-    summary_json = json.dumps(
-        request.summary,
-        ensure_ascii=False,
-        indent=2,
-    )
+    # 검증기와 동일한 기준으로 사용 가능한 근거 지표를 추출한다.
+    available_scores = flatten_summary(request.summary)
 
-    user_prompt = build_user_prompt(summary_json)
+    # 사용할 수 있는 근거가 없으면 LLM을 호출하지 않는다.
+    if not available_scores:
+        raise output_check_failed(
+            "요약표에 사용할 수 있는 근거 지표가 없습니다."
+        )
+
+    # 유효하지 않은 JSON 값이 포함된 요약표는 LLM에 전달하지 않는다.
+    try:
+        summary_json = json.dumps(
+            request.summary,
+            ensure_ascii=False,
+            indent=2,
+            allow_nan=False,
+        )
+
+        allowed_evidence_json = json.dumps(
+            available_scores,
+            ensure_ascii=False,
+            indent=2,
+            allow_nan=False,
+        )
+
+    except (ValueError, TypeError):
+        raise ReportError(
+            status_code=422,
+            code="INVALID_SUMMARY",
+            message="요약표에 올바르지 않은 JSON 값이 포함되어 있습니다.",
+        ) from None
+
+    # 시스템 프롬프트와 동일한 버전의 사용자 메시지를 생성한다.
+    user_prompt = build_user_prompt(
+        summary=summary_json,
+        allowed_evidence=allowed_evidence_json,
+        version=prompt.version,
+    )
 
     output_text = await call_llm(
         client,

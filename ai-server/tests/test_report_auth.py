@@ -46,7 +46,7 @@ def test_valid_token_creates_draft_and_not_logged(monkeypatch, caplog):
     caplog.set_level(logging.DEBUG)
     r = http.post(URL, json=REQ, headers={"X-Internal-Token": SECRET})
     assert r.status_code == 200, r.text
-    assert r.json()["content"] == "격리 시험 보고서" and r.json()["promptVersion"] == "v4"
+    assert r.json()["content"] == "격리 시험 보고서" and r.json()["promptVersion"] == "v6"
     assert rep.calls == 1
     assert SECRET not in caplog.text
 
