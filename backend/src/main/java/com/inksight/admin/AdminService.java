@@ -105,6 +105,21 @@ public class AdminService {
         return u;
     }
 
+    /** 로그인한 관리자가 자기 비밀번호를 바꾼다. 지금 비밀번호가 맞아야 한다. */
+    @Transactional
+    public void changePassword(String loginId, String currentPassword, String newPassword) {
+        AdminUser u = users.findByLoginId(loginId).filter(x -> AdminUser.ROLE_ADMIN.equals(x.getRole()))
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "관리자 로그인이 필요합니다."));
+        if (!encoder.matches(currentPassword, u.getPassword())) {
+            throw ApiException.badRequest("지금 비밀번호가 맞지 않습니다.");
+        }
+        if (currentPassword.equals(newPassword)) {
+            throw ApiException.badRequest("지금 비밀번호와 다른 비밀번호를 입력해 주세요.");
+        }
+        u.setPassword(encoder.encode(newPassword));
+        users.save(u);
+    }
+
     public List<AdminDtos.AdminItem> list() {
         return users.findAllByRoleOrderByIdAsc(AdminUser.ROLE_ADMIN).stream()
                 .map(u -> new AdminDtos.AdminItem(u.getId(), u.getLoginId(), u.getRole(), FMT.format(u.getEnrollAt())))

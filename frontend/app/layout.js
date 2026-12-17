@@ -1,5 +1,6 @@
 import "./globals.css";
 import { ToastProvider } from "@/components/Toast";
+import AuthGate from "@/components/AuthGate";
 import InquiryWidget from "@/components/InquiryWidget";
 
 export const metadata = {
@@ -12,7 +13,7 @@ export default function RootLayout({ children }) {
     <html lang="ko">
       <body>
         <ToastProvider>
-          {children}
+          <AuthGate>{children}</AuthGate>
           <InquiryWidget />
         </ToastProvider>
       </body>
