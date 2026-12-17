@@ -1,3 +1,4 @@
+
 """InkSight AI 서버 (FastAPI). Spring만 부르는 내부 서버다. 외부에 열지 않는다.
 
 실행: uvicorn app.main:app --port 8000
@@ -14,6 +15,11 @@ from . import coding, ocr
 from .config import load_settings
 from .llm import FatalLLMError, make_client
 from .prompts import load_prompt
+
+# [보고서 추가] 보고서 전용 설정 및 API 라우터
+from .report import report_settings
+from .report_api import create_report_router
+
 from .schemas import ErrorBody, OcrResponse, SuggestRequest, SuggestResponse
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -21,11 +27,16 @@ log = logging.getLogger("inksight")
 
 MAX_IMAGE_BYTES = 10 * 1024 * 1024  # Spring의 업로드 한도(10MB)와 같다
 
-
 TOKEN_HEADER = "X-Internal-Token"  # Spring이 보내는 공유 비밀 헤더. 값은 환경 변수 AI_SERVER_TOKEN(양쪽이 같아야 한다)
 
 
-def create_app(settings=None, client=None, token=None) -> FastAPI:
+def create_app(
+    settings=None,
+    client=None,
+    token=None,
+    report_config=None,  # [보고서 추가] 보고서 전용 설정
+    report_client=None,  # [보고서 추가] 보고서 전용 LLM 클라이언트
+) -> FastAPI:
     """token: 이 서버를 부르는 쪽이 헤더로 보내야 하는 공유 비밀. 비우면 인증 없이 동작한다(개발용, 127.0.0.1에서만 켠다).
     None이면 환경 변수 AI_SERVER_TOKEN을 읽는다."""
     s = settings or load_settings()
@@ -112,6 +123,14 @@ def create_app(settings=None, client=None, token=None) -> FastAPI:
             return JSONResponse(status_code=503, content={"message": "AI 사용 한도를 넘었습니다."})
         except ocr.OcrFailed as e:
             return JSONResponse(status_code=e.status, content={"message": e.message})
+
+    # [보고서 추가] 보고서 초안 생성 API 등록
+    app.include_router(
+        create_report_router(
+            report_config or report_settings(),
+            report_client,
+        )
+    )
 
     return app
 

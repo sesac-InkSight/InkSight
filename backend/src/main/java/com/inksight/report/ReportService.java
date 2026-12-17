@@ -7,8 +7,11 @@ import com.inksight.exam.ExamService;
 import com.inksight.exam.ExamState;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -17,6 +20,7 @@ public class ReportService {
 
     private final ExamService exams;
     private final ReportAi ai;
+    private final Set<Long> generatingExamIds = ConcurrentHashMap.newKeySet();
 
     public ReportService(ExamService exams, ReportAi ai) {
         this.exams = exams;
@@ -32,27 +36,53 @@ public class ReportService {
 
     /** [점수 확정]: 구조적 요약을 확정하고 AI 보고서 초안을 만든다. */
     public ExamDocument confirmSummary(long examId) {
-        ExamDocument doc = exams.get(examId);
-        if (doc.getState() != ExamState.SUMMARY || doc.getSummary() == null) {
-            throw ApiException.conflict("구조적 요약 단계가 아닙니다.");
+        // 중복 생성 여부를 확인하기 전에 검사 조회를 수행한다.
+        exams.get(examId);
+
+        if (!generatingExamIds.add(examId)) {
+            throw ApiException.conflict("이미 보고서를 생성하고 있습니다. 잠시 후 다시 시도해 주세요.");
         }
-        ReportAi.Draft draft;
+
         try {
-            draft = ai.draft(effectiveSummary(doc));
-        } catch (RuntimeException e) {
-            log.warn("보고서 초안 생성 실패", e);
-            throw ApiException.conflict("분석하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+            // 잠금 획득 후 최신 검사 상태를 다시 확인한다.
+            ExamDocument doc = exams.get(examId);
+            if (doc.getState() != ExamState.SUMMARY || doc.getSummary() == null) {
+                throw ApiException.conflict("구조적 요약 단계가 아닙니다.");
+            }
+
+            ReportAi.Draft draft;
+            try {
+                draft = ai.draft(examId, effectiveSummary(doc));
+            } catch (ApiException e) {
+                throw e;
+            } catch (RuntimeException e) {
+                log.warn(
+                        "보고서 초안 생성 실패: examId={}, errorType={}",
+                        examId,
+                        e.getClass().getSimpleName()
+                );
+                throw new ApiException(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "분석하지 못했습니다. 잠시 후 다시 시도해 주세요."
+                );
+            }
+
+            doc.getSummary().setConfirmed(true);
+
+            Report report = new Report();
+            report.setAiDraft(draft.text());
+            report.setText(draft.text());
+            report.setBasis(draft.basis());
+            report.setAiModel(draft.model());
+            report.setPromptVersion(draft.promptVersion());
+
+            doc.setReport(report);
+            doc.setState(ExamState.REPORT);
+            exams.save(doc);
+            return doc;
+        } finally {
+            generatingExamIds.remove(examId);
         }
-        doc.getSummary().setConfirmed(true);
-        Report report = new Report();
-        report.setAiDraft(draft.text());
-        report.setText(draft.text());
-        report.setBasis(draft.basis());
-        report.setAiModel(ai.modelName());
-        doc.setReport(report);
-        doc.setState(ExamState.REPORT);
-        exams.save(doc);
-        return doc;
     }
 
     /** 보고서 글 저장(자동 저장). 부호와 점수는 이 단계에서 바꾸지 않는다. */
@@ -61,6 +91,7 @@ public class ReportService {
         if (doc.getState() != ExamState.REPORT || doc.getReport() == null) {
             throw ApiException.conflict("보고서 작성 단계가 아닙니다.");
         }
+
         doc.getReport().setText(text == null ? "" : text);
         exams.save(doc);
         return doc;
@@ -72,9 +103,11 @@ public class ReportService {
         if (doc.getState() != ExamState.REPORT || doc.getReport() == null) {
             throw ApiException.conflict("보고서 작성 단계가 아닙니다.");
         }
+
         if (doc.getReport().getText() == null || doc.getReport().getText().isBlank()) {
             throw ApiException.badRequest("보고서 내용이 비어 있습니다.");
         }
+
         doc.getReport().setConfirmed(true);
         doc.setState(ExamState.COMPLETE);
         exams.save(doc);
@@ -84,22 +117,29 @@ public class ReportService {
     /** 작성 완료를 취소하고 보고서를 다시 고친다. */
     public ExamDocument reopen(long examId) {
         ExamDocument doc = exams.get(examId);
-        if (doc.getState() != ExamState.COMPLETE) {
-            return doc;
+
+        if (doc.getState() != ExamState.COMPLETE || doc.getReport() == null) {
+            throw ApiException.conflict("작성 완료된 보고서가 없습니다.");
         }
+
         doc.getReport().setConfirmed(false);
         doc.setState(ExamState.REPORT);
         exams.save(doc);
         return doc;
     }
 
-    /** 구조적 요약으로 되돌린다(점수를 다시 고칠 때). */
+    /** 구조적 요약으로 되돌리고 기존 보고서를 삭제한다. */
     public ExamDocument backToSummary(long examId) {
         ExamDocument doc = exams.get(examId);
-        if (!doc.getState().atLeast(ExamState.REPORT)) {
-            return doc;
+
+        if ((doc.getState() != ExamState.REPORT
+                && doc.getState() != ExamState.COMPLETE)
+                || doc.getSummary() == null) {
+            throw ApiException.conflict("구조적 요약 단계로 돌아갈 수 없습니다.");
         }
+
         doc.getSummary().setConfirmed(false);
+        doc.setReport(null);
         doc.setState(ExamState.SUMMARY);
         exams.save(doc);
         return doc;
