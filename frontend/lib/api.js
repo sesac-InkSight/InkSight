@@ -93,7 +93,9 @@ export const api = {
   renameClient: (id, clientName) => request("PATCH", `/api/exams/${id}/client-name`, { clientName }),
   deleteExam: (id) => request("DELETE", `/api/exams/${id}`),
 
+  // 분석은 뒤에서 돈다. analyze가 시작을 알리면 analysisStatus로 끝났는지 확인한다
   analyze: (id, force = false) => request("POST", `/api/exams/${id}/analysis${force ? "?force=true" : ""}`),
+  analysisStatus: (id) => request("GET", `/api/exams/${id}/analysis/status`),
   updateCode: (id, rid, code) => request("PUT", `/api/exams/${id}/responses/${rid}/code`, { code }),
   acceptCode: (id, rid) => request("POST", `/api/exams/${id}/responses/${rid}/accept`),
   unconfirmCode: (id, rid) => request("POST", `/api/exams/${id}/responses/${rid}/unconfirm`),

@@ -66,14 +66,36 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
     setOpen(next);
   };
 
+  // 분석은 서버가 뒤에서 돌리므로, 시작한 뒤 끝날 때까지 2초마다 상태를 확인하고 결과를 가져온다.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  const startAnalysis = async (force) => {
+    await api.analyze(id, force);
+    while (alive.current) {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      const s = await api.analysisStatus(id);
+      if (s.status === "FAILED") throw new Error(s.error || "분석하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      if (s.status === "NONE") throw new Error("분석이 중단되었습니다. 다시 시도해 주세요.");
+      if (s.status === "DONE") {
+        setDoc(await api.getAnalysis(id));
+        return;
+      }
+    }
+  };
+
   const analyze = (force) =>
     run(async () => {
       try {
-        setDoc(await api.analyze(id, force));
+        await startAnalysis(force);
         toast("AI 부호 제안을 받았습니다. 반응마다 확인해 주세요.");
       } catch (e) {
         if (e.status === 409 && !force && window.confirm(e.message)) {
-          setDoc(await api.analyze(id, true));
+          await startAnalysis(true);
           toast("다시 분석했습니다.");
         } else if (e.status !== 409) {
           throw e;

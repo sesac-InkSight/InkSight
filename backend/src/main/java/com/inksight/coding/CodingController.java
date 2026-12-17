@@ -1,6 +1,8 @@
 package com.inksight.coding;
 
 import com.inksight.exam.ExamDocument;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -18,10 +20,17 @@ public class CodingController {
         this.service = service;
     }
 
-    /** [결과지 분석] */
+    /** [결과지 분석] 시작. 오래 걸리므로 바로 202를 돌려주고, 진행은 GET /analysis/status로 확인한다. */
     @PostMapping("/analysis")
-    public ExamDocument analyze(@PathVariable long id, @RequestParam(defaultValue = "false") boolean force) {
-        return service.analyze(id, force);
+    public ResponseEntity<CodingService.AnalysisStatus> analyze(@PathVariable long id,
+                                                                @RequestParam(defaultValue = "false") boolean force) {
+        return ResponseEntity.accepted().body(service.start(id, force));
+    }
+
+    /** 분석 진행 상태: RUNNING | DONE | FAILED(error에 이유) | NONE. DONE이면 GET /api/analysis로 결과를 가져온다. */
+    @GetMapping("/analysis/status")
+    public CodingService.AnalysisStatus analysisStatus(@PathVariable long id) {
+        return service.status(id);
     }
 
     public record CodeRequest(String code) {}
