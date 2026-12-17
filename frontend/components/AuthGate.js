@@ -25,7 +25,8 @@ export default function AuthGate({ children }) {
       const loggedIn = known.some((x) => x.value.loggedIn);
       // 서버에 닿지 못해 둘 다 모르면 보내지 않는다(각 화면이 연결 오류를 알린다)
       if (loggedIn || known.length === 0) setAllowed(true);
-      else router.replace(pathname.startsWith("/admin") ? "/admin/login" : "/login");
+      // 처음 주소(/)로 들어온 비로그인 방문자에게는 공지사항을 첫 화면으로 보여 준다
+      else router.replace(pathname === "/" ? "/notices" : pathname.startsWith("/admin") ? "/admin/login" : "/login");
     });
     return () => {
       alive = false;
