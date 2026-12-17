@@ -1,15 +1,22 @@
 package com.inksight.score;
 
 import com.inksight.exam.ExamFile;
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToOne;
+import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
-/** 구조적 요약표 데이터를 저장하는 테이블
- * 코드 안 내용은 JSON 문자열을 암호화 해서 저장 */
+/** 구조적 요약표 데이터를 저장하는 테이블 */
 @Entity
 @Table(name = "exam_summary")
 @Getter
@@ -48,7 +55,7 @@ public class ExamSummary {
     /** 관념화 */
     @Column(name = "ideation", nullable = false, columnDefinition = "TEXT")
     private String ideation;
-    /** 장사 */
+    /** 정서 */
     @Column(name = "affect", nullable = false, columnDefinition = "TEXT")
     private String affect;
     /** 중재 */
