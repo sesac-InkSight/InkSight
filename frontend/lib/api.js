@@ -41,6 +41,20 @@ async function send(method, path, body) {
   });
 }
 
+// 실패한 응답에서 서버가 준 사유(message, code)를 읽어 ApiError로 만든다. 본문이 JSON이 아니면 fallback 문구를 쓴다
+async function failure(res, fallback = "요청을 처리하지 못했습니다.") {
+  let message = fallback;
+  let code = null;
+  try {
+    const data = await res.json();
+    if (data.message) message = data.message;
+    if (data.code) code = data.code;
+  } catch {
+    // 본문이 JSON이 아니면 기본 문구를 쓴다
+  }
+  return new ApiError(res.status, message, code);
+}
+
 async function request(method, path, body) {
   let res;
   try {
@@ -53,18 +67,7 @@ async function request(method, path, body) {
   } catch {
     throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
   }
-  if (!res.ok) {
-    let message = "요청을 처리하지 못했습니다.";
-    let code = null;
-    try {
-      const data = await res.json();
-      if (data.message) message = data.message;
-      if (data.code) code = data.code;
-    } catch {
-      // 본문이 JSON이 아니면 기본 문구를 쓴다
-    }
-    throw new ApiError(res.status, message, code);
-  }
+  if (!res.ok) throw await failure(res);
   const type = res.headers.get("Content-Type") || "";
   return type.includes("json") ? res.json() : null;
 }
@@ -117,7 +120,7 @@ export const api = {
     } catch {
       throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
     }
-    if (!res.ok) throw new ApiError(res.status, "Word 파일을 만들지 못했습니다.");
+    if (!res.ok) throw await failure(res, "Word 파일을 만들지 못했습니다.");
     const blob = await res.blob();
     const cd = res.headers.get("Content-Disposition") || "";
     const m = /filename\*=UTF-8''([^;]+)/i.exec(cd);
@@ -242,7 +245,7 @@ export const api = {
     } catch {
       throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
     }
-    if (!res.ok) throw new ApiError(res.status, "기록을 내려받지 못했습니다.");
+    if (!res.ok) throw await failure(res, "기록을 내려받지 못했습니다.");
     const blob = await res.blob();
     const m = /filename="([^"]+)"/i.exec(res.headers.get("Content-Disposition") || "");
     const url = URL.createObjectURL(blob);
