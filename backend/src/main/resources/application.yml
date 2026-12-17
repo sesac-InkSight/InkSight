@@ -44,6 +44,9 @@ inksight:
   # 저작권 자료(형태질 표, 평범반응, Z값, 영역 지도, 요약 계산표). 저작권 자료라 비공개 저장소에만 둔다
   private-data-path: ../private-data
   cors-origins: http://localhost:3000
+  # 감사 기록(누가 어떤 검사를 열람·수정·삭제했는지) 보존 일수. 지난 날짜의 파일은 하루에 한 번 지운다. 0이면 지우지 않는다.
+  # 기본 730일(2년): 민감한 정보를 다루므로 접속기록 보관 기준(1~2년 이상)에 맞춰 넉넉히 잡았다. INKSIGHT_AUDIT_RETENTION_DAYS로 바꾼다
+  audit-retention-days: ${INKSIGHT_AUDIT_RETENTION_DAYS:730}
   # 비밀번호 재설정 메일의 링크 주소는 cors-origins의 첫 주소다. 다르면 환경 변수 INKSIGHT_FRONTEND_URL로 바꾼다
   # 결과지(docx)에 넣을 카드 그림(card1.jpg ~ card10.jpg)이 있는 폴더. 화면이 쓰는 그림과 같은 파일이다
   card-image-path: ../frontend/public/cards

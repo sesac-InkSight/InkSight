@@ -100,4 +100,32 @@ class AuditLogTest {
 
         assertThat(String.join("\n", forExam(id))).doesNotContain("홍길동");
     }
+
+    @Test
+    void filesOlderThanTheRetentionPeriodAreDeleted(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws IOException {
+        AuditLog log = new AuditLog(new com.inksight.common.AppProperties(tmp.toString(), null, null, null, null), 730);
+        java.nio.file.Path audit = Files.createDirectories(tmp.resolve("audit"));
+        java.time.LocalDate today = java.time.LocalDate.of(2026, 12, 17);
+        java.nio.file.Path old = Files.writeString(audit.resolve("audit-2024-12-16.jsonl"), "{}\n");      // 731일 전: 지운다
+        java.nio.file.Path edge = Files.writeString(audit.resolve("audit-2024-12-17.jsonl"), "{}\n");     // 730일 전: 남긴다
+        java.nio.file.Path recent = Files.writeString(audit.resolve("audit-2026-12-16.jsonl"), "{}\n");
+        java.nio.file.Path other = Files.writeString(audit.resolve("notes-2020-01-01.txt"), "x");           // 형식이 다르면 건드리지 않는다
+
+        assertThat(log.deleteExpired(today)).isEqualTo(1);
+
+        assertThat(old).doesNotExist();
+        assertThat(edge).exists();
+        assertThat(recent).exists();
+        assertThat(other).exists();
+    }
+
+    @Test
+    void zeroRetentionKeepsEverything(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws IOException {
+        AuditLog log = new AuditLog(new com.inksight.common.AppProperties(tmp.toString(), null, null, null, null), 0);
+        java.nio.file.Path audit = Files.createDirectories(tmp.resolve("audit"));
+        java.nio.file.Path ancient = Files.writeString(audit.resolve("audit-2001-01-01.jsonl"), "{}\n");
+
+        assertThat(log.deleteExpired(java.time.LocalDate.of(2026, 12, 17))).isZero();
+        assertThat(ancient).exists();
+    }
 }
