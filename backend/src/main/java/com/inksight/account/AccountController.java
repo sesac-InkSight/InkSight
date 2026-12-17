@@ -94,11 +94,13 @@ public class AccountController {
     /** 로그인한 임상심리사의 비밀번호 변경 */
     @PostMapping("/password")
     public AccountDtos.Me changePassword(@Valid @RequestBody AccountDtos.ChangePasswordRequest body,
-                                         Authentication auth) {
+                                         Authentication auth, HttpServletRequest req) {
         if (!isUser(auth)) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다.");
         }
-        return toMe(accounts.changePassword(auth.getName(), body.currentPassword(), body.newPassword()));
+        AdminUser u = accounts.changePassword(auth.getName(), body.currentPassword(), body.newPassword());
+        sessions.markLogin(req.getSession(true)); // 비밀번호를 바꾼 이 기기의 로그인은 이어 간다
+        return toMe(u);
     }
 
     private static boolean isUser(Authentication auth) {

@@ -118,4 +118,18 @@ class PasswordResetTest {
 
         assertLoggedIn(other, true);
     }
+
+    @Test
+    void changingPasswordEndsOtherDevicesButKeepsThisOne() throws Exception {
+        accounts.signup("change-a@example.com", "Passw0rdA", null);
+        MockHttpSession here = login("change-a@example.com", "Passw0rdA");
+        MockHttpSession other = login("change-a@example.com", "Passw0rdA");
+
+        mvc.perform(post("/api/account/password").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\":\"Passw0rdA\",\"newPassword\":\"NewPassw0rd1\"}")).andExpect(status().isOk());
+
+        assertLoggedIn(here, true);
+        assertLoggedIn(other, false);
+        assertLoggedIn(login("change-a@example.com", "NewPassw0rd1"), true);
+    }
 }

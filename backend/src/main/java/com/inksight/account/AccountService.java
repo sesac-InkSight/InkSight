@@ -60,7 +60,9 @@ public class AccountService {
         u.setPassword(encoder.encode(password));
         u.setWork(work == null || work.isBlank() ? null : work.trim());
         u.setTempPassword(false);
-        return users.save(u);
+        users.save(u);
+        sessions.revokeAll(u.getLoginId()); // 다른 기기에서 열려 있는 로그인을 끊는다. 지금 세션은 컨트롤러가 다시 표시한다
+        return u;
     }
 
     public AdminUser login(String email, String password, String ip) {
@@ -118,6 +120,8 @@ public class AccountService {
         }
         u.setPassword(encoder.encode(newPassword));
         u.setTempPassword(false);
-        return users.save(u);
+        AdminUser saved = users.save(u);
+        sessions.revokeAll(saved.getLoginId()); // 다른 기기에서 열려 있는 로그인을 끊는다. 지금 세션은 컨트롤러가 다시 표시한다
+        return saved;
     }
 }
