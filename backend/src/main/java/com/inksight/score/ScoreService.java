@@ -1,41 +1,75 @@
 package com.inksight.score;
 
 import com.inksight.common.ApiException;
-import com.inksight.exam.ExamDocument;
-import com.inksight.exam.ExamDocument.Summary;
-import com.inksight.exam.ExamService;
-import com.inksight.exam.ExamState;
-import java.util.Map;
+import com.inksight.exam.*;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Map;
 
 /** 구조적 요약 단계. 계산은 {@link StructuralSummaryCalculator}(프로그램)가 하고 AI는 쓰지 않는다. */
 @Service
 public class ScoreService {
     private final StructuralSummaryCalculator calculator;
     private final ExamService exams;
+    private final ExamSummaryRepository summaryRepository;
+    private final ExamFileRepository examRepository;
 
-    public ScoreService(StructuralSummaryCalculator calculator, ExamService exams) {
+    public ScoreService(StructuralSummaryCalculator calculator, ExamService exams, ExamSummaryRepository summaryRepository, ExamFileRepository examRepository) {
         this.calculator = calculator;
         this.exams = exams;
+        this.summaryRepository = summaryRepository;
+        this.examRepository = examRepository;
     }
 
-    public Summary calculate(ExamDocument doc) {
-        return calculator.calculate(doc.getResponses().stream()
+    @Transactional
+    public ExamSummaryDto calculate(ExamDocument doc) {
+        ExamSummaryDto dto = calculator.calculate(doc.getResponses().stream()
                 .map(r -> new StructuralSummaryCalculator.Item(r.getCard(), r.getCoding().getCode())).toList());
+
+        ExamFile exam = examRepository.findById(doc.getId()).orElse(null);
+        if(exam == null) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "요약표를 생성하려는 검사가 존재하지 않습니다.");
+        }
+
+        ExamSummary summary = summaryRepository.findByExamId(doc.getId());
+        if(summary == null) {
+            summary = dto.toEntity();
+            summary.setExam(exam);
+            summary = summaryRepository.save(summary);
+        } else {
+            ExamSummary newSummary = dto.toEntity();
+            summary.update(newSummary.getLocation(), newSummary.getFq(), newSummary.getDeterminants()
+                , newSummary.getContents(), newSummary.getApproach(), newSummary.getSpecialScores()
+                , newSummary.getCore(), newSummary.getIdeation(), newSummary.getAffect(), newSummary.getMediation()
+                , newSummary.getProcessing(), newSummary.getInterpersonal(), newSummary.getSelfPerception(), newSummary.getSpecialIndices());
+        }
+        dto.setSummaryId(summary.getId());
+        dto.setExamId(doc.getId());
+
+        return dto;
     }
 
     /** 임상심리사가 고친 값을 저장한다. */
-    public ExamDocument saveOverrides(long examId, Map<String, Object> overrides) {
+    @Transactional
+    public ExamDocument saveOverrides(long examId, ExamSummaryDto overrides) {
         ExamDocument doc = exams.get(examId);
         if (doc.getState() != ExamState.SUMMARY || doc.getSummary() == null) {
             throw ApiException.conflict("구조적 요약 단계에서만 값을 고칠 수 있습니다.");
         }
-        doc.getSummary().getOverrides().clear();
-        overrides.forEach((k, v) -> {
-            if (doc.getSummary().getValues().containsKey(k) && v != null && !String.valueOf(v).isBlank()) {
-                doc.getSummary().getOverrides().put(k, v);
-            }
-        });
+        ExamSummary summary = summaryRepository.findByExamId(examId);
+        if(summary == null) throw new ApiException(HttpStatus.NOT_FOUND, "수정하려는 요약표가 존재하지 않습니다.");
+
+        ExamSummaryDto dto = ExamSummaryDto.from(summary);
+        dto.update(overrides);
+
+        ExamSummary newSummary = dto.toEntity();
+        summary.update(newSummary.getLocation(), newSummary.getFq(), newSummary.getDeterminants()
+            , newSummary.getContents(), newSummary.getApproach(), newSummary.getSpecialScores()
+            , newSummary.getCore(), newSummary.getIdeation(), newSummary.getAffect(), newSummary.getMediation()
+            , newSummary.getProcessing(), newSummary.getInterpersonal(), newSummary.getSelfPerception(), newSummary.getSpecialIndices());
+
         exams.save(doc);
         return doc;
     }

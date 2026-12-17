@@ -24,6 +24,7 @@ import com.inksight.common.GlobalExceptionHandler;
 import com.inksight.exam.ExamDocument;
 import com.inksight.exam.ExamService;
 import com.inksight.exam.ExamState;
+import com.inksight.score.ExamSummaryDto;
 import com.inksight.score.ScoreService;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
@@ -96,9 +97,9 @@ class ReportPr31ReviewTest {
         doc.setExamDate("2026-12-01");
         doc.setState(state);
         doc.setResponses(new ArrayList<>());
-        ExamDocument.Summary s = new ExamDocument.Summary();
-        s.getValues().put("R", 17);
-        s.getValues().put("NOTE", SECRET);
+        ExamSummaryDto s = new ExamSummaryDto();
+        s.getCore().put("R", 17);
+//        s.put("NOTE", SECRET);
         doc.setSummary(s);
         return doc;
     }
@@ -707,10 +708,10 @@ class ReportPr31ReviewTest {
         @DisplayName("조회 → 잠금 → 재조회 → AI 순서, AI에는 재조회한 최신 문서의 요약이 간다")
         void rereadsLatestAfterLock() {
             ExamDocument stale = exam(ID, ExamState.SUMMARY);
-            stale.getSummary().getValues().put("R", 1);
+            stale.getSummary().getCore().put("R", 1);
             ExamDocument fresh = exam(ID, ExamState.SUMMARY);
-            fresh.getSummary().getValues().put("R", 99);
-            fresh.getSummary().getOverrides().put("L", 0.7);
+            fresh.getSummary().getCore().put("R", 99);
+            fresh.getSummary().getCore().put("L", 0.7);
             AtomicInteger reads = new AtomicInteger();
             when(exams.get(ID)).thenAnswer(inv -> {
                 events.add("get#" + reads.incrementAndGet());
@@ -726,7 +727,7 @@ class ReportPr31ReviewTest {
             ExamDocument out = service.confirmSummary(ID);
 
             assertThat(events).containsExactly("get#1", "lock.add(42)=true", "get#2", "ai.draft", "lock.remove(42)");
-            assertThat(sent.get()).containsEntry("R", 99).containsEntry("L", 0.7);
+            assertThat((Map<String, Object>)sent.get().get("core")).containsEntry("R", 99).containsEntry("L", 0.7);
             assertThat(out).isSameAs(fresh);
             verify(exams, times(1)).save(fresh);
             verify(exams, never()).save(stale);

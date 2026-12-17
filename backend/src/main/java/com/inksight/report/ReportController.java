@@ -3,20 +3,13 @@ package com.inksight.report;
 import com.inksight.exam.ExamDocument;
 import com.inksight.exam.ExamState;
 import com.inksight.score.ScoreService;
-import java.nio.charset.StandardCharsets;
-import java.util.Map;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+
+import java.nio.charset.StandardCharsets;
 
 @RestController
 @RequestMapping("/api/exams/{id}")
@@ -29,12 +22,6 @@ public class ReportController {
         this.reports = reports;
         this.scores = scores;
         this.docx = docx;
-    }
-
-    /** 구조적 요약 값 고치기 */
-    @PutMapping("/summary")
-    public ExamDocument saveSummary(@PathVariable long id, @RequestBody Map<String, Object> overrides) {
-        return scores.saveOverrides(id, overrides);
     }
 
     /** [점수 확정] → 보고서 초안 */
