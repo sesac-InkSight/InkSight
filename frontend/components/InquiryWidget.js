@@ -73,7 +73,7 @@ export default function InquiryWidget() {
                 닫기
               </button>
             </div>
-            {error && <div className="error">{error}</div>}
+            {error && <div className="error" role="alert">{error}</div>}
           <form className={board.form} onSubmit={submit}>
             <div className={board.row}>
               <label className={board.field}>

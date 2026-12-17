@@ -94,6 +94,8 @@ export default function ReportSection({ doc, setDoc, busy, run }) {
 
   const reopen = () => run(async () => setDoc(await api.reopenReport(doc.id)));
 
+  const download = () => run(() => api.downloadDocx(doc.id)); // 실패하면 run이 서버 사유를 알림으로 보여 준다
+
   const restoreDraft = () => {
     if (!window.confirm("고친 내용을 버리고 AI 초안으로 되돌릴까요?")) return;
     onChange(report.aiDraft || "");
@@ -170,9 +172,9 @@ export default function ReportSection({ doc, setDoc, busy, run }) {
               <button className="btn sm" disabled={busy} onClick={reopen}>
                 보고서 다시 고치기
               </button>
-              <a className="btn pri" href={api.docxUrl(doc.id)}>
+              <button className="btn pri" onClick={download}>
                 ⤓ Word (.docx) 내려받기
-              </a>
+              </button>
             </>
           )}
         </div>

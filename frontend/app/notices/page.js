@@ -100,7 +100,7 @@ export default function NoticesPage() {
       </section>
 
       <main className={styles.wrap}>
-        {error && <div className="error">{error}</div>}
+        {error && <div className="error" role="alert">{error}</div>}
         {pinned && !pinnedInList && (
           <div className={styles.list}>
             <NoticeRow n={pinned} open={open === pinned.id} onToggle={() => toggle(pinned.id)} />

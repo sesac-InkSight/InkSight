@@ -17,16 +17,27 @@ export default function SignupPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // 입력 칸·버튼·링크가 아닌 곳을 누르면 포커스와 경고 문구를 걷는다(라벨 빈 곳을 눌러도 입력 칸으로 포커스가 가지 않게)
+  // 입력 칸·버튼·링크가 아닌 곳을 누르면 포커스와 경고 문구를 걷는다(라벨 빈 곳을 눌러도 입력 칸으로 포커스가 가지 않게).
+  // mousedown을 막으면 안내 문구를 드래그해서 복사할 수 없으므로 막지 않는다. 대신 클릭이 입력 칸으로 가는 것만 막는다.
   useEffect(() => {
     const onDown = (e) => {
       if (e.target.closest("input, button, a, select, textarea")) return;
-      e.preventDefault();
-      document.activeElement?.blur();
-      setTouched({}); // blur로 막 뜬 경고 문구도 함께 걷는다(가입하기를 누르면 다시 뜬다)
+      // 기본 동작(포커스 이동)이 끝난 뒤에 걷어야 blur로 막 뜬 경고 문구도 함께 걷힌다(가입하기를 누르면 다시 뜬다)
+      setTimeout(() => {
+        document.activeElement?.blur();
+        setTouched({});
+      }, 0);
+    };
+    const onClick = (e) => {
+      if (e.target.closest("input, button, a, select, textarea")) return;
+      if (e.target.closest("label")) e.preventDefault(); // 라벨 클릭이 입력 칸에 포커스를 주지 않게
     };
     document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
+    document.addEventListener("click", onClick);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("click", onClick);
+    };
   }, []);
 
   const email = form.email.trim();

@@ -134,6 +134,12 @@ spring:
     url: jdbc:mysql://localhost:3306/inksight?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+server:
+  servlet:
+    session:
+      cookie:
+        # 서버는 HTTPS로 서비스하므로 쿠키를 HTTPS로만 보낸다(HTTP로 테스트해야 하면 SESSION_COOKIE_SECURE=false)
+        secure: ${SESSION_COOKIE_SECURE:true}
 
 ---
 # 자동 시험용: 메모리 H2에 Flyway SQL을 적용해 시험한다(build.gradle에서 켬). 개발용 H2 파일 DB는 건드리지 않는다.

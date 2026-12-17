@@ -56,7 +56,7 @@ export default function AdminSignupPage() {
           ) : (
             <>
               <p className="ex">처음 만든 계정으로 다른 관리자를 추가할 수 있습니다.</p>
-              {error && <div className="error">{error}</div>}
+              {error && <div className="error" role="alert">{error}</div>}
               <AdminAccountFields form={form} setForm={setForm} />
               <button className="btn pri" disabled={busy || open === null}>
                 관리자 만들기

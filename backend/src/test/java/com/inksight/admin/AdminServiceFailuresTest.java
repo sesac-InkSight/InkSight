@@ -3,42 +3,78 @@ package com.inksight.admin;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.inksight.common.ApiException;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 class AdminServiceFailuresTest {
-    private AdminService service() {
-        // 계정이 하나도 없는 저장소와 빠른 해시로, 없는 아이디를 계속 보내는 상황을 만든다
-        return new AdminService(mock(AdminUserRepository.class), new BCryptPasswordEncoder(4));
+    private static final String LOCKED = "여러 번 실패";
+    private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(4); // 시험이 느려지지 않게 빠른 해시
+    private final AdminUserRepository repo = mock(AdminUserRepository.class);
+    private final AdminService s = new AdminService(repo, encoder);
+
+    private void userKim() {
+        AdminUser u = new AdminUser();
+        u.setRole(AdminUser.ROLE_ADMIN);
+        u.setLoginId("kim");
+        u.setPassword(encoder.encode("right-pass"));
+        when(repo.findByLoginId("kim")).thenReturn(Optional.of(u));
     }
 
-    private static void fail(AdminService s, String id) {
-        assertThatThrownBy(() -> s.authenticate(id, "wrong")).isInstanceOf(ApiException.class);
+    private void wrong(String id, String ip) {
+        assertThatThrownBy(() -> s.authenticate(id, "wrong", ip)).isInstanceOf(ApiException.class);
+    }
+
+    private void assertLocked(String id, String pass, String ip) {
+        assertThatThrownBy(() -> s.authenticate(id, pass, ip)).isInstanceOf(ApiException.class)
+                .satisfies(e -> assertThat(((ApiException) e).getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS))
+                .hasMessageContaining(LOCKED);
+    }
+
+    @Test
+    void anotherIpCannotLockTheRealUserOut() {
+        userKim();
+        for (int i = 0; i < 5; i++) {
+            wrong("kim", "6.6.6.6"); // 공격자
+        }
+
+        assertLocked("kim", "right-pass", "6.6.6.6"); // 공격자의 IP에서는 잠긴다
+        assertThat(s.authenticate("kim", "right-pass", "1.1.1.1")).isNotNull(); // 본인은 그대로 로그인된다
+    }
+
+    @Test
+    void oneIpTryingManyIdsIsBlocked() {
+        userKim();
+        for (int i = 0; i < 20; i++) {
+            wrong("ghost" + i, "7.7.7.7");
+        }
+
+        assertLocked("kim", "right-pass", "7.7.7.7");
+        assertThat(s.authenticate("kim", "right-pass", "1.1.1.1")).isNotNull();
+    }
+
+    @Test
+    void manyIpsOnOneAccountEventuallyLockIt() {
+        userKim();
+        for (int i = 0; i < 50; i++) {
+            wrong("kim", "9.9.9." + i);
+        }
+
+        assertLocked("kim", "right-pass", "1.1.1.1");
     }
 
     @Test
     void trackedFailuresStayUnderTheCapWhenManyUnknownIdsAreTried() {
-        AdminService s = service();
         s.maxTracked = 50;
 
         for (int i = 0; i < 500; i++) {
-            fail(s, "ghost" + i);
+            wrong("ghost" + i, "8.8." + (i / 200) + "." + i); // IP도 계속 바꾼다
         }
 
         assertThat(s.trackedFailures()).isLessThanOrEqualTo(50);
-    }
-
-    @Test
-    void repeatedFailuresOnTheSameIdStillLockAfterTheCapLogic() {
-        AdminService s = service();
-        s.maxTracked = 50;
-        for (int i = 0; i < 5; i++) {
-            fail(s, "target");
-        }
-
-        assertThatThrownBy(() -> s.authenticate("target", "wrong"))
-                .isInstanceOf(ApiException.class).hasMessageContaining("여러 번 실패");
     }
 }

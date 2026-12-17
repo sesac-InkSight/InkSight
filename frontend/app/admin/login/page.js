@@ -28,6 +28,7 @@ export default function AdminLoginPage() {
 
   const submit = async (e) => {
     e.preventDefault();
+    setError("");
     setBusy(true);
     try {
       await api.login(form);
@@ -52,7 +53,7 @@ export default function AdminLoginPage() {
               </Link>
             </div>
           )}
-          {error && <div className="error">{error}</div>}
+          {error && <div className="error" role="alert">{error}</div>}
           <label className={styles.field}>
             <span>아이디</span>
             <input

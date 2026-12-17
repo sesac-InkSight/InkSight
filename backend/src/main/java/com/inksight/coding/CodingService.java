@@ -10,14 +10,18 @@ import com.inksight.exam.ExamState;
 import com.inksight.score.ScoreService;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.concurrent.DelegatingSecurityContextExecutorService;
 import org.springframework.stereotype.Service;
 
 /**
@@ -56,15 +60,80 @@ public class CodingService {
         this.aiProps = props.aiOrDefault();
     }
 
-    /** [결과지 분석]. 검사 완료 상태에서만 실행한다. force면 기존 분석 결과를 지우고 다시 한다. */
-    public ExamDocument analyze(long examId, boolean force) {
-        ExamDocument doc = exams.get(examId);
+    /** 분석 진행 상태. status: RUNNING | DONE | FAILED | NONE(기록 없음, 서버를 다시 켠 경우 등) */
+    public record AnalysisStatus(String status, String error) {
+        static final AnalysisStatus RUNNING = new AnalysisStatus("RUNNING", null);
+        static final AnalysisStatus NONE = new AnalysisStatus("NONE", null);
+    }
+
+    /** 검사별 분석 진행 상태(서버 메모리). 분석은 끝나야 저장되므로 서버를 다시 켜도 검사 기록은 그대로다. */
+    private final Map<Long, AnalysisStatus> jobs = new ConcurrentHashMap<>();
+    /** 분석을 뒤에서 돌리는 일꾼. 한꺼번에 두 검사까지만 돌려 AI 호출이 한도를 넘지 않게 한다. 요청한 사람의 로그인 정보를 함께 넘긴다. */
+    private final ExecutorService background = new DelegatingSecurityContextExecutorService(
+            Executors.newFixedThreadPool(2, r -> {
+                Thread t = new Thread(r, "analysis");
+                t.setDaemon(true);
+                return t;
+            }));
+
+    /**
+     * [결과지 분석] 시작. 검사 상태만 확인하고 바로 돌려주며, 분석은 뒤에서 돈다(진행 상태는 {@link #status}).
+     * 같은 검사의 분석이 이미 돌고 있으면 새로 시작하지 않고 돌고 있는 것을 알려 준다(버튼을 두 번 눌러도 한 번만 돈다).
+     */
+    public AnalysisStatus start(long examId, boolean force) {
+        check(exams.get(examId), force);
+        boolean[] started = {false};
+        jobs.compute(examId, (k, old) -> {
+            if (old != null && "RUNNING".equals(old.status())) {
+                return old;
+            }
+            started[0] = true;
+            return AnalysisStatus.RUNNING;
+        });
+        if (started[0]) {
+            try {
+                background.execute(() -> runInBackground(examId, force));
+            } catch (RejectedExecutionException e) {
+                jobs.remove(examId);
+                throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, AI_DOWN);
+            }
+        }
+        return AnalysisStatus.RUNNING;
+    }
+
+    public AnalysisStatus status(long examId) {
+        exams.get(examId); // 없는 검사는 404
+        return jobs.getOrDefault(examId, AnalysisStatus.NONE);
+    }
+
+    private void runInBackground(long examId, boolean force) {
+        AnalysisStatus result;
+        try {
+            analyzeNow(examId, force);
+            result = new AnalysisStatus("DONE", null);
+        } catch (ApiException e) {
+            result = new AnalysisStatus("FAILED", e.getMessage());
+        } catch (RuntimeException e) {
+            log.error("결과지 분석 실패 (검사 {})", examId, e);
+            result = new AnalysisStatus("FAILED", AI_DOWN);
+        }
+        jobs.put(examId, result);
+    }
+
+    /** 분석을 시작할 수 있는 상태인지. 검사 완료 상태에서만 하고, force가 아니면 기존 분석 결과를 덮어쓰지 않는다. */
+    private static void check(ExamDocument doc, boolean force) {
         if (doc.getState() == ExamState.WRITING) {
             throw ApiException.conflict("[검사 완료]를 누른 뒤에 분석할 수 있습니다.");
         }
         if (doc.getState().atLeast(ExamState.ENCODING) && !force) {
             throw ApiException.conflict("기존 분석 결과가 지워집니다. 계속할까요?");
         }
+    }
+
+    /** 분석 본체. 반응을 AI에 요청해 부호를 제안받고 검사 기록에 저장한다. 오래 걸리므로 요청 안에서 부르지 않는다. */
+    private ExamDocument analyzeNow(long examId, boolean force) {
+        ExamDocument doc = exams.get(examId);
+        check(doc, force);
         // 반응을 여러 개 동시에 AI에 요청한다(inksight.ai.concurrency, 기본 10개). 반응 하나가 15초 안팎이라 차례로 하면 너무 길다
         List<Response> responses = doc.getResponses();
         List<Coding> results = new ArrayList<>();

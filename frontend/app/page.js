@@ -113,6 +113,15 @@ export default function ClientListPage() {
     }
   };
 
+  // 받다가 실패하면(로그인 풀림, 지워진 검사 등) 오류 화면으로 가지 않고 서버가 준 사유를 알림으로 보여 준다
+  const downloadWord = async (item) => {
+    try {
+      await api.downloadDocx(item.id);
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  };
+
   const remove = async (item) => {
     if (!window.confirm(`${item.clientCode} (${item.examDate}) 검사 기록을 지울까요? 지운 기록은 되살릴 수 없습니다.`)) return;
     try {
@@ -216,7 +225,7 @@ export default function ClientListPage() {
           </select>
         </div>
 
-        {error && <div className="error">{error}</div>}
+        {error && <div className="error" role="alert">{error}</div>}
 
         <div className="sec">
           <table>
@@ -275,8 +284,9 @@ export default function ClientListPage() {
                     </td>
                     <td>
                       <div className={styles.rt}>
-                        <a
-                          href={api.docxUrl(item.id)}
+                        <button
+                          type="button"
+                          onClick={() => downloadWord(item)}
                           className="btn sm"
                           title={
                             item.state === "COMPLETE"
@@ -285,7 +295,7 @@ export default function ClientListPage() {
                           }
                         >
                           ⤓ Word (.docx)
-                        </a>
+                        </button>
                         <Progress state={item.state} />
                       </div>
                     </td>
