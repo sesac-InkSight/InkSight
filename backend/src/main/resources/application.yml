@@ -21,6 +21,9 @@ spring:
 
 server:
   port: 8080
+  # 로그인 잠금은 접속 IP(getRemoteAddr)를 기준으로 한다. 리버스 프록시 뒤에서 돌리면 모든 요청이 프록시 IP로 보이므로,
+  # 믿을 수 있는 프록시일 때만 server.forward-headers-strategy=framework 와 server.tomcat.remoteip.internal-proxies 를 설정한다.
+  # (아무 곳에서나 오는 X-Forwarded-For를 그냥 믿으면 IP를 속여 잠금을 피할 수 있다)
 
 inksight:
   # 내담자 검사 기록(JSON)을 저장하는 폴더

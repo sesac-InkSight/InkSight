@@ -63,8 +63,8 @@ public class AccountService {
         return users.save(u);
     }
 
-    public AdminUser login(String email, String password) {
-        return logins.authenticate(normalize(email), password, AdminUser.ROLE_USER);
+    public AdminUser login(String email, String password, String ip) {
+        return logins.authenticate(normalize(email), password, AdminUser.ROLE_USER, ip);
     }
 
     public AdminUser find(String email) {
