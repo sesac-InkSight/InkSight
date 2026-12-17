@@ -75,6 +75,9 @@ export default function TopBar({ client, children, showListLink = true }) {
           <span className="ex">
             관리자 <b>{admin.loginId}</b>
           </span>
+          <Link href="/admin/password" className="btn sm">
+            비밀번호 변경
+          </Link>
           <button type="button" className="btn sm" onClick={adminLogout}>
             로그아웃
           </button>

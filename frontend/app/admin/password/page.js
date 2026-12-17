@@ -1,0 +1,73 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import AdminFrame from "@/components/AdminFrame";
+import { useToast } from "@/components/Toast";
+import { api } from "@/lib/api";
+import styles from "@/components/Board.module.css";
+
+// 관리자 비밀번호 변경. 바꾸면 다른 기기의 관리자 로그인은 끊기고 이 기기는 이어진다. 규칙은 백엔드 ChangePasswordRequest와 같다.
+export default function AdminPasswordPage() {
+  const router = useRouter();
+  const toast = useToast();
+  const [form, setForm] = useState({ currentPassword: "", newPassword: "", confirm: "" });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+  const submit = async (e) => {
+    e.preventDefault();
+    const problem = !form.currentPassword
+      ? "지금 비밀번호를 입력해 주세요."
+      : form.newPassword.length < 8 || form.newPassword.length > 72
+        ? "새 비밀번호는 8~72자입니다."
+        : form.newPassword !== form.confirm
+          ? "새 비밀번호가 서로 다릅니다."
+          : "";
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setError("");
+    setBusy(true);
+    try {
+      await api.changeAdminPassword({ currentPassword: form.currentPassword, newPassword: form.newPassword });
+      toast("비밀번호를 바꿨습니다.");
+      router.replace("/admin/inquiries");
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <AdminFrame>
+      <div className={styles.head}>
+        <h1>비밀번호 변경</h1>
+      </div>
+      <form className={`sec ${styles.form}`} onSubmit={submit} style={{ maxWidth: 420 }}>
+        {error && (
+          <div className="error" role="alert">
+            {error}
+          </div>
+        )}
+        <label className={styles.field}>
+          <span>지금 비밀번호</span>
+          <input className="input" type="password" autoComplete="current-password" autoFocus value={form.currentPassword} onChange={set("currentPassword")} />
+        </label>
+        <label className={styles.field}>
+          <span>새 비밀번호 (8자 이상)</span>
+          <input className="input" type="password" autoComplete="new-password" value={form.newPassword} onChange={set("newPassword")} />
+        </label>
+        <label className={styles.field}>
+          <span>새 비밀번호 확인</span>
+          <input className="input" type="password" autoComplete="new-password" value={form.confirm} onChange={set("confirm")} />
+        </label>
+        <button className="btn pri" disabled={busy}>
+          {busy ? "바꾸는 중…" : "비밀번호 바꾸기"}
+        </button>
+      </form>
+    </AdminFrame>
+  );
+}

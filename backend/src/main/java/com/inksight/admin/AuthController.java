@@ -1,5 +1,6 @@
 package com.inksight.admin;
 
+import com.inksight.account.SessionRevoker;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -26,8 +27,11 @@ public class AuthController {
     private final AdminService admins;
     private final SecurityContextRepository contextRepository;
 
-    public AuthController(AdminService admins, SecurityContextRepository contextRepository) {
+    private final SessionRevoker sessions;
+
+    public AuthController(AdminService admins, SecurityContextRepository contextRepository, SessionRevoker sessions) {
         this.admins = admins;
+        this.sessions = sessions;
         this.contextRepository = contextRepository;
     }
 
@@ -81,7 +85,7 @@ public class AuthController {
         ctx.setAuthentication(auth);
         SecurityContextHolder.setContext(ctx);
         // 세션 고정 공격을 막으려고 로그인할 때 세션 번호를 바꾼다
-        req.getSession(true);
+        sessions.markLogin(req.getSession(true)); // 비밀번호를 바꾼 뒤 다른 기기의 로그인을 끊을 때 기준이 되는 시각
         req.changeSessionId();
         contextRepository.saveContext(ctx, req, res);
         return new AdminDtos.Me(true, u.getLoginId());
