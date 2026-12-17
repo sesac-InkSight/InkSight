@@ -15,20 +15,20 @@ public class ExamSummaryDto {
     private Long summaryId;
     private Long examId;
     // record 를 사용해서 객체로 만들기에는 키 값이 + 나 - 같은 변수명으로 만들기 애매한게 많음
-    private Map<String, Object> location;
-    private Map<String, Object> fq;
-    private Map<String, Object> determinants;
-    private Map<String, Object> contents;
-    private Map<String, Object> approach;
-    private Map<String, Object> specialScores;
-    private Map<String, Object> core;
-    private Map<String, Object> ideation;
-    private Map<String, Object> affect;
-    private Map<String, Object> mediation;
-    private Map<String, Object> processing;
-    private Map<String, Object> interpersonal;
-    private Map<String, Object> selfPerception;
-    private Map<String, Object> specialIndices;
+    private Map<String, Object> location = new LinkedHashMap<>();
+    private Map<String, Object> fq = new LinkedHashMap<>();
+    private Map<String, Object> determinants = new LinkedHashMap<>();
+    private Map<String, Object> contents = new LinkedHashMap<>();
+    private Map<String, Object> approach = new LinkedHashMap<>();
+    private Map<String, Object> specialScores = new LinkedHashMap<>();
+    private Map<String, Object> core = new LinkedHashMap<>();
+    private Map<String, Object> ideation = new LinkedHashMap<>();
+    private Map<String, Object> affect = new LinkedHashMap<>();
+    private Map<String, Object> mediation = new LinkedHashMap<>();
+    private Map<String, Object> processing = new LinkedHashMap<>();
+    private Map<String, Object> interpersonal = new LinkedHashMap<>();
+    private Map<String, Object> selfPerception = new LinkedHashMap<>();
+    private Map<String, Object> specialIndices = new LinkedHashMap<>();
 
     /** 추가 기록 사항 */
     private String note;
