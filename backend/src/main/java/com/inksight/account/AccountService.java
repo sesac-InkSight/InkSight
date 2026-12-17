@@ -20,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class AccountService {
     /** 같은 이메일로 비밀번호 찾기를 다시 하려면 1분 기다린다 */
     private static final Duration RESET_GAP = Duration.ofMinutes(1);
+    /** 이 수를 넘으면 1분이 지난 기록을 지운다. 기록은 1분만 의미가 있어 개수는 1분 동안 들어온 요청 수를 넘지 않는다 */
+    private static final int MAX_TRACKED = 1_000;
 
     private final AdminUserRepository users;
     private final AdminService logins;
@@ -82,7 +84,9 @@ public class AccountService {
         if (last != null && now.isBefore(last.plus(RESET_GAP))) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "잠시 후 다시 시도해 주세요. 메일은 1분에 한 번 보낼 수 있습니다.");
         }
-        lastReset.values().removeIf(t -> now.isAfter(t.plus(RESET_GAP))); // 기록이 계속 쌓이지 않게 지난 것은 지운다
+        if (lastReset.size() > MAX_TRACKED) {
+            lastReset.values().removeIf(t -> now.isAfter(t.plus(RESET_GAP))); // 기록이 계속 쌓이지 않게 지난 것은 지운다
+        }
         lastReset.put(id, now);
         AdminUser u = users.findByLoginId(id).filter(x -> AdminUser.ROLE_USER.equals(x.getRole())).orElse(null);
         if (u == null) {
