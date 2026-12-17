@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.inksight.exam.ExamDtos.CreateExamRequest;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -16,6 +17,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:renametest;MODE=MySQL")
 @AutoConfigureMockMvc
+@WithMockUser(roles = "USER") // 검사 기록 API는 로그인한 사람만 쓴다
 class ExamRenameTest {
     @Autowired MockMvc mvc;
     @Autowired ExamService exams;

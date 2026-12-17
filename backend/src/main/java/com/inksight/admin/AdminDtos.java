@@ -14,6 +14,9 @@ public final class AdminDtos {
             @NotBlank @Pattern(regexp = "[A-Za-z0-9._-]{4,45}") String loginId,
             @NotBlank @Size(min = 8, max = 72) String password) {}
 
+    public record ChangePasswordRequest(@NotBlank String currentPassword,
+                                        @NotBlank @Size(min = 8, max = 72) String newPassword) {}
+
     public record Me(boolean loggedIn, String loginId) {}
 
     public record AdminItem(Long id, String loginId, String role, String enrollAt) {}
