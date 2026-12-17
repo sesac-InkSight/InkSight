@@ -46,7 +46,7 @@ class PasswordResetTest {
         accounts.resetPassword("reset-a@example.com");
 
         tokenFrom("reset-a@example.com");
-        assertThat(accounts.login("reset-a@example.com", "Passw0rdA")).isNotNull(); // 남이 요청해도 기존 비밀번호는 그대로
+        assertThat(accounts.login("reset-a@example.com", "Passw0rdA", "10.0.0.1")).isNotNull(); // 남이 요청해도 기존 비밀번호는 그대로
     }
 
     @Test
@@ -64,8 +64,8 @@ class PasswordResetTest {
 
         accounts.confirmReset(token, "NewPassw0rd1");
 
-        assertThat(accounts.login("reset-b@example.com", "NewPassw0rd1")).isNotNull();
-        assertThatThrownBy(() -> accounts.login("reset-b@example.com", "Passw0rdA")).isInstanceOf(ApiException.class);
+        assertThat(accounts.login("reset-b@example.com", "NewPassw0rd1", "10.0.0.1")).isNotNull();
+        assertThatThrownBy(() -> accounts.login("reset-b@example.com", "Passw0rdA", "10.0.0.1")).isInstanceOf(ApiException.class);
         // 같은 링크를 다시 쓸 수 없다(비밀번호가 바뀌어 서명이 맞지 않는다)
         assertThatThrownBy(() -> accounts.confirmReset(token, "Another0ne2")).isInstanceOf(ApiException.class);
     }
@@ -80,7 +80,7 @@ class PasswordResetTest {
         for (String bad : new String[] {expired, tampered, "garbage", "a.b", ""}) {
             assertThatThrownBy(() -> accounts.confirmReset(bad, "NewPassw0rd1")).isInstanceOf(ApiException.class);
         }
-        assertThat(accounts.login("reset-c@example.com", "Passw0rdA")).isNotNull();
+        assertThat(accounts.login("reset-c@example.com", "Passw0rdA", "10.0.0.1")).isNotNull();
     }
 
     @Autowired MockMvc mvc;
@@ -117,5 +117,19 @@ class PasswordResetTest {
         accounts.confirmReset(tokens.issue(a), "NewPassw0rd1");
 
         assertLoggedIn(other, true);
+    }
+
+    @Test
+    void changingPasswordEndsOtherDevicesButKeepsThisOne() throws Exception {
+        accounts.signup("change-a@example.com", "Passw0rdA", null);
+        MockHttpSession here = login("change-a@example.com", "Passw0rdA");
+        MockHttpSession other = login("change-a@example.com", "Passw0rdA");
+
+        mvc.perform(post("/api/account/password").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\":\"Passw0rdA\",\"newPassword\":\"NewPassw0rd1\"}")).andExpect(status().isOk());
+
+        assertLoggedIn(here, true);
+        assertLoggedIn(other, false);
+        assertLoggedIn(login("change-a@example.com", "NewPassw0rd1"), true);
     }
 }

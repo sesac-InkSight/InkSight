@@ -211,9 +211,10 @@ public class DocxExporter {
     }
 
     private static void run(String font, XWPFParagraph p, String text, int size, boolean bold) {
-        if (!p.getCTP().isSetPPr() || !p.getCTP().getPPr().isSetSpacing() || !p.getCTP().getPPr().getSpacing().isSetLine()) {
-            lineSpacing(p.getCTP().isSetPPr() && p.getCTP().getPPr().isSetSpacing() ? p.getCTP().getPPr().getSpacing()
-                    : (p.getCTP().isSetPPr() ? p.getCTP().getPPr() : p.getCTP().addNewPPr()).addNewSpacing());
+        CTPPr ppr = p.getCTP().isSetPPr() ? p.getCTP().getPPr() : p.getCTP().addNewPPr();
+        CTSpacing sp = ppr.isSetSpacing() ? ppr.getSpacing() : ppr.addNewSpacing();
+        if (!sp.isSetLine()) {
+            lineSpacing(sp);
         }
         XWPFRun r = p.createRun();
         setFont(font, r.getCTR().isSetRPr() ? r.getCTR().getRPr() : r.getCTR().addNewRPr());
@@ -341,16 +342,23 @@ public class DocxExporter {
                 if (hasCode) {
                     cell(font, codes, 0, 5, "부호", true);
                 }
+                int missing = 0;
                 for (int i = 0; i < doc.getResponses().size(); i++) {
                     ExamDocument.Response r = doc.getResponses().get(i);
                     cell(font, codes, i + 1, 0, String.valueOf(r.getNo()), false);
                     cell(font, codes, i + 1, 1, r.getCard(), false);
-                    picture(codes, i + 1, r);
+                    if (!picture(codes, i + 1, r)) {
+                        missing++;
+                    }
                     cell(font, codes, i + 1, 3, r.getResponse(), false);
                     cell(font, codes, i + 1, 4, r.getInquiry(), false);
                     if (hasCode) {
                         cell(font, codes, i + 1, 5, codeText(r.getCoding()), false);
                     }
+                }
+                if (missing > 0) {
+                    run(font, d.createParagraph(), "※ 카드 그림 " + missing + "개를 넣지 못했습니다. 서버의 카드 그림 폴더"
+                            + "(inksight.card-image-path)를 확인해 주세요.", 9, false);
                 }
             }
 
@@ -398,13 +406,13 @@ public class DocxExporter {
     }
 
     /**
-     * 카드 그림에 표시 영역을 합친 그림을 칸에 넣는다. 그림 파일이 없으면 빈칸.
+     * 카드 그림에 표시 영역을 합친 그림을 칸에 넣는다. 그림 파일이 없으면 빈칸으로 두고 false를 돌려준다.
      */
-    private void picture(XWPFTable t, int row, ExamDocument.Response r) {
+    private boolean picture(XWPFTable t, int row, ExamDocument.Response r) {
         byte[] png = cards.render(r);
         double aspect = cards.aspect(r);
         if (png == null || aspect <= 0) {
-            return;
+            return false;
         }
         double w = IMAGE_CM / 2.54 * 72; // pt
         try {
@@ -417,6 +425,7 @@ public class DocxExporter {
             holder.createRun().addPicture(new ByteArrayInputStream(png),
                     XWPFDocument.PICTURE_TYPE_PNG, "card-" + r.getCard() + "-" + r.getNo() + ".png",
                     Units.toEMU(w), Units.toEMU(w / aspect));
+            return true;
         } catch (InvalidFormatException | IOException e) {
             throw new IllegalStateException("카드 그림을 문서에 넣지 못했습니다.", e);
         }

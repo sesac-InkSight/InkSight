@@ -70,7 +70,7 @@ export default function AdminUsersPage() {
           </div>
         </form>
       )}
-      {error && <div className="error">{error}</div>}
+      {error && <div className="error" role="alert">{error}</div>}
       <div className="sec">
         <table>
           <thead>

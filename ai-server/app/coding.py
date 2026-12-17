@@ -87,6 +87,23 @@ def popular_lines(req: SuggestRequest) -> list[str]:
     return [f"P{i}: {p.description}" for i, p in enumerate(req.populars, 1)]
 
 
+# 수검자 글이 입력문의 칸 이름이나 역할 표시처럼 보이는 줄을 지어내 지시를 끼워 넣는 것을 막는다.
+_FORGED_LINE = re.compile(
+    r"^\s*(?:카드|영역|S 후보|반응|질문 단계|영역 판정 메모|형태질 표 항목|평범반응 목록|이전 답|"
+    r"system|assistant|user|human|시스템|지시|명령)\s*[:：]|^\s*(?:```|#{1,6}\s|-{3,})", re.IGNORECASE)
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]")
+
+
+def defang(text: str | None) -> str | None:
+    """프롬프트에 넣기 전 수검자 글 정리. 내용은 그대로 두고 구조처럼 보이는 것만 무력화한다.
+    shortcut: 모델이 글 안의 지시를 따르는 것까지 막지는 못한다(출력은 JSON 스키마와 프로그램 규칙이 한 번 더 거른다)."""
+    if not text:
+        return text
+    text = _CONTROL.sub("", text).replace("<", "‹").replace(">", "›")
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    return "\n".join("· " + ln if _FORGED_LINE.match(ln) else ln for ln in text.split("\n"))
+
+
 def user_message(req: SuggestRequest, response_masked: str, reason_masked: str | None,
                  show_fq_table: bool = False, prompt: Prompt | None = None) -> str:
     """반응 1개 입력문. 정답 세트(gold.py model_input)와 같은 줄 형식이다.
@@ -262,7 +279,7 @@ async def suggest_raw(req: SuggestRequest, client: LLMClient, prompt: Prompt, s:
     trace = trace or Trace()
     response_masked = mask(req.response)
     reason_masked = mask(req.reason)
-    user = user_message(req, response_masked, reason_masked, prompt.fq_table, prompt)
+    user = user_message(req, defang(response_masked), defang(reason_masked), prompt.fq_table, prompt)
 
     def finish(answer: dict) -> dict:
         answer = _program_rules(answer, req)
