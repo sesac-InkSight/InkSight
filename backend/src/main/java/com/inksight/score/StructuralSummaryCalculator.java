@@ -77,15 +77,18 @@ public class StructuralSummaryCalculator {
 
     public record Item(String card, String code) {}
 
-    public Summary calculate(List<Item> items) {
+    public ExamSummaryDto calculate(List<Item> items) {
         JsonNode tables = ref.get("score-tables.json");
-        Summary s = calculate(items, tables);
+//        Summary s = calculate(items, tables);
+        ExamSummaryDto s = calculateSummary(items, tables);
         if (!ref.has("score-tables.json")) {
-            s.getNotes().add("계산표(score-tables.json)가 없어 Zest, D 점수, 특수지표는 계산하지 않았습니다.");
+            String note = (s.getNote().isBlank() ? "" : s.getNote()) + "계산표(score-tables.json)가 없어 Zest, D 점수, 특수지표는 계산하지 않았습니다.";
+            s.setNote(note);
         }
         return s;
     }
 
+    // TODO : 요약표 로직이 전체 교체되면 제거
     /** 표를 직접 넘겨 계산한다(시험용). */
     Summary calculate(List<Item> items, JsonNode tables) {
         List<CodeLine> codes = new ArrayList<>();
@@ -406,7 +409,6 @@ public class StructuralSummaryCalculator {
     }
 
     /** 표를 기준으로 직접 검색하여 DTO 반환. calculate(List<Item> items, JsonNode tables) 함수를 기반으로 제작 */
-    // TODO : DB 에 저장은 호출한 곳에서
     ExamSummaryDto calculateSummary(List<Item> items, JsonNode tables) {
         List<CodeLine> codes = new ArrayList<>();
         List<String> cards = new ArrayList<>();
@@ -811,7 +813,6 @@ public class StructuralSummaryCalculator {
         summaryDto.setDeterminants(Map.of("blends", blends, "single", single, "pair", pairs));
         summaryDto.setContents(new LinkedHashMap<>(cont));
         summaryDto.setApproach(new LinkedHashMap<>(approach));
-        // TODO : 테스트 할 때 sysout 으로 sp 에 값 어떻게 들어가는지 확인
         summaryDto.setSpecialScores(new LinkedHashMap<>(sp));
 
         if (r < 14) {

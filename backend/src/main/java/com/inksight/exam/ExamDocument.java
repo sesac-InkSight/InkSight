@@ -7,6 +7,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
+import com.inksight.score.ExamSummaryDto;
 import lombok.Data;
 
 /** 로컬 JSON 파일에 저장하는 검사 1건의 전체 내용 */
@@ -18,7 +20,7 @@ public class ExamDocument {
     private String examDate;
     private ExamState state = ExamState.WRITING;
     private List<Response> responses = new ArrayList<>();
-    private Summary summary;
+    private ExamSummaryDto summary;
     private Report report;
     private String updatedAt;
     /** 검사 기록의 고침 번호(DB가 기준). 화면이 자동 저장 때 되돌려 보내 두 탭의 덮어쓰기를 막는다 */
@@ -102,6 +104,7 @@ public class ExamDocument {
         }
     }
 
+    // TODO : 요약표 로직이 전체 교체되면 제거
     @Data
     public static class Summary {
         /** 계산값. 키는 변수 이름 */

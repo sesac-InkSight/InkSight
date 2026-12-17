@@ -66,4 +66,22 @@ public class ExamSummary {
     /** 특수지표 */
     @Column(name = "special_indices", nullable = false, columnDefinition = "TEXT")
     private String specialIndices;
+
+    /** 칼럼 한꺼번에 변경 */
+    public void update(String location, String fq, String determinants, String contents, String approach, String specialScores, String core, String ideation, String affect, String mediation, String processing, String interpersonal, String selfPerception, String specialIndices) {
+        this.location = location;
+        this.fq = fq;
+        this.determinants = determinants;
+        this.contents = contents;
+        this.approach = approach;
+        this.specialScores = specialScores;
+        this.core = core;
+        this.ideation = ideation;
+        this.affect = affect;
+        this.mediation = mediation;
+        this.processing = processing;
+        this.interpersonal = interpersonal;
+        this.selfPerception = selfPerception;
+        this.specialIndices = specialIndices;
+    }
 }

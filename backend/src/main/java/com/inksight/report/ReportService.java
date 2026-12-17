@@ -25,8 +25,8 @@ public class ReportService {
 
     /** 구조적 요약 값(고친 값 반영) */
     public static Map<String, Object> effectiveSummary(ExamDocument doc) {
-        Map<String, Object> m = new LinkedHashMap<>(doc.getSummary().getValues());
-        m.putAll(doc.getSummary().getOverrides());
+        Map<String, Map<String, Object>> sections = doc.getSummary().sections();
+        Map<String, Object> m = new LinkedHashMap<>(sections);
         return m;
     }
 

@@ -1,10 +1,13 @@
 package com.inksight.score;
 
+import com.inksight.common.ApiException;
 import com.inksight.exam.ExamFile;
 import lombok.Data;
 import org.flywaydb.core.internal.util.JsonUtils;
+import org.springframework.http.HttpStatus;
 import tools.jackson.core.type.TypeReference;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @Data
@@ -29,6 +32,7 @@ public class ExamSummaryDto {
 
     /** 추가 기록 사항 */
     private String note;
+    private boolean confirmed;
 
     public ExamSummaryDto() {
     }
@@ -103,5 +107,43 @@ public class ExamSummaryDto {
         summary.setSpecialIndices(JsonUtils.toJson(specialIndices));
 
         return summary;
+    }
+
+    /** 사용자가 입력한 새로운 요약표 값으로 덮어쓰기 */
+    public void update(ExamSummaryDto overrides) {
+        if(overrides == null) throw new ApiException(HttpStatus.BAD_REQUEST, "변경할 값이 존재하지 않습니다.");
+
+        Map<String, Map<String, Object>> sources = overrides.sections();
+
+        this.sections().forEach((section, target) -> {
+            Map<String, Object> source = sources.get(section);
+            if(source == null) throw new ApiException(HttpStatus.BAD_REQUEST, section + " 값이 존재하지 않습니다.");
+
+            source.forEach((k, v) -> {
+                if (target.containsKey(k) && v != null && !String.valueOf(v).isBlank()) {
+                    target.put(k, v);
+                }
+            });
+        });
+    }
+
+    /** 구조적 요약 섹션들 (선언 순서 유지) */
+    public Map<String, Map<String, Object>> sections() {
+        Map<String, Map<String, Object>> m = new LinkedHashMap<>();
+        m.put("location",       location);
+        m.put("fq",             fq);
+        m.put("determinants",   determinants);
+        m.put("contents",       contents);
+        m.put("approach",       approach);
+        m.put("specialScores",  specialScores);
+        m.put("core",           core);
+        m.put("ideation",       ideation);
+        m.put("affect",         affect);
+        m.put("mediation",      mediation);
+        m.put("processing",     processing);
+        m.put("interpersonal",  interpersonal);
+        m.put("selfPerception", selfPerception);
+        m.put("specialIndices", specialIndices);
+        return m;
     }
 }

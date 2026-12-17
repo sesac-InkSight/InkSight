@@ -2,6 +2,7 @@ package com.inksight.report;
 
 import com.inksight.exam.ExamDocument;
 import com.inksight.exam.ExamState;
+import com.inksight.score.ExamSummaryDto;
 import com.inksight.score.ScoreService;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
@@ -32,9 +33,9 @@ public class ReportController {
     }
 
     /** 구조적 요약 값 고치기 */
-    @PutMapping("/summary")
-    public ExamDocument saveSummary(@PathVariable long id, @RequestBody Map<String, Object> overrides) {
-        return scores.saveOverrides(id, overrides);
+    @PutMapping("/summaries")
+    public ExamDocument saveSummary(@RequestBody ExamSummaryDto overrides) {
+        return scores.saveOverrides(overrides);
     }
 
     /** [점수 확정] → 보고서 초안 */
