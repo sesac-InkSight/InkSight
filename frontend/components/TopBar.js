@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import Logo from "./Logo";
 import { useToast } from "./Toast";
@@ -11,7 +12,8 @@ import styles from "./TopBar.module.css";
 export default function TopBar({ client, children, showListLink = true }) {
   const toast = useToast();
   const [me, setMe] = useState(null);
-  const [admin, setAdmin] = useState(false); // 관리자로 로그인해 있으면 로그인·회원가입 버튼을 보이지 않는다
+  const pathname = usePathname();
+  const [admin, setAdmin] = useState(null); // 관리자로 로그인해 있으면 로그인·회원가입 대신 관리자 아이디와 로그아웃을 보인다
 
   useEffect(() => {
     api
@@ -20,7 +22,7 @@ export default function TopBar({ client, children, showListLink = true }) {
       .catch(() => setMe({ loggedIn: false }));
     api
       .me()
-      .then((m) => setAdmin(!!m.loggedIn))
+      .then((m) => setAdmin(m.loggedIn ? m : null))
       .catch(() => {});
   }, []);
 
@@ -33,6 +35,19 @@ export default function TopBar({ client, children, showListLink = true }) {
       toast(err.message, "error");
     }
   };
+
+  const adminLogout = async () => {
+    try {
+      await api.logout();
+      setAdmin(null);
+      toast("로그아웃했습니다.");
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  };
+
+  // 관리자 화면(/admin)은 AdminFrame이 아이디와 로그아웃을 이미 넣으므로 여기서는 그 밖의 화면에서만 보인다
+  const adminHere = admin && !me?.loggedIn && !pathname.startsWith("/admin");
 
   return (
     <header className={styles.top}>
@@ -55,7 +70,17 @@ export default function TopBar({ client, children, showListLink = true }) {
         <Link href="/notices">공지사항</Link>
         <Link href="/admin">관리자</Link>
       </nav>
-      {me && !(admin && !me.loggedIn) && (
+      {adminHere && (
+        <div className={styles.account}>
+          <span className="ex">
+            관리자 <b>{admin.loginId}</b>
+          </span>
+          <button type="button" className="btn sm" onClick={adminLogout}>
+            로그아웃
+          </button>
+        </div>
+      )}
+      {me && !admin && (
         <div className={styles.account}>
           {me.loggedIn ? (
             <>
