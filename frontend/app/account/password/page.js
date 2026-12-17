@@ -24,7 +24,9 @@ export default function ChangePasswordPage() {
       .catch((e) => setError(e.message));
   }, [router]);
 
+  const temp = me?.tempPassword;
   const problems = {
+    currentPassword: form.currentPassword ? "" : `${temp ? "임시 비밀번호" : "지금 비밀번호"}를 입력해 주세요.`,
     newPassword: PASSWORD_RULE.test(form.newPassword) ? "" : `새 비밀번호는 ${PASSWORD_HINT}로 입력해 주세요.`,
     confirm: form.confirm === form.newPassword ? "" : "새 비밀번호가 서로 다릅니다.",
   };
@@ -34,8 +36,8 @@ export default function ChangePasswordPage() {
 
   const submit = async (e) => {
     e.preventDefault();
-    setTouched({ newPassword: true, confirm: true });
-    if (!form.currentPassword || problems.newPassword || problems.confirm) return;
+    setTouched({ currentPassword: true, newPassword: true, confirm: true });
+    if (problems.currentPassword || problems.newPassword || problems.confirm) return;
     setError("");
     setBusy(true);
     try {
@@ -48,7 +50,6 @@ export default function ChangePasswordPage() {
     }
   };
 
-  const temp = me?.tempPassword;
   return (
     <AuthCard
       title="비밀번호 변경"
@@ -67,14 +68,16 @@ export default function ChangePasswordPage() {
             {error}
           </div>
         )}
-        <AuthField label={temp ? "임시 비밀번호" : "지금 비밀번호"}>
+        <AuthField label={temp ? "임시 비밀번호" : "지금 비밀번호"} error={show("currentPassword")}>
           <input
             className={s.input}
             type="password"
             autoComplete="current-password"
             autoFocus
+            aria-invalid={!!show("currentPassword")}
             value={form.currentPassword}
             onChange={set("currentPassword")}
+            onBlur={touch("currentPassword")}
           />
         </AuthField>
         <AuthField label="새 비밀번호" error={show("newPassword")} hint={PASSWORD_HINT}>
