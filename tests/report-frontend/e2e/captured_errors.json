@@ -1,0 +1,56 @@
+{
+ "409_duplicate": {
+  "message": "이미 보고서를 생성하고 있습니다. 잠시 후 다시 시도해 주세요.",
+  "path": "/api/exams/11/summary/confirm",
+  "code": null,
+  "error": "Conflict",
+  "status": 409,
+  "success": false,
+  "timestamp": "2026-12-17T10:17:33"
+ },
+ "409_state": {
+  "message": "구조적 요약 단계가 아닙니다.",
+  "path": "/api/exams/11/summary/confirm",
+  "code": null,
+  "error": "Conflict",
+  "status": 409,
+  "success": false,
+  "timestamp": "2026-12-17T10:17:45"
+ },
+ "503_quota": {
+  "message": "AI 사용 한도를 초과했습니다. 관리자에게 문의해 주세요.",
+  "path": "/api/exams/15/summary/confirm",
+  "code": "QUOTA_EXCEEDED",
+  "error": "Service Unavailable",
+  "status": 503,
+  "success": false,
+  "timestamp": "2026-12-17T10:17:46"
+ },
+ "502_llm_failed": {
+  "message": "보고서 AI 서버가 오류를 반환했습니다.",
+  "path": "/api/exams/16/summary/confirm",
+  "code": null,
+  "error": "Bad Gateway",
+  "status": 502,
+  "success": false,
+  "timestamp": "2026-12-17T10:17:47"
+ },
+ "503_auth": {
+  "message": "AI 서비스 연결에 문제가 발생했습니다. 관리자에게 문의해 주세요.",
+  "path": "/api/exams/17/summary/confirm",
+  "code": "AI_SERVER_AUTH_FAILED",
+  "error": "Service Unavailable",
+  "status": 503,
+  "success": false,
+  "timestamp": "2026-12-17T10:18:18"
+ },
+ "503_connect": {
+  "message": "보고서 AI 서버와 통신하지 못했습니다.",
+  "path": "/api/exams/17/summary/confirm",
+  "code": null,
+  "error": "Service Unavailable",
+  "status": 503,
+  "success": false,
+  "timestamp": "2026-12-17T10:18:19"
+ }
+}

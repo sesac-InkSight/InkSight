@@ -1,0 +1,19 @@
+{
+  "name": "report-frontend-browser-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "#32 보고서 수동 저장 실브라우저 E2E (단위 테스트와 별도 실행, 로컬 Spring + next start 필요)",
+  "type": "module",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "e2e:v2": "node e2e4_issue32_v2.mjs",
+    "e2e:manual-save": "node e2e3_issue32_v2.mjs",
+    "e2e:reused-2": "node e2e2.mjs",
+    "seed": "node seed.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.66.0"
+  }
+}
