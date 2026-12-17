@@ -5,7 +5,7 @@ import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/re
 import fs from "node:fs";
 import path from "node:path";
 
-vi.mock("next/navigation", () => ({ useParams: () => ({ id: "7" }), useRouter: () => ({ push() {}, replace() {} }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/exams/7/analysis", useParams: () => ({ id: "7" }), useRouter: () => ({ push() {}, replace() {} }) }));
 
 const { ToastProvider } = await import("@/components/Toast");
 const { default: AnalysisPage } = await import("@/app/exams/[id]/analysis/page");

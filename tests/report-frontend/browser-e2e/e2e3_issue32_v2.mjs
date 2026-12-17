@@ -54,7 +54,7 @@ const LINKS = [
   ["내담자 리스트", (p) => p.getByRole("link", { name: "내담자 리스트" }), "/"],
   ["로고", (p) => p.getByRole("link", { name: "InkSight 처음 화면" }), "/"],
   ["공지사항", (p) => p.getByRole("link", { name: "공지사항" }), "/notices"],
-  ["관리자", (p) => p.getByRole("link", { name: "관리자", exact: true }), "/admin"],
+  ["비밀번호 변경", (p) => p.getByRole("link", { name: "비밀번호 변경" }), "/account/password"], // [격리 수정] PR #39: 로그인 시 '관리자' 링크 숨김 → 새 TopBar 링크로 대체
   ["검사 기록 단계", (p) => p.getByRole("navigation", { name: "검사 진행 단계" }).getByRole("link", { name: /검사 기록/ }), null],
 ];
 for (const [label, get, dest] of LINKS) {
@@ -287,7 +287,7 @@ for (const [label, get, dest] of LINKS) {
   const body = "수검자의 반응 수는 평균 범위이며, 형태 질 지표는 양호합니다.\n정서 조절은 면담에서 추가 확인이 필요합니다.";
   await t.area.fill(body);
   await t.confirmBtn.click();
-  const dl = t.page.getByRole("link", { name: /Word/ });
+  const dl = t.page.getByRole("button", { name: /Word/ }) /* [격리 수정] PR #36: Word 링크→버튼 */;
   await dl.waitFor({ timeout: 10000 });
   const d = await getDoc(id);
   check("J. 정상 한글 보고서 확정 → COMPLETE, 원문 그대로", d.state === "COMPLETE" && d.report.text === body);

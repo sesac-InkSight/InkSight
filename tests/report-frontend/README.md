@@ -4,14 +4,14 @@
 
 - `frontend/package.json`, `frontend/package-lock.json`은 건드리지 않는다. 이 폴더에 따로 `package.json`과 `package-lock.json`을 둔다.
 - 운영 코드는 **읽기만** 한다. 테스트를 실행할 때마다 `frontend/`의 최신 코드를 임시 폴더 `app-copy/`로 새로 복사해서 렌더링한다.
-- 실제 백엔드, AI 서버, 유료 API는 부르지 않는다. API는 가짜 서버(`fakeServer32.js`)나 `fetch` 가로채기로 대신한다.
+- 기본 단위 테스트는 실제 백엔드, AI 서버, 유료 API를 부르지 않는다. API는 가짜 서버(`fakeServer32.js`)나 `fetch` 가로채기로 대신한다.
 
 ## 구성
 
 ```
 tests/report-frontend/
 ├─ package.json / package-lock.json   독립 의존성 (vitest 3.2.7, react 19.1.0 = frontend와 같은 버전)
-├─ vitest.config.js                    기본 회귀 대상: tests/** (195개)
+├─ vitest.config.js                    기본 회귀 대상: tests/** (367개)
 ├─ vitest.legacy.config.js             보관용 구 자동 저장 테스트 전용
 ├─ .gitignore                          app-copy, node_modules, .env, 로그, 결과물, 검사 데이터 제외
 ├─ scripts/
@@ -45,7 +45,10 @@ tests/report-frontend/
 | #32 v2 | tests/issue32/issue32-v2.test.js | 69 | O |
 | PR #31 회귀 | tests/pr31_regression/*.test.js | 17 | O |
 | PR #36 회귀 | tests/pr36_integration/word-download-auth.test.js | 24 | O |
-| **합계** | | **195** | |
+| PR #40 리뷰 집중 | tests/pr40_review/review-focus.test.js | 47 | O |
+| PR #40 리뷰 수정 | tests/pr40_fix1/fix1-verify.test.js | 63 | O |
+| PR #40 상태 분류 | tests/pr40_fix2/status-policy.test.js | 62 | O |
+| **합계** | | **367** | |
 | 구 자동 저장(보관) | legacy/autosave/report.test.js | 29 | X |
 
 ## 실행 방법
@@ -55,12 +58,12 @@ tests/report-frontend/
 ```bash
 cd tests/report-frontend
 npm ci          # 처음 한 번 (이 폴더의 package-lock.json 기준)
-npm test        # 195개 실행. 시작할 때 frontend → app-copy 를 자동으로 새로 복사한다
+npm test        # 367개 실행. 시작할 때 frontend → app-copy 를 자동으로 새로 복사한다
 ```
 
 | 명령 | 내용 |
 |---|---|
-| `npm test` | 기본 회귀 195개 |
+| `npm test` | 기본 회귀 367개 (알려진 실패 1개 포함) |
 | `npm run test:issue32` | #32만 (154개) |
 | `npm run test:pr31` | PR #31만 (17개) |
 | `npx vitest run tests/pr36_integration` | PR #36만 (24개) |
@@ -81,14 +84,14 @@ $env:FRONTEND_DIR="C:\path\to\repo\frontend"; npm test   # PowerShell
 - `vitest.config.js`의 `globalSetup`이 **매 실행마다** `app-copy/`를 지우고 `frontend/`의 `app/`, `components/`, `lib/`, `jsconfig.json`을 다시 복사한다. `npm test`든 `npx vitest run ...`이든 같다.
 - 복사 결과는 `app-copy/.app-copy.json`(복사 시각, 파일 수, 전체 sha256)에 남고, 실행 첫 줄에 `[app-copy] ... 파일 N개 새로 복사 (tree sha256 …)`가 찍힌다.
 - frontend를 찾지 못하면 테스트를 시작하지 않고 멈춘다(예전 복사본으로 넘어가지 않는다).
-- `REPORT_FE_SKIP_COPY=1`은 `tools/mutate.py`(변이 시험) 전용 예외다. 일반 회귀 테스트에는 쓰지 않는다.
+- `REPORT_FE_SKIP_COPY=1`은 `tools/mutate.py`(변이 시험) 전용 예외다. tools/mutate_fix2.py에서도 사용한다. 일반 회귀 테스트에는 쓰지 않는다.
 - frontend의 react 버전과 이 패키지의 react 버전이 다르면 경고를 찍는다.
 
 ## 저장소 반영 방법
 
 1. 이 폴더를 저장소 루트의 `tests/report-frontend/`에 그대로 둔다. `node_modules/`, `app-copy/`는 옮기지 않는다(있어도 `.gitignore`로 빠진다).
 2. 저장소 루트에서 `git status`로 아래만 추가되는지 확인한다. `frontend/` 아래는 바뀌지 않아야 한다.
-3. `cd tests/report-frontend && npm ci && npm test` → `Tests 195 passed (195)`.
+3. `cd tests/report-frontend && npm ci && npm test` → `Tests 1 failed | 366 passed (367)` (알려진 타임아웃 실패 포함).
 
 커밋 대상: `README.md`, `.gitignore`, `package.json`, `package-lock.json`, `vitest.config.js`, `vitest.legacy.config.js`, `scripts/`, `stubs/`, `e2e/captured_errors.json`, `tests/`, `legacy/`, `browser-e2e/`(`package.json`, `package-lock.json`, `*.mjs`), `tools/`.
 
@@ -171,7 +174,7 @@ node e2e.mjs $(node seed.mjs | node -pe "JSON.parse(require('fs').readFileSync(0
 5. 브라우저 E2E의 장애 재현은 Playwright 가로채기(응답 유실, 위조, 500)이고 실제 네트워크 단절이나 서버 장애가 아니다. Chrome, 로컬 Spring, next start가 필요해 CI에 바로 넣기 어렵다.
 6. 백엔드 `ReportService.confirm`은 채움 문자만 있는 보고서 확정을 200으로 허용한다(프런트만 막음). `backend_filler_probe.mjs`로 관찰만 했고 이 패키지는 고치지 않는다.
 7. 미수정 보고서 확정 POST 대기 중 이동 보호 없음(v2 D6), SPA 뒤로/앞으로 가기·`router.push` 미보호(5-8, e2e2 #11)는 알려진 한계로 테스트에 관찰 항목으로 남아 있다.
-8. 테스트 파일은 Windows(Git Bash/PowerShell)에서 확인했다. macOS/Linux에서는 실행해 보지 않았다(경로는 모두 상대 경로·`path` API 사용).
+8. 테스트 파일은 Windows(Git Bash/PowerShell)에서 확인했다. macOS/Linux에서는 실행해 보지 않았다(일부 인증 검증 스크립트는 절대 경로 기본값을 사용하므로 환경변수 설정 필요).
 
 ## PR #36 통합 검증 및 트러블슈팅
 
@@ -239,7 +242,7 @@ PR #36 통합 직후 기존 단위 테스트 171개 중 165개가 통과하고 6
 
 ### 4. 인증 만료 및 미저장 내용 보호
 
-401 응답은 모의 API 응답으로 검증하였다.
+PR #36 통합 당시에는 401 응답을 모의 API 응답으로 검증하였다.
 
 - 저장 요청이 401로 실패하면 확정 요청을 진행하지 않는다.
 - 미저장 내용이 있는 상태에서 로그인 화면으로 이동할 경우 브라우저 이동 경고가 발생한다.
@@ -248,9 +251,9 @@ PR #36 통합 직후 기존 단위 테스트 171개 중 165개가 통과하고 6
 - 이동을 허용하면 저장하지 않은 내용이 유실될 수 있다.
 - Word 다운로드의 401 오류는 오류 알림으로 표시한다.
 
-실제 Spring의 검사 API는 현재 비로그인 접근을 허용하므로 실제 세션 만료에 따른 검사 API의 401 응답은 검증하지 못하였다.
+PR #36 통합 당시에는 실제 Spring의 검사 API가 비로그인 접근을 허용하여 실제 세션 만료에 따른 401 응답을 검증하지 못하였다. PR #39 통합 후 실제 세션 만료 및 인증 오류를 검증하였다.
 
-인증 및 검사별 접근 권한은 공통 보안 영역의 후속 개선 사항이다.
+PR #39에서 검사 API의 로그인 필수 정책이 적용되었다. 검사별 접근 권한은 공통 보안 영역의 후속 검토 사항이다.
 
 ### 5. React act 경고
 
@@ -282,8 +285,8 @@ PR #36 통합 직후 기존 단위 테스트 171개 중 165개가 통과하고 6
 
 ### 7. 남은 검증 범위
 
-- 실제 Spring Word 파일의 브라우저 다운로드
-- 실제 세션 만료에 따른 검사 API의 인증 오류
+- 실제 Spring Word 파일의 브라우저 다운로드 (PR #39 통합 후 Chrome 검증 완료)
+- 실제 세션 만료에 따른 검사 API의 인증 오류 (PR #39 통합 후 검증 완료)
 - Firefox, Safari 및 모바일 브라우저
 - SPA 뒤로/앞으로 가기 및 프로그램 방식의 이동 보호
 - 미수정 보고서의 확정 요청 처리 중 이동 보호
@@ -306,3 +309,215 @@ PR #36 통합 직후 기존 단위 테스트 171개 중 165개가 통과하고 6
 - 실제 유료 AI API 호출 없음
 - 공통 백엔드 및 다른 팀원 담당 코드 수정 없음
 - PR #37 통합 후 브라우저 E2E 및 실제 Spring 요청은 재실행하지 않음
+
+
+## PR #40 리뷰 반영 및 PR #39 통합 검증
+
+### 1. 기존 단위 테스트 호환성 수정
+
+PR #39 인증 정책 통합 직후 기존 단위 테스트 195개 중 184개가 실패하였다.
+
+- next/navigation 모의 모듈에 usePathname 추가
+- API 모의 모듈에 ApiError 추가
+- 가짜 API 서버의 기본 로그인 상태 및 관리자 로그인 조회 보완
+- 인증 상태에 따른 관리자 링크 검증 조건 반영
+- 보고서 오류 안내에 서버 오류 사유가 포함되도록 기대값 수정
+
+기존 테스트 관련 파일 5개를 수정하였다.
+테스트 삭제, 스킵 추가 및 검증 조건 완화는 수행하지 않았다.
+
+2026-12-17 16:49 원본 프로젝트 재검증 결과:
+
+| 항목 | 결과 |
+|---|---:|
+| 테스트 파일 | 5/5 |
+| 기존 단위 테스트 | 195/195 |
+| 실패 | 0 |
+| 스킵 | 0 |
+| 실행 시간 | 22.58초 |
+| 최신 frontend 복사 파일 | 71개 |
+
+- 기존 React act 경고 1건 유지
+- 실제 유료 AI API 호출 없음
+- 공통 운영 코드 및 다른 팀원 담당 코드 수정 없음
+
+### 2. 오류 응답 및 저장 불확실성 검증 기준
+
+- 저장 전 거절로 분류하는 상태: 400, 401, 403, 404, 405, 409, 415
+- 그 외 오류: 서버 저장 여부가 불확실한 상태로 처리
+- 이전 저장 불확실성은 정상 저장이 확인될 때까지 유지
+- 저장 실패 시 확정 요청 차단
+- 확정 실패 시 실제 서버 상태 재조회
+- 공통 API의 오류 사유 표시
+
+실제 Spring에서 저장 완료 후 406 응답이 반환되는 사례가 확인되었다.
+403은 실제 서버에서 재현하지 못하였다.
+
+### 3. 브라우저 E2E 스크립트별 검증 범위
+
+| 스크립트 | 주요 검증 내용 |
+|---|---|
+| e2e.mjs | 자동 저장 미발생, 수동 저장, 저장 실패 및 재시도, 이동 경고, 저장 후 확정, 다시 고치기 |
+| e2e2.mjs | Word 다운로드, 빈 보고서 확정 차단, 중복 확정, 요약 및 부호 단계 복귀, 여러 탭 수정, SPA 이동 |
+| e2e3_issue32_v2.mjs | 수동 저장 및 확정 기본 회귀 |
+| e2e4_issue32_v2.mjs | 저장 불확실성, 확정 결과 재조회 및 안정성 개선 |
+| pr36/pr36_browser_check.mjs | Word 다운로드, 인증 오류 및 미저장 내용 보호 |
+| pr36/stub_backend.mjs | PR #36 브라우저 검증용 로컬 모의 백엔드 |
+
+e2e.mjs는 가상 검사 ID를 실행 인자로 받는다.
+e2e2.mjs의 #11 SPA 뒤로 가기 실패는 알려진 한계이며 삭제하지 않는다.
+
+PR #39 이후 실제 검사 API를 사용하는 브라우저 테스트에는 로그인 세션이 필요하다.
+가상 계정과 격리된 H2 데이터베이스를 사용하며 실제 내담자 데이터나 운영 DB를 사용하지 않는다.
+
+### 4. PR #36 모의 백엔드 브라우저 테스트 실행
+
+저장소 루트 기준으로 별도 터미널에서 모의 백엔드를 실행한다.
+
+    node tests/report-frontend/browser-e2e/pr36/stub_backend.mjs 18181
+
+프런트엔드는 NEXT_PUBLIC_API_BASE_URL을 http://localhost:18181로 설정하여 빌드한 뒤 포트 13000에서 실행한다.
+
+PowerShell:
+
+    cd frontend
+    $env:NEXT_PUBLIC_API_BASE_URL="http://localhost:18181"
+    npm run build
+    npx next start -p 13000
+
+Bash:
+
+    cd frontend
+    NEXT_PUBLIC_API_BASE_URL=http://localhost:18181 npm run build
+    npx next start -p 13000
+
+별도 터미널에서 저장소 루트 기준으로 브라우저 테스트를 실행한다.
+
+    cd tests/report-frontend/browser-e2e
+    npm ci
+    node pr36/pr36_browser_check.mjs
+
+PR #36 전용 스크립트는 프런트엔드 13000, 모의 백엔드 18181 포트를 사용한다.
+일반 E2E의 E2E_FE_URL 및 E2E_API_URL 설정이 이 스크립트에는 적용되지 않는다.
+위 실행 방법은 PR #36 검증 환경 기준이며, PR #39 통합 이후 해당 모의 백엔드 스크립트의 호환성은 별도 확인이 필요하다.
+
+### 5. 알려진 한계 및 후속 개선
+
+- 저장 요청 무응답 시 타임아웃이 없어 편집 및 관련 버튼이 잠길 수 있다.
+- 미저장 내용은 브라우저 임시 저장소에 별도로 보관하지 않는다.
+- 강제 종료, 탭 충돌 및 경고를 무시한 이동 시 미저장 내용이 유실될 수 있다.
+- SPA 뒤로/앞으로 가기, 프로그램 방식의 이동 및 상단바 로그아웃은 완전히 보호되지 않는다.
+- 백엔드와 프런트엔드의 채움 문자 검증 기준이 일치하지 않는다.
+- 여러 탭의 동시 수정에 대한 충돌 방지 정책이 필요하다.
+- Firefox, Safari 및 모바일 브라우저는 미검증 상태이다.
+
+### 6. 최종 단위 테스트 및 변이 시험
+
+2026-12-17 17:19:50 원본 프로젝트에서 전체 단위 테스트를 실행하였다.
+
+| 테스트 | 통과 | 실패 |
+|---|---:|---:|
+| 기존 단위 테스트 | 195 | 0 |
+| pr40_review/review-focus.test.js | 46 | 1 |
+| pr40_fix1/fix1-verify.test.js | 63 | 0 |
+| pr40_fix2/status-policy.test.js | 62 | 0 |
+| 합계 | 366 | 1 |
+
+- 테스트 파일 8개, 전체 테스트 367개
+- 실행 시간 20.45초
+- 스킵 0개
+- 최신 frontend 파일 71개 복사
+- 기존 React act 경고 1건 유지
+- 격리 검증 결과와 원본 프로젝트 결과 일치
+- 실제 유료 AI API 호출 없음
+
+알려진 실패:
+
+    tests/pr40_review/review-focus.test.js:353
+    저장 PUT 무응답 -> 60초 안에 잠금이 풀리고 다시 시도할 수 있다
+
+요청 타임아웃이 구현되지 않아 발생하는 기존 결함이다.
+테스트를 삭제하거나 스킵하지 않았으며 기본 npm test는 실패 종료 코드를 반환한다.
+
+신규 테스트의 주요 검증 범위:
+
+- 저장 전 거절 상태 7종과 저장 결과 불확실 상태 구분
+- 406, 408, 429 응답의 저장 불확실성 유지
+- 서버 저장 후 406 응답 발생 상황
+- 기존 불확실 상태에서 후속 401, 409 응답 처리
+- 저장 실패 시 확정 요청 차단
+- 서버 오류 사유 표시 및 확정 결과 재조회
+
+최신 정책의 격리 변이 시험에서는 13종 모두 검출하였다.
+운영 코드가 아닌 app-copy에만 변이를 적용하고 원복 해시를 확인하였다.
+
+패키지 폴더에서 변이 시험을 실행하는 방법(PowerShell):
+
+    python tools/mutate_fix2.py "$((Get-Location).Path)"
+
+위 명령은 tests/report-frontend 폴더에서 실행한다.
+최종 저장소 위치로 이동한 이후 변이 시험은 재실행하지 않았다.
+
+### 7. 실제 Spring 및 Chrome 인증 검증
+
+최종 상태 분류 정책 변경 전 격리 환경에서 수행한 검증:
+
+| 검증 | 결과 |
+|---|---:|
+| 실제 Spring 인증 및 오류 응답 | 30/30 |
+| 실제 Chrome 및 Spring 인증 검증 | 33/33 |
+| 기존 브라우저 E2E | 196/197 |
+
+기존 브라우저 E2E의 실패 1개는 SPA 뒤로 가기 관련 알려진 결함이다.
+
+검증 범위:
+
+- 비로그인 검사 API 접근 차단
+- 로그인 후 저장, 확정, 조회, 다시 고치기 및 Word 다운로드
+- 로그아웃, 비밀번호 변경 및 실제 세션 만료 후 인증 오류
+- 미저장 상태에서 로그인 이동 경고
+- 다른 탭에서 재로그인한 뒤 저장 재시도
+- 실제 서버 저장 후 406 응답 발생
+
+인증 스크립트는 e2e_auth/ 아래에 보관한다.
+
+| 파일 | 용도 |
+|---|---|
+| api_auth_check.mjs | 실제 Spring 인증 및 오류 응답 검증 |
+| real_browser_auth.mjs | 실제 Chrome 인증 및 보고서 동작 검증 |
+| legacy_login_preload.mjs | 기존 브라우저 E2E 로그인 세션 준비 |
+| lib.mjs | 인증 요청, 가상 검사 생성 및 검증 보조 함수 |
+
+환경변수 설정:
+
+| 환경변수 | 설정 대상 |
+|---|---|
+| PLAYWRIGHT_DIR | browser-e2e/node_modules/playwright의 절대 경로 |
+| E2E_DATA_DIR | 격리된 테스트 데이터 폴더의 절대 경로 |
+| E2E_API_URL | 테스트 백엔드 주소 |
+| E2E_FE_URL | 테스트 프런트엔드 주소 |
+
+일부 기본값은 최초 격리 검증 환경의 절대 경로를 사용한다.
+real_browser_auth.mjs의 요청 감시는 백엔드 포트 18080을 기준으로 한다.
+세션 만료 검증에는 SERVER_SERVLET_SESSION_TIMEOUT=1m 설정이 필요하다.
+
+실제 내담자 데이터나 운영 DB를 사용하지 않는다.
+별도의 H2 DB, 격리 저장 폴더, 테스트 계정 및 dummy AI 서버를 사용한다.
+인증 스크립트의 최종 저장소 위치에서의 실행 호환성은 미검증 상태이다.
+최종 HTTP 상태 분류 정책 변경 이후 실제 Spring 및 브라우저 E2E는 재실행하지 않았다.
+
+### 8. 추가된 테스트 패키지 구성
+
+    tests/report-frontend/
+      tests/pr40_review/review-focus.test.js
+      tests/pr40_fix1/fix1-verify.test.js
+      tests/pr40_fix2/status-policy.test.js
+      e2e_auth/api_auth_check.mjs
+      e2e_auth/real_browser_auth.mjs
+      e2e_auth/legacy_login_preload.mjs
+      e2e_auth/lib.mjs
+      tools/mutate_fix2.py
+
+기존 browser-e2e 스크립트 4개도 PR #39 인증 정책 및 Word 다운로드 방식에 맞춘 검증본으로 갱신하였다.
+추가 및 갱신 파일 12개는 원본과 복사본의 SHA-256 일치를 확인하였다.
+격리 서버 실행 스크립트와 이전 정책 전용 변이 시험 도구는 저장소에 추가하지 않았다.

@@ -7,9 +7,9 @@ import { createServer, makeDoc } from "./fakeServer32.js";
 
 const g = globalThis;
 g.IS_REACT_ACT_ENVIRONMENT = true;
-vi.mock("@/lib/api", () => ({ api: new Proxy({}, { get: (_, k) => g.__server.api[k] }) }));
+vi.mock("@/lib/api", async (importOriginal) => ({ ApiError: (await importOriginal()).ApiError, api: new Proxy({}, { get: (_, k) => g.__server.api[k] }) }));
 vi.mock("@/components/Toast", () => ({ useToast: () => g.__toast }));
-vi.mock("next/navigation", () => ({ useParams: () => ({ id: String(g.__id) }), useRouter: () => ({ push() {}, replace() {} }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => `/exams/${g.__id}/analysis`, useParams: () => ({ id: String(g.__id) }), useRouter: () => ({ push() {}, replace() {} }) }));
 vi.mock("next/link", () => ({
   default: ({ children, href, onClick, ...p }) =>
     React.createElement("a", {

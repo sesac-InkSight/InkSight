@@ -8,9 +8,9 @@ import { createServer, makeDoc } from "./fakeServer32.js";
 
 const g = globalThis;
 g.IS_REACT_ACT_ENVIRONMENT = true;
-vi.mock("@/lib/api", () => ({ api: new Proxy({}, { get: (_, k) => g.__server.api[k] }) }));
+vi.mock("@/lib/api", async (importOriginal) => ({ ApiError: (await importOriginal()).ApiError, api: new Proxy({}, { get: (_, k) => g.__server.api[k] }) }));
 vi.mock("@/components/Toast", () => ({ useToast: () => g.__toast }));
-vi.mock("next/navigation", () => ({ useParams: () => ({ id: String(g.__id) }), useRouter: () => ({ push() {}, replace() {} }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => `/exams/${g.__id}/analysis`, useParams: () => ({ id: String(g.__id) }), useRouter: () => ({ push() {}, replace() {} }) }));
 // Next Link 흉내: 사용자 onClick → 수정키/새 탭이면 브라우저에 맡김 → 아니면 preventDefault 후 클라이언트 이동 기록
 vi.mock("next/link", () => ({
   default: ({ children, href, onClick, ...p }) =>
@@ -52,8 +52,13 @@ const confirms = () => server.sent("confirmReport");
 const errToasts = () => toasts.filter((t) => t[1] === "error").map((t) => t[0]);
 const okToasts = () => toasts.filter((t) => t[1] !== "error").map((t) => t[0]);
 
-async function mount(docs, id = 1) {
+async function mount(docs, id = 1, { login = "user" } = {}) {
   server = createServer();
+  // PR #39: 관리자 로그인 상태(임상심리사 로그인 아님)에서만 TopBar에 '관리자' 링크가 보인다
+  if (login === "admin") {
+    server.api.accountMe = async () => ({ loggedIn: false });
+    server.api.me = async () => ({ loggedIn: true, loginId: "admin-e2e" });
+  }
   docs.forEach((d) => (server.docs[d.id] = d));
   g.__server = server; g.__id = id;
   // 실제 화면 주소와 같게(jsdom 기본 주소는 "/" 라 "/" 링크가 같은 페이지로 취급됨)
@@ -562,12 +567,13 @@ describe("5. 미저장 내용 보호", () => {
     ["내담자 리스트", () => linkByText("내담자 리스트"), "/"],
     ["로고", () => screen.getByRole("link", { name: "InkSight 처음 화면" }), "/"],
     ["공지사항", () => linkByText("공지사항"), "/notices"],
-    ["관리자", () => linkByText("관리자"), "/admin"],
+    // [PR #39 전제 변경] 이전: 비로그인 상태에서 '관리자' 링크 → 이후: 임상심리사 로그인 시 숨김이라 관리자 로그인 상태에서 검증(기대값 동일)
+    ["관리자", () => linkByText("관리자"), "/admin", "admin"],
     ["검사 기록 단계(ExamSteps)", () => within(screen.getByRole("navigation", { name: "검사 진행 단계" })).getByRole("link", { name: /검사 기록/ }), "/exams/1/record"],
   ];
-  for (const [label, get, href] of links) {
+  for (const [label, get, href, login = "user"] of links) {
     it(`5-2 ${label} 링크: 미저장이면 확인창, 취소 → 이동 안 함·내용 유지`, async () => {
-      await mount([makeDoc(1)]);
+      await mount([makeDoc(1)], 1, { login });
       await type("지켜야 할 글");
       window.confirm = vi.fn(() => false);
       const prevented = await clickLink(get());
@@ -579,7 +585,7 @@ describe("5. 미저장 내용 보호", () => {
       expect(status()).toBe("미저장 변경 사항");
     });
     it(`5-3 ${label} 링크: 확인 → 정상 이동(${href})`, async () => {
-      await mount([makeDoc(1)]);
+      await mount([makeDoc(1)], 1, { login });
       await type("버릴 글");
       window.confirm = vi.fn(() => true);
       await clickLink(get());
@@ -588,7 +594,7 @@ describe("5. 미저장 내용 보호", () => {
       expect(saves()).toEqual([]);
     });
     it(`5-4 ${label} 링크: 저장 완료 후엔 확인창 없이 이동`, async () => {
-      await mount([makeDoc(1)]);
+      await mount([makeDoc(1)], 1, { login });
       await type("저장할 글"); await click(saveBtn()); await flush();
       window.confirm = vi.fn(() => true);
       await clickLink(get());
