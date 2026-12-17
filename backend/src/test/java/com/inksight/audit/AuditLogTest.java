@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -22,6 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:audittest;MODE=MySQL")
 @AutoConfigureMockMvc
+@WithMockUser(roles = "USER") // 검사 기록 API는 로그인한 사람만 쓴다
 class AuditLogTest {
     @Autowired MockMvc mvc;
     @Autowired ExamService exams;
@@ -71,11 +73,15 @@ class AuditLogTest {
     }
 
     @Test
-    void notLoggedInAndFailedAttemptsAreRecordedToo() throws Exception {
+    void failedAttemptsAreRecordedAndNotLoggedInIsRefusedBeforeReachingTheRecord() throws Exception {
         mvc.perform(delete("/api/exams/987654")).andExpect(status().isNotFound());
-
         assertThat(forExam(987654)).singleElement().satisfies(l ->
-                assertThat(l).contains("\"actor\":\"anonymous\"", "\"action\":\"DELETE\"", "\"status\":404"));
+                assertThat(l).contains("\"actor\":\"user\"", "\"action\":\"DELETE\"", "\"status\":404"));
+
+        // 로그인하지 않은 요청은 서버가 401로 막아서 검사 기록에 닿지 않는다
+        mvc.perform(delete("/api/exams/987655").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous()))
+                .andExpect(status().isUnauthorized());
+        assertThat(forExam(987655)).isEmpty();
     }
 
     @Test
