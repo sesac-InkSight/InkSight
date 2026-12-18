@@ -115,14 +115,16 @@ public class ExamSummaryDto {
 
         Map<String, Map<String, Object>> sources = overrides.sections();
 
-        this.sections().forEach((section, target) -> {
-            Map<String, Object> source = sources.get(section);
-            if(source != null)
+        // overrides 에는 변경될 값만 들어와있을테니, 해당 값으로만 조회해서 변경해도 될듯
+        sources.forEach((section, source)-> {
+            if(source != null) {
+                Map<String, Object> target = this.sections().get(section);
                 source.forEach((k, v) -> {
-                    if (target.containsKey(k) && v != null && !String.valueOf(v).isBlank()) {
+                    if(target.containsKey(k) && v != null && !String.valueOf(v).isBlank()) {
                         target.put(k, v);
                     }
                 });
+            }
         });
     }
 
