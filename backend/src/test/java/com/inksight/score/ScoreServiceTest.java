@@ -1,22 +1,104 @@
 package com.inksight.score;
 
+import com.inksight.common.ApiException;
+import com.inksight.exam.ExamDocument;
 import com.inksight.exam.ExamFile;
+import com.inksight.exam.ExamFileRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
+@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:scoretest;MODE=MySQL")
+@AutoConfigureMockMvc
 public class ScoreServiceTest {
+    private static final long ID = 999L;
+
+    @Autowired private ScoreService scoreService;
+    @Autowired private ExamSummaryRepository summaryRepository;
+    @Autowired private ExamFileRepository examRepository;
+
+    private ExamDocument doc;
+
+    @BeforeEach
+    void setUp() {
+        doc = new ExamDocument();
+        doc.setId(ID);
+        doc.setClientCode("C-1");
+        doc.setExamDate("2026-12-13");
+        ExamDocument.Response r = new ExamDocument.Response();
+        r.setNo(1);
+        r.setCard("I");
+        r.setResponse("나비");
+        doc.getResponses().add(r);
+    }
 
     @Test
     @DisplayName("ExamSummaryDto 엔티티 사이의 변환")
     void examSummaryDtoTest() {
         // 1. 엔티티 -> DTO
+        ExamSummary summary = makeSummary(0);
+
+        ExamSummaryDto dto = ExamSummaryDto.from(summary);
+        assertEquals(0L, dto.getExamId());
+        assertNotNull(dto.getLocation().get("DQ"));
+        assertEquals(6, ((Map<String, Integer>)dto.getLocation().get("DQ")).get("+"));
+
+        // 2. DTO -> 엔티티
+        ExamSummary newSummary = dto.toEntity();
+        assertEquals(0L, newSummary.getExam().getId());
+        assertNotNull(newSummary.getSpecialIndices());
+    }
+
+    @Test
+    @DisplayName("요약표 수정 테스트")
+    void saveOverrides() {
+        ExamFile examFile = new ExamFile();
+        // TODO : ExamFile 저장하고 외래키
+
+        ExamSummary summary = summaryRepository.save(makeSummary(ID));
+        doc.setSummary(ExamSummaryDto.from(summary));
+
+        ExamSummaryDto overrides = new ExamSummaryDto();
+
+        Map<String, Object> core = Map.of("R", 20, "EA", 8.0); // 올바른 변경값
+        overrides.setCore(core);
+
+        // 형식에 맞지 않는 수정을 하려고 하면 ApiException(BadRequest) 가 던져진다.
+        Map<String, Object> ideation = Map.of("Lv2", "aaa"); // 잘못된 변경값
+        overrides.setIdeation(ideation);
+
+        assertThrows(ApiException.class,
+            () -> scoreService.saveOverrides(ID, overrides));
+
+        ExamSummaryDto result1 = ExamSummaryDto.from(summaryRepository.findByExamId(ID));
+        assertNotEquals(core.get("R"), result1.getLocation().get("R"));
+
+        // 형식에 맞게 수정하면 수정된다.
+        ideation = Map.of("Lv2", 2);
+        overrides.setIdeation(ideation);
+
+        scoreService.saveOverrides(ID, overrides);
+
+        ExamSummaryDto result2 = ExamSummaryDto.from(summaryRepository.findByExamId(ID));
+        assertEquals(core.get("R"), result2.getLocation().get("R"));
+        assertEquals(core.get("EA"), result2.getLocation().get("EA"));
+        assertEquals(ideation.get("Lv2"), result2.getIdeation().get("Lv2"));
+    }
+
+    private ExamSummary makeSummary(long id) {
         ExamSummary summary = new ExamSummary();
         ExamFile exam = new ExamFile();
-        exam.setId(0L);
+        exam.setId(id);
         summary.setExam(exam);
         summary.setLocation("""
             {"Zf":12,"ZSum":38.5,"ZEst":38.0,"W":8,"D":10,"W+D":18,"Dd":3,"S":4,"DQ":{"+":6,"o":13,"v/+":1,"v":1}}"""
@@ -63,7 +145,7 @@ public class ScoreServiceTest {
             {"XA%":0.86,"WDA%":0.89,"X-%":0.14,"S-":1,"P":6,"X+%":0.62,"Xu%":0.24}"""
         );
         summary.setProcessing("""
-            {"Zf":12,"W:D:Dd":{"W":8,"D":10,"Dd":3},"W:M":{"left":8,"right":4},"Zd":0.5,"PSV":0,"DQ+":6,"DQv":1}"""
+            {"Zf":12,"W:D:Dd":"8:10:3","W:M":{"left":8,"right":4},"Zd":0.5,"PSV":0,"DQ+":6,"DQv":1}"""
         );
         summary.setInterpersonal("""
             {"COP":2,"AG":1,"a:p":{"left":5,"right":2},"Food":0,"SumT":1,"human_cont":5,"pure_H":3,
@@ -78,14 +160,6 @@ public class ScoreServiceTest {
             "HVI":{"positive":false,"met":[]},"OBS":{"positive":false,"met":[]}}"""
         );
 
-        ExamSummaryDto dto = ExamSummaryDto.from(summary);
-        assertEquals(0L, dto.getExamId());
-        assertNotNull(dto.getLocation().get("DQ"));
-        assertEquals(6, ((Map<String, Integer>)dto.getLocation().get("DQ")).get("+"));
-
-        // 2. DTO -> 엔티티
-        ExamSummary newSummary = dto.toEntity();
-        assertEquals(0L, newSummary.getExam().getId());
-        assertNotNull(newSummary.getSpecialIndices());
+        return summary;
     }
 }
