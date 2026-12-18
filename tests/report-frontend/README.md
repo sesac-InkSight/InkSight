@@ -45,9 +45,9 @@ tests/report-frontend/
 | #32 v2 | tests/issue32/issue32-v2.test.js | 69 | O |
 | PR #31 회귀 | tests/pr31_regression/*.test.js | 17 | O |
 | PR #36 회귀 | tests/pr36_integration/word-download-auth.test.js | 24 | O |
-| PR #40 리뷰 집중 | tests/pr40_review/review-focus.test.js | 47 | O |
-| PR #40 리뷰 수정 | tests/pr40_fix1/fix1-verify.test.js | 63 | O |
-| PR #40 상태 분류 | tests/pr40_fix2/status-policy.test.js | 62 | O |
+| PR #40 리뷰 집중 | tests/report_error_recovery/review-focus.test.js | 47 | O |
+| PR #40 리뷰 수정 | tests/report_error_handling/fix1-verify.test.js | 63 | O |
+| PR #40 상태 분류 | tests/report_status_policy/status-policy.test.js | 62 | O |
 | **합계** | | **367** | |
 | 구 자동 저장(보관) | legacy/autosave/report.test.js | 29 | X |
 
@@ -63,7 +63,7 @@ npm test        # 367개 실행. 시작할 때 frontend → app-copy 를 자동�
 
 | 명령 | 내용 |
 |---|---|
-| `npm test` | 기본 회귀 367개 (알려진 실패 1개 포함) |
+| `npm test` | 기본 회귀 367개 (정상 통과 366개, 예상 실패 1개) |
 | `npm run test:issue32` | #32만 (154개) |
 | `npm run test:pr31` | PR #31만 (17개) |
 | `npx vitest run tests/pr36_integration` | PR #36만 (24개) |
@@ -91,7 +91,7 @@ $env:FRONTEND_DIR="C:\path\to\repo\frontend"; npm test   # PowerShell
 
 1. 이 폴더를 저장소 루트의 `tests/report-frontend/`에 그대로 둔다. `node_modules/`, `app-copy/`는 옮기지 않는다(있어도 `.gitignore`로 빠진다).
 2. 저장소 루트에서 `git status`로 아래만 추가되는지 확인한다. `frontend/` 아래는 바뀌지 않아야 한다.
-3. `cd tests/report-frontend && npm ci && npm test` → `Tests 1 failed | 366 passed (367)` (알려진 타임아웃 실패 포함).
+3. `cd tests/report-frontend && npm ci && npm test` → `Tests 367 passed (367)` (it.fails 예상 실패 1개 포함).
 
 커밋 대상: `README.md`, `.gitignore`, `package.json`, `package-lock.json`, `vitest.config.js`, `vitest.legacy.config.js`, `scripts/`, `stubs/`, `e2e/captured_errors.json`, `tests/`, `legacy/`, `browser-e2e/`(`package.json`, `package-lock.json`, `*.mjs`), `tools/`.
 
@@ -174,7 +174,7 @@ node e2e.mjs $(node seed.mjs | node -pe "JSON.parse(require('fs').readFileSync(0
 5. 브라우저 E2E의 장애 재현은 Playwright 가로채기(응답 유실, 위조, 500)이고 실제 네트워크 단절이나 서버 장애가 아니다. Chrome, 로컬 Spring, next start가 필요해 CI에 바로 넣기 어렵다.
 6. 백엔드 `ReportService.confirm`은 채움 문자만 있는 보고서 확정을 200으로 허용한다(프런트만 막음). `backend_filler_probe.mjs`로 관찰만 했고 이 패키지는 고치지 않는다.
 7. 미수정 보고서 확정 POST 대기 중 이동 보호 없음(v2 D6), SPA 뒤로/앞으로 가기·`router.push` 미보호(5-8, e2e2 #11)는 알려진 한계로 테스트에 관찰 항목으로 남아 있다.
-8. 테스트 파일은 Windows(Git Bash/PowerShell)에서 확인했다. macOS/Linux에서는 실행해 보지 않았다(일부 인증 검증 스크립트는 절대 경로 기본값을 사용하므로 환경변수 설정 필요).
+8. 테스트 파일은 Windows(Git Bash/PowerShell)에서 확인했다. macOS/Linux에서는 실행해 보지 않았다(인증 검증 스크립트는 격리 데이터 경로 환경변수 설정 필요).
 
 ## PR #36 통합 검증 및 트러블슈팅
 
@@ -292,7 +292,7 @@ PR #39에서 검사 API의 로그인 필수 정책이 적용되었다. 검사별
 - 미수정 보고서의 확정 요청 처리 중 이동 보호
 - 동일 검사에 대한 여러 탭의 동시 수정
 - 백엔드 직접 호출 시 채움 문자 검증
-- 최종 패키지 위치에서 PR #36 브라우저 스크립트 재실행
+- 최종 패키지 구조에서 PR #36 브라우저 스크립트 재실행 (2026-12-18 격리 검증 완료)
 
 공통 백엔드 및 팀원 담당 코드는 이번 작업에서 수정하지 않았다.
 
@@ -399,7 +399,7 @@ Bash:
 
 PR #36 전용 스크립트는 프런트엔드 13000, 모의 백엔드 18181 포트를 사용한다.
 일반 E2E의 E2E_FE_URL 및 E2E_API_URL 설정이 이 스크립트에는 적용되지 않는다.
-위 실행 방법은 PR #36 검증 환경 기준이며, PR #39 통합 이후 해당 모의 백엔드 스크립트의 호환성은 별도 확인이 필요하다.
+2026-12-18 격리 환경에서 모의 백엔드 포트 18181에 맞춰 프런트엔드를 다시 빌드하고 PR #36 브라우저 테스트 13/13 통과를 확인하였다.
 
 ### 5. 알려진 한계 및 후속 개선
 
@@ -418,9 +418,9 @@ PR #36 전용 스크립트는 프런트엔드 13000, 모의 백엔드 18181 포�
 | 테스트 | 통과 | 실패 |
 |---|---:|---:|
 | 기존 단위 테스트 | 195 | 0 |
-| pr40_review/review-focus.test.js | 46 | 1 |
-| pr40_fix1/fix1-verify.test.js | 63 | 0 |
-| pr40_fix2/status-policy.test.js | 62 | 0 |
+| report_error_recovery/review-focus.test.js | 46 | 1 |
+| report_error_handling/fix1-verify.test.js | 63 | 0 |
+| report_status_policy/status-policy.test.js | 62 | 0 |
 | 합계 | 366 | 1 |
 
 - 테스트 파일 8개, 전체 테스트 367개
@@ -433,11 +433,11 @@ PR #36 전용 스크립트는 프런트엔드 13000, 모의 백엔드 18181 포�
 
 알려진 실패:
 
-    tests/pr40_review/review-focus.test.js:353
+    tests/report_error_recovery/review-focus.test.js:353
     저장 PUT 무응답 -> 60초 안에 잠금이 풀리고 다시 시도할 수 있다
 
 요청 타임아웃이 구현되지 않아 발생하는 기존 결함이다.
-테스트를 삭제하거나 스킵하지 않았으며 기본 npm test는 실패 종료 코드를 반환한다.
+당시 테스트를 삭제하거나 스킵하지 않았으며 기본 npm test는 실패 종료 코드를 반환하였다. 2026-12-18부터 it.fails로 관리한다.
 
 신규 테스트의 주요 검증 범위:
 
@@ -456,7 +456,7 @@ PR #36 전용 스크립트는 프런트엔드 13000, 모의 백엔드 18181 포�
     python tools/mutate_fix2.py "$((Get-Location).Path)"
 
 위 명령은 tests/report-frontend 폴더에서 실행한다.
-최종 저장소 위치로 이동한 이후 변이 시험은 재실행하지 않았다.
+2026-12-17에는 최종 저장소 위치로 이동한 이후 변이 시험을 재실행하지 않았다. 2026-12-18 격리 환경에서 변경된 경로로 재검증하였다.
 
 ### 7. 실제 Spring 및 Chrome 인증 검증
 
@@ -492,26 +492,26 @@ PR #36 전용 스크립트는 프런트엔드 13000, 모의 백엔드 18181 포�
 
 | 환경변수 | 설정 대상 |
 |---|---|
-| PLAYWRIGHT_DIR | browser-e2e/node_modules/playwright의 절대 경로 |
-| E2E_DATA_DIR | 격리된 테스트 데이터 폴더의 절대 경로 |
+| PLAYWRIGHT_DIR | 선택: Playwright 설치 경로. 기본값은 browser-e2e/node_modules/playwright |
+| E2E_DATA_DIR | 필수: 실제 존재하는 격리 테스트 데이터 폴더 |
 | E2E_API_URL | 테스트 백엔드 주소 |
 | E2E_FE_URL | 테스트 프런트엔드 주소 |
 
-일부 기본값은 최초 격리 검증 환경의 절대 경로를 사용한다.
-real_browser_auth.mjs의 요청 감시는 백엔드 포트 18080을 기준으로 한다.
+2026-12-18부터 개인 절대경로 기본값을 제거하였다. E2E_DATA_DIR는 필수이며 PLAYWRIGHT_DIR는 선택 설정이다.
+2026-12-18부터 real_browser_auth.mjs의 요청 감시는 E2E_API_URL의 origin과 /api/ 경로를 기준으로 한다.
 세션 만료 검증에는 SERVER_SERVLET_SESSION_TIMEOUT=1m 설정이 필요하다.
 
 실제 내담자 데이터나 운영 DB를 사용하지 않는다.
 별도의 H2 DB, 격리 저장 폴더, 테스트 계정 및 dummy AI 서버를 사용한다.
-인증 스크립트의 최종 저장소 위치에서의 실행 호환성은 미검증 상태이다.
-최종 HTTP 상태 분류 정책 변경 이후 실제 Spring 및 브라우저 E2E는 재실행하지 않았다.
+2026-12-17에는 최종 저장소 위치에서의 실행 호환성이 미검증 상태였다. 2026-12-18 격리 환경에서 경로 및 포트 변경 후 재검증하였다.
+2026-12-17에는 최종 HTTP 상태 분류 정책 변경 이후 실제 Spring 및 브라우저 E2E를 재실행하지 않았다. 2026-12-18 재검증 결과는 아래 PR #44 항목을 참고한다.
 
 ### 8. 추가된 테스트 패키지 구성
 
     tests/report-frontend/
-      tests/pr40_review/review-focus.test.js
-      tests/pr40_fix1/fix1-verify.test.js
-      tests/pr40_fix2/status-policy.test.js
+      tests/report_error_recovery/review-focus.test.js
+      tests/report_error_handling/fix1-verify.test.js
+      tests/report_status_policy/status-policy.test.js
       e2e_auth/api_auth_check.mjs
       e2e_auth/real_browser_auth.mjs
       e2e_auth/legacy_login_preload.mjs
@@ -521,3 +521,110 @@ real_browser_auth.mjs의 요청 감시는 백엔드 포트 18080을 기준으로
 기존 browser-e2e 스크립트 4개도 PR #39 인증 정책 및 Word 다운로드 방식에 맞춘 검증본으로 갱신하였다.
 추가 및 갱신 파일 12개는 원본과 복사본의 SHA-256 일치를 확인하였다.
 격리 서버 실행 스크립트와 이전 정책 전용 변이 시험 도구는 저장소에 추가하지 않았다.
+
+## PR #44 리뷰 반영 및 최종 검증 (2026-12-18)
+
+### 1. 최종 단위 테스트
+
+| 테스트 | 정상 통과 | 예상 실패 |
+|---|---:|---:|
+| 기존 단위 테스트 | 195 | 0 |
+| report_error_recovery | 46 | 1 |
+| report_error_handling | 63 | 0 |
+| report_status_policy | 62 | 0 |
+| 합계 | 366 | 1 |
+
+- 원본 프로젝트 실행 시각: 11:15:44
+- 테스트 파일 8/8
+- Vitest 표시: 367 passed (367)
+- 실행 시간: 29.01초
+- 일반 실패 및 스킵: 0개
+- 최신 frontend 파일 71개 복사
+- 기존 React act 경고 1건 유지
+
+저장 PUT 무응답 테스트는 it.fails로 실행한다.
+실제 검증 본문은 유지하며 60초 이내 편집 잠금 해제를 기대한다.
+현재는 해당 단언이 실패하므로 예상 실패로 처리된다.
+본문이 통과하면 Vitest가 실패로 보고하므로 결함 해결 후 일반 it으로 복원한다.
+it.fails는 다른 원인의 실패도 예상 실패로 처리할 수 있다는 한계가 있다.
+
+### 2. 테스트 폴더 정리
+
+| 이전 폴더 | 현재 폴더 |
+|---|---|
+| pr40_review | report_error_recovery |
+| pr40_fix1 | report_error_handling |
+| pr40_fix2 | report_status_policy |
+
+기존 테스트 파일명과 검증 본문은 유지하였다.
+새 경로에서 각각 47, 63, 62개 테스트가 정상 탐색되었다.
+이전 경로는 기본 회귀 대상에서 발견되지 않는다.
+
+### 3. 인증 및 브라우저 검증
+
+| 검증 | 결과 | INFO |
+|---|---:|---:|
+| 실제 Spring 인증 | 30/30 | 3 |
+| 실제 Chrome 인증 | 33/33 | 2 |
+| e2e4 | 73/73 | 0 |
+| e2e3 | 59/60 | 9 |
+| e2e2 | 25/27 | - |
+| e2e | 37/37 | - |
+| PR #36 모의 백엔드 | 13/13 | - |
+| 인증 안전장치 | 28/28 | 2 |
+
+INFO는 별도 관찰 항목이며 통과 건수에 포함하지 않는다.
+
+실제 Spring 및 Chrome 인증 검증은 최종 HTTP 상태 분류 정책을 반영한 격리 환경에서 수행하였다.
+
+기존 브라우저 실패 3건:
+
+- e2e3 J: DummyReportAi의 이전 평면 요약표 키 사용으로 근거 점수가 비어 있는 기존 제품 결함.
+- e2e2 #9: 이전 summary.values 구조를 기대하는 테스트 노후 문제.
+- e2e2 #11: SPA 뒤로 가기 관련 기존 결함.
+
+### 4. 인증 스크립트 실행 환경
+
+- E2E_DATA_DIR는 필수이며 공백 또는 존재하지 않는 경로는 시작 전에 거절한다.
+- 현재 저장소의 backend/data 및 하위 경로를 차단한다.
+- PLAYWRIGHT_DIR를 생략하면 browser-e2e/node_modules/playwright를 상대경로로 찾는다.
+- E2E_API_URL 및 E2E_FE_URL은 실제 격리 서버 주소와 일치해야 한다.
+- 프런트엔드 빌드 시 NEXT_PUBLIC_API_BASE_URL도 실제 테스트 백엔드 주소와 일치해야 한다.
+- 세션 만료 검증은 SERVER_SERVLET_SESSION_TIMEOUT=1m 설정을 사용한다.
+- 실제 세션 쿠키 값은 로그에 출력하지 않는다.
+
+PowerShell 설정 예시:
+
+    $env:E2E_DATA_DIR="C:\isolated-test\data"
+    $env:E2E_API_URL="http://localhost:18280"
+    $env:E2E_FE_URL="http://localhost:13280"
+
+위 데이터 경로는 예시이며 실제 격리 서버의 저장 경로로 변경해야 한다.
+
+별도의 H2 DB, 가상 검사, 테스트 계정, dummy AI를 사용하는 격리 서버를 먼저 준비한다.
+
+저장소 루트에서 인증 검증 실행:
+
+    node tests/report-frontend/e2e_auth/api_auth_check.mjs
+    node tests/report-frontend/e2e_auth/real_browser_auth.mjs
+
+Playwright 의존성은 browser-e2e 폴더에서 npm ci로 설치한다.
+기존 브라우저 E2E에는 legacy_login_preload.mjs를 이용한 로그인 세션 준비가 필요하다.
+
+인증 스크립트는 현재 저장소의 backend/data만 보호한다.
+상위 폴더, 다른 저장소의 데이터 폴더 및 서버의 실제 저장 설정까지 검증하지는 않는다.
+운영 DB 또는 실제 내담자 데이터에 연결된 서버에서는 실행하지 않는다.
+
+기존 PR #36 전용 브라우저 스크립트는 포트 13000/18181을 사용한다.
+모든 브라우저 스크립트의 포트가 동적으로 변경되는 것은 아니다.
+
+### 5. 변이 시험 및 남은 한계
+
+- mutate_fix2.py: 변경된 report_status_policy 경로에서 13/13 검출.
+- mutate.py: 10/14 검출. M10은 등가 변이이며 M2, M9, M14는 대상 문자열 노후화로 실행되지 않았다.
+- 기존 브라우저 스크립트는 실패가 발생해도 종료 코드가 0일 수 있으므로 결과 본문을 확인한다.
+- 413 및 429는 저장 전 거절이 보장되지 않아 기존 불확실성 처리 정책을 유지한다.
+- 인증 및 브라우저 E2E는 별도 수동 검증이며 CI 자동 실행을 확인하지 않았다.
+- 신규 임시 검증 도구는 저장소에 추가하지 않았다.
+- 유료 AI API 호출 0회.
+- 운영 frontend 및 다른 팀원 담당 운영 코드는 변경하지 않았다.

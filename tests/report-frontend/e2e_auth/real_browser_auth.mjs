@@ -4,9 +4,19 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { Client, signupOrLogin, login as apiLogin, seedReport, dataHashes, sameHashes, recorder, here } from "./lib.mjs";
+import {
+  Client,
+  signupOrLogin,
+  login as apiLogin,
+  seedReport,
+  dataHashes,
+  sameHashes,
+  recorder,
+  here,
+  API,
+  PW_DIR
+} from "./lib.mjs";
 
-const PW_DIR = process.env.PLAYWRIGHT_DIR ?? "C:/Users/green/Desktop/Claude_작업/pr40_fix1_verify/repo/tests/report-frontend/browser-e2e/node_modules/playwright";
 const { chromium } = await import(pathToFileURL(path.join(PW_DIR, "index.mjs")).href);
 const APP = process.env.E2E_FE_URL ?? "http://localhost:13000";
 const OUT = here(new URL("./", import.meta.url));
@@ -44,13 +54,26 @@ async function newCtx() {
   });
   return ctx;
 }
+
 async function newPage(ctx) {
   const page = await ctx.newPage();
   page.__dialogs = []; page.__policy = "dismiss"; page.__reqs = [];
   page.on("dialog", async (d) => { page.__dialogs.push({ type: d.type(), msg: d.message() }); page.__policy === "accept" ? await d.accept() : await d.dismiss(); });
-  page.on("request", (r) => { if (r.url().includes(":18080/api/")) page.__reqs.push(`${r.method()} ${new URL(r.url()).pathname}`); });
+
+  page.on("request", (r) => {
+    const url = new URL(r.url());
+
+    if (
+      url.origin === new URL(API).origin &&
+      url.pathname.startsWith("/api/")
+    ) {
+      page.__reqs.push(`${r.method()} ${url.pathname}`);
+    }
+  });
+
   return page;
 }
+
 const toasts = (page) => page.evaluate(() => window.__toasts.slice());
 const lastToast = async (page) => (await toasts(page)).at(-1) ?? null;
 const statusPill = (page) => page.locator('#report span[role="status"]').textContent().catch(() => null);
@@ -76,6 +99,7 @@ async function uiLogoutInOtherTab(ctx) {
   return p2;
 }
 
+
 // ═════ R1~R2 AuthGate·TopBar(비로그인) [REAL] ═════
 {
   const id = await newExam("SYN-BR-A");
@@ -91,6 +115,7 @@ async function uiLogoutInOtherTab(ctx) {
   check("R2", "[REAL] 비로그인 첫 화면 → /notices, TopBar 에 '관리자' 링크 있음·'내담자 리스트' 없음", new URL(page.url()).pathname === "/notices" && adminLink === 1 && listLink === 0, { url: page.url(), adminLink, listLink });
   await ctx.close();
 }
+
 
 // ═════ R3~R4 로그인 정상 흐름(저장·확정·조회·다운로드·다시 고치기) [REAL] ═════
 {
@@ -121,6 +146,7 @@ async function uiLogoutInOtherTab(ctx) {
   check("R4-5", "[REAL] 다시 고치기 → 서버 REPORT, 편집 화면", (await serverDoc(id)).state === "REPORT" && (await ta(page).count()) === 1);
   await ctx.close();
 }
+
 
 // ═════ R5~R7 세션 무효화(다른 탭 로그아웃) → 저장 401 → 경고 머무르기 → 다른 탭 재로그인 → 재저장 [REAL] ═════
 {
@@ -166,6 +192,7 @@ async function uiLogoutInOtherTab(ctx) {
   await ctx.close();
 }
 
+
 // ═════ R8 실제 409(다른 탭에서 확정) 저장 거절 → 사유 + 되돌리면 경고 해제 [REAL] ═════
 {
   const id = await newExam("SYN-BR-D");
@@ -184,6 +211,7 @@ async function uiLogoutInOtherTab(ctx) {
   await ctx.close();
 }
 
+
 // ═════ R9 실제 확정 409 + GET COMPLETE → 확정 성공 처리 [REAL] ═════
 {
   const id = await newExam("SYN-BR-E");
@@ -196,6 +224,7 @@ async function uiLogoutInOtherTab(ctx) {
   check("R9", "[REAL] 확정 POST 실제 409 → GET 재조회 COMPLETE → 성공 처리(오류 알림 없음, 완료 화면)", reqCount(page, `POST /api/exams/${id}/report/confirm`) === 1 && reqCount(page, "GET /api/analysis") >= 1 && tl.includes("보고서가 확정된 것을 확인했습니다.") && (await page.getByRole("button", { name: /Word/ }).count()) === 1, { reqs: page.__reqs, toasts: tl });
   await ctx.close();
 }
+
 
 // ═════ R10 5xx(브라우저 가로채기) → 되돌려도 불확실 유지, 이후 401(실서버) 에도 유지, 정상 저장 시 해제 [ROUTE+REAL] ═════
 {
@@ -223,6 +252,7 @@ async function uiLogoutInOtherTab(ctx) {
   check("R10-3", "[REAL] 재로그인 후 정상 저장 → 불확실 해제 '✓ 저장 완료', 서버 일치", (await statusPill(page)) === "✓ 저장 완료" && (await serverDoc(id)).report.text === orig, { pill: await statusPill(page) });
   await ctx.close();
 }
+
 
 // ═════ R11 확정 실패(가로채기) + GET 실서버 REPORT → 사유 + 재시도 / GET 도 실패 → 불확실 + GET 만 [ROUTE+REAL] ═════
 {
@@ -252,6 +282,7 @@ async function uiLogoutInOtherTab(ctx) {
   await ctx.close();
 }
 
+
 // ═════ R12 Word 다운로드 401 [REAL] ═════
 {
   const id = await newExam("SYN-BR-H");
@@ -265,6 +296,7 @@ async function uiLogoutInOtherTab(ctx) {
   check("R12", "[REAL] 세션 무효 후 Word 다운로드 → 실제 401, '로그인이 필요합니다.' 오류 알림, 파일 없음, 화면 이동 없음", (await toasts(page)).includes("로그인이 필요합니다.") && !downloaded && page.url().includes(`/exams/${id}/analysis`) && page.__dialogs.length === 0, { last: await lastToast(page), url: page.url() });
   await ctx.close();
 }
+
 
 // ═════ R13 실제 세션 만료(유휴 75초) → 저장 401 → 머무르기 → 내용 유지 → 재로그인 후 저장 [REAL] ═════
 {
@@ -284,6 +316,7 @@ async function uiLogoutInOtherTab(ctx) {
   check("R13-2", "[REAL] 다른 탭 재로그인 후 저장 → 서버 반영", (await serverDoc(id)).report.text === "만료 직전까지 쓴 소견" && (await statusPill(page)) === "✓ 저장 완료");
   await ctx.close();
 }
+
 
 // ═════ R14 관리자 로그인 TopBar·보고서 사용 [REAL] ═════
 {
@@ -305,6 +338,7 @@ async function uiLogoutInOtherTab(ctx) {
   await ctx.close();
 }
 
+
 // ═════ R15 TopBar 로그아웃 버튼(미저장 상태) 관찰 [REAL] ═════
 {
   const id = await newExam("SYN-BR-K");
@@ -316,6 +350,7 @@ async function uiLogoutInOtherTab(ctx) {
   info("R15", "[REAL] 미저장 상태에서 같은 화면 TopBar '로그아웃' 버튼 → 확인창 없이 로그아웃, 화면·내용은 그대로(이후 저장 시 401 경로)", { dialogs: page.__dialogs, url: page.url(), text: await ta(page).inputValue().catch(() => null), last: await lastToast(page) });
   await ctx.close();
 }
+
 
 await browser.close();
 process.exitCode = save() ? 0 : 1;

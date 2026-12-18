@@ -325,6 +325,56 @@ class ReportSummaryLinkIntegrationTest {
     }
 
     @Test
+    @DisplayName("9. [정책 변경] SUMMARY + DB 요약표 없음: Word 200(검사 문서 요약표), 암호화 파일 바이트·DB·상태 불변, AI 호출 없음, 점수 확정은 여전히 404")
+    void missingDbSummaryWordFallsBackToExamFile() throws Exception {
+        long id = summaryExam("SL-005");
+        putNote(id, "DB 없는 기존 검사 note");
+        ExamDocument before = exams.get(id);
+        Object fileEb = before.getSummary().getCore().get("EB");
+        Object fileXa = before.getSummary().getMediation().get("XA%");
+        summaries.delete(summaries.findByExamId(id));
+        summaries.flush();
+        com.inksight.exam.ExamFile rowBefore = files.findById(id).orElseThrow();
+        java.time.LocalDateTime updatedBefore = rowBefore.getUpdatedAt();
+        long versionBefore = rowBefore.getRecordVersion();
+        java.nio.file.Path raw = storage.pathOf(rowBefore.getFileName());
+        byte[] bytesBefore = java.nio.file.Files.readAllBytes(raw);
+        java.nio.file.attribute.FileTime mtimeBefore = java.nio.file.Files.getLastModifiedTime(raw);
+        long dbRowsBefore = summaries.count();
+
+        var res = mvc.perform(get("/api/exams/" + id + "/report.docx")).andReturn().getResponse();
+        assertThat(res.getStatus()).isEqualTo(200);
+        assertThat(res.getContentType()).startsWith("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+        String text;
+        try (XWPFDocument d = new XWPFDocument(new ByteArrayInputStream(res.getContentAsByteArray()));
+             XWPFWordExtractor x = new XWPFWordExtractor(d)) {
+            text = x.getText();
+        }
+        String eb = fileEb instanceof Map<?, ?> m ? m.get("left") + ":" + m.get("right") : String.valueOf(fileEb);
+        assertThat(text).containsPattern("EB\\s+" + java.util.regex.Pattern.quote(eb))
+                .containsPattern("XA%\\s+" + java.util.regex.Pattern.quote(String.valueOf(fileXa)))
+                .contains("DB 없는 기존 검사 note");
+
+        // 내려받기는 아무것도 바꾸지 않는다
+        assertThat(BODIES).as("AI 서버 호출 없음").isEmpty();
+        assertThat(java.nio.file.Files.readAllBytes(raw)).as("암호화 검사 파일 바이트 불변").isEqualTo(bytesBefore);
+        assertThat(java.nio.file.Files.getLastModifiedTime(raw)).isEqualTo(mtimeBefore);
+        com.inksight.exam.ExamFile rowAfter = files.findById(id).orElseThrow();
+        assertThat(rowAfter.getState()).isEqualTo(ExamState.SUMMARY);
+        assertThat(rowAfter.getUpdatedAt()).isEqualTo(updatedBefore);
+        assertThat(rowAfter.getRecordVersion()).isEqualTo(versionBefore);
+        assertThat(summaries.findByExamId(id)).as("DB 요약표를 새로 만들지 않는다").isNull();
+        assertThat(summaries.count()).isEqualTo(dbRowsBefore);
+        assertThat(exams.get(id)).isEqualTo(before);
+
+        // AI 보고서 생성은 기존대로 404
+        assertThat(confirmSummary(id)).isEqualTo(404);
+        assertThat(BODIES).isEmpty();
+        assertThat(java.nio.file.Files.readAllBytes(raw)).isEqualTo(bytesBefore);
+        assertThat(exams.get(id)).isEqualTo(before);
+    }
+
+    @Test
     @DisplayName("9·10·11. Word: SUMMARY는 DB 최신, REPORT·COMPLETE·재개 후에는 AI 생성 당시 점수. 저장·확정·재개 정상")
     void wordUsesRightSourceAndReportFlowWorks() throws Exception {
         long id = summaryExam("SL-004");

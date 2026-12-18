@@ -143,7 +143,7 @@ afterEach(() => {
 // 서버가 저장 전에 거절하는 4xx (ReportService/SecurityConfig/GlobalExceptionHandler 문구 기준)
 // [정책 변경 2026-12-17] isRejectedRequest 가 '4xx 전체' → [400,401,403,404,405,409,415] 로 좁아짐.
 //   429 는 저장 전 거절로 보장되지 않아(프록시·제한 장치가 처리 후 낼 수 있음) 저장 불확실로 바뀌었으므로 REJECTED → UNCERTAIN 으로 옮김.
-//   405·415 를 포함한 7개 상태 전체와 406·408·429 는 tests/pr40_fix2/status-policy.test.js 에서 따로 검증한다.
+//   405·415 를 포함한 7개 상태 전체와 406·408·429 는 tests/report_status_policy/status-policy.test.js 에서 따로 검증한다.
 const REJECTED = [
   ["400", () => errBody(400, "입력 값을 확인해 주세요."), "입력 값을 확인해 주세요."],
   ["401", () => errBody(401, "로그인이 필요합니다."), "로그인이 필요합니다."],
