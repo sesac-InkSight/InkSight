@@ -327,7 +327,15 @@ def test_gemini_is_ocr_only(monkeypatch):
         load_settings()
     monkeypatch.setenv("AI_PROVIDER", "fake")
     monkeypatch.setenv("AI_OCR_PROVIDER", "gemini")
+    monkeypatch.delenv("AI_OCR_MODEL_GEMINI", raising=False)  # 개발자의 .env 값에 흔들리지 않게
     s = load_settings()
     assert s.ocr_provider == "gemini" and s.ocr_model == "gemini-2.5-pro" and s.ocr_review_model == ""
     with pytest.raises(FatalLLMError):
         asyncio.run(gemini(lambda r: None).complete("s", "u"))
+
+
+def test_gemini_read_timeout_is_not_shorter_than_ocr_budget():
+    from app.llm import GeminiClient
+
+    s = load_settings(provider="gemini", api_key="k", llm_timeout=60, ocr_budget=170)
+    assert GeminiClient(s)._client.timeout.read == 170

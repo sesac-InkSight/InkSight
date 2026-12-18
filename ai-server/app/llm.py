@@ -231,7 +231,9 @@ class GeminiClient(LLMClient):
         if not s.api_key:
             raise FatalLLMError(f"{key_var(s.provider)} 환경 변수가 비어 있습니다")
         self._httpx = httpx
-        self._client = httpx.AsyncClient(timeout=s.llm_timeout)
+        # 한 장을 읽는 데는 60초(llm_timeout)를 넘길 수 있다(생각하는 모델 + 긴 JSON 출력). 응답은 다 만든 뒤에야 오므로
+        # 읽기 시간 제한이 짧으면 매 시도가 끊기고 다시 요청이 반복된다. 전체 시간은 ocr.read의 예산(ocr_budget)이 지킨다
+        self._client = httpx.AsyncClient(timeout=max(s.llm_timeout, s.ocr_budget))
         self._key = s.api_key
         self.model = s.model
         self.ocr_model = s.ocr_model
