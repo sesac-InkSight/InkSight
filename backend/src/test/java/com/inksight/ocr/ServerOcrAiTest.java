@@ -59,6 +59,7 @@ class ServerOcrAiTest {
         server.expect(requestTo("http://ai/ocr/read")).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE)
                 .contentType(MediaType.APPLICATION_JSON).body("{\"message\":\"AI 사용 한도를 넘었습니다.\"}"));
         assertThatThrownBy(() -> ai.read(JPEG)).isInstanceOf(ApiException.class)
-                .hasMessage("AI 사용 한도를 넘었습니다.");
+                .hasMessageContaining("AI 사용량(토큰)을 모두 써서")
+                .satisfies(x -> assertThat(((ApiException) x).getCode()).isEqualTo(OcrQuota.PROVIDER_EXHAUSTED));
     }
 }

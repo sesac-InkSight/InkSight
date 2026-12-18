@@ -73,6 +73,9 @@ public class ServerOcrAi implements OcrAi {
                 throw new ApiException(HttpStatus.BAD_GATEWAY,
                         "AI 서버 인증에 실패했습니다. 백엔드와 AI 서버의 AI_SERVER_TOKEN이 같은지 확인해 주세요.");
             }
+            if (e.getStatusCode().value() == 503) { // AI 서버는 회사의 한도·잔액이 바닥났을 때만 503을 준다
+                throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, OcrQuota.PROVIDER_EXHAUSTED, OcrQuota.EXHAUSTED_MESSAGE);
+            }
             throw new ApiException(HttpStatus.valueOf(e.getStatusCode().value() == 422 ? 422 : 502), messageOf(e));
         }
         if (r == null || r.rawText() == null) {

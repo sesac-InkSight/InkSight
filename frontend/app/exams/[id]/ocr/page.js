@@ -48,7 +48,10 @@ export default function OcrPage() {
   const [checked, setChecked] = useState(false);
   const [quota, setQuota] = useState({ limit: 0, used: 0 }); // 계정당 사진 읽기 한도(0이면 제한 없음)와 쓴 횟수
   const [quotaNotice, setQuotaNotice] = useState(false); // 들어올 때 한도를 알리는 창
-  const refreshQuota = () => api.getOcrStatus().then((s) => setQuota({ limit: s.limit || 0, used: s.used || 0 })).catch(() => {});
+  const refreshQuota = () => api.getOcrStatus().then((s) => {
+    setQuota({ limit: s.limit || 0, used: s.used || 0 });
+    if (s.reason === "AI_QUOTA_EXHAUSTED") setBlocked(s.reason); // AI 사용량이 바닥나면 더 올리지 못하게 막는다
+  }).catch(() => {});
   // 이 화면에서는 이전에 올려 둔 사진 목록을 되살리지 못하므로, 들어올 때 서버에 남은 작업을 지운다. 올리기 전에 끝나야 한다
   const cleanup = useRef(Promise.resolve());
 
@@ -177,6 +180,7 @@ export default function OcrPage() {
       error: "",
       rows: j.status === "DONE" ? toRows(j.result).map((r) => ({ ...r, key: `${itemId}-${r.key}` })) : [],
     });
+    if (j.status === "FAILED") refreshQuota(); // AI 사용량이 바닥나서 실패했으면 이어서 올리지 못하게 막는다
     return true;
   };
 
