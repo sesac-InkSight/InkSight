@@ -35,8 +35,8 @@ async function open(id, hash = "report") {
   const t = await open(id);
   await t.area.fill("다운로드 확정 본문 E2E");
   await t.confirmBtn.click();
-  await t.page.getByRole("link", { name: /Word/ }).waitFor();
-  const [dl] = await Promise.all([t.page.waitForEvent("download"), t.page.getByRole("link", { name: /Word/ }).click()]);
+  await t.page.getByRole("button", { name: /Word/ }) /* [격리 수정] PR #36: Word 링크→버튼 */.waitFor();
+  const [dl] = await Promise.all([t.page.waitForEvent("download"), t.page.getByRole("button", { name: /Word/ }) /* [격리 수정] PR #36: Word 링크→버튼 */.click()]);
   const file = path.join(DL, `exam${id}.docx`);
   await dl.saveAs(file);
   const buf = fs.readFileSync(file);

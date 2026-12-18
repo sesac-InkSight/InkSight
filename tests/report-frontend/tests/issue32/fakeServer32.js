@@ -13,7 +13,8 @@ export function createServer() {
       if (!s.docs[id]) throw err(404, "검사를 찾을 수 없습니다.");
       return clone(s.docs[id]);
     },
-    accountMe: () => ({ loggedIn: false }),
+    accountMe: () => ({ loggedIn: true, email: "tester@example.test" }), // PR #39: 분석 화면은 로그인 사용자만(AuthGate) → 로그인 상태가 실제 조건, '내담자 리스트' 링크도 로그인 때만 보임
+    me: () => ({ loggedIn: false }), // PR #39: TopBar가 관리자 로그인 상태도 조회
     saveReport: (id, text) => {
       const d = s.docs[id];
       if (d.state !== "REPORT" || !d.report) throw err(409, "보고서 작성 단계가 아닙니다.");

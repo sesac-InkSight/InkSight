@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useToast } from "@/components/Toast";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import styles from "./analysis.module.css";
 
 // 공백, 제어 문자, 채움 문자만 있는 보고서는 확정하지 않는다.
@@ -11,6 +11,24 @@ function hasReportContent(value) {
     /[\s\p{Cf}\p{Cc}\p{Default_Ignorable_Code_Point}\u115F\u1160\u2800\u3164\uFFA0]/gu,
     "",
   ).length > 0;
+}
+
+// 저장 전에 거절되는 것으로 분류한 응답만 요청 거절로 처리한다.
+// 그 외 오류는 서버에 변경 사항이 반영되었을 가능성을 배제하지 않는다.
+function isRejectedRequest(error) {
+  return (
+    error instanceof ApiError &&
+    [400, 401, 403, 404, 405, 409, 415].includes(error.status)
+  );
+}
+
+// 공통 API가 전달한 오류 사유를 기존 안내 문구와 함께 표시한다.
+function withErrorReason(message, error) {
+  if (error instanceof ApiError && error.message) {
+    return `${message} 사유: ${error.message}`;
+  }
+
+  return message;
 }
 
 // ③ 보고서 작성. AI 초안을 임상심리사가 수정하고 수동 저장한 뒤 확정한다.
@@ -181,7 +199,9 @@ function ReportEditor({ doc, setDoc, busy, run }) {
     try {
       const updated = await api.saveReport(doc.id, value);
 
-      if (!active.current) return false;
+      if (!active.current) {
+        return { success: false, error: null };
+      }
 
       if (
         !updated ||
@@ -199,15 +219,21 @@ function ReportEditor({ doc, setDoc, busy, run }) {
       setConfirmFailed(false);
       setConfirmUncertain(false);
 
-      return true;
-    } catch {
+      return { success: true, error: null };
+    } catch (error) {
       if (active.current) {
         setSaveFailed(true);
-        setSaveUncertain(true);
+
+        // 요청 거절은 새로운 불확실성을 만들지 않는다.
+        // 이전 요청의 불확실성은 정상 저장이 확인될 때까지 유지한다.
+        if (!isRejectedRequest(error)) {
+          setSaveUncertain(true);
+        }
+
         setConfirmFailed(false);
       }
 
-      return false;
+      return { success: false, error };
     }
   };
 
@@ -216,13 +242,16 @@ function ReportEditor({ doc, setDoc, busy, run }) {
     if (!editing || !dirty || confirmUncertain) return;
 
     return execute("saving", async () => {
-      const success = await persist(text);
+      const result = await persist(text);
 
       if (!active.current) return;
 
-      if (!success) {
+      if (!result.success) {
         throw new Error(
-          "보고서를 저장하지 못했습니다. 작성 내용은 유지됩니다. 다시 저장해 주세요.",
+          withErrorReason(
+            "보고서를 저장하지 못했습니다. 작성 내용은 유지됩니다. 다시 저장해 주세요.",
+            result.error,
+          ),
         );
       }
 
@@ -304,13 +333,16 @@ function ReportEditor({ doc, setDoc, busy, run }) {
       setConfirmFailed(false);
 
       if (dirty) {
-        const success = await persist(text);
+        const result = await persist(text);
 
         if (!active.current) return;
 
-        if (!success) {
+        if (!result.success) {
           throw new Error(
-            "보고서를 저장하지 못해 확정하지 않았습니다. 다시 시도해 주세요.",
+            withErrorReason(
+              "보고서를 저장하지 못해 확정하지 않았습니다. 다시 시도해 주세요.",
+              result.error,
+            ),
           );
         }
       }
@@ -330,9 +362,10 @@ function ReportEditor({ doc, setDoc, busy, run }) {
         ) {
           throw new Error("보고서 확정 응답이 예상한 내용과 일치하지 않습니다.");
         }
-      } catch {
+      } catch (error) {
         if (!active.current) return;
 
+        // 4xx 응답이어도 이미 확정되었을 수 있으므로 재조회를 유지한다.
         const result = await reconcileConfirmation(text);
 
         if (!active.current || result === "inactive") return;
@@ -344,7 +377,10 @@ function ReportEditor({ doc, setDoc, busy, run }) {
 
         if (result === "report") {
           throw new Error(
-            "보고서 내용은 저장되었지만 확정하지 못했습니다. 다시 시도해 주세요.",
+            withErrorReason(
+              "보고서 내용은 저장되었지만 확정하지 못했습니다. 다시 시도해 주세요.",
+              error,
+            ),
           );
         }
 
@@ -352,7 +388,10 @@ function ReportEditor({ doc, setDoc, busy, run }) {
         setConfirmUncertain(true);
 
         throw new Error(
-          "보고서 확정 결과를 확인하지 못했습니다. 확정 상태를 다시 확인하거나 화면을 새로고침해 주세요.",
+          withErrorReason(
+            "보고서 확정 결과를 확인하지 못했습니다. 확정 상태를 다시 확인하거나 화면을 새로고침해 주세요.",
+            error,
+          ),
         );
       }
 

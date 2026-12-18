@@ -25,6 +25,7 @@ import com.inksight.exam.ExamDocument;
 import com.inksight.exam.ExamService;
 import com.inksight.exam.ExamState;
 import com.inksight.score.ExamSummaryDto;
+import com.inksight.score.ExamSummaryRepository;
 import com.inksight.score.ScoreService;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
@@ -81,13 +82,16 @@ class ReportPr31ReviewTest {
 
     private ExamService exams;
     private ReportAi ai;
+    /** DB(exam_summary) 대역: 검사 파일과 같은 요약표 값을 돌려준다(기존 시험의 전제 유지) */
+    private ExamSummaryRepository summaries;
     private ReportService service;
 
     @BeforeEach
     void setUp() {
         exams = mock(ExamService.class);
         ai = mock(ReportAi.class);
-        service = new ReportService(exams, ai);
+        summaries = ReportSummaryTestSupport.repositoryOf(id -> exam(id, ExamState.SUMMARY).getSummary());
+        service = new ReportService(exams, ai, summaries);
     }
 
     private static ExamDocument exam(long id, ExamState state) {
@@ -195,7 +199,7 @@ class ReportPr31ReviewTest {
             for (int round = 0; round < 50; round++) {
                 ExamService ex = mock(ExamService.class);
                 ReportAi a = mock(ReportAi.class);
-                ReportService svc = new ReportService(ex, a);
+                ReportService svc = new ReportService(ex, a, summaries);
                 ExamDocument shared = exam(ID, ExamState.SUMMARY); // 같은 객체: 첫 생성 후 REPORT가 보인다
                 when(ex.get(ID)).thenReturn(shared);
                 AtomicInteger calls = new AtomicInteger();
@@ -338,7 +342,7 @@ class ReportPr31ReviewTest {
             RestClient.Builder b = RestClient.builder().baseUrl("http://ai")
                     .defaultHeader("X-Internal-Token", TOKEN);
             aiServer = MockRestServiceServer.bindTo(b).build();
-            service = new ReportService(exams, new ServerReportAi(b.build()));
+            service = new ReportService(exams, new ServerReportAi(b.build()), summaries);
             appender = new ListAppender<>();
             appender.start();
             aiLog = (Logger) LoggerFactory.getLogger(ServerReportAi.class);
@@ -490,7 +494,7 @@ class ReportPr31ReviewTest {
                 port = s.getLocalPort();
             }
             when(exams.get(ID)).thenReturn(exam(ID, ExamState.SUMMARY));
-            service = new ReportService(exams, aiAt("http://127.0.0.1:" + port, Duration.ofSeconds(2)));
+            service = new ReportService(exams, aiAt("http://127.0.0.1:" + port, Duration.ofSeconds(2)), summaries);
             Throwable e = catchThrowable(() -> service.confirmSummary(ID));
             assertThat(status(e)).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
             assertThat(e.getMessage()).isEqualTo("보고서 AI 서버와 통신하지 못했습니다.");
@@ -510,7 +514,7 @@ class ReportPr31ReviewTest {
                 });
                 acceptor.start();
                 when(exams.get(ID)).thenReturn(exam(ID, ExamState.SUMMARY));
-                service = new ReportService(exams, aiAt("http://127.0.0.1:" + s.getLocalPort(), Duration.ofMillis(700)));
+                service = new ReportService(exams, aiAt("http://127.0.0.1:" + s.getLocalPort(), Duration.ofMillis(700)), summaries);
                 long t = System.nanoTime();
                 Throwable e = catchThrowable(() -> service.confirmSummary(ID));
                 assertThat(status(e)).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
@@ -565,7 +569,7 @@ class ReportPr31ReviewTest {
         void errorCodeOverHttp(int py, String pyBody, int expected, String code) throws Exception {
             RestClient.Builder b = RestClient.builder().baseUrl("http://ai").defaultHeader("X-Internal-Token", TOKEN);
             MockRestServiceServer aiServer = MockRestServiceServer.bindTo(b).build();
-            ReportService real = new ReportService(exams, new ServerReportAi(b.build()));
+            ReportService real = new ReportService(exams, new ServerReportAi(b.build()), summaries);
             MockMvc m = MockMvcBuilders.standaloneSetup(new ReportController(real, mock(ScoreService.class), mock(DocxExporter.class)))
                     .setControllerAdvice(new GlobalExceptionHandler()).build();
             when(exams.get(ID)).thenReturn(exam(ID, ExamState.SUMMARY));
@@ -717,6 +721,12 @@ class ReportPr31ReviewTest {
                 events.add("get#" + reads.incrementAndGet());
                 return reads.get() == 1 ? stale : fresh;
             });
+            // 요약표 연동 이후 AI 입력의 기준은 DB(exam_summary)다. DB도 최신 값(R=99, L=0.7)을 갖고 있고,
+            // 잠금·재조회 뒤에 읽어야 한다.
+            when(summaries.findByExamId(ID)).thenAnswer(inv -> {
+                events.add("summary.find");
+                return ReportSummaryTestSupport.entityOf(ID, fresh.getSummary());
+            });
             AtomicReference<Map<String, Object>> sent = new AtomicReference<>();
             when(ai.draft(eq(ID), anyMap())).thenAnswer(inv -> {
                 events.add("ai.draft");
@@ -726,7 +736,7 @@ class ReportPr31ReviewTest {
 
             ExamDocument out = service.confirmSummary(ID);
 
-            assertThat(events).containsExactly("get#1", "lock.add(42)=true", "get#2", "ai.draft", "lock.remove(42)");
+            assertThat(events).containsExactly("get#1", "lock.add(42)=true", "get#2", "summary.find", "ai.draft", "lock.remove(42)");
             assertThat((Map<String, Object>)sent.get().get("core")).containsEntry("R", 99).containsEntry("L", 0.7);
             assertThat(out).isSameAs(fresh);
             verify(exams, times(1)).save(fresh);

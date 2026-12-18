@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-// 기본 실행 대상: tests/ 아래 #32 수동 저장(85 + 69) + PR #31 회귀(17) = 171개
+// 기본 실행 대상: tests/ 아래 #32(154) + PR #31(17) + PR #36(24) + PR #40(172) = 367개. 알려진 타임아웃 실패 1개 포함.
 // legacy/autosave(구 자동 저장 테스트)는 tests/ 밖에 있어 기본 실행에서 빠진다 → vitest.legacy.config.js
 export const shared = {
   plugins: [react({ include: /\.(js|jsx)$/ })],

@@ -12,7 +12,7 @@ import path from "node:path";
 const g = globalThis;
 g.IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("@/components/Toast", () => ({ useToast: () => g.__toast }));
-vi.mock("next/navigation", () => ({ useParams: () => ({ id: "1" }), useRouter: () => ({ push() {}, replace() {} }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/exams/1/analysis", useParams: () => ({ id: "1" }), useRouter: () => ({ push() {}, replace() {} }) }));
 vi.mock("@/components/ReplaceWordsModal", () => ({ default: () => null }));
 vi.mock("@/app/exams/[id]/analysis/CodingSection", () => ({ default: () => null }));
 
@@ -293,7 +293,8 @@ describe("3. 인증 만료(401)가 보고서에 미치는 영향 (실제 lib/api
     expect(navs).toEqual([{ warned: true, text: "저장 안 된 소견" }]);
     expect(ta().value).toBe("저장 안 된 소견");
     expect(status()).toBe("저장 실패");
-    expect(errToasts()).toEqual(["보고서를 저장하지 못했습니다. 작성 내용은 유지됩니다. 다시 저장해 주세요."]);
+    // [PR #40 리뷰 1 기대값 변경] 이전: 사유 없는 기본 문구 → 이후: 기본 문구 + " 사유: " + 서버 message
+    expect(errToasts()).toEqual(["보고서를 저장하지 못했습니다. 작성 내용은 유지됩니다. 다시 저장해 주세요. 사유: 로그인이 필요합니다."]);
     expect(fireBeforeUnload()).toBe(true);
     expect(saveBtn().disabled).toBe(false);
     expect(server.doc.report.text).toBe("AI 초안 1");
@@ -323,7 +324,8 @@ describe("3. 인증 만료(401)가 보고서에 미치는 영향 (실제 lib/api
     expect(server.doc.state).toBe("REPORT");
     expect(navs).toEqual([{ warned: true, text: "확정하려던 소견" }]);
     expect(ta().value).toBe("확정하려던 소견");
-    expect(errToasts()).toEqual(["보고서를 저장하지 못해 확정하지 않았습니다. 다시 시도해 주세요."]);
+    // [PR #40 리뷰 1 기대값 변경] 이전: 사유 없음 → 이후: 서버 사유 추가
+    expect(errToasts()).toEqual(["보고서를 저장하지 못해 확정하지 않았습니다. 다시 시도해 주세요. 사유: 로그인이 필요합니다."]);
     expect(fireBeforeUnload()).toBe(true);
   });
 
@@ -344,7 +346,8 @@ describe("3. 인증 만료(401)가 보고서에 미치는 영향 (실제 lib/api
       { warned: false, text: "이미 저장한 소견" },
     ]);
     expect(status()).toBe("확정 결과 확인 필요");
-    expect(errToasts()).toEqual(["보고서 확정 결과를 확인하지 못했습니다. 확정 상태를 다시 확인하거나 화면을 새로고침해 주세요."]);
+    // [PR #40 리뷰 1 기대값 변경] 이전: 사유 없음 → 이후: 확정 POST의 서버 사유 추가
+    expect(errToasts()).toEqual(["보고서 확정 결과를 확인하지 못했습니다. 확정 상태를 다시 확인하거나 화면을 새로고침해 주세요. 사유: 로그인이 필요합니다."]);
   });
 
   it("3-5 '나가기'를 고르면(화면 새로 열림) 미저장 내용은 복구되지 않는다: 브라우저 저장소에 사본을 남기지 않음", async () => {

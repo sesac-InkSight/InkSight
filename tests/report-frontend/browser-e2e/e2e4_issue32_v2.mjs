@@ -114,7 +114,7 @@ const tryReload = async (t) => { t.dialogMode = "dismiss"; const n = t.dialogs.l
   const g0 = t.gets();
   await t.confirmBtn.click(); await waitDone(t);
   check("B1. 확정 응답 오류 → getAnalysis 호출", t.gets() - g0 === 1, `GET ${t.gets() - g0}회`);
-  check("B2. 서버 실제 COMPLETE → 정상 완료 화면 + Word 링크", (await getDoc(id)).state === "COMPLETE" && (await t.page.getByRole("link", { name: /Word/ }).count()) === 1);
+  check("B2. 서버 실제 COMPLETE → 정상 완료 화면 + Word 링크", (await getDoc(id)).state === "COMPLETE" && (await t.page.getByRole("button", { name: /Word/ }) /* [격리 수정] PR #36: Word 링크→버튼 */.count()) === 1);
   check("B2. '확정된 것을 확인했습니다' 알림", (await t.body()).includes("보고서가 확정된 것을 확인했습니다."));
   check("B2. 확정 POST 1회", t.posts() === 1);
   await close(t);
@@ -264,8 +264,8 @@ for (const target of ["_top", "_parent"]) {
   await p2.close();
   // 일반 내부 링크(Next Link) 회귀
   t.dialogMode = "dismiss"; n = t.dialogs.length;
-  await t.page.getByRole("link", { name: "관리자", exact: true }).click(); await sleep(400);
-  check("D5. 기존 일반 링크(관리자) 확인창 유지, 취소 시 머묾", t.dialogs.length === n + 1 && new URL(t.page.url()).pathname === `/exams/${id}/analysis`);
+  await t.page.getByRole("link", { name: "비밀번호 변경" }).click(); await sleep(400); // [격리 수정] PR #39: 로그인 시 '관리자' 링크 숨김
+  check("D5. 기존 일반 링크(비밀번호 변경, 이전: 관리자) 확인창 유지, 취소 시 머묾", t.dialogs.length === n + 1 && new URL(t.page.url()).pathname === `/exams/${id}/analysis`);
   t.dialogMode = "accept";
   await t.saveBtn.click(); await waitStatus(t, "✓ 저장 완료");
   await inject(t, "/notices", "_top");
