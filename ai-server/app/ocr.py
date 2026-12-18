@@ -78,12 +78,27 @@ def _top(row: dict) -> float:
         return 0.0
 
 
+def _flag_low_confidence(draft: dict, floor: float) -> int:
+    """신뢰도가 floor 미만인 행(신뢰도가 없어도)을 확인 필요로 바꾼다. 바꾼 행 수를 돌려준다."""
+    n = 0
+    for c in draft.get("cards") or []:
+        for r in c.get("responses") or [] if isinstance(c, dict) else []:
+            if not isinstance(r, dict) or r.get("needsReview"):
+                continue
+            conf = r.get("confidence")
+            if not isinstance(conf, (int, float)) or conf < floor:
+                r["needsReview"], r["note"] = True, "신뢰도가 낮아 확인 필요"
+                n += 1
+    return n
+
+
 async def _review(jpeg: bytes, draft: dict, client: LLMClient, s: Settings,
                   seconds_left: float | None = None) -> tuple[int, int, int]:
     """1차가 "확인 필요"로 표시한 행만 잘라 더 좋은 모델로 다시 읽는다. (다시 읽은 행 수, 입력·출력 토큰)을 돌려준다.
     다시 읽기가 실패하면 그 행은 1차 결과를 그대로 둔다(비용만 더 들고 결과는 나빠지지 않는다)."""
     rows = [r for c in draft.get("cards") or [] if isinstance(c, dict) for r in c.get("responses") or []
             if isinstance(r, dict) and r.get("needsReview") and isinstance(r.get("rowBox"), dict)]
+    rows.sort(key=lambda r: r.get("confidence") if isinstance(r.get("confidence"), (int, float)) else 0.0)  # 상한을 넘으면 불확실한 행부터
     if len(rows) > s.ocr_review_max_rows:
         log.warning("ocr 다시 읽기 행이 너무 많아 앞 %s행만 읽음 (표시된 행 %s)", s.ocr_review_max_rows, len(rows))
         rows = rows[:s.ocr_review_max_rows]
@@ -157,8 +172,12 @@ async def read(jpeg: bytes, client: LLMClient, s: Settings) -> OcrResponse:
             log.info("ocr attempts=%s seconds=%.2f usage=%s", attempt, time.monotonic() - start, r.usage)
             res = OcrResponse(raw_text=r.text, model=client.ocr_model,
                               input_tokens=r.usage.get("input", 0), output_tokens=r.usage.get("output", 0))
-            draft = _json_of(r.text) if s.ocr_review_model else None
+            draft = _json_of(r.text)
             if draft is None:
+                return res
+            if _flag_low_confidence(draft, s.ocr_review_confidence):
+                res.raw_text = json.dumps(draft, ensure_ascii=False)  # 다시 읽지 못해도 사람에게 "확인 필요"로 보인다
+            if not s.ocr_review_model:
                 return res
             n, tokens_in, tokens_out = await _review(jpeg, draft, client, s,
                                                      max(1.0, s.ocr_budget - (time.monotonic() - start)))

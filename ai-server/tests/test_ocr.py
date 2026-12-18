@@ -84,7 +84,7 @@ def real_jpeg():
 
 def row(text, review, y):
     return {"order": 1, "responseText": text, "inquiryText": "질문", "regions": [],
-            "rowBox": {"x": 0.1, "y": y, "w": 0.8, "h": 0.2}, "confidence": 0.5, "needsReview": review, "note": "흐림" if review else ""}
+            "rowBox": {"x": 0.1, "y": y, "w": 0.8, "h": 0.2}, "confidence": 0.5 if review else 0.99, "needsReview": review, "note": "흐림" if review else ""}
 
 
 def draft_two_rows():
@@ -178,6 +178,15 @@ def test_prompts_do_not_ask_model_to_make_text_natural():
 
     assert "자연스러운 한국어가 되도록" not in REVIEW_PROMPT  # 글을 매끄럽게 고치라고 하면 없는 말을 지어낸다
     assert "덧붙이지" in PROMPT and "덧붙이지" in REVIEW_PROMPT
+
+
+def test_confident_looking_but_low_confidence_row_is_flagged_even_without_review_model():
+    r = {**row("봄이고", False, 0.1), "confidence": 0.8}
+    ok = {**row("리본", False, 0.5), "confidence": 0.99}
+    first = json.dumps({"cards": [{"cardNo": 1, "responses": [r, ok]}], "unreadable": []}, ensure_ascii=False)
+    http, fake = review_client([first], review_model="")
+    got = json.loads(http.post("/ocr/read", content=real_jpeg(), headers=HEADERS).json()["raw_text"])["cards"][0]["responses"]
+    assert got[0]["needsReview"] is True and got[1]["needsReview"] is False and fake.calls == 1
 
 
 # ---- 사진 읽기 상한(행 수·시간) ----

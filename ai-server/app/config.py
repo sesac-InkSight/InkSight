@@ -50,6 +50,8 @@ class Settings:
     # 사진 한 장을 읽는 데 쓸 수 있는 전체 시간(초). 백엔드의 ocr-timeout-seconds(200)보다 작아야 한다.
     # 넘으면 1차 읽기는 실패 처리하고, 다시 읽기는 거기서 멈춘 채 1차 결과를 돌려준다
     ocr_budget: float = 170.0
+    # 1차 모델이 스스로 "확실"이라 해도 신뢰도가 이 값 미만이면 확인 필요로 본다(몸→봄 같은 자신 있는 오독을 잡으려는 것). 0이면 끔, 1이면 사실상 전 행
+    ocr_review_confidence: float = 0.95
     ocr_review_max_rows: int = 15  # 한 장에서 다시 읽을 최대 행 수(비용 상한). 넘는 행은 1차 결과 그대로 "확인 필요"로 둔다
 
 
@@ -113,6 +115,7 @@ def load_settings(**override) -> Settings:
         ocr_max_tokens=_int("AI_OCR_MAX_TOKENS", 16000),
         ocr_review_model=review_model,
         ocr_budget=_float("AI_OCR_BUDGET_SECONDS", 170),
+        ocr_review_confidence=_float("AI_OCR_REVIEW_CONFIDENCE", 0.95),
         ocr_review_max_rows=_int("AI_OCR_REVIEW_MAX_ROWS", 15),
     )
     values.update(override)
