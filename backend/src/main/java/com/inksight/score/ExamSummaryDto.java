@@ -81,6 +81,7 @@ public class ExamSummaryDto {
         dto.setInterpersonal(JsonUtils.parseJson(summary.getInterpersonal(), new TypeReference<Map<String, Object>>() { }));
         dto.setSelfPerception(JsonUtils.parseJson(summary.getSelfPerception(), new TypeReference<Map<String, Object>>() { }));
         dto.setSpecialIndices(JsonUtils.parseJson(summary.getSpecialIndices(), new TypeReference<Map<String, Object>>() { }));
+        dto.setNote(summary.getNote());
 
         return dto;
     }
@@ -106,6 +107,7 @@ public class ExamSummaryDto {
         summary.setInterpersonal(JsonUtils.toJson(interpersonal));
         summary.setSelfPerception(JsonUtils.toJson(selfPerception));
         summary.setSpecialIndices(JsonUtils.toJson(specialIndices));
+        summary.setNote(note);
 
         return summary;
     }

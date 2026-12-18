@@ -168,8 +168,10 @@ class ReportSummaryLinkIntegrationTest {
         return id;
     }
 
-    /** 검사 파일에만 있는 note를 넣는다(note는 DB 칼럼이 없다) */
+    /** 검사 파일에만 있는 note를 넣는다 */
     private void putNote(long id, String note) {
+        ExamSummary summary = summaries.findByExamId(id);
+        summary.setNote(note);
         ExamDocument doc = exams.get(id);
         doc.getSummary().setNote(note);
         exams.save(doc);
@@ -185,7 +187,7 @@ class ReportSummaryLinkIntegrationTest {
         ExamSummary n = dto.toEntity();
         row.update(n.getLocation(), n.getFq(), n.getDeterminants(), n.getContents(), n.getApproach(),
                 n.getSpecialScores(), n.getCore(), n.getIdeation(), n.getAffect(), n.getMediation(),
-                n.getProcessing(), n.getInterpersonal(), n.getSelfPerception(), n.getSpecialIndices());
+                n.getProcessing(), n.getInterpersonal(), n.getSelfPerception(), n.getSpecialIndices(), n.getNote());
         summaries.saveAndFlush(row);
     }
 

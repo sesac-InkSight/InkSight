@@ -45,7 +45,8 @@ public class ScoreService {
             summary.update(newSummary.getLocation(), newSummary.getFq(), newSummary.getDeterminants()
                 , newSummary.getContents(), newSummary.getApproach(), newSummary.getSpecialScores()
                 , newSummary.getCore(), newSummary.getIdeation(), newSummary.getAffect(), newSummary.getMediation()
-                , newSummary.getProcessing(), newSummary.getInterpersonal(), newSummary.getSelfPerception(), newSummary.getSpecialIndices());
+                , newSummary.getProcessing(), newSummary.getInterpersonal(), newSummary.getSelfPerception()
+                , newSummary.getSpecialIndices(), newSummary.getNote());
         }
         dto.setSummaryId(summary.getId());
         dto.setExamId(doc.getId());
@@ -70,7 +71,8 @@ public class ScoreService {
         summary.update(newSummary.getLocation(), newSummary.getFq(), newSummary.getDeterminants()
             , newSummary.getContents(), newSummary.getApproach(), newSummary.getSpecialScores()
             , newSummary.getCore(), newSummary.getIdeation(), newSummary.getAffect(), newSummary.getMediation()
-            , newSummary.getProcessing(), newSummary.getInterpersonal(), newSummary.getSelfPerception(), newSummary.getSpecialIndices());
+            , newSummary.getProcessing(), newSummary.getInterpersonal(), newSummary.getSelfPerception()
+            , newSummary.getSpecialIndices(), newSummary.getNote());
 
         doc.setSummary(dto);
         exams.save(doc);
