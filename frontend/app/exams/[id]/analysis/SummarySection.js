@@ -40,6 +40,12 @@ const fmtKey = (v) =>
     ? v["score"] != null ? `${v["score"]}${v["positive"] ? " (해당)" : ""}` : v["positive"] ? "해당" : "해당 없음"
     : fmt(v);
 
+// 원래 숫자였던 칸에 숫자를 넣었으면 숫자로 바꾼다
+const toType = (raw, original) => {
+  const n = Number(raw);
+  return typeof original === "number" && raw.trim() !== "" && !Number.isNaN(n) ? n : raw;
+};
+
 // ② 구조적 요약. 프로그램이 계산한 값이며, 임상심리사가 값을 직접 고칠 수 있다.
 export default function SummarySection({ doc, setDoc, busy, run }) {
   const toast = useToast();
@@ -79,13 +85,13 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
 
   const saveEdits = () =>
     run(async () => {
-      setDoc(await api.saveSummary(doc.id, edits));
+      setDoc(await api.saveSummary(doc.id, payload()));
       toast("고친 값을 저장했습니다.");
     });
 
   const confirm = () =>
     run(async () => {
-      if (dirty) await api.saveSummary(doc.id, edits);
+      if (dirty) await api.saveSummary(doc.id, payload());
       setDoc(await api.confirmSummary(doc.id));
       toast("점수를 확정했습니다. 보고서 초안을 만들었습니다.");
     });
