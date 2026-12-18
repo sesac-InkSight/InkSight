@@ -14,16 +14,16 @@ DEFAULT_MODELS = {
     "fake": "fake-coder",
 }
 
-# 검사지 사진 읽기(OCR)는 글씨 옮기기라 부호 제안보다 싼 모델로 시작한다. AI_OCR_MODEL_{회사}로 바꾼다
+# 검사지 사진 읽기(OCR). Haiku는 손글씨를 자신 있게 틀려서(몸→봄, 한 줄 누락) 기본을 Sonnet으로 올렸다. AI_OCR_MODEL_{회사}로 바꾼다
 DEFAULT_OCR_MODELS = {
-    "anthropic": "claude-haiku-5-5",
+    "anthropic": "claude-sonnet-5-5",
     "openai": "gpt-6.1-terra",
     "fake": "fake-ocr",
 }
 
-# 1차(싼 모델)가 "확인 필요"로 표시한 행만 다시 읽는 모델. 비우면 다시 읽지 않는다. AI_OCR_REVIEW_MODEL_{회사}로 바꾼다
+# "확인 필요" 행만 다시 읽는 모델. 비우면 다시 읽지 않는다(지금은 모두 끔. 1차가 Sonnet이라 같은 모델로 또 읽는 건 이득이 작다). AI_OCR_REVIEW_MODEL_{회사}로 켠다
 DEFAULT_OCR_REVIEW_MODELS = {
-    "anthropic": "claude-sonnet-5-5",
+    "anthropic": "",
     "openai": "",
     "fake": "fake-review",
 }

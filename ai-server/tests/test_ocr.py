@@ -65,7 +65,7 @@ def test_ocr_provider_can_differ_from_coding_provider(monkeypatch):
     monkeypatch.setenv("AI_OCR_PROVIDER", "anthropic")
     s = load_settings(provider="fake")
     assert s.provider == "fake" and s.ocr_provider == "anthropic"
-    assert s.ocr_model == "claude-haiku-5-5"  # 사진 읽기 기본 모델
+    assert s.ocr_model == "claude-sonnet-5-5"  # 사진 읽기 기본 모델
 
 
 # ---- 확인 필요 행만 더 좋은 모델로 다시 읽기 ----
