@@ -168,10 +168,11 @@ class ReportSummaryLinkIntegrationTest {
         return id;
     }
 
-    /** 검사 파일에만 있는 note를 넣는다 */
+    /** 검사 파일과 DB에 note를 넣는다 */
     private void putNote(long id, String note) {
         ExamSummary summary = summaries.findByExamId(id);
         summary.setNote(note);
+        summaries.saveAndFlush(summary);
         ExamDocument doc = exams.get(id);
         doc.getSummary().setNote(note);
         exams.save(doc);

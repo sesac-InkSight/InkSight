@@ -68,6 +68,10 @@ public class ScoreService {
         if(doc.getSummary() != null) dto.setConfirmed(doc.getSummary().isConfirmed());
         dto.update(overrides);
 
+        if(dto.getNote() == null && doc.getSummary() != null) {
+            dto.setNote(doc.getSummary().getNote());
+        }
+
         ExamSummary newSummary = dto.toEntity();
         summary.update(newSummary.getLocation(), newSummary.getFq(), newSummary.getDeterminants()
             , newSummary.getContents(), newSummary.getApproach(), newSummary.getSpecialScores()
