@@ -244,7 +244,9 @@ class ReportSummaryLinkIntegrationTest {
         scores.saveOverrides(id, overrides());
         ExamSummaryDto edited = dbSummary(id);
         assertThat(edited.getCore()).containsEntry("EB", eb("9", "1"));
-        assertThat(exams.get(id).getSummary().getCore().get("EB")).as("검사 파일은 아직 옛 값").isNotEqualTo(eb("9", "1"));
+        assertThat(exams.get(id).getSummary().getCore().get("EB"))
+                .as("요약표 수정값이 검사 파일에도 반영된다")
+                .isEqualTo(eb("9", "1"));
 
         assertThat(confirmSummary(id)).isEqualTo(200);
 
@@ -301,7 +303,9 @@ class ReportSummaryLinkIntegrationTest {
         assertThat(after.getReport()).isNull();
         assertThat(after.getSummary().isConfirmed()).isFalse();
         assertThat(after.getSummary().getNote()).isEqualTo("실패 전 note");
-        assertThat(after.getSummary().getCore().get("EB")).isNotEqualTo(eb("9", "1"));   // 파일은 옛 값 그대로
+        assertThat(after.getSummary().getCore().get("EB"))
+                .as("AI 생성 실패 후에도 수정된 요약표 점수가 유지된다")
+                .isEqualTo(eb("9", "1"));
         assertThat((JsonNode) JSON.valueToTree(dbSummary(id).sections())).isEqualTo(dbBefore);
 
         NEXT_STATUS.set(200);
@@ -383,9 +387,15 @@ class ReportSummaryLinkIntegrationTest {
 
         // 9. SUMMARY: DB 최신
         scores.saveOverrides(id, overrides());
+        ExamDocument beforeWord = fileDoc(id);
+        assertThat(beforeWord.getSummary().getCore().get("EB"))
+                .as("Word 다운로드 전 검사 파일에도 수정값이 반영되어 있다")
+                .isEqualTo(eb("9", "1"));
         String w1 = word(id);
         assertThat(w1).containsPattern("EB\\s+9:1").containsPattern("XA%\\s+0\\.11");
-        assertThat(exams.get(id).getSummary().getCore().get("EB")).as("내려받기는 파일을 고치지 않는다").isEqualTo(calcEb);
+        assertThat(fileDoc(id))
+                .as("Word 다운로드 전후 검사 파일 내용이 유지된다")
+                .isEqualTo(beforeWord);
 
         assertThat(confirmSummary(id)).isEqualTo(200);
 
