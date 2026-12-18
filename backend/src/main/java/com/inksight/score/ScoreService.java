@@ -65,6 +65,7 @@ public class ScoreService {
         if(summary == null) throw new ApiException(HttpStatus.NOT_FOUND, "수정하려는 요약표가 존재하지 않습니다.");
 
         ExamSummaryDto dto = ExamSummaryDto.from(summary);
+        if(doc.getSummary() != null) dto.setConfirmed(doc.getSummary().isConfirmed());
         dto.update(overrides);
 
         ExamSummary newSummary = dto.toEntity();
