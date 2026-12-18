@@ -72,6 +72,7 @@ public class ScoreService {
             , newSummary.getCore(), newSummary.getIdeation(), newSummary.getAffect(), newSummary.getMediation()
             , newSummary.getProcessing(), newSummary.getInterpersonal(), newSummary.getSelfPerception(), newSummary.getSpecialIndices());
 
+        doc.setSummary(dto);
         exams.save(doc);
         return doc;
     }
