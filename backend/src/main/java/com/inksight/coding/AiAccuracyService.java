@@ -233,8 +233,8 @@ public class AiAccuracyService {
         CodeLine a;
         CodeLine b;
         try {
-            a = CodeLine.parse(aiCode);
-            b = CodeLine.parse(finalCode);
+            a = CodeLine.parseForCalculation(aiCode);
+            b = CodeLine.parseForCalculation(finalCode);
         } catch (RuntimeException e) {
             return List.<String[]>of(new String[]{"읽기 실패", aiCode, finalCode});
         }

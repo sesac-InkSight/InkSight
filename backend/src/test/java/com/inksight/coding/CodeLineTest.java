@@ -10,6 +10,23 @@ import org.junit.jupiter.api.Test;
 /** 부호 규칙 시험. 근거는 로르샤하 워크북 쪽수로 적는다. */
 class CodeLineTest {
 
+    @Test
+    void readsAreaNumbersAndSeparatedQualitySymbols() {
+        for (String input : java.util.List.of("D1o Mao A", "D1 o Ma o A")) {
+            CodeLine code = CodeLine.parse(input);
+            assertEquals("D", code.location);
+            assertEquals("D1", code.areaCode);
+            assertEquals("o", code.dq);
+            assertEquals("o", code.fq);
+            assertEquals("D1o Mao A", code.format());
+        }
+        assertEquals("Dd99v CFo Na", CodeLine.parse("Dd99 v CF o Na").format());
+        assertEquals("WSo Fo A 1.0", CodeLine.parse("WS o F o A 1.0").format());
+        assertEquals("D1o Ma.FCo A", CodeLine.parse("D1 o Ma.FC o A").format());
+        assertThrows(CodeLine.CodeFormatException.class, () -> CodeLine.parseForCalculation("D1 Fo A"));
+        assertThrows(CodeLine.CodeFormatException.class, () -> CodeLine.parseForCalculation("D1o F A"));
+    }
+
     private static void ok(String card, String code) {
         assertDoesNotThrow(() -> CodeLine.parse(code).validateFor(card), code);
     }

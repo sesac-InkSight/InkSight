@@ -123,12 +123,19 @@ public class RuleChecker {
         return "인간표상: 표 7-1 단계로는 " + (expected == null ? "GHR·PHR 없음" : expected) + "(제안과 달라 고쳐 둠)";
     }
 
-    /** 입력한 Z 점수가 그 카드의 Z값(ZW, ZA, ZD, ZS) 가운데 하나인지 확인한다. 표가 없으면 넘어간다. */
-    public void checkZValue(String card, CodeLine code) {
-        if (code.z == null || !ref.has("card-tables.json")) {
-            return;
+    /** 카드별 표와 기호 조합에서 발견한 확정 전 경고. 입력 부호의 값은 바꾸지 않는다. */
+    public List<String> confirmationWarnings(String card, CodeLine code) {
+        List<String> warnings = code.ruleWarnings(card);
+        JsonNode table = ref.get("card-tables.json").path(card);
+        JsonNode areas = table.path("areaCodes").path(code.location);
+        if (code.areaCode != null && !"Dd99".equals(code.areaCode) && areas.isArray() && !areas.isEmpty()
+                && areas.valueStream().noneMatch(area -> code.areaCode.equals(area.asString()))) {
+            warnings.add("카드 " + card + "의 영역표에 " + code.areaCode + "가 없습니다.");
         }
-        JsonNode z = ref.get("card-tables.json").path(card).path("z");
+        if (code.z == null) {
+            return warnings;
+        }
+        JsonNode z = table.path("z");
         List<Double> allowed = new ArrayList<>();
         for (String k : List.of("W", "adjacent", "distant", "space")) {
             if (z.has(k)) {
@@ -136,10 +143,11 @@ public class RuleChecker {
             }
         }
         if (!allowed.isEmpty() && allowed.stream().noneMatch(v -> Math.abs(v - code.z) < 1e-9)) {
-            throw new CodeLine.CodeFormatException("카드 " + card + "의 Z값은 ZW " + z.path("W").asDouble()
+            warnings.add("카드 " + card + "의 Z값은 ZW " + z.path("W").asDouble()
                     + ", ZA " + z.path("adjacent").asDouble() + ", ZD " + z.path("distant").asDouble()
                     + ", ZS " + z.path("space").asDouble() + " 가운데 하나여야 합니다.");
         }
+        return warnings;
     }
 
     /**

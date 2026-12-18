@@ -3,11 +3,17 @@ package com.inksight.coding;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.inksight.exam.ExamDtos.CreateExamRequest;
+import com.inksight.exam.ExamDocument;
 import com.inksight.exam.ExamService;
+import com.inksight.exam.ExamState;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -72,5 +78,59 @@ class AnalysisAsyncTest {
     void unknownExamIsNotFound() throws Exception {
         mvc.perform(get("/api/exams/999999/analysis/status")).andExpect(status().isNotFound());
         mvc.perform(post("/api/exams/999999/analysis")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void confirmedManualAreaAndWarningsSurviveReloadAndStructuralSummary() throws Exception {
+        long id = submittedExam();
+        ExamDocument doc = exams.get(id);
+        doc.setState(ExamState.ENCODING);
+        var response = doc.getResponses().getFirst();
+        var coding = new ExamDocument.Coding();
+        coding.setCode("Do Fo A");
+        coding.setLocation("D");
+        coding.setAreaCodes(List.of("D2"));
+        coding.setLocationUncertain(true);
+        response.setCoding(coding);
+        exams.save(doc);
+
+        String path = "/api/exams/" + id + "/responses/" + response.getId();
+        mvc.perform(post(path + "/accept")).andExpect(status().isBadRequest());
+        mvc.perform(post(path + "/accept").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"areaConfirmed\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.responses[0].coding.code").value("Do Fo A"))
+                .andExpect(jsonPath("$.responses[0].coding.areaCodes[0]").value("D2"))
+                .andExpect(jsonPath("$.responses[0].coding.locationUncertain").value(false))
+                .andExpect(jsonPath("$.responses[0].coding.confirmed").value(true));
+        mvc.perform(post(path + "/unconfirm")).andExpect(status().isOk());
+
+        var mapper = JsonMapper.builder().build();
+        String input = "D1 o F o A 6.0";
+        String preview = mvc.perform(put(path + "/code").contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("code", input))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CODING_WARNINGS"))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String warnings = mapper.readTree(preview).path("message").asString();
+        assertThat(warnings).contains("발달질 o");
+        assertThat(exams.get(id).getResponses().getFirst().getCoding().isConfirmed()).isFalse();
+        mvc.perform(put(path + "/code").contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("code", input, "reviewedWarnings", warnings))))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/analysis").param("examId", String.valueOf(id)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.responses[0].coding.areaCodes[0]").value("D1"))
+                .andExpect(jsonPath("$.responses[0].coding.code").value("D1o Fo A 6.0"))
+                .andExpect(jsonPath("$.responses[0].coding.confirmed").value(true))
+                .andExpect(jsonPath("$.responses[0].coding.ruleIssues[0]").isNotEmpty());
+        mvc.perform(post("/api/exams/" + id + "/coding/confirm"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("SUMMARY"))
+                .andExpect(jsonPath("$.summary.location.ZSum").value("6"));
+        mvc.perform(get("/api/analysis").param("examId", String.valueOf(id)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.summary.location.ZSum").value("6"));
     }
 }
