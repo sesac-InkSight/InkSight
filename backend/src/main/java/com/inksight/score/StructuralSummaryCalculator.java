@@ -94,7 +94,7 @@ public class StructuralSummaryCalculator {
         List<CodeLine> codes = new ArrayList<>();
         List<String> cards = new ArrayList<>();
         for (Item it : items) {
-            codes.add(CodeLine.parse(it.code()));
+            codes.add(CodeLine.parseForCalculation(it.code()));
             cards.add(it.card());
         }
         Summary s = new Summary();
@@ -413,7 +413,7 @@ public class StructuralSummaryCalculator {
         List<CodeLine> codes = new ArrayList<>();
         List<String> cards = new ArrayList<>();
         for (Item it : items) {
-            codes.add(CodeLine.parse(it.code()));
+            codes.add(CodeLine.parseForCalculation(it.code()));
             cards.add(it.card());
         }
 

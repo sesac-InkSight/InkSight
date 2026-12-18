@@ -33,18 +33,21 @@ public class CodingController {
         return service.status(id);
     }
 
-    public record CodeRequest(String code) {}
+    public record CodeRequest(String code, String reviewedWarnings) {}
+
+    public record AcceptRequest(boolean areaConfirmed, String reviewedWarnings) {}
 
     /** [수정] 후 확정 */
     @PutMapping("/responses/{rid}/code")
     public ExamDocument update(@PathVariable long id, @PathVariable String rid, @RequestBody CodeRequest req) {
-        return service.updateCode(id, rid, req.code());
+        return service.updateCode(id, rid, req.code(), req.reviewedWarnings());
     }
 
     /** [수락] */
     @PostMapping("/responses/{rid}/accept")
-    public ExamDocument accept(@PathVariable long id, @PathVariable String rid) {
-        return service.accept(id, rid);
+    public ExamDocument accept(@PathVariable long id, @PathVariable String rid,
+                               @RequestBody(required = false) AcceptRequest req) {
+        return service.accept(id, rid, req != null && req.areaConfirmed(), req == null ? null : req.reviewedWarnings());
     }
 
     @PostMapping("/responses/{rid}/unconfirm")

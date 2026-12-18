@@ -122,10 +122,17 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
   const accept = (r) =>
     run(async () => {
       const draft = (drafts[r.id] || "").trim();
-      if (draft && draft !== r.coding?.code) {
-        setDoc(await api.updateCode(id, r.id, draft));
-      } else {
-        setDoc(await api.acceptCode(id, r.id));
+      if (!draft) return;
+      const submit = (reviewedWarnings) => draft !== r.coding?.code
+        ? api.updateCode(id, r.id, draft, reviewedWarnings)
+        : api.acceptCode(id, r.id, Boolean(r.coding?.locationUncertain), reviewedWarnings);
+      try {
+        setDoc(await submit());
+      } catch (error) {
+        if (error.code !== "CODING_WARNINGS") throw error;
+        if (window.confirm(`${error.message}\n\n이 경고를 확인하고 입력한 부호를 확정할까요?`)) {
+          setDoc(await submit(error.message));
+        }
       }
     });
 
@@ -270,7 +277,7 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                                 }
                               />
                               <button className="btn sm pri" disabled={busy || !(drafts[r.id] || "").trim()} onClick={() => accept(r)}>
-                                {changed ? "고쳐서 확정" : "수락"}
+                                {changed ? "고쳐서 확정" : c.locationUncertain ? "영역 확인 후 확정" : "수락"}
                               </button>
                             </div>
                           ) : (
@@ -334,7 +341,7 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                           </td>
                         </tr>
                       )}
-                      {!isOpen && !c.confirmed && c.ruleIssues?.length > 0 && (
+                      {!isOpen && c.ruleIssues?.length > 0 && (
                         <tr className={styles.issueRow}>
                           <td colSpan={3} />
                           <td colSpan={4}>

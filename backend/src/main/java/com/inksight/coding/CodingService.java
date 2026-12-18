@@ -9,6 +9,7 @@ import com.inksight.exam.ExamService;
 import com.inksight.exam.ExamState;
 import com.inksight.score.ScoreService;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -312,50 +313,57 @@ public class CodingService {
         return READY;
     }
 
-    /** [수정]: 부호를 고쳐서 확정한다. 형식이 틀리면 저장하지 않는다. */
-    public ExamDocument updateCode(long examId, String responseId, String text) {
+    /** [수정]: 입력한 부호를 검토하고 확정한다. */
+    public ExamDocument updateCode(long examId, String responseId, String text, String reviewedWarnings) {
         ExamDocument doc = editable(examId);
         Response r = find(doc, responseId);
-        CodeLine code;
-        try {
-            code = parseFor(r, text);
-        } catch (CodeLine.CodeFormatException e) {
-            throw ApiException.badRequest("올바른 기호를 입력해 주세요. " + e.getMessage());
-        }
-        Coding c = r.getCoding() == null ? new Coding() : r.getCoding();
-        c.setCode(code.format());
-        c.setLocation(code.location);
-        c.setLocationUncertain(false);
-        confirm(doc, r, c);
-        return save(doc);
+        return confirmCode(doc, r, text, reviewedWarnings);
     }
 
     /** [수락]: 제안된 부호를 그대로 확정한다. */
-    public ExamDocument accept(long examId, String responseId) {
+    public ExamDocument accept(long examId, String responseId, boolean areaConfirmed, String reviewedWarnings) {
         ExamDocument doc = editable(examId);
         Response r = find(doc, responseId);
         Coding c = r.getCoding();
         if (c == null || c.getCode() == null) {
             throw ApiException.badRequest("제안된 부호가 없습니다. 부호를 직접 입력해 주세요.");
         }
+        if (c.isLocationUncertain() && !areaConfirmed) {
+            throw ApiException.badRequest("반응영역을 확인한 뒤 [영역 확인 후 확정]을 눌러 주세요.");
+        }
+        return confirmCode(doc, r, c.getCode(), reviewedWarnings);
+    }
+
+    private ExamDocument confirmCode(ExamDocument doc, Response r, String text, String reviewedWarnings) {
+        CodeLine code;
         try {
-            parseFor(r, c.getCode());
+            code = CodeLine.parseForCalculation(text);
         } catch (CodeLine.CodeFormatException e) {
             throw ApiException.badRequest("올바른 기호를 입력해 주세요. " + e.getMessage());
         }
-        if (c.isLocationUncertain()) {
-            throw ApiException.badRequest("반응영역을 확인해야 합니다. [수정]으로 반응영역을 정해 주세요.");
+        String formatted = code.format();
+        Coding c = r.getCoding() == null ? new Coding() : r.getCoding();
+        var warnings = new LinkedHashSet<>(rules.confirmationWarnings(r.getCard(), code));
+        if (Objects.equals(c.getCode(), formatted) && c.getRuleIssues() != null) {
+            c.getRuleIssues().stream().filter(issue -> !issue.startsWith("반응영역:")).forEach(warnings::add);
         }
+        if (!warnings.isEmpty()) {
+            String message = String.join("\n", warnings);
+            if (!message.equals(reviewedWarnings)) {
+                throw new ApiException(HttpStatus.CONFLICT, "CODING_WARNINGS", message);
+            }
+        }
+        if (code.areaCode != null) {
+            c.setAreaCodes(List.of(code.areaCode));
+        } else if (!Objects.equals(c.getLocation(), code.location)) {
+            c.setAreaCodes(List.of());
+        }
+        c.setCode(formatted);
+        c.setLocation(code.location);
+        c.setLocationUncertain(false);
+        c.setRuleIssues(List.copyOf(warnings));
         confirm(doc, r, c);
         return save(doc);
-    }
-
-    /** 부호를 읽고 카드에 맞는지(무채색 카드의 색채, GHR·PHR, Z값)까지 확인한다. */
-    private CodeLine parseFor(Response r, String text) {
-        CodeLine code = CodeLine.parse(text);
-        code.validateFor(r.getCard());
-        rules.checkZValue(r.getCard(), code);
-        return code;
     }
 
     private void confirm(ExamDocument doc, Response r, Coding c) {
