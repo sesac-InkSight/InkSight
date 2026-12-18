@@ -153,6 +153,26 @@ def test_crop_keeps_full_width_so_right_edge_text_is_not_cut():
         assert 40 <= img.height <= 70  # 세로는 y~y+h에 여백만큼
 
 
+def test_crop_reaches_next_row_so_wrapped_last_line_is_kept():
+    from app.ocr import _crop
+
+    box = {"x": 0.1, "y": 0.2, "w": 0.5, "h": 0.05}  # 모델이 아랫줄을 빼고 준 높이. real_jpeg는 400px
+    short = _crop(real_jpeg(), box)
+    long = _crop(real_jpeg(), box, reach=0.4)
+    with Image.open(io.BytesIO(short)) as a, Image.open(io.BytesIO(long)) as b:
+        assert b.height > a.height + 40  # 다음 행(0.4) 직전까지 포함
+
+
+def test_review_that_drops_a_line_keeps_first_text_and_flags_it():
+    first = json.dumps({"cards": [{"cardNo": 1, "responses": [
+        {**row("글쎄요", True, 0.1), "inquiryText": "어떤 신체기관인지 잘 모르겠지만 아마도 위장인 것 같아요. 위장같이 생겼어요"}]}],
+        "unreadable": []}, ensure_ascii=False)
+    again = {"responseText": "글쎄요", "inquiryText": "어떤 신체기관인지", "confidence": 0.9, "needsReview": False, "note": ""}
+    http, _ = review_client([first, json.dumps(again, ensure_ascii=False)])
+    got = json.loads(http.post("/ocr/read", content=real_jpeg(), headers=HEADERS).json()["raw_text"])["cards"][0]["responses"][0]
+    assert "위장같이" in got["inquiryText"] and got["needsReview"] is True
+
+
 # ---- 사진 읽기 상한(행 수·시간) ----
 def many_rows(n):
     return json.dumps({"cards": [{"cardNo": 1, "responses": [row(f"r{i}", True, 0.01 * i) for i in range(n)]}],

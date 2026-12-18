@@ -47,8 +47,9 @@ def _json_of(text: str) -> dict | None:
     return v if isinstance(v, dict) else None
 
 
-def _crop(jpeg: bytes, box: dict) -> bytes | None:
+def _crop(jpeg: bytes, box: dict, reach: float = 0.0) -> bytes | None:
     """rowBox(사진 전체를 1로 본 비율)의 세로 범위로 한 행을 잘라 JPEG로 돌려준다. 좌표가 이상하면 None.
+    reach는 다음 행이 시작하는 높이다. 모델이 준 h가 줄바꿈된 아랫줄을 빼먹어도 다음 행 직전까지는 이 행으로 보고 자른다.
     가로는 사진 전체 폭을 쓴다. 1차 모델이 준 x·w가 손글씨 끝보다 안쪽이라 오른쪽 글자가 잘린 적이 있다."""
     from PIL import Image
 
@@ -59,7 +60,7 @@ def _crop(jpeg: bytes, box: dict) -> bytes | None:
         with Image.open(io.BytesIO(jpeg)) as img:
             img.load()
             width, height = img.size
-            top, bottom = max(0.0, y - CROP_MARGIN), min(1.0, y + h + CROP_MARGIN)
+            top, bottom = max(0.0, y - CROP_MARGIN), min(1.0, max(y + h, reach) + CROP_MARGIN)
             if bottom <= top:
                 return None
             piece = img.convert("RGB").crop((0, round(top * height), width, round(bottom * height)))
@@ -68,6 +69,13 @@ def _crop(jpeg: bytes, box: dict) -> bytes | None:
         return out.getvalue()
     except (KeyError, TypeError, ValueError, OSError):
         return None
+
+
+def _top(row: dict) -> float:
+    try:
+        return float(row["rowBox"]["y"])
+    except (KeyError, TypeError, ValueError):
+        return 0.0
 
 
 async def _review(jpeg: bytes, draft: dict, client: LLMClient, s: Settings,
@@ -79,11 +87,14 @@ async def _review(jpeg: bytes, draft: dict, client: LLMClient, s: Settings,
     if len(rows) > s.ocr_review_max_rows:
         log.warning("ocr 다시 읽기 행이 너무 많아 앞 %s행만 읽음 (표시된 행 %s)", s.ocr_review_max_rows, len(rows))
         rows = rows[:s.ocr_review_max_rows]
+    starts = sorted(_top(r) for c in draft.get("cards") or [] if isinstance(c, dict) for r in c.get("responses") or []
+                    if isinstance(r, dict) and isinstance(r.get("rowBox"), dict))
     gate = asyncio.Semaphore(REVIEW_PARALLEL)
     done = {"rows": 0, "input": 0, "output": 0}
 
     async def one(row: dict) -> None:
-        piece = _crop(jpeg, row["rowBox"])
+        top = _top(row)
+        piece = _crop(jpeg, row["rowBox"], next((y for y in starts if y > top + 1e-6), 0.0))
         if piece is None:
             return
         async with gate:
@@ -99,6 +110,10 @@ async def _review(jpeg: bytes, draft: dict, client: LLMClient, s: Settings,
             return
         if not (got["responseText"].strip() or got["inquiryText"].strip()):
             return  # 비어 있으면 1차 글을 잃지 않는다
+        if len(got["responseText"].strip() + got["inquiryText"].strip()) < 0.7 * len(
+                str(row.get("responseText", "")).strip() + str(row.get("inquiryText", "")).strip()):
+            row["needsReview"], row["note"] = True, "다시 읽은 글이 처음보다 많이 짧아 줄이 빠졌을 수 있음"
+            return  # 한 줄을 통째로 놓친 것일 수 있다. 처음 글을 지키고 사람이 보게 한다
         row["responseText"], row["inquiryText"] = got["responseText"], got["inquiryText"]
         row["needsReview"] = bool(got.get("needsReview", True))
         row["note"] = got["note"] if isinstance(got.get("note"), str) else ""
