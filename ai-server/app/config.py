@@ -11,6 +11,7 @@ load_dotenv(ROOT / ".env")
 DEFAULT_MODELS = {
     "anthropic": "claude-sonnet-5-5",
     "openai": "gpt-6.1-terra",
+    "gemini": "gemini-2.5-pro",  # 사진 읽기(OCR) 전용. 부호 제안에는 쓰지 않는다
     "fake": "fake-coder",
 }
 
@@ -18,6 +19,7 @@ DEFAULT_MODELS = {
 DEFAULT_OCR_MODELS = {
     "anthropic": "claude-sonnet-5-5",
     "openai": "gpt-6.1-terra",
+    "gemini": "gemini-2.5-pro",  # 모델 이름은 Google의 최신 목록에서 확인해 AI_OCR_MODEL_GEMINI로 바꾼다
     "fake": "fake-ocr",
 }
 
@@ -25,6 +27,7 @@ DEFAULT_OCR_MODELS = {
 DEFAULT_OCR_REVIEW_MODELS = {
     "anthropic": "",
     "openai": "",
+    "gemini": "",
     "fake": "fake-review",
 }
 
@@ -83,9 +86,12 @@ def load_settings(**override) -> Settings:
     """AI_PROVIDER: 서비스가 기본으로 쓰는 회사(anthropic | openai | fake).
     키·모델은 회사마다 따로 둔다(AI_API_KEY_OPENAI, AI_MODEL_ANTHROPIC 등). 그래서 평가 스크립트는
     --provider만 바꿔 두 회사를 같은 .env로 부를 수 있다."""
+    explicit = override.get("provider") is not None  # 사진 읽기용 설정은 회사를 직접 넘겨 부른다
     provider = (override.pop("provider", None) or os.getenv("AI_PROVIDER") or "fake").lower()
     if provider not in DEFAULT_MODELS:
         raise ValueError(f"AI_PROVIDER는 {', '.join(DEFAULT_MODELS)} 중 하나여야 합니다: {provider}")
+    if provider == "gemini" and not explicit:
+        raise ValueError("AI_PROVIDER는 gemini가 될 수 없습니다. Gemini는 사진 읽기 전용이라 AI_OCR_PROVIDER=gemini로 지정하세요")
     api_key = "" if provider == "fake" else _company_env("AI_API_KEY", provider)
     model = "" if provider == "fake" else _company_env("AI_MODEL", provider)
     # 부호 제안은 openai, 사진 읽기는 anthropic(Haiku)처럼 따로 쓸 수 있다

@@ -4,8 +4,8 @@ uvicorn[standard]==0.56.0
 pydantic==2.14.4
 anthropic==2.20.0
 openai==3.66.0
+httpx==0.29.0  # Gemini 호출(anthropic·openai SDK도 쓴다)
 python-dotenv==1.2.4
 pillow==13.0.0
 # 시험
 pytest==9.2.0
-httpx==0.29.0

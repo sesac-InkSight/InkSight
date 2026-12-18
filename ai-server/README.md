@@ -30,6 +30,7 @@ AI_SERVER_URL=http://localhost:8000
 ```
 
 - API 키는 `.env`(AI 서버)에만 둔다. Spring과 브라우저는 키를 모른다.
+- 검사지 사진 읽기를 Google Gemini로 쓰려면 `ai-server/.env`에 `AI_OCR_PROVIDER=gemini`, `AI_API_KEY_GEMINI=…`를 넣고 AI 서버를 다시 켠다(모델은 기본 `gemini-2.5-pro`, `AI_OCR_MODEL_GEMINI`로 바꾼다). Gemini는 사진 읽기 전용이라 `AI_PROVIDER`에는 쓸 수 없다. 켠 뒤 `GET /health`의 `ocr_provider`·`ocr_model`로 확인한다. 아직 실제 Gemini 호출로는 시험하지 못했다.
 - 검사지 사진 읽기만 Claude Sonnet으로 쓰려면 `ai-server/.env`에 `AI_OCR_PROVIDER=anthropic`, `AI_API_KEY_ANTHROPIC=…`(모델은 기본 `claude-sonnet-5-5`)를 넣고 AI 서버를 다시 켠다. 부호 제안 쪽 `AI_PROVIDER`는 그대로 둘 수 있다. 백엔드는 `INKSIGHT_AI_OCR_PROVIDER=server`로 켠다. 켠 뒤 `GET /health`의 `ocr_provider`·`ocr_model`로 확인한다.
 - 서버 로그에는 걸린 시간·요청 횟수·토큰만 남기고 반응 원문은 남기지 않는다.
 - 상태 확인: `GET /health` (회사, 모델, 프롬프트 버전과 지문)
