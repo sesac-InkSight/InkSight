@@ -65,7 +65,7 @@ def test_ocr_provider_can_differ_from_coding_provider(monkeypatch):
     monkeypatch.setenv("AI_OCR_PROVIDER", "anthropic")
     s = load_settings(provider="fake")
     assert s.provider == "fake" and s.ocr_provider == "anthropic"
-    assert s.ocr_model == "claude-haiku-5-5"  # 사진 읽기 기본 모델
+    assert s.ocr_model == "claude-sonnet-5-5"  # 사진 읽기 기본 모델
 
 
 # ---- 확인 필요 행만 더 좋은 모델로 다시 읽기 ----
@@ -84,7 +84,7 @@ def real_jpeg():
 
 def row(text, review, y):
     return {"order": 1, "responseText": text, "inquiryText": "질문", "regions": [],
-            "rowBox": {"x": 0.1, "y": y, "w": 0.8, "h": 0.2}, "confidence": 0.5, "needsReview": review, "note": "흐림" if review else ""}
+            "rowBox": {"x": 0.1, "y": y, "w": 0.8, "h": 0.2}, "confidence": 0.5 if review else 0.99, "needsReview": review, "note": "흐림" if review else ""}
 
 
 def draft_two_rows():
@@ -151,6 +151,42 @@ def test_crop_keeps_full_width_so_right_edge_text_is_not_cut():
     with Image.open(io.BytesIO(piece)) as img:
         assert img.width == 200  # x·w가 좁아도 가로는 전체
         assert 40 <= img.height <= 70  # 세로는 y~y+h에 여백만큼
+
+
+def test_crop_reaches_next_row_so_wrapped_last_line_is_kept():
+    from app.ocr import _crop
+
+    box = {"x": 0.1, "y": 0.2, "w": 0.5, "h": 0.05}  # 모델이 아랫줄을 빼고 준 높이. real_jpeg는 400px
+    short = _crop(real_jpeg(), box)
+    long = _crop(real_jpeg(), box, reach=0.4)
+    with Image.open(io.BytesIO(short)) as a, Image.open(io.BytesIO(long)) as b:
+        assert b.height > a.height + 40  # 다음 행(0.4) 직전까지 포함
+
+
+def test_review_that_drops_a_line_keeps_first_text_and_flags_it():
+    first = json.dumps({"cards": [{"cardNo": 1, "responses": [
+        {**row("글쎄요", True, 0.1), "inquiryText": "어떤 신체기관인지 잘 모르겠지만 아마도 위장인 것 같아요. 위장같이 생겼어요"}]}],
+        "unreadable": []}, ensure_ascii=False)
+    again = {"responseText": "글쎄요", "inquiryText": "어떤 신체기관인지", "confidence": 0.9, "needsReview": False, "note": ""}
+    http, _ = review_client([first, json.dumps(again, ensure_ascii=False)])
+    got = json.loads(http.post("/ocr/read", content=real_jpeg(), headers=HEADERS).json()["raw_text"])["cards"][0]["responses"][0]
+    assert "위장같이" in got["inquiryText"] and got["needsReview"] is True
+
+
+def test_prompts_do_not_ask_model_to_make_text_natural():
+    from app.ocr import PROMPT, REVIEW_PROMPT
+
+    assert "자연스러운 한국어가 되도록" not in REVIEW_PROMPT  # 글을 매끄럽게 고치라고 하면 없는 말을 지어낸다
+    assert "덧붙이지" in PROMPT and "덧붙이지" in REVIEW_PROMPT
+
+
+def test_confident_looking_but_low_confidence_row_is_flagged_even_without_review_model():
+    r = {**row("봄이고", False, 0.1), "confidence": 0.8}
+    ok = {**row("리본", False, 0.5), "confidence": 0.99}
+    first = json.dumps({"cards": [{"cardNo": 1, "responses": [r, ok]}], "unreadable": []}, ensure_ascii=False)
+    http, fake = review_client([first], review_model="")
+    got = json.loads(http.post("/ocr/read", content=real_jpeg(), headers=HEADERS).json()["raw_text"])["cards"][0]["responses"]
+    assert got[0]["needsReview"] is True and got[1]["needsReview"] is False and fake.calls == 1
 
 
 # ---- 사진 읽기 상한(행 수·시간) ----

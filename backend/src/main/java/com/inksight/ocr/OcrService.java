@@ -54,11 +54,13 @@ public class OcrService {
     private final OcrAi ai;
     private final ExamService examService;
     private final CryptoConverter crypto;
+    private final OcrQuota quota;
     private final Path dir;
     private final ObjectMapper mapper = JsonMapper.builder().build();
 
-    public OcrService(OcrJobRepository jobs, ExamFileRepository exams, OcrAi ai, ExamService examService, AppProperties props, CryptoConverter crypto) {
+    public OcrService(OcrJobRepository jobs, ExamFileRepository exams, OcrAi ai, ExamService examService, AppProperties props, CryptoConverter crypto, OcrQuota quota) {
         this.crypto = crypto;
+        this.quota = quota;
         this.examService = examService;
         this.jobs = jobs;
         this.exams = exams;
@@ -363,6 +365,7 @@ public class OcrService {
         jobs.save(job);
         try {
             OcrAi.Result r = ai.read(crypto.decryptBytes(Files.readAllBytes(Path.of(job.getImagePath()))));
+            quota.clearExhausted();
             job.setModel(r.model());
             job.setInputTokens(r.inputTokens());
             job.setOutputTokens(r.outputTokens());
@@ -378,6 +381,9 @@ public class OcrService {
         } catch (ApiException e) {
             // 사용자에게 안내할 수 있는 이유(거절, 분량 초과 등)는 그대로 보여 준다
             log.warn("OCR job {} 실패: {}", id, e.getMessage());
+            if (OcrQuota.PROVIDER_EXHAUSTED.equals(e.getCode())) {
+                quota.markExhausted(); // 이후 업로드는 쿨다운 동안 AI를 부르지 않고 바로 거절한다
+            }
             job.setStatus(OcrStatus.FAILED);
             job.setError(e.getMessage());
         } catch (Exception e) {

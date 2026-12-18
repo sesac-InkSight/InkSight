@@ -70,6 +70,25 @@ class OcrQuotaTest {
         mvc.perform(get("/api/ocr/status")).andExpect(jsonPath("$.used").value(2));
     }
 
+    @Autowired OcrQuota quota;
+
+    @Test
+    void whenAiTokensAreGoneStatusSaysSoAndUploadIsRefusedWithoutUsingTheCount() throws Exception {
+        long exam = exams.create(new CreateExamRequest("X-" + System.nanoTime(), null, "2026-12-13")).getId();
+        quota.markExhausted();
+        try {
+            mvc.perform(get("/api/ocr/status")).andExpect(jsonPath("$.available").value(false))
+                    .andExpect(jsonPath("$.reason").value("AI_QUOTA_EXHAUSTED"));
+            mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png())))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.code").value("AI_QUOTA_EXHAUSTED"));
+            mvc.perform(get("/api/ocr/status")).andExpect(jsonPath("$.used").value(0));
+        } finally {
+            quota.clearExhausted();
+        }
+        mvc.perform(get("/api/ocr/status")).andExpect(jsonPath("$.reason").value("PROVIDER_OFF")); // 이 시험은 더미 모드라 풀리면 원래 이유로 돌아간다
+    }
+
     private byte[] png() throws Exception {
         ByteArrayOutputStream o = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(50, 50, BufferedImage.TYPE_INT_ARGB), "png", o);

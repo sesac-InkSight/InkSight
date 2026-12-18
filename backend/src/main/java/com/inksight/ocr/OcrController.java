@@ -1,6 +1,7 @@
 package com.inksight.ocr;
 
 import com.inksight.admin.AdminUser;
+import com.inksight.common.ApiException;
 import com.inksight.common.AppProperties;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -11,6 +12,7 @@ import java.util.List;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -59,6 +61,9 @@ public class OcrController {
         }
         int limit = admin(auth) ? 0 : quota.limit();
         int used = quota.used("account:" + auth.getName());
+        if (quota.exhausted()) {
+            return new Availability(false, OcrQuota.PROVIDER_EXHAUSTED, limit, used);
+        }
         if (props.ai() == null || !"server".equals(props.ai().ocrProvider())) {
             return new Availability(false, "PROVIDER_OFF", limit, used);
         }
@@ -73,6 +78,9 @@ public class OcrController {
     @PostMapping("/ocr")
     public ResponseEntity<OcrDtos.Job> upload(@RequestParam Long examId, @RequestParam("file") MultipartFile file,
                                               Authentication auth) {
+        if (quota.exhausted()) { // 횟수를 쓰기 전에 거절한다. AI는 이미 바닥이라 불러도 실패한다
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, OcrQuota.PROVIDER_EXHAUSTED, OcrQuota.EXHAUSTED_MESSAGE);
+        }
         String key = "account:" + auth.getName(); // 로그인하지 않으면 SecurityConfig가 여기까지 오기 전에 거절한다
         boolean counted = !admin(auth);
         if (counted) {
