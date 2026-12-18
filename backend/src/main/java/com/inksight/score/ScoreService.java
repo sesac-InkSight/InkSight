@@ -1,12 +1,14 @@
 package com.inksight.score;
 
 import com.inksight.common.ApiException;
-import com.inksight.exam.*;
+import com.inksight.exam.ExamDocument;
+import com.inksight.exam.ExamFile;
+import com.inksight.exam.ExamFileRepository;
+import com.inksight.exam.ExamService;
+import com.inksight.exam.ExamState;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.Map;
 
 /** 구조적 요약 단계. 계산은 {@link StructuralSummaryCalculator}(프로그램)가 하고 AI는 쓰지 않는다. */
 @Service
@@ -70,6 +72,7 @@ public class ScoreService {
             , newSummary.getCore(), newSummary.getIdeation(), newSummary.getAffect(), newSummary.getMediation()
             , newSummary.getProcessing(), newSummary.getInterpersonal(), newSummary.getSelfPerception(), newSummary.getSpecialIndices());
 
+        doc.setSummary(dto);
         exams.save(doc);
         return doc;
     }
