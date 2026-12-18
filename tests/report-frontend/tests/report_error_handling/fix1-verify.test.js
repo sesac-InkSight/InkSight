@@ -188,12 +188,14 @@ describe("F1. 4xx 저장 거절: 사유 표시 + 새 불확실성 없음", () =>
     });
   }
 
-  it("F1b 401 저장 거절: 로그인 이동 시도 순간 미저장 경고가 켜져 있다(작성 내용 보호)", async () => {
+  it("F1b 401 저장 거절: 분석 화면 유지(로그인 이동 없음), 미저장 경고 활성(작성 내용 보호)", async () => {
     await mount();
     server.reply["PUT report"] = () => errBody(401, "로그인이 필요합니다.");
     await type("저장 안 된 소견");
     await click(saveBtn());
-    expect(navs).toEqual([{ warned: true, text: "저장 안 된 소견" }]);
+    // [PR #45 정책 변경] 이전: 이동 시도 1회(경고 활성) → 이후: 이동 시도 없음, 경고는 유지
+    expect(navs).toEqual([]);
+    expect(fireBeforeUnload()).toBe(true);
     expect(ta().value).toBe("저장 안 된 소견");
   });
 
@@ -313,7 +315,10 @@ describe("F5. 불확실성은 정상 저장 확인 전까지 4xx 로 해제되�
     server.reply["PUT report"] = () => errBody(401, "로그인이 필요합니다.");
     await click(saveBtn());
     expect(errToasts()[1]).toBe(`${SAVE_BASE} 사유: 로그인이 필요합니다.`);
-    expect(navs.at(-1)).toEqual({ warned: true, text: "고친 보고서" });
+    // [PR #45 정책 변경] 이전: 401 때 이동 시도(경고 활성) → 이후: 이동 시도 없음, 내용·경고 유지
+    expect(navs).toEqual([]);
+    expect(ta().value).toBe("고친 보고서");
+    expect(fireBeforeUnload()).toBe(true);
     await type(ORIGINAL);
     expect(status()).toBe("저장 결과 확인 필요 · 다시 저장");
     expect(fireBeforeUnload()).toBe(true);

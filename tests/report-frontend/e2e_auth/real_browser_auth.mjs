@@ -159,8 +159,9 @@ async function uiLogoutInOtherTab(ctx) {
   page.__dialogs = [];
   await page.getByRole("button", { name: "보고서 저장" }).click(); await settle(page, 2000);
   const tl = await toasts(page);
-  check("R5-1", "[REAL] 세션 무효 후 저장 → 실제 401 → 로그인 이동 시도 때 beforeunload 경고", page.__dialogs.some((d) => d.type === "beforeunload"), { dialogs: page.__dialogs });
-  check("R5-2", "[REAL] 경고에서 머무르기 → 분석 화면 유지, 작성 내용 유지, '저장 실패'", page.url().includes(`/exams/${id}/analysis`) && (await ta(page).inputValue()) === "세션 끊긴 뒤 미저장 소견" && (await statusPill(page)) === "저장 실패", { url: page.url(), pill: await statusPill(page) });
+  // [PR #45 정책 변경] 이전: 401 → 로그인 이동 시도 → beforeunload 경고 → 이후: 분석 화면은 이동 시도 자체가 없어 경고 창도 없음
+  check("R5-1", "[REAL] 세션 무효 후 저장 → 실제 401 → 분석 화면 유지(로그인 이동 없음), 경고 창 없음", page.__dialogs.length === 0 && page.url().includes(`/exams/${id}/analysis`), { dialogs: page.__dialogs, url: page.url() });
+  check("R5-2", "[REAL] 401 후 분석 화면 유지, 작성 내용 유지, '저장 실패'", page.url().includes(`/exams/${id}/analysis`) && (await ta(page).inputValue()) === "세션 끊긴 뒤 미저장 소견" && (await statusPill(page)) === "저장 실패", { url: page.url(), pill: await statusPill(page) });
   check("R5-3", "[REAL] 오류 알림에 서버 사유 '로그인이 필요합니다.' 표시", tl.includes(`${SAVE_BASE} ${LOGIN_REASON}`), { toasts: tl });
   check("R5-4", "[REAL] 401 저장 시도로 서버 파일·본문 불변", sameHashes(before, dataHashes()) && (await serverDoc(id)).report.text !== "세션 끊긴 뒤 미저장 소견");
   // 4xx 거절 → 기존 저장 내용으로 되돌리면 경고 해제(실서버 401)
@@ -178,17 +179,21 @@ async function uiLogoutInOtherTab(ctx) {
   await p2.goto(`${APP}/`); await p2.getByRole("button", { name: "로그아웃" }).click(); await p2.waitForTimeout(800);
   page.__reqs = []; page.__dialogs = [];
   await page.getByRole("button", { name: "보고서 확정" }).click(); await settle(page, 2000);
-  check("R7", "[REAL] 세션 무효 + 미저장 확정 → PUT 401, 확정 POST 0회, 경고 후 내용 유지, 서버 REPORT", reqCount(page, `PUT /api/exams/${id}/report`) === 1 && reqCount(page, `POST /api/exams/${id}/report/confirm`) === 0 && (await ta(page).inputValue()) === "확정하려던 소견" && (await serverDoc(id)).state === "REPORT" && (await toasts(page)).includes("보고서를 저장하지 못해 확정하지 않았습니다. 다시 시도해 주세요. " + LOGIN_REASON), { reqs: page.__reqs, last: await lastToast(page) });
-  // 경고에서 나가기 → /login → 재로그인 후 다시 열면 미저장 내용 사라짐(관찰)
+  check("R7", "[REAL] 세션 무효 + 미저장 확정 → PUT 401, 확정 POST 0회, 화면·내용 유지, 서버 REPORT", reqCount(page, `PUT /api/exams/${id}/report`) === 1 && reqCount(page, `POST /api/exams/${id}/report/confirm`) === 0 && (await ta(page).inputValue()) === "확정하려던 소견" && (await serverDoc(id)).state === "REPORT" && (await toasts(page)).includes("보고서를 저장하지 못해 확정하지 않았습니다. 다시 시도해 주세요. " + LOGIN_REASON), { reqs: page.__reqs, last: await lastToast(page) });
+  // [PR #45 정책 변경] 이전: 저장 401 → 자동 로그인 이동 → 경고에서 '나가기' → 이후: 자동 이동이 없으므로
+  //   사용자가 직접 로그인 화면으로 떠나는 경우로 바꿔, 미저장 경고가 뜨고 '나가기'를 고르면 내용이 사라지는지 본다
+  page.__dialogs = [];
   page.__policy = "accept";
-  await page.getByRole("button", { name: "보고서 저장" }).click();
+  await page.getByRole("button", { name: "보고서 저장" }).click(); await settle(page, 1500);
+  const stayedAfter401 = page.url().includes(`/exams/${id}/analysis`);
+  await page.goto(`${APP}/login`).catch(() => {});
   await page.waitForURL(/\/login/, { timeout: 8000 }).catch(() => {});
-  const wentLogin = new URL(page.url()).pathname === "/login";
+  const wentLogin = new URL(page.url()).pathname === "/login" && stayedAfter401 && page.__dialogs.some((d) => d.type === "beforeunload");
   page.__policy = "dismiss";
   await uiLogin(page); await openReport(page, id);
   const textAfter = await ta(page).inputValue();
-  info("R7b", "[REAL] 경고에서 '나가기' → /login, 재로그인 후 다시 열면 미저장 내용('확정하려던 소견') 없음, 서버 마지막 저장본 표시(알려진 한계)", { wentLogin, textAfter, lost: textAfter !== "확정하려던 소견" });
-  check("R7c", "[REAL] '나가기' 선택 시 /login 이동", wentLogin);
+  info("R7b", "[REAL] 401 뒤 사용자가 직접 떠나며 경고에서 '나가기' → /login, 재로그인 후 다시 열면 미저장 내용('확정하려던 소견') 없음, 서버 마지막 저장본 표시(알려진 한계)", { wentLogin, textAfter, lost: textAfter !== "확정하려던 소견" });
+  check("R7c", "[REAL] 저장 401 뒤 화면 유지 → 사용자가 직접 떠나면 beforeunload 경고 → '나가기' 선택 시 /login 이동", wentLogin, { dialogs: page.__dialogs });
   await ctx.close();
 }
 
@@ -310,7 +315,8 @@ async function uiLogoutInOtherTab(ctx) {
   const idleReqs = page.__reqs.slice();
   page.__dialogs = [];
   await page.getByRole("button", { name: "보고서 저장" }).click(); await settle(page, 2000);
-  check("R13-1", "[REAL] 유휴 75초(서버 세션 1분) 후 저장 → 401, beforeunload 경고, 머무르면 내용 유지, 사유 표시", page.__dialogs.some((d) => d.type === "beforeunload") && (await ta(page).inputValue()) === "만료 직전까지 쓴 소견" && (await toasts(page)).includes(`${SAVE_BASE} ${LOGIN_REASON}`), { idleReqs, dialogs: page.__dialogs, last: await lastToast(page) });
+  // [PR #45 정책 변경] 이전: 401 → 이동 시도 → beforeunload 경고 → 이후: 이동 시도·경고 창 없이 화면 유지
+  check("R13-1", "[REAL] 유휴 75초(서버 세션 1분) 후 저장 → 401, 분석 화면 유지(경고 창 없음), 내용 유지, 사유 표시", page.__dialogs.length === 0 && page.url().includes(`/exams/${id}/analysis`) && (await ta(page).inputValue()) === "만료 직전까지 쓴 소견" && (await toasts(page)).includes(`${SAVE_BASE} ${LOGIN_REASON}`), { idleReqs, dialogs: page.__dialogs, last: await lastToast(page) });
   const p2 = await newPage(ctx); await uiLogin(p2);
   await page.getByRole("button", { name: "보고서 저장" }).click(); await settle(page);
   check("R13-2", "[REAL] 다른 탭 재로그인 후 저장 → 서버 반영", (await serverDoc(id)).report.text === "만료 직전까지 쓴 소견" && (await statusPill(page)) === "✓ 저장 완료");

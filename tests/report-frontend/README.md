@@ -11,7 +11,7 @@
 ```
 tests/report-frontend/
 ├─ package.json / package-lock.json   독립 의존성 (vitest 3.2.7, react 19.1.0 = frontend와 같은 버전)
-├─ vitest.config.js                    기본 회귀 대상: tests/** (367개)
+├─ vitest.config.js                    기본 회귀 대상: tests/** (392개)
 ├─ vitest.legacy.config.js             보관용 구 자동 저장 테스트 전용
 ├─ .gitignore                          app-copy, node_modules, .env, 로그, 결과물, 검사 데이터 제외
 ├─ scripts/
@@ -27,13 +27,17 @@ tests/report-frontend/
 │  ├─ pr31_regression/
 │  │  ├─ summary-confirm-errors.test.js  9개
 │  │  └─ account-pages.test.js           8개
-│  └─ pr36_integration/
-│     └─ word-download-auth.test.js      24개
+│  ├─ pr36_integration/
+│  │  └─ word-download-auth.test.js      24개
+│  └─ pr45_auth_pages/
+│     └─ auth-pages-policy.test.js       25개
 ├─ legacy/autosave/                    보관용(기본 실행 제외) 구 자동 저장 테스트 29개 + fakeServer.js
 ├─ browser-e2e/                        실브라우저 E2E(별도 실행, 별도 package.json)
-│  └─ pr36/
-│     ├─ pr36_browser_check.mjs         Word 다운로드 및 401 브라우저 검증
-│     └─ stub_backend.mjs               로컬 모의 백엔드
+│  ├─ pr36/
+│  │  ├─ pr36_browser_check.mjs         Word 다운로드 및 401 브라우저 검증
+│  │  └─ stub_backend.mjs               로컬 모의 백엔드
+│  └─ pr45/
+│     └─ pr45_real_chrome.mjs            실제 세션 만료 및 인증 정책 검증
 └─ tools/                              일반 회귀 테스트가 아닌 관찰·변이 시험 도구
    ├─ backend_filler_probe.mjs
    └─ mutate.py
@@ -48,7 +52,8 @@ tests/report-frontend/
 | PR #40 리뷰 집중 | tests/report_error_recovery/review-focus.test.js | 47 | O |
 | PR #40 리뷰 수정 | tests/report_error_handling/fix1-verify.test.js | 63 | O |
 | PR #40 상태 분류 | tests/report_status_policy/status-policy.test.js | 62 | O |
-| **합계** | | **367** | |
+| PR #45 인증 정책 | tests/pr45_auth_pages/auth-pages-policy.test.js | 25 | O |
+| **합계** | | **392** | |
 | 구 자동 저장(보관) | legacy/autosave/report.test.js | 29 | X |
 
 ## 실행 방법
@@ -58,12 +63,12 @@ tests/report-frontend/
 ```bash
 cd tests/report-frontend
 npm ci          # 처음 한 번 (이 폴더의 package-lock.json 기준)
-npm test        # 367개 실행. 시작할 때 frontend → app-copy 를 자동으로 새로 복사한다
+npm test        # 392개 실행. 시작할 때 frontend → app-copy 를 자동으로 새로 복사한다
 ```
 
 | 명령 | 내용 |
 |---|---|
-| `npm test` | 기본 회귀 367개 (정상 통과 366개, 예상 실패 1개) |
+| `npm test` | 기본 회귀 392개 (정상 통과 391개, 예상 실패 1개) |
 | `npm run test:issue32` | #32만 (154개) |
 | `npm run test:pr31` | PR #31만 (17개) |
 | `npx vitest run tests/pr36_integration` | PR #36만 (24개) |
@@ -91,7 +96,7 @@ $env:FRONTEND_DIR="C:\path\to\repo\frontend"; npm test   # PowerShell
 
 1. 이 폴더를 저장소 루트의 `tests/report-frontend/`에 그대로 둔다. `node_modules/`, `app-copy/`는 옮기지 않는다(있어도 `.gitignore`로 빠진다).
 2. 저장소 루트에서 `git status`로 아래만 추가되는지 확인한다. `frontend/` 아래는 바뀌지 않아야 한다.
-3. `cd tests/report-frontend && npm ci && npm test` → `Tests 367 passed (367)` (it.fails 예상 실패 1개 포함).
+3. `cd tests/report-frontend && npm ci && npm test` → `Tests 392 passed (392)` (it.fails 예상 실패 1개 포함).
 
 커밋 대상: `README.md`, `.gitignore`, `package.json`, `package-lock.json`, `vitest.config.js`, `vitest.legacy.config.js`, `scripts/`, `stubs/`, `e2e/captured_errors.json`, `tests/`, `legacy/`, `browser-e2e/`(`package.json`, `package-lock.json`, `*.mjs`), `tools/`.
 
@@ -363,6 +368,7 @@ PR #39 인증 정책 통합 직후 기존 단위 테스트 195개 중 184개가 
 | e2e4_issue32_v2.mjs | 저장 불확실성, 확정 결과 재조회 및 안정성 개선 |
 | pr36/pr36_browser_check.mjs | Word 다운로드, 인증 오류 및 미저장 내용 보호 |
 | pr36/stub_backend.mjs | PR #36 브라우저 검증용 로컬 모의 백엔드 |
+| pr45/pr45_real_chrome.mjs | 실제 Spring 및 Chrome 인증 정책 검증 |
 
 e2e.mjs는 가상 검사 ID를 실행 인자로 받는다.
 e2e2.mjs의 #11 SPA 뒤로 가기 실패는 알려진 한계이며 삭제하지 않는다.
@@ -628,3 +634,98 @@ Playwright 의존성은 browser-e2e 폴더에서 npm ci로 설치한다.
 - 신규 임시 검증 도구는 저장소에 추가하지 않았다.
 - 유료 AI API 호출 0회.
 - 운영 frontend 및 다른 팀원 담당 운영 코드는 변경하지 않았다.
+
+## PR #45 통합 이후 인증 정책 회귀 검증 (2026-12-18)
+
+### 인증 정책 변경
+
+이전 PR의 로그인 자동 이동 검증 결과는 당시 정책의 이력이다.
+PR #45 통합 이후 분석 화면에서는 API 401 응답으로 로그인 화면에 자동 이동하지 않는다.
+
+- 저장 실패 시 작성 내용 유지 및 서버 오류 사유 표시.
+- 미저장 상태에서 저장 실패 시 확정 POST 차단.
+- 확정 결과를 확인하지 못하면 기존 확정 불확실성 정책 유지.
+- 다른 탭에서 재로그인한 후 저장 및 확정 상태 확인 가능.
+- Word 다운로드 및 다시 고치기 실패 시 분석 화면 유지.
+- 직접 새로고침하거나 화면을 떠날 때 기존 미저장 내용 보호 정책 유지.
+- 내담자 리스트, 검사 기록 화면 및 AuthGate의 기존 인증 정책 유지.
+
+### 최종 프런트엔드 단위 테스트
+
+| 테스트 구분 | 실행 수 |
+|---|---:|
+| issue32 | 154 |
+| pr31_regression | 17 |
+| pr36_integration | 24 |
+| report_error_recovery | 47 |
+| report_error_handling | 63 |
+| report_status_policy | 62 |
+| pr45_auth_pages | 25 |
+| 합계 | 392 |
+
+- 테스트 파일 9/9.
+- 정상 통과 391개, 예상 실패 1개, 일반 실패 및 스킵 0개.
+- Vitest 표시: 392 passed (392).
+- 실행 시간: 25.44초.
+- 기존 React act() 경고 1건 발생.
+- 저장 PUT 무응답 결함은 해결되지 않았으며 it.fails로 유지한다.
+
+### 격리 환경 검증
+
+| 항목 | 결과 |
+|---|---|
+| 신규 인증 정책 단위 테스트 | 25/25 |
+| 단위 테스트 변이 검증 | 3/3 탐지 |
+| 실행 전 안전장치 검증 | 16/16 |
+| 결과 판정 함수 검증 | 17/17 |
+| 실행 중 실패 및 브라우저 정리 | 2/2 |
+| 실제 Chrome 최초 실행 | 26/27 |
+| 실제 Chrome 최종 실행 | 27/27 |
+
+실제 Chrome 검증은 격리 Spring/H2, AI dummy, 세션 유효 시간 1분 환경에서 수행하였다.
+일부 저장 불확실성 검증은 모의 500 응답을 사용한다.
+
+D3(재로그인 후 Word 다운로드)는 간헐적으로 실패하였다.
+요청 가로채기 사용 및 미사용 조건에서 각각 3/3 성공하였으나 원인은 확인되지 않았다.
+최종 실행은 통과했지만 간헐 실패가 해결된 것으로 판단하지 않는다.
+
+분석 화면의 인증 오류 안내는 일시적인 토스트이며, 검사 기록 화면과 같은 지속적인 로그인 안내 띠는 없다.
+
+### 신규 실제 Chrome 스크립트 실행
+
+대상: browser-e2e/pr45/pr45_real_chrome.mjs
+
+실행 전에 격리 백엔드와 프런트엔드를 별도로 실행한다.
+실제 운영 데이터 및 유료 AI API는 사용하지 않는다.
+
+필수 환경변수:
+
+| 변수 | 설명 |
+|---|---|
+| E2E_DATA_DIR | 서버가 실제 사용하는 격리 데이터 폴더 |
+| E2E_API_URL | 로컬 HTTP 백엔드 주소 |
+| E2E_FE_URL | 로컬 HTTP 프런트엔드 주소 |
+| E2E_OUT_DIR | 저장소 및 데이터 폴더 외부의 절대 결과 경로 |
+| PLAYWRIGHT_DIR | 선택: Playwright 설치 경로 |
+
+PowerShell 실행 예시:
+
+    $env:E2E_DATA_DIR="C:\isolated-test\data"
+    $env:E2E_API_URL="http://localhost:18480"
+    $env:E2E_FE_URL="http://localhost:13480"
+    $env:E2E_OUT_DIR="C:\isolated-test\results\pr45"
+    node tests/report-frontend/browser-e2e/pr45/pr45_real_chrome.mjs
+
+예시 경로와 포트는 실제 격리 환경에 맞게 설정한다.
+
+- API 및 프런트엔드 주소는 로컬 HTTP만 허용한다.
+- 브라우저의 외부 요청은 차단하고 실패 처리한다.
+- 지정 데이터 폴더와 서버의 실제 파일 저장 위치가 일치하는지 검사한다.
+- 결과 JSON 및 다운로드 파일은 지정 결과 폴더에 저장한다.
+- 검증 ID 누락·중복, 실패, 예외 및 결과 파일을 검사한다.
+- 종료 코드 0: 전체 통과, 1: 실패 또는 실행 중 예외, 2: 실행 전 거부.
+- 예외 발생 시에도 브라우저를 정리한다.
+- 안전장치는 운영 환경 사용을 완전히 보장하는 보안 경계가 아니므로 반드시 격리 서버에서 실행한다.
+
+PR #45 통합 이후 백엔드 및 AI 서버 전체 테스트는 재실행하지 않았다.
+유료 AI API 호출은 0회이다.

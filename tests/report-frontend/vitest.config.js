@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-// 기본 실행 대상: tests/ 아래 #32(154) + PR #31(17) + PR #36(24) + PR #40(172) = 367개. 정상 통과 366개 + it.fails 예상 실패 1개.
+// 기본 실행 대상: tests/ 아래 #32(154) + PR #31(17) + PR #36(24) + PR #40(172) + PR #45(25) = 392개. 정상 통과 391개 + it.fails 예상 실패 1개.
 // legacy/autosave(구 자동 저장 테스트)는 tests/ 밖에 있어 기본 실행에서 빠진다 → vitest.legacy.config.js
 export const shared = {
   plugins: [react({ include: /\.(js|jsx)$/ })],

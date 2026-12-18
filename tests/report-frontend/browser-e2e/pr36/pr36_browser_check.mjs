@@ -24,15 +24,16 @@ async function open(state) {
 }
 const toastText = (page) => page.locator("div[role=status]").filter({ hasNotText: /저장|확정|미저장/ }).last().textContent({ timeout: 3000 }).catch(() => null);
 
-// B1 수동 저장 401 → 이동 경고, '머무르기' → 내용 유지 → 재로그인 가정 후 다시 저장
+// B1 수동 저장 401 → [PR #45] 분석 화면은 로그인 이동·경고 창 없이 유지 → 내용 유지 → 재로그인 가정 후 다시 저장
 {
   const { ctx, page, dialogs } = await open("REPORT");
   await page.locator("textarea").fill("브라우저 미저장 소견");
   await ctl("/__mode", { "PUT /api/exams/1/report": 401 });
   await page.getByRole("button", { name: "보고서 저장" }).click();
   await page.waitForTimeout(1500);
-  check("B1-1 저장 401 시 beforeunload 경고 표시", dialogs.includes("beforeunload"), JSON.stringify(dialogs));
-  check("B1-2 머무르기 후 분석 화면 유지", page.url().includes("/exams/1/analysis"), page.url());
+  // [PR #45 정책 변경] 이전: 401 → 로그인 이동 시도 → beforeunload 경고 → 이후: 이동 시도가 없어 경고 창도 없음
+  check("B1-1 저장 401 시 로그인 이동·경고 창 없음", dialogs.length === 0, JSON.stringify(dialogs));
+  check("B1-2 401 후 분석 화면 유지", page.url().includes("/exams/1/analysis"), page.url());
   check("B1-3 입력 내용 유지", (await page.locator("textarea").inputValue()) === "브라우저 미저장 소견");
   await ctl("/__mode", {});
   await page.getByRole("button", { name: "보고서 저장" }).click();
@@ -42,15 +43,19 @@ const toastText = (page) => page.locator("div[role=status]").filter({ hasNotText
   await ctx.close();
 }
 
-// B2 저장 401 → 경고에서 '나가기' → 로그인 화면 → 다시 열면 미저장 내용 없음
+// B2 저장 401 → 화면 유지 → [PR #45] 사용자가 직접 로그인 화면으로 떠남 → 경고에서 '나가기' → 다시 열면 미저장 내용 없음
 {
   const { ctx, page, dialogs } = await open("REPORT");
   page.__dialogPolicy = "accept";
   await page.locator("textarea").fill("나가면 사라지는 소견");
   await ctl("/__mode", { "PUT /api/exams/1/report": 401 });
   await page.getByRole("button", { name: "보고서 저장" }).click();
+  await page.waitForTimeout(1500);
+  const stayed = page.url().includes("/exams/1/analysis") && dialogs.length === 0;
+  // [PR #45 정책 변경] 이전: 401 이 자동으로 /login 이동을 시도 → 이후: 자동 이동이 없으므로 사용자가 직접 떠나는 경우로 확인
+  await page.goto(`${APP}/login`).catch(() => {});
   await page.waitForURL(/\/login/, { timeout: 5000 }).catch(() => {});
-  check("B2-1 나가기 선택 시 /login 으로 이동", /\/login$/.test(new URL(page.url()).pathname), page.url() + " " + JSON.stringify(dialogs));
+  check("B2-1 401 후 화면 유지 → 직접 떠나면 beforeunload 경고 → 나가기 선택 시 /login 으로 이동", stayed && dialogs.includes("beforeunload") && /\/login$/.test(new URL(page.url()).pathname), page.url() + " " + JSON.stringify(dialogs));
   await ctl("/__mode", {});
   await page.goto(`${APP}/exams/1/analysis#report`);
   await page.waitForSelector("textarea");
@@ -67,7 +72,8 @@ const toastText = (page) => page.locator("div[role=status]").filter({ hasNotText
   await page.waitForTimeout(1500);
   const s = await stubLog();
   check("B3-1 확정 POST 미전송", !s.log.includes("POST /api/exams/1/report/confirm"), JSON.stringify(s.log));
-  check("B3-2 경고 표시 + 내용 유지", dialogs.includes("beforeunload") && (await page.locator("textarea").inputValue()) === "확정하려던 소견");
+  // [PR #45 정책 변경] 이전: 401 이동 시도 때 경고 표시 → 이후: 이동·경고 창 없이 화면·내용 유지
+  check("B3-2 이동·경고 창 없음 + 화면·내용 유지", dialogs.length === 0 && page.url().includes("/exams/1/analysis") && (await page.locator("textarea").inputValue()) === "확정하려던 소견");
   await ctx.close();
 }
 
