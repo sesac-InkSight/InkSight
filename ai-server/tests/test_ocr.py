@@ -173,6 +173,13 @@ def test_review_that_drops_a_line_keeps_first_text_and_flags_it():
     assert "위장같이" in got["inquiryText"] and got["needsReview"] is True
 
 
+def test_prompts_do_not_ask_model_to_make_text_natural():
+    from app.ocr import PROMPT, REVIEW_PROMPT
+
+    assert "자연스러운 한국어가 되도록" not in REVIEW_PROMPT  # 글을 매끄럽게 고치라고 하면 없는 말을 지어낸다
+    assert "덧붙이지" in PROMPT and "덧붙이지" in REVIEW_PROMPT
+
+
 # ---- 사진 읽기 상한(행 수·시간) ----
 def many_rows(n):
     return json.dumps({"cards": [{"cardNo": 1, "responses": [row(f"r{i}", True, 0.01 * i) for i in range(n)]}],
