@@ -11,7 +11,6 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from app.rules import NO_FORM, base_of
 
 TABLE = Path(__file__).resolve().parents[2] / "private-data" / "fq-table.json"
 
@@ -97,19 +96,3 @@ def find(card: str, areas: list[str], text: str):
             if best is None or len(head) > len(_head(best[1])):
                 best = (area, e["item"], e.get("fq", "-"))
     return best
-
-
-def apply(out: dict, card: str, areas: list[str], text: str):
-    """표에 있으면 형태질을 표 값으로 바꾼다. 반환: (바꾼 out, 표 적중 정보 또는 None).
-
-    - 형태가 없는 결정인만 있으면(fq none) 건드리지 않는다.
-    - 표가 o이고 AI가 +이면 +를 유지한다(+는 o 중에서 정교한 것).
-    """
-    hit = find(card, areas, text)
-    if hit is None:
-        return out, None
-    if out["det"] and all(base_of(d) in NO_FORM for d in out["det"]):
-        return out, hit
-    table_fq = hit[2]
-    fq = "+" if table_fq == "o" and out["fq"] == "+" else table_fq
-    return {**out, "fq": fq}, hit

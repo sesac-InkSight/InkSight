@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ExamSearchInput from "@/components/ExamSearchInput";
 import NoticeBanner from "@/components/NoticeBanner";
+import Pager from "@/components/Pager";
 import TopBar from "@/components/TopBar";
 import { useToast } from "@/components/Toast";
 import { api, STATES, stateIndex } from "@/lib/api";
@@ -318,19 +319,7 @@ export default function ClientListPage() {
           </table>
         </div>
 
-        {data && data.totalPages > 1 && (
-          <div className={styles.pager}>
-            <button className="btn sm" disabled={page === 0} onClick={() => setPage(page - 1)}>
-              ‹ 이전
-            </button>
-            <span className="ex">
-              {page + 1} / {data.totalPages}
-            </span>
-            <button className="btn sm" disabled={page + 1 >= data.totalPages} onClick={() => setPage(page + 1)}>
-              다음 ›
-            </button>
-          </div>
-        )}
+        <Pager data={data} page={page} setPage={setPage} />
 
         <p className="ex">
           &apos;검사 완료&apos; 상태인 내담자부터 [결과지 분석]을 시작할 수 있습니다. Word(.docx)는 어느 단계에서든

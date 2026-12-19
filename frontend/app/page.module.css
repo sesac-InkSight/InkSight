@@ -80,14 +80,6 @@
   padding: 32px;
 }
 
-.pager {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
 .newForm {
   display: grid;
   grid-template-columns: 1fr 1fr 180px auto;

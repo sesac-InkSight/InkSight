@@ -3,7 +3,6 @@
 LLM 출력 칸 이름은 정답 세트(private-data/gold/gold.py의 gold_json)와 같게 짧게 둔다(토큰 절약, 평가 그대로 비교).
 Spring으로 돌려줄 때는 API 명세서의 긴 이름으로 바꾼다(app/coding.py).
 """
-import re
 
 DQ = ["+", "o", "v/+", "v"]
 FQ = ["+", "o", "u", "-", "none"]
@@ -86,9 +85,6 @@ def output_schema(evidence_first: bool, fq_table: bool = False, review_hints: bo
     return {**base, "properties": props, "required": list(props)}
 
 
-_MOVE_RE = re.compile(r"^(FM|M|m)(a-p|a|p)$")
-
-
 class OutputFormatError(ValueError):
     """LLM 출력이 허용 형식이 아님. 다시 요청할 사유다."""
 
@@ -156,7 +152,3 @@ def validate_output(data: dict, fq_table: bool = False, review_hints: bool = Fal
                 clean.append({"field": a["field"], "value": a["value"].strip()})
         out["alternatives"] = clean
     return out
-
-
-def is_movement(det: str) -> bool:
-    return bool(_MOVE_RE.match(det))
