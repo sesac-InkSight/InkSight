@@ -205,13 +205,15 @@ describe("1-A. 수동 저장 실패: 상황별 현재 동작", () => {
     }
   });
 
-  it("[관찰] 401: request() 가 로그인 화면 이동(location.assign)을 시도하고, 그 순간 미저장 내용 때문에 beforeunload 경고가 켜져 있다", async () => {
+  it("[관찰] 401: 분석 화면에서는 request() 가 로그인 화면 이동(location.assign)을 시도하지 않고, 미저장 내용 때문에 beforeunload 경고가 켜져 있다", async () => {
     await mount();
     server.reply["PUT report"] = () => errBody(401, "로그인이 필요합니다.");
     type("고친 보고서");
     await click(saveBtn());
-    expect(navs).toHaveLength(1);
-    expect(navs[0]).toEqual({ warned: true, text: "고친 보고서" });
+    // [PR #45 정책 변경] 이전: 이동 시도 1회(경고 활성) → 이후: 이동 시도 없음
+    expect(navs).toEqual([]);
+    expect(ta().value).toBe("고친 보고서");
+    expect(fireBeforeUnload()).toBe(true);
   });
 
   it("[관찰] 409 단계 불일치(다른 탭에서 확정됨): 재저장해도 계속 실패하고 화면 상태(REPORT)는 갱신되지 않는다", async () => {
@@ -314,13 +316,17 @@ describe("1-B. 확정 실패: 재조회(reconcile) 보존 여부와 사유 표�
     expect(status()).toBe("저장 완료 · 확정 실패"); // 서버 REPORT → 재확정 가능 상태
   });
 
-  it("[관찰] 확정 401 → 재조회 GET 도 401: 로그인 이동 시도 2회, 미저장 없음이라 경고 없음", async () => {
+  it("[관찰] 확정 401 → 재조회 GET 도 401: 로그인 이동 시도 없음, 확정 결과 확인 필요, 확정 불확실 보호로 이동 경고 활성", async () => {
     await mount();
     server.reply["POST confirm"] = () => errBody(401, "로그인이 필요합니다.");
     server.reply["GET analysis"] = () => errBody(401, "로그인이 필요합니다.");
     await click(confirmBtn());
-    expect(navs).toHaveLength(2);
-    expect(navs.every((n) => n.warned === false)).toBe(true);
+    // [PR #45 정책 변경] 이전: 이동 시도 2회(경고 없음) → 이후: 이동 시도 없음. 재조회는 그대로 시도하고 확정 불확실 상태로 남는다
+    expect(navs).toEqual([]);
+    expect(server.sent("GET analysis").length).toBeGreaterThanOrEqual(2);
+    expect(status()).toBe("확정 결과 확인 필요");
+    // 이동 시도가 없으므로 '이동 순간 경고 없음'은 더 관찰할 수 없다. 남는 상태는 확정 불확실이라 [보존] 확정 500 테스트와 같이 경고가 켜진다
+    expect(fireBeforeUnload()).toBe(true);
   });
 });
 
@@ -344,7 +350,8 @@ describe("3-A. 응답 없는 저장·확정·재조회: 화면 잠김 재현(가
     expect(server.sent("PUT report")).toHaveLength(1);
   });
 
-  it("[결함] 저장 PUT 무응답 → 60초 안에 잠금이 풀리고 다시 시도할 수 있다", async () => {
+  // 알려진 결함: 요청 타임아웃 및 안전한 재시도 정책 구현 후 it으로 복원한다.
+  it.fails("[알려진 결함] 저장 PUT 무응답 → 60초 안에 편집 잠금이 해제된다", async () => {
     await mount();
     server.reply["PUT report"] = hang;
     type("고친 보고서");

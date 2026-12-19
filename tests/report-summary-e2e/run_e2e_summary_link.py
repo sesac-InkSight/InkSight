@@ -4,7 +4,7 @@
   감시 프록시(19999, 외부 호출 기록·차단) / OpenAI 흉내(19901) / Python AI 서버(19900, AI_REPORT_PROVIDER=openai → 흉내)
   / 캡처 프록시(19902, Spring→AI 요청 본문 저장) / Spring jar(19080, H2 임시 파일 DB·임시 저장소·랜덤 암호화 키)
 운영 DB·실제 내담자 데이터·.env 는 쓰지 않는다. 유료 API 호출 없음(OpenAI 는 로컬 흉내, 외부로 나가는 요청은 감시 프록시가 403).
-요약표 수정은 값 변경 수단으로만 PUT /api/summaries/{id}/summaries 를 쓴다(이 API·CSRF·인증 자체는 검증 범위 밖).
+요약표 수정은 값 변경 수단으로만 PUT /api/exams/{id}/summary 를 쓴다(이 API·CSRF·인증 자체는 검증 범위 밖).
 
 사용법·생성 파일은 같은 폴더 README.md 참고.
   python run_e2e_summary_link.py --repo <격리 저장소 경로> [--out <결과 폴더>] [--jar <Spring jar>] [--java <java 실행 파일>]
@@ -235,7 +235,32 @@ def seed_summary(c, code):
         time.sleep(0.25)
     doc = c.ok("GET", f"/api/analysis?examId={eid}")
     for r in doc["responses"]:
-        doc = c.ok("POST", f"/api/exams/{eid}/responses/{r['id']}/accept")
+        path = f"/api/exams/{eid}/responses/{r['id']}/accept"
+        coding = r.get("coding") or {}
+        assert coding.get("code"), "합성 반응의 제안 부호가 없음"
+
+        # 합성 데이터 준비 전용: PR #48 부호 확정 API 계약 반영.
+        payload = {
+            "areaConfirmed": bool(coding.get("locationUncertain"))
+        }
+        accepted = c.req("POST", path, json=payload)
+
+        if accepted.status_code == 409:
+            warning = accepted.json()
+            if warning.get("code") == "CODING_WARNINGS":
+                message = warning.get("message")
+                assert isinstance(message, str) and message.strip(), warning
+                payload["reviewedWarnings"] = message
+                accepted = c.req("POST", path, json=payload)
+
+        assert accepted.status_code == 200, (
+            accepted.status_code, accepted.text[:300]
+        )
+        doc = accepted.json()
+        confirmed = next(
+            item for item in doc["responses"] if item["id"] == r["id"]
+        )
+        assert confirmed["coding"]["confirmed"] is True
     doc = c.ok("POST", f"/api/exams/{eid}/coding/confirm")
     assert doc["state"] == "SUMMARY", doc["state"]
     return eid, doc
@@ -325,15 +350,16 @@ def scenarios():
     check("S1", "부호 확정 후 SUMMARY, 요약표 14개 영역", list(calc.keys()) == SECTIONS and all(isinstance(calc[k], dict) for k in SECTIONS))
 
     # 값 변경 수단(검증 대상 아님)
-    r = c.req("PUT", f"/api/summaries/{eid}/summaries", csrf=True, json=EDITS)
+    r = c.req("PUT", f"/api/exams/{eid}/summary", csrf=True, json=EDITS)
     assert r.status_code == 200, (r.status_code, r.text[:300])
     expected = json.loads(json.dumps(calc))
     expected["core"]["R"] = 77
     expected["core"]["EB"] = {"left": "8", "right": "2.5"}
     expected["mediation"]["XA%"] = 0.13
     file_before = c.ok("GET", f"/api/analysis?examId={eid}")
-    check("S2", "요약표 수정 후에도 검사 파일(doc.summary)은 계산 당시 값(수정 전)",
-          sections(file_before["summary"]) == calc, {"core.R": file_before["summary"]["core"].get("R")})
+    sync_diffs = same_with_types(expected, sections(file_before["summary"]))
+    check("S2", "요약표 수정 후 검사 문서에 최신 14개 영역의 값·자료형이 반영된다",
+          not sync_diffs, sync_diffs[:10])
 
     # 9. SUMMARY Word = DB 최신
     w = c.req("GET", f"/api/exams/{eid}/report.docx")
@@ -342,19 +368,23 @@ def scenarios():
           w.status_code == 200 and pair(t, "R", "77") and pair(t, "EB", "8:2.5") and pair(t, "XA%", "0.13"),
           {"status": w.status_code, "R": re.findall(r"\| R \| ([^|]*) \|", t)[:2]})
     check("W2", "[9] SUMMARY Word에 계산 당시 R 값은 없음", not pair(t, "R", str(calc["core"]["R"])), calc["core"]["R"])
-    check("W3", "[9] Word 내려받기는 검사 파일을 바꾸지 않는다",
-          sections(c.ok("GET", f"/api/analysis?examId={eid}")["summary"]) == calc)
+    after_word = c.ok("GET", f"/api/analysis?examId={eid}")
+    word_diffs = same_with_types(file_before["summary"], after_word["summary"])
+    check("W3", "[9] Word 내려받기 전후 검사 문서 요약표 전체가 동일하다",
+          not word_diffs, word_diffs[:10])
 
     # 6. AI 실패
     stub_mode(["core.R"], fail=True)
+    before_fail = c.ok("GET", f"/api/analysis?examId={eid}")
     n0 = stub_count()
     r = c.req("POST", f"/api/exams/{eid}/summary/confirm")
     after_fail = c.ok("GET", f"/api/analysis?examId={eid}")
     check("F1", "[6] AI 실패 → 5xx, 상태 SUMMARY, 보고서 없음, 요약표 미확정", r.status_code >= 500 and after_fail["state"] == "SUMMARY"
           and after_fail.get("report") is None and after_fail["summary"]["confirmed"] is False,
           {"status": r.status_code, "state": after_fail["state"]})
-    check("F2", "[6] AI 실패 후 검사 파일 요약표·note는 그대로", sections(after_fail["summary"]) == calc
-          and after_fail["summary"].get("note") == file_before["summary"].get("note"))
+    fail_diffs = same_with_types(before_fail["summary"], after_fail["summary"])
+    check("F2", "[6] AI 실패 전후 검사 문서 요약표 전체와 note·confirmed가 동일하다",
+          not fail_diffs, fail_diffs[:10])
     check("F3", "[6] 실패 때도 Spring→AI 요청은 DB 최신 값을 보냈다(요청 본문 확인)",
           not same_with_types(expected, (latest_capture() or {}).get("body", {}).get("summary", {})))
     check("F4", "OpenAI 흉내까지 요청이 갔다(실패 응답)", stub_count() > n0, stub_count() - n0)
@@ -392,7 +422,7 @@ def scenarios():
           rep_doc["report"].get("basis"))
 
     # 10. REPORT Word = AI 생성 당시. (DB 변경은 SUMMARY에서만 허용되므로, 다른 검사 B로 '생성 뒤 DB가 바뀐' 상황은 Spring 통합 시험에서 검증)
-    r_put = c.req("PUT", f"/api/summaries/{eid}/summaries", csrf=True, json={"core": {"R": 55}})
+    r_put = c.req("PUT", f"/api/exams/{eid}/summary", csrf=True, json={"core": {"R": 55}})
     check("D1", "REPORT 단계에서는 요약표 DB 수정이 막힌다(409) → DB는 생성 당시 값 유지", r_put.status_code == 409, r_put.status_code)
     t = docx_text(c.req("GET", f"/api/exams/{eid}/report.docx").content)
     check("W4", "[10] REPORT 단계 Word = AI 생성 당시 점수(R 77, EB 8:2.5, XA% 0.13)",
@@ -420,7 +450,7 @@ def scenarios():
 
     # 요약표로 돌아가기 → DB 수정 → Word·재생성은 DB 최신
     c.ok("POST", f"/api/exams/{eid}/summary/reopen")
-    r = c.req("PUT", f"/api/summaries/{eid}/summaries", csrf=True, json={"core": {"R": 55}})
+    r = c.req("PUT", f"/api/exams/{eid}/summary", csrf=True, json={"core": {"R": 55}})
     assert r.status_code == 200, r.status_code
     t = docx_text(c.req("GET", f"/api/exams/{eid}/report.docx").content)
     check("W6", "[9] 요약표로 돌아간 뒤 Word = DB 최신(R 55)", pair(t, "R", "55") and not pair(t, "R", "77"))

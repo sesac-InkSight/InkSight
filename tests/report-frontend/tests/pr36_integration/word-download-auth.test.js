@@ -284,13 +284,15 @@ describe("2. Word 다운로드", () => {
 
 // ══════════════════════════════════════════════════════════════════════
 describe("3. 인증 만료(401)가 보고서에 미치는 영향 (실제 lib/api.js redirectToLogin)", () => {
-  it("3-1 수동 저장 401: 로그인 화면 이동 시도 + 그 순간 이동 경고(beforeunload) 활성, 입력 내용 유지, 저장 실패 표시", async () => {
+  it("3-1 수동 저장 401: 분석 화면 유지(로그인 이동 없음), 이동 경고(beforeunload) 활성, 입력 내용 유지, 저장 실패 표시", async () => {
     await mount(makeDoc("REPORT"));
     await type("저장 안 된 소견");
     server.reply["PUT report"] = r401;
     await click(saveBtn());
     expect(server.sent("PUT report")).toHaveLength(1);
-    expect(navs).toEqual([{ warned: true, text: "저장 안 된 소견" }]);
+    // [PR #45 정책 변경] 이전: 로그인 이동 시도 1회(그 순간 경고 활성) → 이후: 이동 시도 없음, 분석 화면 유지
+    expect(navs).toEqual([]);
+    expect(window.location.pathname).toBe("/exams/1/analysis");
     expect(ta().value).toBe("저장 안 된 소견");
     expect(status()).toBe("저장 실패");
     // [PR #40 리뷰 1 기대값 변경] 이전: 사유 없는 기본 문구 → 이후: 기본 문구 + " 사유: " + 서버 message
@@ -300,7 +302,7 @@ describe("3. 인증 만료(401)가 보고서에 미치는 영향 (실제 lib/api
     expect(server.doc.report.text).toBe("AI 초안 1");
   });
 
-  it("3-2 (경고에서 '머무르기' 후) 다른 탭에서 다시 로그인 → 같은 화면에서 다시 저장하면 정상 저장되고 경고 해제", async () => {
+  it("3-2 401 후 화면 유지 → 다른 탭에서 다시 로그인 → 같은 화면에서 다시 저장하면 정상 저장되고 경고 해제", async () => {
     await mount(makeDoc("REPORT"));
     await type("저장 안 된 소견");
     server.reply["PUT report"] = r401;
@@ -311,10 +313,11 @@ describe("3. 인증 만료(401)가 보고서에 미치는 영향 (실제 lib/api
     expect(server.doc.report.text).toBe("저장 안 된 소견");
     expect(status()).toBe("✓ 저장 완료");
     expect(fireBeforeUnload()).toBe(false);
-    expect(navs).toHaveLength(1);
+    // [PR #45 정책 변경] 이전: 첫 401 때 이동 시도 1회 → 이후: 이동 시도 없음
+    expect(navs).toEqual([]);
   });
 
-  it("3-3 미저장 상태에서 확정 → 저장 PUT 401 → 확정 POST 를 보내지 않는다, 입력 유지, 이동 경고 활성", async () => {
+  it("3-3 미저장 상태에서 확정 → 저장 PUT 401 → 확정 POST 를 보내지 않는다, 화면 유지, 입력 유지, 이동 경고 활성", async () => {
     await mount(makeDoc("REPORT"));
     await type("확정하려던 소견");
     server.reply["PUT report"] = r401;
@@ -322,14 +325,16 @@ describe("3. 인증 만료(401)가 보고서에 미치는 영향 (실제 lib/api
     expect(server.sent("PUT report")).toHaveLength(1);
     expect(server.sent("POST confirm")).toHaveLength(0);
     expect(server.doc.state).toBe("REPORT");
-    expect(navs).toEqual([{ warned: true, text: "확정하려던 소견" }]);
+    // [PR #45 정책 변경] 이전: 이동 시도 1회(경고 활성) → 이후: 이동 시도 없음
+    expect(navs).toEqual([]);
+    expect(window.location.pathname).toBe("/exams/1/analysis");
     expect(ta().value).toBe("확정하려던 소견");
     // [PR #40 리뷰 1 기대값 변경] 이전: 사유 없음 → 이후: 서버 사유 추가
     expect(errToasts()).toEqual(["보고서를 저장하지 못해 확정하지 않았습니다. 다시 시도해 주세요. 사유: 로그인이 필요합니다."]);
     expect(fireBeforeUnload()).toBe(true);
   });
 
-  it("3-4 저장 완료 후 확정 POST 401 → 상태 조회도 401: 확정 안 됨, 서버엔 저장본 보존, 이동 시점엔 경고 없음(잃을 미저장 내용 없음)", async () => {
+  it("3-4 저장 완료 후 확정 POST 401 → 상태 조회도 401: 확정 안 됨, 서버엔 저장본 보존, 화면 유지(이동 시도 없음)", async () => {
     await mount(makeDoc("REPORT"));
     await type("이미 저장한 소견");
     await click(saveBtn());
@@ -340,23 +345,25 @@ describe("3. 인증 만료(401)가 보고서에 미치는 영향 (실제 lib/api
     expect(server.sent("POST confirm")).toHaveLength(1);
     expect(server.doc.state).toBe("REPORT");
     expect(server.doc.report.text).toBe("이미 저장한 소견");
-    // 확정 POST 401, 상태 조회 GET 401 → 이동 시도 2번. 두 번 모두 미저장 내용이 없어 경고 없이 이동
-    expect(navs).toEqual([
-      { warned: false, text: "이미 저장한 소견" },
-      { warned: false, text: "이미 저장한 소견" },
-    ]);
+    // [PR #45 정책 변경] 이전: 확정 POST 401, 상태 조회 GET 401 → 이동 시도 2번(경고 없음) → 이후: 이동 시도 없음
+    expect(navs).toEqual([]);
+    expect(window.location.pathname).toBe("/exams/1/analysis");
+    expect(ta().value).toBe("이미 저장한 소견");
+    expect(server.sent("GET analysis").length).toBeGreaterThanOrEqual(2); // 최초 로딩 + 확정 상태 조회
     expect(status()).toBe("확정 결과 확인 필요");
     // [PR #40 리뷰 1 기대값 변경] 이전: 사유 없음 → 이후: 확정 POST의 서버 사유 추가
     expect(errToasts()).toEqual(["보고서 확정 결과를 확인하지 못했습니다. 확정 상태를 다시 확인하거나 화면을 새로고침해 주세요. 사유: 로그인이 필요합니다."]);
   });
 
-  it("3-5 '나가기'를 고르면(화면 새로 열림) 미저장 내용은 복구되지 않는다: 브라우저 저장소에 사본을 남기지 않음", async () => {
+  it("3-5 401 뒤 사용자가 화면을 새로 열면 미저장 내용은 복구되지 않는다: 자동 이동 없음, 브라우저 저장소에 사본을 남기지 않음", async () => {
     localStorage.clear(); sessionStorage.clear();
     await mount(makeDoc("REPORT"));
     await type("나가면 사라지는 소견");
     server.reply["PUT report"] = r401;
     await click(saveBtn());
-    expect(navs[0].warned).toBe(true);
+    // [PR #45 정책 변경] 이전: 이동 시도 순간 경고 활성 → 이후: 이동 시도 없음, 경고는 사용자가 떠날 때를 위해 활성
+    expect(navs).toEqual([]);
+    expect(fireBeforeUnload()).toBe(true);
     expect(localStorage.length + sessionStorage.length).toBe(0);
     // 로그인 후 같은 검사를 다시 연 상황(새 페이지 로드)
     cleanup();
@@ -367,11 +374,14 @@ describe("3. 인증 만료(401)가 보고서에 미치는 영향 (실제 lib/api
     expect(screen.queryByDisplayValue("나가면 사라지는 소견")).toBeNull();
   });
 
-  it("3-6 확정 상태(편집 아님)에서 '다시 고치기' 401 → 경고 없이 로그인 이동 시도, 보고서 상태 변화 없음", async () => {
+  it("3-6 확정 상태(편집 아님)에서 '다시 고치기' 401 → 화면 유지(이동 시도 없음), 경고 없음, 보고서 상태 변화 없음", async () => {
     await mount(makeDoc("COMPLETE"));
     server.reply["POST reopen"] = r401;
     await click(reopenBtn());
-    expect(navs).toEqual([{ warned: false, text: null }]);
+    // [PR #45 정책 변경] 이전: 경고 없이 이동 시도 1회 → 이후: 이동 시도 없음
+    expect(navs).toEqual([]);
+    expect(fireBeforeUnload()).toBe(false);
+    expect(window.location.pathname).toBe("/exams/1/analysis");
     expect(server.doc.state).toBe("COMPLETE");
     expect(errToasts()).toEqual(["로그인이 필요합니다."]);
   });

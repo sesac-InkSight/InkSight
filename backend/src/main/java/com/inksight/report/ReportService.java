@@ -45,10 +45,21 @@ public class ReportService {
 
     /** DB에 저장된 최종 요약표를 조회하고 기존 부가 정보를 보존한다. */
     private ExamSummaryDto loadLatestSummary(ExamDocument doc) {
+        ExamSummaryDto latest = findLatestSummary(doc);
+
+        if (latest == null) {
+            throw ApiException.notFound("저장된 구조적 요약을 찾을 수 없습니다.");
+        }
+
+        return latest;
+    }
+
+    /** DB 요약표가 없으면 null을 반환한다. 조회 및 변환 오류는 전파한다. */
+    private ExamSummaryDto findLatestSummary(ExamDocument doc) {
         ExamSummary summary = summaryRepository.findByExamId(doc.getId());
 
         if (summary == null) {
-            throw ApiException.notFound("저장된 구조적 요약을 찾을 수 없습니다.");
+            return null;
         }
 
         ExamSummaryDto latest = ExamSummaryDto.from(summary);
@@ -184,9 +195,19 @@ public class ReportService {
         ExamDocument doc = exams.get(examId);
 
         // 요약표 작성 중에는 DB의 최신 값을 사용한다.
+        // DB 요약표가 없는 기존 검사는 검사 문서의 요약표를 유지한다.
         // 보고서 작성 이후에는 AI 생성 당시 확정한 요약표를 유지한다.
         if (doc.getState() == ExamState.SUMMARY && doc.getSummary() != null) {
-            doc.setSummary(loadLatestSummary(doc));
+            ExamSummaryDto latestSummary = findLatestSummary(doc);
+
+            if (latestSummary != null) {
+                doc.setSummary(latestSummary);
+            } else {
+                log.warn(
+                        "Word 다운로드 시 DB 요약표 없음: examId={}, 기존 검사 문서 요약표 사용",
+                        examId
+                );
+            }
         }
 
         return doc;

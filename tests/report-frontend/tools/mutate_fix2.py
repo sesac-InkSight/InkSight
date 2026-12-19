@@ -2,7 +2,7 @@
 # 실행: python mutate_fix2.py <tests/report-frontend 경로> [vitest 대상...]
 import io, os, re, subprocess, sys, hashlib
 base = sys.argv[1]
-targets = sys.argv[2:] or ["tests/pr40_fix2"]
+targets = sys.argv[2:] or ["tests/report_status_policy"]
 subprocess.run(["node", os.path.join(base, "scripts", "prepare-app-copy.mjs")], cwd=base, check=True)
 ENV = dict(os.environ, REPORT_FE_SKIP_COPY="1")
 F = os.path.join(base, "app-copy", "app", "exams", "[id]", "analysis", "ReportSection.js")

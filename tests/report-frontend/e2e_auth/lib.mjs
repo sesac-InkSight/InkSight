@@ -6,7 +6,39 @@ import { fileURLToPath } from "node:url";
 export const here = (u) => fileURLToPath(u);
 
 export const API = process.env.E2E_API_URL ?? "http://localhost:18080";
-export const DATA_DIR = process.env.E2E_DATA_DIR ?? "C:/Users/green/Desktop/Claude_작업/pr40_fix1_verify/runtime/data";
+
+const configuredDataDir = process.env.E2E_DATA_DIR?.trim();
+
+if (!configuredDataDir) {
+  throw new Error("E2E_DATA_DIR에 격리 테스트 데이터 경로를 지정해 주세요.");
+}
+
+export const DATA_DIR = fs.realpathSync(path.resolve(configuredDataDir));
+
+const backendDataDir = fileURLToPath(
+  new URL("../../../backend/data", import.meta.url)
+);
+
+const protectedDir = fs.existsSync(backendDataDir)
+  ? fs.realpathSync(backendDataDir)
+  : path.resolve(backendDataDir);
+
+const relativeDataDir = path.relative(protectedDir, DATA_DIR);
+
+if (
+  relativeDataDir === "" ||
+  (!relativeDataDir.startsWith(".." + path.sep) &&
+    relativeDataDir !== ".." &&
+    !path.isAbsolute(relativeDataDir))
+) {
+  throw new Error("프로젝트의 실제 검사 데이터 폴더는 사용할 수 없습니다.");
+}
+
+export const PW_DIR = process.env.PLAYWRIGHT_DIR?.trim()
+  ? path.resolve(process.env.PLAYWRIGHT_DIR.trim())
+  : fileURLToPath(
+      new URL("../browser-e2e/node_modules/playwright/", import.meta.url)
+    );
 
 export class Client {
   constructor(name) { this.name = name; this.cookies = {}; this.csrf = null; }

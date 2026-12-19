@@ -6,7 +6,7 @@
 // - 서버 세션 timeout(격리 서버 1분) 때문에 20초마다 /api/account/me 로 세션을 유지한다.
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { Client, signupOrLogin, API } from "./lib.mjs";
+import { Client, signupOrLogin, API, PW_DIR } from "./lib.mjs";
 
 const c = new Client("legacy");
 await signupOrLogin(c, process.env.LEGACY_EMAIL ?? "pr40-legacy@example.test", "Synth1234pw");
@@ -23,10 +23,10 @@ globalThis.fetch = (url, init = {}) => {
   }
   return nativeFetch(url, init);
 };
+
 const keep = setInterval(() => nativeFetch(API + "/api/account/me", { headers: { Cookie: `JSESSIONID=${sid}` } }).catch(() => {}), 20_000);
 keep.unref();
 
-const PW_DIR = process.env.PLAYWRIGHT_DIR ?? "C:/Users/green/Desktop/Claude_작업/pr40_fix1_verify/repo/tests/report-frontend/browser-e2e/node_modules/playwright";
 const pw = await import(pathToFileURL(path.join(PW_DIR, "index.mjs")).href);
 const launch = pw.chromium.launch.bind(pw.chromium);
 pw.chromium.launch = async (...a) => {
@@ -39,4 +39,5 @@ pw.chromium.launch = async (...a) => {
   };
   return browser;
 };
-console.error(`[legacy preload] 로그인 세션 주입(JSESSIONID …${sid.slice(-6)})`);
+
+console.error("[legacy preload] 로그인 세션 주입 완료");

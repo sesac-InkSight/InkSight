@@ -554,12 +554,140 @@ class ReportSummaryLinkTest {
             assertThat(text).doesNotContain("3:2.5").doesNotContain("0.86");
         }
 
+        // [정책 변경 2026-12-18, PR #44 리뷰 반영] 이전 이름 summaryStageWithoutDbIs404, 이전 기대: 404.
+        //   DB 요약표가 없는 기존 검사(V6 이전 생성)는 Word를 내려받을 수 있게 검사 문서의 요약표를 그대로 쓴다.
+        //   같은 준비(SUMMARY, DB 행 없음)에서 404 대신 '검사 문서 값 사용 + 아무것도 바꾸지 않음'을 확인한다.
         @Test
-        @DisplayName("9. 현재 동작 기록: SUMMARY 단계인데 DB 요약표가 없으면 Word 내려받기도 404(검사 파일 값으로 대체하지 않음)")
-        void summaryStageWithoutDbIs404() {
+        @DisplayName("9. [정책 변경] SUMMARY 단계인데 DB 요약표가 없으면 검사 문서의 요약표로 Word를 만든다(404 아님). 저장·AI 호출 없음")
+        void summaryStageWithoutDbUsesExamFileSummary() throws Exception {
+            db.set(null);
+            ExamDocument doc = summaryExam();
+            ExamDocument before = copy(doc);
+            given(doc);
+
+            ExamDocument out = service.forDownload(ID);
+
+            assertThat(out).isSameAs(doc);
+            assertThat(out).isEqualTo(before);                       // 검사 문서 전체가 그대로(상태·요약표·note·미확정)
+            assertThat(out.getState()).isEqualTo(ExamState.SUMMARY);
+            assertThat(out.getSummary().getCore()).containsEntry("R", 14).containsEntry("EB", "3:2.5");
+            assertThat(out.getSummary().getNote()).isEqualTo("계산표 주석: Lambda 수기 확인");
+            assertThat(out.getSummary().isConfirmed()).isFalse();
+            assertThat(out.getReport()).isNull();
+            verify(summaries, times(1)).findByExamId(ID);
+            verify(summaries, never()).save(any());
+            verify(exams, never()).save(any());
+            verify(ai, never()).draft(anyLong(), anyMap());
+
+            String text = wordText(out);
+            assertThat(text).containsPattern("EB\\s+3:2\\.5").containsPattern("XA%\\s+0\\.86")
+                    .contains("계산표 주석: Lambda 수기 확인");
+            assertThat(text).doesNotContain("7:4").doesNotContain("0.12");
+        }
+
+        @Test
+        @DisplayName("9. [정책 변경] DB 요약표 없이 Word를 받은 뒤에도 점수 확정(AI 보고서 생성)은 그대로 404, AI 호출·저장 없음")
+        void fallbackDownloadDoesNotChangeConfirm404() throws Exception {
+            db.set(null);
+            ExamDocument doc = summaryExam();
+            ExamDocument before = copy(doc);
+            given(doc);
+
+            service.forDownload(ID);
+            Throwable e = catchThrowable(() -> service.confirmSummary(ID));
+
+            assertThat(status(e)).isEqualTo(HttpStatus.NOT_FOUND);
+            assertThat(e).hasMessage("저장된 구조적 요약을 찾을 수 없습니다.");
+            verify(ai, never()).draft(anyLong(), anyMap());
+            verify(exams, never()).save(any());
+            assertThat(doc).isEqualTo(before);
+        }
+
+        @Test
+        @DisplayName("9. [정책 변경] 대체는 그 요청에만: 나중에 DB 요약표가 생기면 다음 Word부터 DB 최신 값을 쓴다")
+        void fallbackIsNotStickyWhenDbAppears() throws Exception {
             db.set(null);
             given(summaryExam());
-            assertThat(status(catchThrowable(() -> service.forDownload(ID)))).isEqualTo(HttpStatus.NOT_FOUND);
+            assertThat(wordText(service.forDownload(ID))).containsPattern("EB\\s+3:2\\.5");
+
+            db.set(edited());
+            given(summaryExam());                                      // 검사 파일을 새로 읽는 것과 같다
+            assertThat(wordText(service.forDownload(ID))).containsPattern("EB\\s+7:4").doesNotContain("3:2.5");
+            verify(exams, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("9. [정책 변경] DB 조회 예외는 숨기지 않고 그대로 전파한다(검사 문서 값으로 대체하지 않음, 저장 없음)")
+        void dbLookupErrorPropagates() {
+            ExamDocument doc = summaryExam();
+            ExamDocument before = copy(doc);
+            given(doc);
+            RuntimeException boom = new org.springframework.dao.DataAccessResourceFailureException("H2 연결 끊김(시험)");
+            when(summaries.findByExamId(ID)).thenThrow(boom);
+
+            Throwable e = catchThrowable(() -> service.forDownload(ID));
+
+            assertThat(e).isSameAs(boom);
+            assertThat(e).isNotInstanceOf(ApiException.class);
+            assertThat(doc).isEqualTo(before);
+            verify(exams, never()).save(any());
+            verify(ai, never()).draft(anyLong(), anyMap());
+        }
+
+        @Test
+        @DisplayName("9. [정책 변경] DB 행은 있는데 JSON 칼럼 변환이 실패하면 예외를 전파한다(404로 바꾸거나 검사 문서 값으로 대체하지 않음)")
+        void conversionErrorPropagates() {
+            ExamDocument doc = summaryExam();
+            ExamDocument before = copy(doc);
+            given(doc);
+            com.inksight.score.ExamSummary broken = ReportSummaryTestSupport.entityOf(ID, edited());
+            broken.setCore("{깨진 JSON");
+            when(summaries.findByExamId(ID)).thenReturn(broken);
+
+            Throwable e = catchThrowable(() -> service.forDownload(ID));
+
+            assertThat(e).as("변환 예외가 그대로 나와야 한다").isNotNull().isNotInstanceOf(ApiException.class);
+            assertThat(doc).isEqualTo(before);
+            verify(exams, never()).save(any());
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @EnumSource(value = ExamState.class, names = {"REPORT", "COMPLETE"})
+        @DisplayName("10. REPORT/COMPLETE: 생성 뒤 DB 요약표가 사라져도 DB를 조회하지 않고 AI 생성 당시 스냅샷으로 Word를 만든다")
+        void reportStagesIgnoreMissingDb(ExamState target) throws Exception {
+            db.set(edited());
+            ExamDocument doc = summaryExam();
+            given(doc);
+            service.confirmSummary(ID);
+            if (target == ExamState.COMPLETE) {
+                service.confirm(ID);
+            }
+            ExamDocument snapshot = copy(doc);
+            db.set(null);
+            org.mockito.Mockito.clearInvocations(summaries, exams, ai);
+
+            ExamDocument out = service.forDownload(ID);
+
+            assertThat(out).isEqualTo(snapshot);
+            verify(summaries, never()).findByExamId(anyLong());
+            verify(exams, never()).save(any());
+            verify(ai, never()).draft(anyLong(), anyMap());
+            assertThat(wordText(out)).containsPattern("EB\\s+7:4").containsPattern("XA%\\s+0\\.12");
+        }
+
+        @Test
+        @DisplayName("9. SUMMARY 단계라도 검사 문서에 요약표가 없으면 DB를 조회하지 않는다(기존 조건 유지)")
+        void summaryStageWithoutFileSummarySkipsDb() {
+            db.set(edited());
+            ExamDocument doc = summaryExam();
+            doc.setSummary(null);
+            given(doc);
+
+            ExamDocument out = service.forDownload(ID);
+
+            assertThat(out.getSummary()).isNull();
+            verify(summaries, never()).findByExamId(anyLong());
+            verify(exams, never()).save(any());
         }
 
         @ParameterizedTest(name = "{0}")

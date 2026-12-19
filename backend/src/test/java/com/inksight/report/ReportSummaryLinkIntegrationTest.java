@@ -244,7 +244,9 @@ class ReportSummaryLinkIntegrationTest {
         scores.saveOverrides(id, overrides());
         ExamSummaryDto edited = dbSummary(id);
         assertThat(edited.getCore()).containsEntry("EB", eb("9", "1"));
-        assertThat(exams.get(id).getSummary().getCore().get("EB")).as("검사 파일은 아직 옛 값").isNotEqualTo(eb("9", "1"));
+        assertThat(exams.get(id).getSummary().getCore().get("EB"))
+                .as("요약표 수정값이 검사 파일에도 반영된다")
+                .isEqualTo(eb("9", "1"));
 
         assertThat(confirmSummary(id)).isEqualTo(200);
 
@@ -301,7 +303,9 @@ class ReportSummaryLinkIntegrationTest {
         assertThat(after.getReport()).isNull();
         assertThat(after.getSummary().isConfirmed()).isFalse();
         assertThat(after.getSummary().getNote()).isEqualTo("실패 전 note");
-        assertThat(after.getSummary().getCore().get("EB")).isNotEqualTo(eb("9", "1"));   // 파일은 옛 값 그대로
+        assertThat(after.getSummary().getCore().get("EB"))
+                .as("AI 생성 실패 후에도 수정된 요약표 점수가 유지된다")
+                .isEqualTo(eb("9", "1"));
         assertThat((JsonNode) JSON.valueToTree(dbSummary(id).sections())).isEqualTo(dbBefore);
 
         NEXT_STATUS.set(200);
@@ -325,6 +329,56 @@ class ReportSummaryLinkIntegrationTest {
     }
 
     @Test
+    @DisplayName("9. [정책 변경] SUMMARY + DB 요약표 없음: Word 200(검사 문서 요약표), 암호화 파일 바이트·DB·상태 불변, AI 호출 없음, 점수 확정은 여전히 404")
+    void missingDbSummaryWordFallsBackToExamFile() throws Exception {
+        long id = summaryExam("SL-005");
+        putNote(id, "DB 없는 기존 검사 note");
+        ExamDocument before = exams.get(id);
+        Object fileEb = before.getSummary().getCore().get("EB");
+        Object fileXa = before.getSummary().getMediation().get("XA%");
+        summaries.delete(summaries.findByExamId(id));
+        summaries.flush();
+        com.inksight.exam.ExamFile rowBefore = files.findById(id).orElseThrow();
+        java.time.LocalDateTime updatedBefore = rowBefore.getUpdatedAt();
+        long versionBefore = rowBefore.getRecordVersion();
+        java.nio.file.Path raw = storage.pathOf(rowBefore.getFileName());
+        byte[] bytesBefore = java.nio.file.Files.readAllBytes(raw);
+        java.nio.file.attribute.FileTime mtimeBefore = java.nio.file.Files.getLastModifiedTime(raw);
+        long dbRowsBefore = summaries.count();
+
+        var res = mvc.perform(get("/api/exams/" + id + "/report.docx")).andReturn().getResponse();
+        assertThat(res.getStatus()).isEqualTo(200);
+        assertThat(res.getContentType()).startsWith("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+        String text;
+        try (XWPFDocument d = new XWPFDocument(new ByteArrayInputStream(res.getContentAsByteArray()));
+             XWPFWordExtractor x = new XWPFWordExtractor(d)) {
+            text = x.getText();
+        }
+        String eb = fileEb instanceof Map<?, ?> m ? m.get("left") + ":" + m.get("right") : String.valueOf(fileEb);
+        assertThat(text).containsPattern("EB\\s+" + java.util.regex.Pattern.quote(eb))
+                .containsPattern("XA%\\s+" + java.util.regex.Pattern.quote(String.valueOf(fileXa)))
+                .contains("DB 없는 기존 검사 note");
+
+        // 내려받기는 아무것도 바꾸지 않는다
+        assertThat(BODIES).as("AI 서버 호출 없음").isEmpty();
+        assertThat(java.nio.file.Files.readAllBytes(raw)).as("암호화 검사 파일 바이트 불변").isEqualTo(bytesBefore);
+        assertThat(java.nio.file.Files.getLastModifiedTime(raw)).isEqualTo(mtimeBefore);
+        com.inksight.exam.ExamFile rowAfter = files.findById(id).orElseThrow();
+        assertThat(rowAfter.getState()).isEqualTo(ExamState.SUMMARY);
+        assertThat(rowAfter.getUpdatedAt()).isEqualTo(updatedBefore);
+        assertThat(rowAfter.getRecordVersion()).isEqualTo(versionBefore);
+        assertThat(summaries.findByExamId(id)).as("DB 요약표를 새로 만들지 않는다").isNull();
+        assertThat(summaries.count()).isEqualTo(dbRowsBefore);
+        assertThat(exams.get(id)).isEqualTo(before);
+
+        // AI 보고서 생성은 기존대로 404
+        assertThat(confirmSummary(id)).isEqualTo(404);
+        assertThat(BODIES).isEmpty();
+        assertThat(java.nio.file.Files.readAllBytes(raw)).isEqualTo(bytesBefore);
+        assertThat(exams.get(id)).isEqualTo(before);
+    }
+
+    @Test
     @DisplayName("9·10·11. Word: SUMMARY는 DB 최신, REPORT·COMPLETE·재개 후에는 AI 생성 당시 점수. 저장·확정·재개 정상")
     void wordUsesRightSourceAndReportFlowWorks() throws Exception {
         long id = summaryExam("SL-004");
@@ -333,9 +387,15 @@ class ReportSummaryLinkIntegrationTest {
 
         // 9. SUMMARY: DB 최신
         scores.saveOverrides(id, overrides());
+        ExamDocument beforeWord = fileDoc(id);
+        assertThat(beforeWord.getSummary().getCore().get("EB"))
+                .as("Word 다운로드 전 검사 파일에도 수정값이 반영되어 있다")
+                .isEqualTo(eb("9", "1"));
         String w1 = word(id);
         assertThat(w1).containsPattern("EB\\s+9:1").containsPattern("XA%\\s+0\\.11");
-        assertThat(exams.get(id).getSummary().getCore().get("EB")).as("내려받기는 파일을 고치지 않는다").isEqualTo(calcEb);
+        assertThat(fileDoc(id))
+                .as("Word 다운로드 전후 검사 파일 내용이 유지된다")
+                .isEqualTo(beforeWord);
 
         assertThat(confirmSummary(id)).isEqualTo(200);
 
