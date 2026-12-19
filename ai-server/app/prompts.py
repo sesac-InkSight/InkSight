@@ -75,14 +75,6 @@ class Prompt:
         return "fq_rotation" in self.options
 
 
-def latest_version(prompts_dir: Path) -> int:
-    nums = [int(m.group(1)) for p in prompts_dir.glob("coding-v*.md")
-            if (m := re.fullmatch(r"coding-v(\d+)\.md", p.name))]
-    if not nums:
-        raise FileNotFoundError(f"프롬프트 파일이 없습니다: {prompts_dir}")
-    return max(nums)
-
-
 # (경로, 버전) → (읽은 파일들의 수정 시각, 프롬프트). 프롬프트 파일이나 넣은 규칙 파일이 바뀌면 다시 읽는다
 _cache: dict[tuple, tuple[dict, Prompt]] = {}
 
