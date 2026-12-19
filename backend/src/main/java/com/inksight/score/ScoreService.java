@@ -45,7 +45,8 @@ public class ScoreService {
             summary.update(newSummary.getLocation(), newSummary.getFq(), newSummary.getDeterminants()
                 , newSummary.getContents(), newSummary.getApproach(), newSummary.getSpecialScores()
                 , newSummary.getCore(), newSummary.getIdeation(), newSummary.getAffect(), newSummary.getMediation()
-                , newSummary.getProcessing(), newSummary.getInterpersonal(), newSummary.getSelfPerception(), newSummary.getSpecialIndices());
+                , newSummary.getProcessing(), newSummary.getInterpersonal(), newSummary.getSelfPerception()
+                , newSummary.getSpecialIndices(), newSummary.getNote());
         }
         dto.setSummaryId(summary.getId());
         dto.setExamId(doc.getId());
@@ -64,13 +65,19 @@ public class ScoreService {
         if(summary == null) throw new ApiException(HttpStatus.NOT_FOUND, "수정하려는 요약표가 존재하지 않습니다.");
 
         ExamSummaryDto dto = ExamSummaryDto.from(summary);
+        if(doc.getSummary() != null) dto.setConfirmed(doc.getSummary().isConfirmed());
         dto.update(overrides);
+
+        if(dto.getNote() == null && doc.getSummary() != null) {
+            dto.setNote(doc.getSummary().getNote());
+        }
 
         ExamSummary newSummary = dto.toEntity();
         summary.update(newSummary.getLocation(), newSummary.getFq(), newSummary.getDeterminants()
             , newSummary.getContents(), newSummary.getApproach(), newSummary.getSpecialScores()
             , newSummary.getCore(), newSummary.getIdeation(), newSummary.getAffect(), newSummary.getMediation()
-            , newSummary.getProcessing(), newSummary.getInterpersonal(), newSummary.getSelfPerception(), newSummary.getSpecialIndices());
+            , newSummary.getProcessing(), newSummary.getInterpersonal(), newSummary.getSelfPerception()
+            , newSummary.getSpecialIndices(), newSummary.getNote());
 
         doc.setSummary(dto);
         exams.save(doc);

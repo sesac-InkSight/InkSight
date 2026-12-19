@@ -73,9 +73,12 @@ public class ExamSummary {
     /** 특수지표 */
     @Column(name = "special_indices", nullable = false, columnDefinition = "TEXT")
     private String specialIndices;
+    /** 요약표 관련 노트 */
+    @Column(name = "note", columnDefinition = "TEXT")
+    private String note;
 
     /** 칼럼 한꺼번에 변경 */
-    public void update(String location, String fq, String determinants, String contents, String approach, String specialScores, String core, String ideation, String affect, String mediation, String processing, String interpersonal, String selfPerception, String specialIndices) {
+    public void update(String location, String fq, String determinants, String contents, String approach, String specialScores, String core, String ideation, String affect, String mediation, String processing, String interpersonal, String selfPerception, String specialIndices, String note) {
         this.location = location;
         this.fq = fq;
         this.determinants = determinants;
@@ -90,5 +93,6 @@ public class ExamSummary {
         this.interpersonal = interpersonal;
         this.selfPerception = selfPerception;
         this.specialIndices = specialIndices;
+        this.note = note;
     }
 }

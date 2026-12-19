@@ -7,6 +7,7 @@ import org.flywaydb.core.internal.util.JsonUtils;
 import org.springframework.http.HttpStatus;
 import tools.jackson.core.type.TypeReference;
 
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -80,6 +81,7 @@ public class ExamSummaryDto {
         dto.setInterpersonal(JsonUtils.parseJson(summary.getInterpersonal(), new TypeReference<Map<String, Object>>() { }));
         dto.setSelfPerception(JsonUtils.parseJson(summary.getSelfPerception(), new TypeReference<Map<String, Object>>() { }));
         dto.setSpecialIndices(JsonUtils.parseJson(summary.getSpecialIndices(), new TypeReference<Map<String, Object>>() { }));
+        dto.setNote(summary.getNote());
 
         return dto;
     }
@@ -105,6 +107,7 @@ public class ExamSummaryDto {
         summary.setInterpersonal(JsonUtils.toJson(interpersonal));
         summary.setSelfPerception(JsonUtils.toJson(selfPerception));
         summary.setSpecialIndices(JsonUtils.toJson(specialIndices));
+        summary.setNote(note);
 
         return summary;
     }
@@ -115,14 +118,33 @@ public class ExamSummaryDto {
 
         Map<String, Map<String, Object>> sources = overrides.sections();
 
-        this.sections().forEach((section, target) -> {
-            Map<String, Object> source = sources.get(section);
-            if(source != null)
+        // overrides 에는 변경될 값만 들어와있을테니, 해당 값으로만 조회해서 변경해도 될듯
+        sources.forEach((section, source)-> {
+            if(source != null) {
+                Map<String, Object> target = this.sections().get(section);
                 source.forEach((k, v) -> {
-                    if (target.containsKey(k) && v != null && !String.valueOf(v).isBlank()) {
-                        target.put(k, v);
+                    if(target.containsKey(k) && v != null && !String.valueOf(v).isBlank()) {
+                        // 수정하기 전에 타입을 확인한다.
+                        if(checkType(target.get(k)) == checkType(v)) {
+                            if(checkType(v) == 5) {
+                                Map<String, Object> targetMap = (Map<String, Object>) target.get(k);
+                                ((Map<String, Object>) v).forEach((mapK, mapV) -> {
+                                    // 맵일 경우 그 안에서 하나씩 타입 체크 하고 있는 값만 put
+                                    if(checkType(targetMap.get(mapK)) == checkType(mapV)) {
+                                        targetMap.put(mapK, mapV);
+                                    } else {
+                                        throw ApiException.badRequest(k + "의 " + mapK + " 키의 수정하려는 값이 기존 값의 타입과 일치하지 않습니다.");
+                                    }
+                                });
+                            } else {
+                                target.put(k, v);
+                            }
+                        } else {
+                            throw ApiException.badRequest(k + " 키의 수정하려는 값이 기존 값의 타입과 일치하지 않습니다.");
+                        }
                     }
                 });
+            }
         });
     }
 
@@ -144,5 +166,17 @@ public class ExamSummaryDto {
         m.put("selfPerception", selfPerception);
         m.put("specialIndices", specialIndices);
         return m;
+    }
+
+    /** 타입 체크 : 커다란 타입 분류의 번호 반환 */
+    private int checkType(Object v) {
+        if(v == null) return -1;
+        if(v instanceof Number) return 1;
+        if(v instanceof CharSequence) return 2;
+        if(v instanceof Character) return 3;
+        if(v instanceof Boolean) return 4;
+        if(v instanceof Map) return 5;
+        if(v instanceof Collection<?> || v.getClass().isArray()) return 6;
+        return 0;
     }
 }

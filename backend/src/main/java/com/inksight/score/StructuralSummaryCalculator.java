@@ -744,7 +744,7 @@ public class StructuralSummaryCalculator {
 //        v.put("ZSum", fmt(zsum));
 //        v.put("Zest", zest == null ? "-" : fmt(zest));
         v.put("W:D:Dd", w + ":" + d + ":" + dd);
-        v.put("W:M", w + ":" + mCount);
+        v.put("W:M", Map.of("left", w, "right", mCount));
         v.put("Zd", zd == null ? "-" : signedNum(zd));
         v.put("PSV", sp.get("PSV"));
         v.put("DQ+", dq.get("+"));
