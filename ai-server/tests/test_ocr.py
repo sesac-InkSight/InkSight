@@ -178,6 +178,7 @@ def test_prompts_do_not_ask_model_to_make_text_natural():
 
     assert "자연스러운 한국어가 되도록" not in REVIEW_PROMPT  # 글을 매끄럽게 고치라고 하면 없는 말을 지어낸다
     assert "덧붙이지" in PROMPT and "덧붙이지" in REVIEW_PROMPT
+    assert "띄어쓰기만" in PROMPT and "애매한 경우" in PROMPT and "띄어쓰기만" in REVIEW_PROMPT
 
 
 def test_confident_looking_but_low_confidence_row_is_flagged_even_without_review_model():
