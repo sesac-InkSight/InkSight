@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-REPORT_PROMPT_VERSION = 6
+REPORT_PROMPT_VERSION = 7
 # API 응답 promptVersion 칸에 나가는 값
 PROMPT_VERSION = f"v{REPORT_PROMPT_VERSION}"
 
@@ -59,14 +59,28 @@ def build_user_prompt(
     allowed_evidence: str | None = None,
     *,
     version: int | None = None,
+    rule_results: str | None = None,
+    context_results: str | None = None,
 ) -> str:
 
     # 기존 함수 호출 방식과의 호환성을 유지한다.
     if version is None:
-        version = (
-            REPORT_PROMPT_VERSION
-            if allowed_evidence is not None
-            else 5
+        if rule_results is not None or context_results is not None:
+            version = REPORT_PROMPT_VERSION
+
+        elif allowed_evidence is not None:
+            version = 6
+
+        else:
+            version = 5
+
+    # 지원하는 보고서 프롬프트 버전인지 검증한다.
+    if (
+        type(version) is not int
+        or not 1 <= version <= REPORT_PROMPT_VERSION
+    ):
+        raise ValueError(
+            f"지원하지 않는 보고서 프롬프트 버전입니다: {version}"
         )
 
     # v1~v4의 기존 사용자 메시지를 유지한다.
@@ -103,6 +117,67 @@ section과 name에 지표 경로를 나누어 작성하지 마세요.
 
 제공된 데이터를 바탕으로 보고서 초안을 작성하세요.
 본문에 사용한 근거 점수를 함께 제시하세요.
+"""
+
+    # v7에서는 해석 규칙과 전문 지식 검색 결과를 함께 전달한다.
+    if version == 7:
+        if allowed_evidence is None:
+            raise ValueError(
+                "v7 보고서 프롬프트에는 근거 지표 허용 목록이 필요합니다."
+            )
+
+        if rule_results is None:
+            raise ValueError(
+                "v7 보고서 프롬프트에는 해석 규칙 판단 결과가 필요합니다."
+            )
+
+        if context_results is None:
+            raise ValueError(
+                "v7 보고서 프롬프트에는 전문 지식 검색 결과가 필요합니다."
+            )
+
+        return f"""
+다음은 내담자의 로르샤흐 검사 구조적 요약표입니다.
+
+[구조적 요약표]
+{summary}
+
+[사용 가능한 근거 지표]
+{allowed_evidence}
+
+[해석 규칙 판단 결과]
+{rule_results}
+
+[전문 지식 검색 결과]
+{context_results}
+
+[전문 지식 활용 지침]
+제공된 해석 규칙 판단 결과와 전문 지식을 참고하세요.
+임상적 검토가 완료되지 않은 자료는 검토용 참고 자료로만
+사용하고 확정적인 임상적 판단을 내리지 마세요.
+
+조건이 충족되지 않았거나 판단할 수 없는 규칙으로부터
+새로운 해석이나 반대되는 해석을 추론하지 마세요.
+
+검색 유사도를 임상적 정확도나 신뢰도로 사용하지 마세요.
+누락된 지표의 값을 추측하지 마세요.
+
+해석 기준이 제공되지 않은 영역은 객관적인 점수 기술을
+중심으로 작성하세요.
+
+[근거 점수 작성 지침]
+본문과 evidenceScores에는 사용 가능한 근거 지표 목록에
+존재하는 지표와 값만 사용하세요.
+
+배열과 객체 자체를 근거 점수로 사용하지 마세요.
+점수를 임의로 변경하거나 재계산하지 마세요.
+
+name에는 허용 목록의 전체 경로를 그대로 작성하세요.
+value에는 해당 값을 자료형까지 그대로 작성하세요.
+
+제공된 자료를 바탕으로 보고서 초안을 작성하세요.
+본문에 사용한 근거 점수를 함께 제시하고,
+임상심리사의 추가 검토가 필요함을 명시하세요.
 """
 
     if version != 6:

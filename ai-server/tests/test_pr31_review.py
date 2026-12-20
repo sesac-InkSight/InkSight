@@ -168,7 +168,7 @@ def test_success_log_has_no_summary_or_body(caplog):
     http, _ = make_app([GOOD])
     r = post(http)
     assert r.status_code == 200
-    assert r.json()["promptVersion"] == PROMPT_VERSION == "v6"
+    assert r.json()["promptVersion"] == PROMPT_VERSION == "v7"
     for secret in (API_KEY, TOKEN, SUMMARY_MARK, CONTENT_MARK):
         assert secret not in caplog.text
 
@@ -176,10 +176,10 @@ def test_success_log_has_no_summary_or_body(caplog):
 def test_prompt_version_label_kept():
     s = report.report_settings(provider="fake", backoff=0.0)
     p = load_report_prompt(s.prompts_dir)
-    assert p.label == "v6" and len(p.fingerprint) == 12
+    assert p.label == "v7" and len(p.fingerprint) == 12
     draft = asyncio.run(report.generate_report_draft(
         ReportDraftRequest(examId=1, summary={"core": {"R": 20}}), report.make_report_client(s), p, s))
-    assert draft.promptVersion == "v6"
+    assert draft.promptVersion == "v7"
 
 
 # ---- PR #31 추가 수정: Spring이 읽는 503 QUOTA_EXCEEDED 본문 계약 ----

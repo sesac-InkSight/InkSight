@@ -51,7 +51,7 @@ def test_report_works_inside_team_app(team_http):
     r = team_http.post(DRAFT_URL, json=VALID_REQUEST)
     assert r.status_code == 200, r.text
     assert r.json()["content"] == "팀 서버에서 만든 보고서"
-    assert r.json()["model"] == "gpt-4.1-mini" and r.json()["promptVersion"] == "v6"
+    assert r.json()["model"] == "gpt-4.1-mini" and r.json()["promptVersion"] == "v7"
     assert r.json()["evidenceScores"] == [
         {"section": "핵심", "scores": [{"name": "core.EB", "value": "3:2"}]}
     ]

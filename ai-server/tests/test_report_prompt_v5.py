@@ -80,20 +80,20 @@ def post_output(client, fake, output, request=BACKEND_REQUEST):
 
 # ---- 1. 기본 버전 v5 로딩과 fingerprint ----
 
-def test_default_prompt_is_v5_with_fingerprint():
-    # v6 이후: 기본 버전은 v6, v5는 버전을 명시해 불러온다
-    assert REPORT_PROMPT_VERSION == 6 and PROMPT_VERSION == "v6"
+def test_v5_loads_explicitly_with_fingerprint_while_default_is_v7():
+    # v6 이후 기본 버전은 v5가 아니다(v7 이후 기본 v7). v5는 버전을 명시해 불러온다
+    assert REPORT_PROMPT_VERSION == 7 and PROMPT_VERSION == "v7"
     prompt = load_report_prompt(PROMPTS, 5)
     assert prompt.version == 5 and prompt.label == "v5"
     assert prompt.fingerprint == V5_FINGERPRINT
     assert prompt.text == V5
 
 
-def test_default_draft_response_reports_v5(client, fake):
+def test_default_draft_response_reports_current_version_v7(client, fake):
     r = post_output(client, fake, {"content": "초안", "evidenceScores": [
         {"section": "기본 지표", "scores": [{"name": "R", "value": 18}]}]})
     assert r.status_code == 200, r.text
-    assert r.json()["promptVersion"] == "v6"
+    assert r.json()["promptVersion"] == "v7"
 
 
 # ---- 2. v1~v4 명시적 로딩과 보존 ----
@@ -293,7 +293,7 @@ def test_user_prompt_still_carries_summary_first():
     assert user.index("[구조적 요약표]") < user.index(summary_json) < user.index("[해석 기준 제공 상태]")
 
 
-def test_fake_report_client_parses_v5_user_prompt(monkeypatch):
+def test_fake_report_client_parses_default_user_prompt(monkeypatch):
     for name in ("AI_REPORT_PROVIDER", "AI_REPORT_MODEL"):
         monkeypatch.delenv(name, raising=False)
     s = report_settings(provider="fake", backoff=0.0)
@@ -302,7 +302,7 @@ def test_fake_report_client_parses_v5_user_prompt(monkeypatch):
     r = http.post(DRAFT_URL, json=BACKEND_REQUEST)
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["promptVersion"] == "v6"
+    assert body["promptVersion"] == "v7"
     # 요약표 첫 지표를 근거로 돌려준다 = 요약표를 제대로 읽었다
     assert body["evidenceScores"][0]["scores"][0] == {"name": "R", "value": 18}
     assert fake.calls == 1 and "[근거 점수 작성 지침]" in fake.last_user
