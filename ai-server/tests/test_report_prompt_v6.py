@@ -5,6 +5,11 @@ report-v5 실제 OpenAI 응답이 배열 항목(상단부.혼합반응)의 원�
 넣고, 허용 목록이 비면 LLM을 부르지 않는다.
 
 주의: 프롬프트 문구 시험은 "지침이 들어 있는지"만 본다. 실제 모델이 지키는지는 알 수 없다(실제 API 호출 없음).
+
+HTTP 시험 구분(기본 버전이 v7로 바뀐 뒤 정리):
+- v6 전용 동작(v6 문구·v6 사용자 메시지·promptVersion "v6"): v6_client 등으로 앱을 v6에 고정한다.
+- 버전 공통 동작(허용 목록·근거 점수 검사·LLM 0회): client / fake_report 픽스처가 v6·v7 앱을
+  각각 고정해 두 번 돌고, LLM에 넘어간 사용자 메시지가 그 버전 형식인지도 확인한다.
 """
 import asyncio
 import json
@@ -32,6 +37,7 @@ from app.report_prompts import (
     load_report_prompt,
 )
 from app.report_schemas import REPORT_OUTPUT_SCHEMA, LLMReportOutput, ReportDraftRequest
+from tests.report_prompt_pin import V7_ONLY_HEADING, assert_v6_user_message, pin_app_report_prompt
 from tests.test_report import BACKEND_REQUEST, BACKEND_SUMMARY, DRAFT_URL, EXISTS, MISMATCH
 
 PROMPTS = ROOT / "prompts"
@@ -93,23 +99,57 @@ def fake(monkeypatch):
     return FakeClient(report_settings(backoff=0.0), script=[])
 
 
-@pytest.fixture
-def client(fake):
+# 버전 공통 HTTP 시험: 허용 목록 생성·근거 점수 검사·LLM 0회 처리는 v6에서 들어와 v7에서도 같아야 한다.
+# 기본 앱(v7)에 기대지 않고 v6·v7 앱을 각각 명시해 둘 다 확인한다. v6 전용 시험은 v6_client를 쓴다.
+COMMON_VERSIONS = [6, 7]
+
+
+def allowed_for(summary: dict, version: int) -> dict:
+    """버전별 허용 목록 기대값: v7부터 null 지표는 허용 목록에서 빠진다(운영 정책 변경, report.py include_null)."""
+    return flatten_summary(summary, include_null=version < 7)
+
+
+def assert_user_message_version(user: str, version: int) -> None:
+    if version == 6:
+        assert_v6_user_message(user)
+    else:
+        assert V7_ONLY_HEADING in user and "[전문 지식 검색 결과]" in user
+
+
+@pytest.fixture(params=COMMON_VERSIONS, ids=lambda v: f"v{v}")
+def client(request, monkeypatch, fake):
+    """버전 공통 시험용 앱(v6·v7 각각 고정)."""
+    pin_app_report_prompt(monkeypatch, request.param)
+    fake.app_version = request.param
     return TestClient(create_app(report_settings(backoff=0.0), fake))
 
 
-@pytest.fixture
-def fake_report(monkeypatch):
+@pytest.fixture(params=COMMON_VERSIONS, ids=lambda v: f"v{v}")
+def fake_report(request, monkeypatch):
+    """버전 공통 시험용 FakeReportClient 앱(v6·v7 각각 고정)."""
     for name in ("AI_REPORT_PROVIDER", "AI_REPORT_MODEL"):
         monkeypatch.delenv(name, raising=False)
+    pin_app_report_prompt(monkeypatch, request.param)
     s = report_settings(provider="fake", backoff=0.0)
     f = FakeReportClient(s)
+    f.app_version = request.param
     return f, TestClient(create_app(s, f))
 
 
 def post_output(client, fake, output, request=BACKEND_REQUEST):
     fake.script = [output if isinstance(output, str) else json.dumps(output, ensure_ascii=False)]
-    return client.post(DRAFT_URL, json=request)
+    calls = fake.calls
+    r = client.post(DRAFT_URL, json=request)
+    # 버전 공통 앱이면 LLM에 실제로 넘어간 사용자 메시지가 고정한 버전 형식인지도 확인한다
+    if fake.calls > calls and getattr(fake, "app_version", None):
+        assert_user_message_version(fake.last_user, fake.app_version)
+    return r
+
+
+def v6_client(monkeypatch, fake):
+    """앱 프롬프트를 v6으로 고정한 HTTP 클라이언트(운영 기본은 v7)."""
+    pin_app_report_prompt(monkeypatch, 6)
+    return TestClient(create_app(report_settings(backoff=0.0), fake))
 
 
 def ok_output(scores):
@@ -117,19 +157,21 @@ def ok_output(scores):
             "evidenceScores": [{"section": "영역", "scores": scores}]}
 
 
-# ---- 1. v6 기본 버전, fingerprint, JSON 예시·스키마 ----
+# ---- 1. v6 fingerprint(버전 명시), JSON 예시·스키마 ----
 
-def test_default_prompt_is_v6_with_fingerprint():
-    assert REPORT_PROMPT_VERSION == 6 and PROMPT_VERSION == "v6"
-    p = load_report_prompt(PROMPTS)
+def test_v6_prompt_loads_explicitly_with_fingerprint():
+    # v7 이후 기본 버전은 v7이므로 v6은 버전을 명시해 불러온다
+    assert REPORT_PROMPT_VERSION == 7 and PROMPT_VERSION == "v7"
+    p = load_report_prompt(PROMPTS, 6)
     assert (p.version, p.label, p.fingerprint) == (6, "v6", V6_FINGERPRINT)
     assert p.text == V6
 
 
-def test_default_http_response_reports_v6(client, fake):
-    r = post_output(client, fake, ok_output([{"name": "R", "value": 18}]))
+def test_http_response_reports_v6_when_app_pinned_to_v6(monkeypatch, fake):
+    r = post_output(v6_client(monkeypatch, fake), fake, ok_output([{"name": "R", "value": 18}]))
     assert r.status_code == 200, r.text
     assert r.json()["promptVersion"] == "v6"
+    assert_v6_user_message(fake.last_user)
 
 
 def test_v6_json_blocks_are_summary_allowed_output():
@@ -204,12 +246,14 @@ def test_allowed_list_in_user_prompt_equals_flatten(client, fake, summary):
                     request={"examId": 1, "summary": summary})
     assert r.status_code == 200, r.text
     assert fake.calls == 1
-    assert same_typed(allowed_from_user(fake.last_user), flatten_summary(summary))
+    assert same_typed(allowed_from_user(fake.last_user), allowed_for(summary, fake.app_version))
 
 
-def test_allowed_list_comes_after_summary(client, fake):
-    post_output(client, fake, ok_output([{"name": "R", "value": 18}]))
+def test_allowed_list_comes_after_summary(monkeypatch, fake):
+    r = post_output(v6_client(monkeypatch, fake), fake, ok_output([{"name": "R", "value": 18}]))
+    assert r.status_code == 200, r.text
     u = fake.last_user
+    assert_v6_user_message(u)
     assert u.index("[구조적 요약표]") < u.index(ALLOWED_MARK) < u.index("[해석 기준 제공 상태]")
 
 
@@ -285,13 +329,16 @@ TYPED = {"int": 18, "float": 0.64, "zero_str": "0", "dash": "-", "ratio": "3:2",
 
 
 def test_types_preserved_in_flatten_and_prompt(client, fake):
-    flat = flatten_summary(TYPED)
+    flat = allowed_for(TYPED, fake.app_version)
     post_output(client, fake, ok_output([{"name": "int", "value": 18}]), request={"examId": 1, "summary": TYPED})
     allowed = allowed_from_user(fake.last_user)
     assert same_typed(allowed, flat)
     assert type(allowed["int"]) is int and type(allowed["float"]) is float
     assert allowed["zero_str"] == "0" and allowed["t"] is True and allowed["f"] is False
-    assert allowed["none"] is None and "none" in allowed
+    if fake.app_version < 7:
+        assert allowed["none"] is None and "none" in allowed
+    else:  # v7: null 지표만 빠지고 False·0.0은 남는다
+        assert "none" not in allowed
     assert type(allowed["nested.x"]) is float
 
 
@@ -299,6 +346,10 @@ def test_types_preserved_in_flatten_and_prompt(client, fake):
 def test_each_type_round_trips_over_http(client, fake, name):
     value = flatten_summary(TYPED)[name]
     r = post_output(client, fake, ok_output([{"name": name, "value": value}]), request={"examId": 1, "summary": TYPED})
+    if value is None and fake.app_version >= 7:  # v7: null 근거는 허용 목록 밖(운영 정책 변경)
+        assert r.status_code == 502
+        assert r.json() == {"error": {"code": "OUTPUT_CHECK_FAILED", "message": EXISTS}}
+        return
     assert r.status_code == 200, r.text
     got = r.json()["evidenceScores"][0]["scores"][0]["value"]
     assert type(got) is type(value) or (type(value) in (int, float) and type(got) in (int, float))
@@ -313,7 +364,9 @@ def test_each_type_round_trips_over_http(client, fake, name):
 def test_type_changed_value_rejected(client, fake, name, wrong):
     r = post_output(client, fake, ok_output([{"name": name, "value": wrong}]), request={"examId": 1, "summary": TYPED})
     assert r.status_code == 502
-    assert r.json() == {"error": {"code": "OUTPUT_CHECK_FAILED", "message": MISMATCH}}
+    # v7: null 지표("none")는 허용 목록에 없으므로 값 불일치가 아니라 없는 지표로 거부된다(운영 정책 변경)
+    message = EXISTS if name == "none" and fake.app_version >= 7 else MISMATCH
+    assert r.json() == {"error": {"code": "OUTPUT_CHECK_FAILED", "message": message}}
 
 
 # ---- 5. 유효한 근거 지표가 없으면 LLM 호출 0회 ----
@@ -343,21 +396,24 @@ def test_no_evidence_zero_calls_with_fake_report_client(fake_report):
     assert f.calls == 0
 
 
-def test_no_evidence_zero_calls_direct():
+@pytest.mark.parametrize("version", COMMON_VERSIONS, ids=lambda v: f"v{v}")  # 버전 공통
+def test_no_evidence_zero_calls_direct(version):
     f = FakeClient(report_settings(backoff=0.0), script=[])
     s = report_settings(backoff=0.0)
     with pytest.raises(ReportError) as e:
-        asyncio.run(generate_report_draft(ReportDraftRequest(examId=1, summary={"a": [1]}), f, load_report_prompt(PROMPTS), s))
+        asyncio.run(generate_report_draft(ReportDraftRequest(examId=1, summary={"a": [1]}), f,
+                                          load_report_prompt(PROMPTS, version), s))
     assert (e.value.status_code, e.value.code, e.value.message) == (502, "OUTPUT_CHECK_FAILED", NO_EVIDENCE)
     assert f.calls == 0
 
 
-def test_only_non_finite_numbers_means_zero_calls():
+@pytest.mark.parametrize("version", COMMON_VERSIONS, ids=lambda v: f"v{v}")  # 버전 공통
+def test_only_non_finite_numbers_means_zero_calls(version):
     f = FakeClient(report_settings(backoff=0.0), script=[])
     s = report_settings(backoff=0.0)
     req = ReportDraftRequest(examId=1, summary={"n": math.nan})
     with pytest.raises(ReportError):
-        asyncio.run(generate_report_draft(req, f, load_report_prompt(PROMPTS), s))
+        asyncio.run(generate_report_draft(req, f, load_report_prompt(PROMPTS, version), s))
     assert f.calls == 0
 
 
@@ -392,17 +448,19 @@ def test_live_v5_fails_only_by_array_entries():
     validate_evidence_scores(LLMReportOutput.model_validate(out), BACKEND_SUMMARY)
 
 
-def test_live_v5_array_entries_absent_from_v6_allowed_list(client, fake):
-    post_output(client, fake, LIVE_V5["output_text"])
+def test_live_v5_array_entries_absent_from_v6_allowed_list(monkeypatch, fake):
+    # v6 전용: 이름 그대로 v6 앱의 허용 목록을 본다(v7은 버전 공통 시험이 따로 확인)
+    post_output(v6_client(monkeypatch, fake), fake, LIVE_V5["output_text"])
+    assert_v6_user_message(fake.last_user)
     assert "상단부.혼합반응" not in allowed_from_user(fake.last_user)
 
 
 # ---- 7. 올바른 근거 점수 응답은 200 ----
 
-def test_correct_full_response_is_200(client, fake):
+def test_correct_full_response_is_200(monkeypatch, fake):
     flat = flatten_summary(BACKEND_SUMMARY)
     scores = [{"name": k, "value": v} for k, v in flat.items()]
-    r = post_output(client, fake, {"content": "초안", "evidenceScores": [
+    r = post_output(v6_client(monkeypatch, fake), fake, {"content": "초안", "evidenceScores": [
         {"section": "기본 지표", "scores": scores[:32]},
         {"section": "상단부", "scores": scores[32:]}]})
     assert r.status_code == 200, r.text
@@ -410,6 +468,7 @@ def test_correct_full_response_is_200(client, fake):
     assert body["model"] == "gpt-4.1-mini" and body["promptVersion"] == "v6"
     got = [s for sec in body["evidenceScores"] for s in sec["scores"]]
     assert got == scores
+    assert_v6_user_message(fake.last_user)
 
 
 def test_live_v5_without_array_entries_is_200(client, fake):
@@ -424,14 +483,20 @@ def test_live_v5_without_array_entries_is_200(client, fake):
 
 # ---- 8. FakeReportClient·프롬프트 파싱 호환 ----
 
-def test_fake_report_client_with_v6_prompt(fake_report):
-    f, http = fake_report
+def test_fake_report_client_with_v6_prompt(monkeypatch):
+    # v6 전용: 버전 공통 fake_report 픽스처 대신 v6 앱을 직접 만든다
+    for name in ("AI_REPORT_PROVIDER", "AI_REPORT_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    f = FakeReportClient(report_settings(provider="fake", backoff=0.0))
+    pin_app_report_prompt(monkeypatch, 6)
+    http = TestClient(create_app(report_settings(provider="fake", backoff=0.0), f))
     r = http.post(DRAFT_URL, json=BACKEND_REQUEST)
     assert r.status_code == 200, r.text
     assert r.json()["promptVersion"] == "v6"
     assert r.json()["evidenceScores"][0]["scores"][0] == {"name": "R", "value": 18}
     assert f.calls == 1
     assert same_typed(allowed_from_user(f.last_user), flatten_summary(BACKEND_SUMMARY))
+    assert_v6_user_message(f.last_user)
 
 
 def test_fake_report_client_skips_leading_array(fake_report):
@@ -439,6 +504,7 @@ def test_fake_report_client_skips_leading_array(fake_report):
     r = http.post(DRAFT_URL, json={"examId": 1, "summary": {"혼합반응": ["M.CF"], "R": 3}})
     assert r.status_code == 200, r.text
     assert r.json()["evidenceScores"][0]["scores"][0] == {"name": "R", "value": 3}
+    assert_user_message_version(f.last_user, f.app_version)
 
 
 def test_fake_report_client_summary_value_looks_like_allowed_heading(fake_report):
@@ -447,15 +513,20 @@ def test_fake_report_client_summary_value_looks_like_allowed_heading(fake_report
     r = http.post(DRAFT_URL, json=req)
     assert r.status_code == 200, r.text
     assert r.json()["evidenceScores"][0]["scores"][0]["name"] == "비고"
+    assert_user_message_version(f.last_user, f.app_version)
 
 
-def test_fake_report_client_script_mode_still_works():
+@pytest.mark.parametrize("version", COMMON_VERSIONS, ids=lambda v: f"v{v}")  # 버전 공통
+def test_fake_report_client_script_mode_still_works(monkeypatch, version):
+    pin_app_report_prompt(monkeypatch, version)
     s = report_settings(provider="fake", backoff=0.0)
     f = FakeReportClient(s, script=[json.dumps(ok_output([{"name": "R", "value": 18}]))])
     http = TestClient(create_app(s, f))
     r = http.post(DRAFT_URL, json=BACKEND_REQUEST)
     assert r.status_code == 200, r.text
+    assert r.json()["promptVersion"] == f"v{version}"
     assert f.calls == 1
+    assert_user_message_version(f.last_user, version)
 
 
 # ---- 9. v1~v5 fingerprint 보존·사용자 프롬프트 호환 ----
@@ -498,8 +569,10 @@ def test_user_prompt_single_argument_call_still_works():
 # ---- 10. load_report_prompt 문자열 경로 호환 ----
 
 def test_load_report_prompt_accepts_str_path():
-    p = load_report_prompt(str(PROMPTS))
+    p = load_report_prompt(str(PROMPTS), 6)
     assert p.label == "v6" and p.fingerprint == V6_FINGERPRINT
+    # 버전 인자 없이 문자열 경로로 불러도 Path와 같은 기본 프롬프트(v7)
+    assert load_report_prompt(str(PROMPTS)) == load_report_prompt(PROMPTS)
 
 
 def test_load_report_prompt_accepts_str_path_with_version():

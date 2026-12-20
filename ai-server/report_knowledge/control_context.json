@@ -1,0 +1,108 @@
+{
+  "schema_version": "1.0",
+  "cluster": "control",
+  "cluster_name": "통제와 스트레스 내성",
+  "knowledge_type": "interpretation_context",
+  "entries": [
+    {
+      "knowledge_id": "CONTROL_CONTEXT_001",
+      "step": 2,
+      "indicator": "EA",
+      "related_paths": [
+        "core.EA",
+        "core.Adj D",
+        "core.Adj es",
+        "core.EB",
+        "core.L"
+      ],
+      "description": "EA는 개인이 활용할 수 있는 심리적 자원과 관련된 지표이며, Adj D의 신뢰성과 타당성을 검토할 때 함께 고려한다.",
+      "report_guidance": [
+        "EA의 실제 점수를 근거로 서술한다.",
+        "EA와 Adj D의 관계를 함께 검토한다.",
+        "가용자원의 양과 자원을 효율적으로 활용하는 능력을 구분한다."
+      ],
+      "limitations": [
+        "EA의 평균 범위는 연령에 따라 달라진다.",
+        "연령 정보가 없으므로 평균, 높음, 낮음으로 자동 분류하지 않는다.",
+        "EA만으로 적응 수준이나 통제능력을 확정하지 않는다.",
+        "EB와 Lambda에 따라 EA의 해석이 제한될 수 있다."
+      ],
+      "requires_age_for_normative_interpretation": true,
+      "automatic_normative_interpretation": false,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_pages": [50, 51, 52],
+        "pdf_pages": [51, 52, 53]
+      },
+      "knowledge_version": "v1",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "knowledge_id": "CONTROL_CONTEXT_002",
+      "step": 3,
+      "indicator": "EB",
+      "related_paths": [
+        "core.EB.left",
+        "core.EB.right",
+        "core.EA",
+        "core.Adj D"
+      ],
+      "description": "EB의 양쪽 구성값은 EA와 Adj D의 해석 가능성을 검토하는 데 활용된다.",
+      "report_guidance": [
+        "EB의 양쪽 구성값을 함께 확인한다.",
+        "어느 한쪽 구성값이 0이면 EA와 Adj D의 해석에 주의가 필요함을 고려한다."
+      ],
+      "limitations": [
+        "EB의 한쪽 값이 0이라는 이유만으로 정서적 문제나 심리적 혼란을 확정하지 않는다.",
+        "다른 관련 지표와 함께 검토한다."
+      ],
+      "requires_age_for_normative_interpretation": false,
+      "automatic_normative_interpretation": false,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_pages": [52],
+        "pdf_pages": [53]
+      },
+      "knowledge_version": "v1",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "knowledge_id": "CONTROL_CONTEXT_003",
+      "step": 3,
+      "indicator": "Lambda",
+      "related_paths": [
+        "core.L",
+        "core.R",
+        "core.EA",
+        "core.EB",
+        "core.Adj D"
+      ],
+      "description": "Lambda는 자극의 복잡성과 모호성을 단순화하여 처리하는 반응 경향을 검토하는 데 활용되는 지표이다.",
+      "report_guidance": [
+        "Lambda를 전체 반응 수 및 EA와 함께 검토한다.",
+        "자극을 단순화하는 반응 경향과 통제능력의 관계를 고려한다.",
+        "상황적 방어와 지속적인 회피적 반응유형을 구분할 필요가 있음을 고려한다."
+      ],
+      "limitations": [
+        "연령에 따른 기준값을 임의로 적용하지 않는다.",
+        "Lambda만으로 회피적 성향이나 방어적 태도를 확정하지 않는다.",
+        "반응 수가 적은 경우 EA와 Adj D의 해석에 추가적인 주의가 필요할 수 있다."
+      ],
+      "requires_age_for_normative_interpretation": true,
+      "automatic_normative_interpretation": false,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_pages": [52, 53],
+        "pdf_pages": [53, 54]
+      },
+      "knowledge_version": "v1",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    }
+  ]
+}

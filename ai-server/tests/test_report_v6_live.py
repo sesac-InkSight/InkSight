@@ -37,6 +37,7 @@ from app.report import (
 from app.report_main import create_app
 from app.report_prompts import PROMPT_VERSION, load_report_prompt
 from app.report_schemas import REPORT_OUTPUT_SCHEMA, LLMReportOutput, ReportDraftRequest
+from tests.report_prompt_pin import assert_v6_user_message, pin_app_report_prompt
 from tests.test_report import BACKEND_REQUEST, BACKEND_SUMMARY, DRAFT_URL
 
 DATA = Path(__file__).parent / "data" / "pr31_live_response_v6.json"
@@ -111,7 +112,8 @@ def all_scores(out: dict) -> list:
 
 def test_fixture_metadata():
     assert list(LIVE_V6) == FIXTURE_KEYS
-    assert LIVE_V6["prompt_label"] == "v6" == PROMPT_VERSION
+    assert LIVE_V6["prompt_label"] == "v6" == load_report_prompt(PROMPTS, 6).label
+    assert PROMPT_VERSION != LIVE_V6["prompt_label"]  # 기본 버전(v7)과는 다르다 → 재생 시 v6 고정 필요
     assert LIVE_V6["prompt_fingerprint"] == V6_FINGERPRINT == load_report_prompt(PROMPTS, 6).fingerprint
     assert LIVE_V6["model"] == "gpt-4.1-mini-2025-04-14"
     assert LIVE_V6["status"] == "completed"
@@ -162,19 +164,31 @@ def test_fixture_matches_report_schema():
 
 # ---- 2. 실제 응답 재생: HTTP 200, 본문 그대로 ----
 
-def test_live_v6_replay_is_200(client, fake):
+def test_live_v6_replay_is_200(fake, clean_env):
+    # 실제 호출 당시와 같은 v6 프롬프트로 앱을 고정해 재생한다(운영 기본은 v7)
+    pin_app_report_prompt(clean_env, 6)
+    client = TestClient(create_app(report_settings(backoff=0.0), fake))
     r = replay(client, fake)
     assert r.status_code == 200, r.text
     assert r.json() == LIVE_V6["http_body"]
     assert fake.calls == 1
+    assert_v6_user_message(fake.last_user)
 
 
-def test_live_v6_replay_through_team_app_is_200(team, fake):
-    """실제 호출과 같은 경로(공통 app.main.create_app)로도 200, 본문 그대로."""
+def test_live_v6_replay_through_team_app_is_200(fake, clean_env):
+    """실제 호출과 같은 경로(공통 app.main.create_app)로도 200, 본문 그대로. 프롬프트는 v6 고정."""
+    pin_app_report_prompt(clean_env, 6)
+    team = TestClient(create_team_app(
+        settings=load_settings(provider="fake", backoff=0.0, prompt_version=1),
+        client=FakeClient(script=[]),
+        report_config=report_settings(backoff=0.0),
+        report_client=fake,
+    ))
     r = replay(team, fake)
     assert r.status_code == 200, r.text
     assert r.json() == LIVE_V6["http_body"]
     assert fake.calls == 1
+    assert_v6_user_message(fake.last_user)
 
 
 def test_live_v6_replay_keeps_value_types_over_http(client, fake):
@@ -291,7 +305,7 @@ def test_openai_sdk_receives_max_output_tokens_4096_and_replays_live_v6(clean_en
     c._client.responses.create = create
 
     draft = asyncio.run(generate_report_draft(
-        ReportDraftRequest(**BACKEND_REQUEST), c, load_report_prompt(PROMPTS), s))
+        ReportDraftRequest(**BACKEND_REQUEST), c, load_report_prompt(PROMPTS, 6), s))
 
     assert create.await_count == 1
     kwargs = create.await_args.kwargs

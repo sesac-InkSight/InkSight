@@ -20,6 +20,8 @@ import logging
 import math
 import os
 import time
+from copy import deepcopy
+from dataclasses import asdict
 from typing import Any
 
 from pydantic import ValidationError
@@ -35,7 +37,12 @@ from .llm import (
     make_client,
 )
 
+from .interpretation_rules import (
+    RuleResult,
+    evaluate_control,
+)
 
+from .report_retriever import retrieve_control_context
 from .report_prompts import ReportPrompt, build_user_prompt
 from .report_schemas import (
     REPORT_OUTPUT_SCHEMA,
@@ -107,6 +114,16 @@ def output_check_failed(message: str) -> ReportError:
     )
 
 
+def rag_preparation_failed() -> ReportError:
+    """보고서 생성에 필요한 RAG 자료 준비 실패를 반환한다."""
+
+    return ReportError(
+        status_code=500,
+        code="RAG_PREPARATION_FAILED",
+        message="보고서 생성에 필요한 전문 지식을 준비하지 못했습니다.",
+    )
+
+
 def report_settings(**override) -> Settings:
     """팀 load_settings를 쓰고 보고서만의 설정을 덮어쓴다."""
     provider = (
@@ -152,7 +169,11 @@ def is_scalar(value: Any) -> bool:
     )
 
 
-def flatten_summary(summary: dict[str, Any]) -> dict[str, Any]:
+def flatten_summary(
+    summary: dict[str, Any],
+    *,
+    include_null: bool = True,
+) -> dict[str, Any]:
     """중첩된 요약표를 전체 경로를 사용하는 지표 사전으로 변환한다."""
     flattened: dict[str, Any] = {}
     ambiguous: set[str] = set()
@@ -173,6 +194,14 @@ def flatten_summary(summary: dict[str, Any]) -> dict[str, Any]:
 
     visit(summary)
 
+    # 경로 충돌 검사를 완료한 후 null을 제외한다.
+    if not include_null:
+        return {
+            path: value
+            for path, value in flattened.items()
+            if value is not None
+        }
+
     return flattened
 
 
@@ -192,12 +221,114 @@ def same_score_value(expected: Any, actual: Any) -> bool:
     return type(expected) is type(actual) and expected == actual
 
 
+def filter_rag_evidence(
+    evidence: dict[str, Any],
+    available_scores: dict[str, Any],
+) -> dict[str, Any]:
+    """RAG 근거 점수를 보고서의 허용 근거 지표 기준으로 정리한다."""
+
+    filtered = {}
+
+    for path, value in evidence.items():
+        # null은 실제 해석 근거로 사용하지 않는다.
+        if value is None:
+            continue
+
+        if path not in available_scores:
+            continue
+
+        if not same_score_value(
+            available_scores[path],
+            value,
+        ):
+            continue
+
+        filtered[path] = available_scores[path]
+
+    return filtered
+
+
+def prepare_rule_results(
+    rule_results: list[RuleResult],
+    available_scores: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """해석 규칙 판단 결과를 보고서 생성용 자료로 정리한다."""
+
+    prepared = []
+
+    for result in rule_results:
+        item = asdict(result)
+
+        original_evidence = item["evidence"]
+
+        filtered_evidence = filter_rag_evidence(
+            original_evidence,
+            available_scores,
+        )
+
+        excluded_indicators = [
+            path
+            for path in original_evidence
+            if path not in filtered_evidence
+        ]
+
+        item["evidence"] = filtered_evidence
+        item["excluded_indicators"] = excluded_indicators
+
+        if excluded_indicators or not filtered_evidence:
+            item["matched"] = None
+            item["interpretation"] = None
+            item["review_required"] = True
+            item["next_step"] = None
+
+        prepared.append(item)
+
+    return prepared
+
+
+def prepare_context_results(
+    context_results: list[dict[str, Any]],
+    available_scores: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """전문 지식 검색 결과를 보고서 생성용 자료로 정리한다."""
+
+    prepared = []
+
+    for result in context_results:
+        item = deepcopy(result)
+
+        original_evidence = item.get("evidence", {})
+
+        filtered_evidence = filter_rag_evidence(
+            original_evidence,
+            available_scores,
+        )
+
+        excluded_indicators = [
+            path
+            for path in original_evidence
+            if path not in filtered_evidence
+        ]
+
+        item["evidence"] = filtered_evidence
+        item["excluded_indicators"] = excluded_indicators
+
+        prepared.append(item)
+
+    return prepared
+
+
 def validate_evidence_scores(
     output: LLMReportOutput,
     summary: dict[str, Any],
+    *,
+    include_null: bool = True,
 ) -> None:
     """AI가 반환한 근거 점수가 실제 요약표와 일치하는지 검사한다."""
-    available_scores = flatten_summary(summary)
+    available_scores = flatten_summary(
+        summary,
+        include_null=include_null,
+    )
 
     if not output.evidenceScores:
         raise output_check_failed(
@@ -261,8 +392,10 @@ class FakeReportClient(FakeClient):
             )
 
         try:
-            summary, _ = json.JSONDecoder().raw_decode(
-                summary_text.lstrip()
+            summary_text = summary_text.lstrip()
+
+            summary, summary_end = json.JSONDecoder().raw_decode(
+                summary_text
             )
         except json.JSONDecodeError:
             raise output_check_failed(
@@ -274,14 +407,40 @@ class FakeReportClient(FakeClient):
                 "가짜 LLM의 요약표 형식이 올바르지 않습니다."
             )
 
-        available_scores = flatten_summary(summary)
+        # 요약표 JSON 이후의 근거 지표 허용 목록을 확인한다.
+        remaining_text = summary_text[summary_end:].lstrip()
+
+        evidence_marker = "[사용 가능한 근거 지표]\n"
+
+        if remaining_text.startswith(evidence_marker):
+            evidence_text = remaining_text[
+                len(evidence_marker):
+            ].lstrip()
+
+            try:
+                available_scores, _ = json.JSONDecoder().raw_decode(
+                    evidence_text
+                )
+            except json.JSONDecodeError:
+                raise output_check_failed(
+                    "가짜 LLM이 근거 지표 허용 목록을 읽지 못했습니다."
+                ) from None
+
+            if not isinstance(available_scores, dict):
+                raise output_check_failed(
+                    "가짜 LLM의 근거 지표 허용 목록 형식이 올바르지 않습니다."
+                )
+
+        else:
+            # v1~v5는 기존 방식대로 요약표에서 근거를 추출한다.
+            available_scores = flatten_summary(summary)
 
         if not available_scores:
             raise output_check_failed(
                 "요약표에 사용할 수 있는 근거 지표가 없습니다."
             )
 
-        # 실제 요약표의 첫 번째 지표를 테스트용 근거로 사용한다.
+        # 사용 가능한 첫 번째 지표를 테스트용 근거로 사용한다.
         name, value = next(iter(available_scores.items()))
 
         sample = {
@@ -432,6 +591,7 @@ async def call_llm(
                 "관리자가 API 키 한도를 올려야 합니다.",
                 exam_id,
             )
+
             raise quota_exceeded() from None
 
         except FatalLLMError as e:
@@ -487,8 +647,14 @@ async def generate_report_draft(
     s: Settings,
 ) -> ReportDraftResponse:
 
+    # v1~v6의 기존 정책은 유지하고 v7부터 null 근거를 제외한다.
+    include_null = prompt.version < 7
+
     # 검증기와 동일한 기준으로 사용 가능한 근거 지표를 추출한다.
-    available_scores = flatten_summary(request.summary)
+    available_scores = flatten_summary(
+        request.summary,
+        include_null=include_null,
+    )
 
     # 사용할 수 있는 근거가 없으면 LLM을 호출하지 않는다.
     if not available_scores:
@@ -519,12 +685,66 @@ async def generate_report_draft(
             message="요약표에 올바르지 않은 JSON 값이 포함되어 있습니다.",
         ) from None
 
-    # 시스템 프롬프트와 동일한 버전의 사용자 메시지를 생성한다.
-    user_prompt = build_user_prompt(
-        summary=summary_json,
-        allowed_evidence=allowed_evidence_json,
-        version=prompt.version,
-    )
+    # v7에서는 해석 규칙 판단과 전문 지식 검색 결과를 추가한다.
+    if prompt.version == 7:
+
+        try:
+            rule_results = evaluate_control(
+                request.summary,
+            )
+
+            context_results = retrieve_control_context(
+                request.summary,
+            )
+
+            prepared_rules = prepare_rule_results(
+                rule_results,
+                available_scores,
+            )
+
+            prepared_contexts = prepare_context_results(
+                context_results,
+                available_scores,
+            )
+
+            rule_results_json = json.dumps(
+                prepared_rules,
+                ensure_ascii=False,
+                indent=2,
+                allow_nan=False,
+            )
+
+            context_results_json = json.dumps(
+                prepared_contexts,
+                ensure_ascii=False,
+                indent=2,
+                allow_nan=False,
+            )
+
+        except Exception as e:
+            log.error(
+                "report exam=%s RAG 준비 실패: %s",
+                request.examId,
+                type(e).__name__,
+            )
+
+            raise rag_preparation_failed() from None
+
+        user_prompt = build_user_prompt(
+            summary=summary_json,
+            allowed_evidence=allowed_evidence_json,
+            version=prompt.version,
+            rule_results=rule_results_json,
+            context_results=context_results_json,
+        )
+
+    else:
+        # 기존 프롬프트 버전에서는 RAG를 사용하지 않는다.
+        user_prompt = build_user_prompt(
+            summary=summary_json,
+            allowed_evidence=allowed_evidence_json,
+            version=prompt.version,
+        )
 
     output_text = await call_llm(
         client,
@@ -557,10 +777,11 @@ async def generate_report_draft(
             "AI 보고서 본문이 비어 있습니다."
         )
 
-    # AI 근거 점수와 실제 구조적 요약표를 비교한다.
+    # 생성 단계와 동일한 null 정책으로 근거 점수를 검증한다.
     validate_evidence_scores(
         validated_output,
         request.summary,
+        include_null=include_null,
     )
 
     return ReportDraftResponse(

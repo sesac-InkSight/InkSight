@@ -28,7 +28,8 @@ from tests.test_report import BACKEND_REQUEST, BACKEND_SUMMARY, DRAFT_URL
 
 PROMPTS = ROOT / "prompts"
 FINGERPRINTS = {1: "219b7afc451f", 2: "2d14e8800af7", 3: "48659303843e",
-                4: "4d98f9c908b7", 5: "7477b93c0e48", 6: "4d6565816faa"}
+                4: "4d98f9c908b7", 5: "7477b93c0e48", 6: "4d6565816faa",
+                7: "304defc195d5"}
 
 # Git 333c039(cd78dc9와 동일)의 build_user_prompt 원문. v1~v4 시절 사용자 메시지.
 GIT_V1_4_TEMPLATE = """
@@ -102,7 +103,7 @@ def test_str_and_path_load_same_prompt(version):
 def test_str_and_path_default_version_and_trailing_sep():
     for d in (PROMPTS, str(PROMPTS), str(PROMPTS) + "/", str(PROMPTS).replace("/", "\\")):
         p = load_report_prompt(d)
-        assert (p.version, p.fingerprint) == (6, FINGERPRINTS[6])
+        assert (p.version, p.fingerprint) == (7, FINGERPRINTS[7])
 
 
 def test_str_missing_dir_is_file_not_found(tmp_path):
@@ -117,7 +118,7 @@ def test_settings_with_str_prompts_dir_serves_http(monkeypatch):
     fake = CapturingClient([json.dumps(OK, ensure_ascii=False)])
     r = TestClient(create_app(s, fake)).post(DRAFT_URL, json=BACKEND_REQUEST)
     assert r.status_code == 200, r.text
-    assert r.json()["promptVersion"] == "v6"
+    assert r.json()["promptVersion"] == "v7"
     assert fake.systems == [load_report_prompt(PROMPTS).text]
 
 
@@ -168,11 +169,13 @@ def test_single_argument_call_is_v5_message():
     assert build_user_prompt(sj) == V5_TEMPLATE.format(summary=sj)
 
 
-def test_two_argument_call_defaults_to_current_version():
+def test_two_argument_call_stays_v6_while_default_is_v7():
+    # 호환성 정책: 한 인자 호출 = v5, 두 인자 호출 = v6. 기본 버전(v7)이 바뀌어도 두 인자 호출은 v6
     sj, aj = dumps(BACKEND_SUMMARY), dumps(flatten_summary(BACKEND_SUMMARY))
-    assert REPORT_PROMPT_VERSION == 6
+    assert REPORT_PROMPT_VERSION == 7
     assert build_user_prompt(sj, aj) == build_user_prompt(sj, aj, version=6)
     assert build_user_prompt(summary=sj, allowed_evidence=aj) == build_user_prompt(sj, aj, version=6)
+    assert "[해석 규칙 판단 결과]" not in build_user_prompt(sj, aj)
 
 
 def test_v6_user_message_keeps_draft_phrases():
@@ -181,10 +184,13 @@ def test_v6_user_message_keeps_draft_phrases():
     assert "근거 점수를 함께 제시하세요." in u
 
 
-@pytest.mark.parametrize("version", [7, 99])
+# 지원하지 않는 버전만 넣는다. 7은 이제 지원 버전이라 여기서 빼고,
+# v7 필수 인자 누락은 test_report_prompt_v7.py에서 따로 확인한다.
+@pytest.mark.parametrize("version", [8, 99])
 def test_unsupported_version_rejected(version):
-    with pytest.raises(ValueError):
-        build_user_prompt("{}", "{}", version=version)
+    for kwargs in ({}, {"rule_results": "[]", "context_results": "[]"}):  # RAG 인자가 있어도 거부
+        with pytest.raises(ValueError, match=f"지원하지 않는 보고서 프롬프트 버전입니다: {version}"):
+            build_user_prompt("{}", "{}", version=version, **kwargs)
 
 
 def test_version_is_keyword_only():
@@ -325,7 +331,7 @@ def test_invalid_summary_shape_matches_pydantic_invalid_summary(http):
 def test_retry_still_works_after_fix():
     fake = CapturingClient([RetryableLLMError("일시 오류"), json.dumps(OK, ensure_ascii=False)])
     d = run(ReportDraftRequest(**BACKEND_REQUEST), fake, load_report_prompt(PROMPTS))
-    assert fake.calls == 2 and d.promptVersion == "v6"
+    assert fake.calls == 2 and d.promptVersion == "v7"
     assert fake.users[0] == fake.users[1] and fake.systems[0] == fake.systems[1]
 
 

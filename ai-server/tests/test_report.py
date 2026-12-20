@@ -85,7 +85,7 @@ def test_draft_returns_ai_fields_and_values(client):
         }
     ]
     assert body["model"] == "gpt-4.1-mini"
-    assert body["promptVersion"] == "v6"
+    assert body["promptVersion"] == "v7"
 
 
 def test_draft_exam_id_zero_returns_422(client):
@@ -411,7 +411,7 @@ MISMATCH = "AI 보고서의 근거 점수가 요약표 원본과 일치하지 �
         ("S-CON", 5),
         ("HVI", "해당 없음"),
         ("임상가 확인", True),
-        ("비고 점수", None),
+        # ("비고 점수", None)은 v7부터 정책이 갈려 test_backend_summary_null_indicator_by_version으로 옮김
         # 특수문자·공백이 들어간 지표 이름
         ("FC:CF+C", "2:1"),
         ("SumC'", 1),
@@ -510,8 +510,7 @@ def test_backend_summary_rejects_changed_names(client, fake, name, value):
         # 참거짓·null 바꿈
         ("임상가 확인", "true"),
         ("임상가 확인", 1),
-        ("비고 점수", "null"),
-        ("비고 점수", 0),
+        # ("비고 점수", "null")·("비고 점수", 0)은 test_backend_summary_null_indicator_by_version으로 옮김
         ("M-", False),
         # 값 자체를 바꿈(반올림·부호·설명 추가)
         ("L", 0.6),
@@ -528,6 +527,41 @@ def test_backend_summary_rejects_converted_values(client, fake, name, value):
 
     assert response.status_code == 502
     assert response.json() == {"error": {"code": "OUTPUT_CHECK_FAILED", "message": MISMATCH}}
+
+
+# 요약표 값이 null인 지표("비고 점수")는 v7부터 근거 허용 목록에서 빠진다(운영 정책 변경).
+# 위 두 목록에 있던 기존 검증 3건은 v6 앱에서 원래 기대값 그대로 확인하고,
+# 기본 앱(v7)에서는 허용 목록에 없는 지표이므로 EXISTS로 거부되는지 확인한다.
+@pytest.mark.parametrize("version", [6, 7], ids=lambda v: f"v{v}")
+@pytest.mark.parametrize(
+    "value, v6_message",
+    [
+        (None, None),          # v6: 원본 그대로 통과(기존 accepts 목록)
+        ("null", MISMATCH),    # v6: 자료형 변환 거부(기존 rejects 목록)
+        (0, MISMATCH),
+    ],
+    ids=["null", "null-str", "zero"],
+)
+def test_backend_summary_null_indicator_by_version(monkeypatch, fake, version, value, v6_message):
+    from tests.report_prompt_pin import pin_app_report_prompt
+
+    if version == 6:
+        pin_app_report_prompt(monkeypatch, 6)
+    http = TestClient(create_app(report_settings(backoff=0.0), fake))
+    fake.script = [evidence_output("비고 점수", value)]
+
+    response = http.post(DRAFT_URL, json=BACKEND_REQUEST)
+
+    assert response.json().get("promptVersion", f"v{version}") == f"v{version}"
+    expected = v6_message if version == 6 else EXISTS
+    if expected is None:
+        assert response.status_code == 200, response.text
+        score = response.json()["evidenceScores"][0]["scores"][0]
+        assert score == {"name": "비고 점수", "value": None}
+    else:
+        assert response.status_code == 502
+        assert response.json() == {"error": {"code": "OUTPUT_CHECK_FAILED", "message": expected}}
+    assert fake.calls == 1
 
 
 def test_backend_summary_number_int_and_float_are_same_json_number(client, fake):
@@ -555,7 +589,7 @@ def test_backend_summary_mixed_sections(client, fake):
 
     assert response.status_code == 200, response.text
     assert response.json()["evidenceScores"] == output["evidenceScores"]
-    assert response.json()["promptVersion"] == "v6"
+    assert response.json()["promptVersion"] == "v7"
 
 
 def test_backend_summary_sent_to_llm_with_original_types(client, fake):
