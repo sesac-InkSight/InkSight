@@ -5,7 +5,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 24px;
+  /* 좌우 끝을 본문(.wrap, 최대 1220px + 안쪽 여백 16px)의 가장자리에 맞춘다. 화면이 넓어도 버튼이 페이지 끝에 붙지 않는다 */
+  padding: 8px max(24px, calc((100% - 1220px) / 2 + 16px));
   background: #fafbfc;
   border-bottom: 1px solid var(--line);
 }
