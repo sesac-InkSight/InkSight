@@ -75,7 +75,8 @@ public class SecurityConfig {
                         // 검사 기록·분석·결과지·사진 읽기·참고 자료는 로그인한 임상심리사나 관리자만 쓴다.
                         // 공지, 문의, 병원 이름 추천, 로그인·가입·비밀번호 찾기 API는 로그인 전에도 열려 있다
                         .requestMatchers("/api/ocr/status", "/api/notices/**", "/api/inquiries/**", "/api/hospitals"
-                            , "/api/account/csrf", "/api/account/signup", "/api/account/login", "/api/account/password/reset").permitAll()
+                            , "/api/account/csrf", "/api/account/signup", "/api/account/login", "/api/account/password/reset"
+                            , "/api/account/me").permitAll()
 //                        .requestMatchers("/api/exams/**", "/api/record/**", "/api/analysis/**", "/api/ocr/**", "/api/reference/**")
                         .anyRequest().hasAnyRole("ADMIN", "USER"))
                 .securityContext(s -> s.securityContextRepository(securityContextRepository()))
