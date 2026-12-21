@@ -127,10 +127,18 @@
   z-index: 10;
   display: flex;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
   padding: 12px max(24px, calc((100% - 1220px) / 2 + 16px)); /* 본문 가장자리에 맞춘다 */
   border-top: 1px solid var(--line);
   background: #fafbfc;
+}
+
+.finish {
+  min-width: 320px;
+  justify-content: center;
+  padding: 10px 24px;
+  font-size: 15px;
+  font-weight: 700;
 }
 
 /* 반응 칸(본문) 바깥 좌우 여백에 붙여 둔 이전·다음 카드 버튼. 스크롤해도 화면 가운데 높이에 머문다.

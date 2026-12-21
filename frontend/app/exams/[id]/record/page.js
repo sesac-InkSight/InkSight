@@ -689,14 +689,12 @@ export default function RecordPage() {
       )}
       {editable && (
         <footer className={styles.footer}>
-          <span className="ex">[검사 완료]를 누르면 기록이 저장됩니다. 이때 AI 분석은 실행되지 않습니다.</span>
-          <span className="sp" />
           {doc.state === "WRITING" ? (
-            <button className="btn pri" onClick={complete}>
+            <button className={`btn pri ${styles.finish}`} onClick={complete}>
               검사 완료
             </button>
           ) : (
-            <Link href={`/exams/${id}/analysis`} className="btn pri" onClick={(e) => saveWordThenGo(e, `/exams/${id}/analysis`)}>
+            <Link href={`/exams/${id}/analysis`} className={`btn pri ${styles.finish}`} onClick={(e) => saveWordThenGo(e, `/exams/${id}/analysis`)}>
               결과지 분석
             </Link>
           )}
