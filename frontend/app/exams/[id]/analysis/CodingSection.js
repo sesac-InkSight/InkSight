@@ -365,7 +365,7 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                         </tr>
                       )}
                       {!isOpen && c.ruleIssues?.length > 0 && (
-                        <tr className={styles.issueRow}>
+                        <tr className={`${styles.issueRow} ${warn ? styles.low : ""}`}>
                           <td colSpan={3} />
                           <td colSpan={4}>
                             <span className="ex">⚠ {c.ruleIssues.join(" · ")}</span>
