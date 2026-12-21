@@ -42,8 +42,8 @@ export default function AdminPasswordPage() {
   };
 
   return (
-    <AdminFrame>
-      <div className={styles.head}>
+    <AdminFrame centered>
+      <div className={styles.head} style={{ justifyContent: "center" }}>
         <h1>비밀번호 변경</h1>
       </div>
       <form className={`sec ${styles.form}`} onSubmit={submit} style={{ maxWidth: 420, margin: "0 auto" }}>
