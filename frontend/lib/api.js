@@ -16,7 +16,7 @@ const needsCsrf = (method, path) => method !== "GET" && /^\/api\/(auth|admin|acc
 
 async function csrfToken() {
   if (!csrf) {
-    const res = await fetch(API_BASE + "/api/auth/csrf", { credentials: "include" });
+    const res = await fetch(API_BASE + "/api/account/csrf", { credentials: "include" });
     csrf = await res.json();
   }
   return csrf;

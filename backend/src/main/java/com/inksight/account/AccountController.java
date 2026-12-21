@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 임상심리사 회원가입·로그인·비밀번호 찾기·비밀번호 변경. 로그인 상태는 관리자와 같은 서버 세션을 쓴다.
- * 요청에는 CSRF 토큰(GET /api/auth/csrf)이 필요하다.
+ * 요청에는 CSRF 토큰(GET /api/account/csrf)이 필요하다.
  */
 @RestController
 @RequestMapping("/api/account")
@@ -39,6 +39,10 @@ public class AccountController {
         this.sessions = sessions;
         this.contextRepository = contextRepository;
     }
+
+    /** 처음 csrf 통과를 위한 쿠키 발급 */
+    @GetMapping("/csrf")
+    public void csrf() { }
 
     @GetMapping("/me")
     public AccountDtos.Me me(Authentication auth) {
