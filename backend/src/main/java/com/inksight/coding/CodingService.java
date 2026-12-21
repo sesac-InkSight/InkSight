@@ -61,14 +61,34 @@ public class CodingService {
         this.aiProps = props.aiOrDefault();
     }
 
-    /** 분석 진행 상태. status: RUNNING | DONE | FAILED | NONE(기록 없음, 서버를 다시 켠 경우 등) */
-    public record AnalysisStatus(String status, String error) {
+    /**
+     * 분석 진행 상태. status: RUNNING | DONE | FAILED | NONE(기록 없음, 서버를 다시 켠 경우 등)
+     * RUNNING이고 분석이 시작됐으면 done(끝난 반응 수), total(전체 반응 수), elapsedMs(지난 시간), expectedMs(전체 예상 시간)도 준다.
+     * 아직 차례를 기다리는 중이면 이 값들은 null이다.
+     */
+    public record AnalysisStatus(String status, String error, Integer done, Integer total, Long elapsedMs,
+                                 Long expectedMs) {
         static final AnalysisStatus RUNNING = new AnalysisStatus("RUNNING", null);
         static final AnalysisStatus NONE = new AnalysisStatus("NONE", null);
+
+        AnalysisStatus(String status, String error) {
+            this(status, error, null, null, null, null);
+        }
     }
+
+    /**
+     * 예상 시간을 짐작할 때 쓰는 반응 하나의 처리 시간 기본값(서버를 켠 뒤 첫 분석의 첫 반응이 끝나기 전까지만 쓴다).
+     * 실제 AI(gpt-6.1-terra, 프롬프트 v7)로 반응 14개 검사를 잰 반응당 평균(2026-12-14 19.4초, 12-21 11.0초)의 중간쯤으로 정했다.
+     * 한 번 분석하면 그 분석의 평균으로 바뀐다.
+     */
+    static final long DEFAULT_MS_PER_RESPONSE = 15_000;
 
     /** 검사별 분석 진행 상태(서버 메모리). 분석은 끝나야 저장되므로 서버를 다시 켜도 검사 기록은 그대로다. */
     private final Map<Long, AnalysisStatus> jobs = new ConcurrentHashMap<>();
+    /** 지금 돌고 있는 분석의 진행 상황(끝난 반응 수, 걸린 시간) */
+    private final Map<Long, AnalysisProgress> progress = new ConcurrentHashMap<>();
+    /** 가장 최근 분석의 반응당 평균 처리 시간. 다음 분석의 첫 예상 시간에 쓴다 */
+    private volatile long msPerResponse = DEFAULT_MS_PER_RESPONSE;
     /** 분석을 뒤에서 돌리는 일꾼. 한꺼번에 두 검사까지만 돌려 AI 호출이 한도를 넘지 않게 한다. 요청한 사람의 로그인 정보를 함께 넘긴다. */
     private final ExecutorService background = new DelegatingSecurityContextExecutorService(
             Executors.newFixedThreadPool(2, r -> {
@@ -104,7 +124,13 @@ public class CodingService {
 
     public AnalysisStatus status(long examId) {
         exams.get(examId); // 없는 검사는 404
-        return jobs.getOrDefault(examId, AnalysisStatus.NONE);
+        AnalysisStatus s = jobs.getOrDefault(examId, AnalysisStatus.NONE);
+        AnalysisProgress p = progress.get(examId);
+        if (!"RUNNING".equals(s.status()) || p == null) {
+            return s;
+        }
+        return new AnalysisStatus("RUNNING", null, p.done(), p.total(), p.elapsedMs(System.currentTimeMillis()),
+                p.expectedMs(msPerResponse));
     }
 
     private void runInBackground(long examId, boolean force) {
@@ -119,6 +145,7 @@ public class CodingService {
             result = new AnalysisStatus("FAILED", AI_DOWN);
         }
         jobs.put(examId, result);
+        progress.remove(examId);
     }
 
     /** 분석을 시작할 수 있는 상태인지. 검사 완료 상태에서만 하고, force가 아니면 기존 분석 결과를 덮어쓰지 않는다. */
@@ -138,11 +165,21 @@ public class CodingService {
         // 반응을 여러 개 동시에 AI에 요청한다(inksight.ai.concurrency, 기본 10개). 반응 하나가 15초 안팎이라 차례로 하면 너무 길다
         List<Response> responses = doc.getResponses();
         List<Coding> results = new ArrayList<>();
-        try (ExecutorService pool = Executors.newFixedThreadPool(Math.min(aiProps.threads(),
-                Math.max(1, responses.size())))) {
-            List<Future<Coding>> jobs = responses.stream().map(r -> pool.submit(() -> codeOne(doc, r))).toList();
+        int threads = Math.min(aiProps.threads(), Math.max(1, responses.size()));
+        AnalysisProgress p = new AnalysisProgress(responses.size(), threads, System.currentTimeMillis());
+        progress.put(examId, p);
+        try (ExecutorService pool = Executors.newFixedThreadPool(threads)) {
+            List<Future<Coding>> jobs = responses.stream().map(r -> pool.submit(() -> {
+                long t0 = System.nanoTime();
+                Coding c = codeOne(doc, r);
+                p.finished((System.nanoTime() - t0) / 1_000_000);
+                return c;
+            })).toList();
             for (Future<Coding> job : jobs) {
                 results.add(job.get());
+            }
+            if (p.averageMs() > 0) {
+                msPerResponse = p.averageMs();
             }
         } catch (ExecutionException e) {
             if (e.getCause() instanceof CodingAi.AiUnavailableException down) {
