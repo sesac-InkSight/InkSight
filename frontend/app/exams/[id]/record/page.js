@@ -552,20 +552,9 @@ export default function RecordPage() {
           </div>
         )}
 
-        {cardResponses.map((r, idx) => (
+        {cardResponses.map((r) => (
           <div key={r.id} className={`${styles.rblock} ${r.id === fresh ? styles.fresh : ""}`}>
-            <div className={styles.pic}>
-              {idx === 0 && editable && (
-                <button
-                  className={`btn ${styles.cardNav} ${styles.navPrev}`}
-                  onClick={() => move(-1)}
-                  disabled={cardIndex === 0}
-                  aria-label="이전 카드"
-                  title="이전 카드 (←)"
-                >
-                  ‹
-                </button>
-              )}
+            <div>
               <CardCanvas
                 src={cardImage(card)}
                 alt={`카드 ${card}`}
@@ -575,17 +564,6 @@ export default function RecordPage() {
                 wholeLabel={r.wholeW ? `W : ${r.no}` : null}
                 onDraw={(shape) => draw(r, shape)}
               />
-              {idx === 0 && editable && (
-                <button
-                  className={`btn ${styles.cardNav} ${styles.navNext}`}
-                  onClick={() => move(1)}
-                  disabled={cardIndex === CARDS.length - 1}
-                  aria-label="다음 카드"
-                  title="다음 카드 (→)"
-                >
-                  ›
-                </button>
-              )}
               {editable && (
                 <div className={styles.tools}>
                   <button
@@ -685,6 +663,28 @@ export default function RecordPage() {
           </>
         )}
       </main>
+      {editable && (
+        <>
+          <button
+            className={`btn ${styles.sideNav} ${styles.sidePrev}`}
+            onClick={() => move(-1)}
+            disabled={cardIndex === 0}
+            aria-label="이전 카드"
+            title="이전 카드 (←)"
+          >
+            ‹
+          </button>
+          <button
+            className={`btn ${styles.sideNav} ${styles.sideNext}`}
+            onClick={() => move(1)}
+            disabled={cardIndex === CARDS.length - 1}
+            aria-label="다음 카드"
+            title="다음 카드 (→)"
+          >
+            ›
+          </button>
+        </>
+      )}
       {editable && (
         <footer className={styles.footer}>
           <span className="ex">[검사 완료]를 누르면 기록이 저장됩니다. 이때 AI 분석은 실행되지 않습니다.</span>
