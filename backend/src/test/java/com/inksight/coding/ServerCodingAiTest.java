@@ -101,6 +101,31 @@ class ServerCodingAiTest {
         assertThat(s.aiModel()).isEqualTo("claude-sonnet-5-5");
         assertThat(s.promptVersion()).isEqualTo("1");
         assertThat(ai.maxTries()).isEqualTo(1);
+        assertThat(s.uncertainFields()).isEmpty();
+        assertThat(s.alternatives()).isEmpty();
+        server.verify();
+    }
+
+    @Test
+    void readsReviewHintsAndDropsUnknownOrUnflaggedOnes() {
+        server.expect(requestTo("http://ai/coding/suggest"))
+                .andRespond(withSuccess("""
+                        {"exam_id":12,"response_no":1,"dq":"+","determinants":["Mp"],"fq":"o","pair":false,
+                         "contents":["(H)","Cg"],"popular":false,"z_activity":"ZW","specials":[],"space":false,
+                         "evidence":"날개를 펴고","confidence":0.6,"ai_model":"gpt-6.1-terra","prompt_version":7,
+                         "uncertain_fields":["det","cont","det","nope","sp"],
+                         "alternatives":[{"field":"det","value":" Ma "},{"field":"det","value":"FC"},
+                                         {"field":"fq","value":"u"},{"field":"cont","value":""},
+                                         {"field":"sp","value":"GHR"}]}""",
+                        MediaType.APPLICATION_JSON));
+
+        CodingAi.Suggestion s = ai.suggest(REQ);
+
+        // 모르는 칸 이름과 겹친 칸은 버리고, 최대 3개
+        assertThat(s.uncertainFields()).containsExactly("det", "cont", "sp");
+        // 확인 필요 칸이 아닌 대안(fq)과 빈 값은 버리고, 칸마다 처음 것 하나
+        assertThat(s.alternatives()).containsExactly(new CodingAi.Alternative("det", "Ma"),
+                new CodingAi.Alternative("sp", "GHR"));
         server.verify();
     }
 

@@ -24,6 +24,23 @@ const STATUS_LABEL = {
   NEEDS_CHECK: "확인 필요",
   NO_AI_SUGGESTION: "AI 제안 없음",
 };
+// 확신도 3단계. 0.5는 서버의 "확신 낮음" 기준값(application.yml low-confidence)과 같다(v7 정답 세트로 정함, 12-21)
+const confidenceLevel = (v) => (v == null ? null : v < 0.5 ? "낮음" : v < 0.7 ? "보통" : "높음");
+// AI가 확인이 필요하다고 본 칸 이름(AI 서버 uncertain_fields) → 화면 이름
+const FIELD_LABEL = {
+  dq: "발달질",
+  det: "결정인",
+  fq: "형태질",
+  pair: "쌍반응",
+  cont: "반응내용",
+  p: "평범반응",
+  z: "조직화(Z)",
+  sp: "특수점수",
+  s: "흰 공간",
+};
+const altText = (v) => (v === "true" ? "있음" : v === "false" ? "없음" : v);
+// v7 정답 세트(130문항)에서 틀린 칸의 약 82%가 이 네 칸이었다(12-21)
+const OFTEN_WRONG = "결정인 · 반응내용 · 특수점수 · 형태질";
 // 상태 코드를 영어로 바꾸기 전에 저장된 검사 파일은 한국어 상태가 들어 있다
 const LEGACY_STATUS = Object.fromEntries(Object.entries(STATUS_LABEL).map(([code, ko]) => [ko, code]));
 const statusOf = (c) => (c.status ? LEGACY_STATUS[c.status] || c.status : "");
@@ -233,6 +250,9 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
 
       {analyzed && (editing || !folded) && (
         <>
+          <p className="ex" style={{ margin: "0 0 8px", padding: "0 20px" }}>
+            AI가 자주 틀리는 칸: <b>{OFTEN_WRONG}</b>. 확정하기 전에 이 칸과 &quot;확인 필요&quot;로 표시된 칸을 먼저 보세요.
+          </p>
           <div className={styles.tableWrap}>
             <table className={styles.ctable}>
               <thead>
@@ -253,6 +273,11 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                   const status = statusOf(c);
                   const warn = !c.confirmed && status && status !== "PENDING";
                   const changed = (drafts[r.id] || "").trim() !== (c.code || "");
+                  const level = confidenceLevel(c.confidence);
+                  const hints = (c.uncertainFields || []).map((f) => {
+                    const alt = (c.alternatives || []).find((a) => a.field === f);
+                    return `${FIELD_LABEL[f] || f}${alt ? ` (대안 ${altText(alt.value)})` : ""}`;
+                  });
                   return (
                     <Fragment key={r.id}>
                       <tr className={`${warn ? styles.low : ""} ${isOpen ? styles.openRow : ""}`}>
@@ -307,11 +332,13 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                             <span className="code">{c.code || "-"}</span>
                           )}
                           {c.aiCode && c.code !== c.aiCode && <div className="ex">AI 제안: <span className="code">{c.aiCode}</span></div>}
+                          {!c.confirmed && hints.length > 0 && <div className="ex">확인 필요: {hints.join(" · ")}</div>}
                         </td>
                         <td>
                           <span className={`pill ${STATUS_CLASS[status] || "p-gray"}`}>
                             {c.confirmed ? "✓ 확정" : STATUS_LABEL[status] || status || "-"}
                           </span>
+                          {!c.confirmed && level && status !== "LOW_CONFIDENCE" && <div className="ex">AI 확신 {level}</div>}
                           {editing && c.confirmed && (
                             <button className={`btn sm ${styles.undo}`} disabled={busy} onClick={() => unconfirm(r)}>
                               확정 취소
@@ -349,7 +376,7 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                                 </p>
                                 {c.evidence && (
                                   <p className="ex">
-                                    AI 근거: {c.evidence} {c.confidence != null && `(확신도 ${Math.round(c.confidence * 100)}%)`}
+                                    AI 근거: {c.evidence} {level && `(AI 확신 ${level})`}
                                   </p>
                                 )}
                                 {c.ruleIssues?.length > 0 && (

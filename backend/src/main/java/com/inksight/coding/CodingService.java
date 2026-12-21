@@ -269,6 +269,13 @@ public class CodingService {
         c.setCode(line);
         c.setEvidence(s.evidence());
         c.setConfidence(s.confidence());
+        c.setUncertainFields(s.uncertainFields() == null ? new ArrayList<>() : new ArrayList<>(s.uncertainFields()));
+        c.setAlternatives(s.alternatives() == null ? new ArrayList<>() : new ArrayList<>(s.alternatives().stream().map(a -> {
+            ExamDocument.Alternative x = new ExamDocument.Alternative();
+            x.setField(a.field());
+            x.setValue(a.value());
+            return x;
+        }).toList()));
         c.setResponseMasked(s.responseMasked());
         c.setReasonMasked(s.reasonMasked());
         if (s.aiModel() != null) {

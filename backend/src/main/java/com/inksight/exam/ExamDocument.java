@@ -74,6 +74,10 @@ public class ExamDocument {
         private String evidence;
         /** 확신도 0~1 (테이블 정의서 EXAM_CODING.confidence) */
         private Double confidence;
+        /** AI가 확인이 필요하다고 본 칸(dq, det, fq, pair, cont, p, z, sp, s). 예전 파일에는 없다 */
+        private List<String> uncertainFields = new ArrayList<>();
+        /** 확인 필요 칸의 대안 값. 예전 파일에는 없다 */
+        private List<Alternative> alternatives = new ArrayList<>();
         private List<String> ruleIssues = new ArrayList<>();
         private String status;
         private boolean confirmed;
@@ -102,6 +106,13 @@ public class ExamDocument {
                 }
             }
         }
+    }
+
+    /** 확인 필요 칸의 대안 하나: 칸 이름과 그 칸 전체 값 */
+    @Data
+    public static class Alternative {
+        private String field;
+        private String value;
     }
 
     // TODO : 요약표 로직이 전체 교체되면 제거

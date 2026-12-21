@@ -10,7 +10,8 @@ public record AppProperties(String storagePath, String privateDataPath, String c
      * @param serverUrl      AI 서버 주소. 예: http://localhost:8000
      * @param timeoutSeconds 반응 1개를 AI 서버에 요청할 때의 시간 제한(초)
      * @param concurrency    동시에 요청할 반응 수. AI 회사의 요청 과다(429)가 나오면 줄인다
-     * @param lowConfidence  확신도가 이 값보다 낮으면 "확신 낮음". 정답 세트로 정하기 전까지 임시값
+     * @param lowConfidence  확신도가 이 값보다 낮으면 "확신 낮음". 0.5는 v7 정답 세트(130문항)에서 이 아래 반응의
+     *                       89%가 2칸 이상 틀린 값(0.7이면 반응의 72%가 확신 낮음이 되어 표시 의미가 없었다, 12-21)
      * @param ocrProvider    검사지 사진 읽기: dummy(가짜 응답) | server(Python AI 서버). 비우면 dummy
      * @param ocrTimeoutSeconds 사진 한 장을 AI 서버에 요청할 때의 시간 제한(초)
      * @param serverToken    AI 서버에 보내는 공유 비밀(X-Internal-Token 헤더). AI 서버의 AI_SERVER_TOKEN과 같아야 한다. 비우면 헤더를 보내지 않는다
@@ -31,7 +32,7 @@ public record AppProperties(String storagePath, String privateDataPath, String c
         }
 
         public double lowThreshold() {
-            return lowConfidence == null ? 0.7 : lowConfidence;
+            return lowConfidence == null ? 0.5 : lowConfidence;
         }
     }
 
