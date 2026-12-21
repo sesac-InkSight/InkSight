@@ -136,11 +136,7 @@ export default function ClientListPage() {
 
   return (
     <>
-      <TopBar showListLink={false}>
-        <button className="btn pri sm" onClick={() => setForm({ clientCode: "", clientName: "", examDate: today() })}>
-          + 새 검사
-        </button>
-      </TopBar>
+      <TopBar showListLink={false} />
       <NoticeBanner />
       <main className="wrap">
         {form && (
@@ -224,6 +220,12 @@ export default function ClientListPage() {
               </option>
             ))}
           </select>
+          <button
+            className={`btn pri ${styles.newExam}`}
+            onClick={() => setForm({ clientCode: "", clientName: "", examDate: today() })}
+          >
+            + 새 검사
+          </button>
         </div>
 
         {error && <div className="error" role="alert">{error}</div>}

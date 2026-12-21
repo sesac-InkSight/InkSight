@@ -4,6 +4,10 @@
   margin-bottom: 12px;
 }
 
+.newExam {
+  margin-left: auto; /* 검색 줄의 오른쪽 끝 */
+}
+
 .search {
   display: flex;
   gap: 6px;
