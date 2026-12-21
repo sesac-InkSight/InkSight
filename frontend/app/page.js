@@ -177,6 +177,7 @@ export default function ClientListPage() {
           </select>
           <button
             className={`btn pri ${styles.newExam}`}
+            disabled={!!form}
             onClick={() => setForm({ clientCode: "", clientName: "", examDate: today() })}
           >
             + 새 검사
