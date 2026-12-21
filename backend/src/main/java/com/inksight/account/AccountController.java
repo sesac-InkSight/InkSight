@@ -6,7 +6,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
-import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -14,11 +13,14 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * 임상심리사 회원가입·로그인·비밀번호 찾기·비밀번호 변경. 로그인 상태는 관리자와 같은 서버 세션을 쓴다.
@@ -42,7 +44,9 @@ public class AccountController {
 
     /** 처음 csrf 통과를 위한 쿠키 발급 */
     @GetMapping("/csrf")
-    public void csrf() { }
+    public CsrfToken csrf(CsrfToken csrf) {
+        return csrf;
+    }
 
     @GetMapping("/me")
     public AccountDtos.Me me(Authentication auth) {
