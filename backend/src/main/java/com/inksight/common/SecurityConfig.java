@@ -61,17 +61,23 @@ public class SecurityConfig {
     SecurityFilterChain filterChain(HttpSecurity http) {
         http
                 .cors(Customizer.withDefaults())
-                .csrf(c -> c.ignoringRequestMatchers("/api/exams/**", "/api/record/**", "/api/ocr/**", "/api/notices/**", "/api/inquiries/**",
-                        "/api/hospitals/**", "/api/reference/**", "/h2-console/**"))
+                .csrf(c -> {
+                        c.spa();
+                        // TODO : 개발에서만 예외 되도록 프로퍼티에 @Value("${spring.h2.console.enabled:false}") 같은 걸 추가해서 boolean 으로 받아 확인
+                        c.ignoringRequestMatchers("/h2-console/**");
+                    }
+//                    c.ignoringRequestMatchers("/api/exams/**", "/api/record/**", "/api/ocr/**", "/api/notices/**", "/api/inquiries/**",
+//                        "/api/hospitals/**", "/api/reference/**", "/h2-console/**")
+                )
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         // 사진 읽기 상태 확인만 열어 두어, 로그인하지 않은 화면이 이유를 안내할 수 있게 한다
-                        .requestMatchers("/api/ocr/status").permitAll()
                         // 검사 기록·분석·결과지·사진 읽기·참고 자료는 로그인한 임상심리사나 관리자만 쓴다.
-                        // 공지, 문의, 병원 이름 추천, 로그인·가입 API는 로그인 전에도 열려 있다
-                        .requestMatchers("/api/exams/**", "/api/record/**", "/api/analysis/**", "/api/ocr/**", "/api/reference/**")
-                        .hasAnyRole("ADMIN", "USER")
-                        .anyRequest().permitAll())
+                        // 공지, 문의, 병원 이름 추천, 로그인·가입·비밀번호 찾기 API는 로그인 전에도 열려 있다
+                        .requestMatchers("/api/ocr/status", "/api/notices/**", "/api/inquiries/**", "/api/hospitals"
+                            , "/api/account/signup", "api/account/login", "api/account/password/reset").permitAll()
+//                        .requestMatchers("/api/exams/**", "/api/record/**", "/api/analysis/**", "/api/ocr/**", "/api/reference/**")
+                        .anyRequest().hasAnyRole("ADMIN", "USER"))
                 .securityContext(s -> s.securityContextRepository(securityContextRepository()))
                 .addFilterAfter(new RevokedSessionFilter(sessionRevoker), SecurityContextHolderFilter.class)
                 .headers(h -> h.frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin))
