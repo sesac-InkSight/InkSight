@@ -193,6 +193,8 @@ export default function RecordPage() {
   }, [save]);
 
   const cardResponses = useMemo(() => responses.filter((r) => r.card === card), [responses, card]);
+  // 이 카드의 마지막 반응이 비어 있으면 빈 반응을 또 만들지 못하게 한다
+  const lastBlank = cardResponses.length > 0 && isBlank(cardResponses[cardResponses.length - 1]);
   const filledCount = useMemo(() => responses.filter((r) => !isBlank(r)).length, [responses]);
   const cardsWithResponses = useMemo(
     () => new Set(responses.filter((r) => !isBlank(r)).map((r) => r.card)),
@@ -636,7 +638,12 @@ export default function RecordPage() {
         {editable && (
           <>
             <div className={styles.addrow}>
-              <button className="btn" onClick={addResponse}>
+              <button
+                className="btn"
+                onClick={addResponse}
+                disabled={lastBlank}
+                title={lastBlank ? "방금 추가한 반응에 아무것도 적지 않았습니다. 먼저 적어 주세요." : undefined}
+              >
                 + 반응 추가
               </button>
             </div>
