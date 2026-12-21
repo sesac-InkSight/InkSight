@@ -552,9 +552,20 @@ export default function RecordPage() {
           </div>
         )}
 
-        {cardResponses.map((r) => (
+        {cardResponses.map((r, idx) => (
           <div key={r.id} className={`${styles.rblock} ${r.id === fresh ? styles.fresh : ""}`}>
-            <div>
+            <div className={styles.pic}>
+              {idx === 0 && editable && (
+                <button
+                  className={`btn ${styles.cardNav} ${styles.navPrev}`}
+                  onClick={() => move(-1)}
+                  disabled={cardIndex === 0}
+                  aria-label="이전 카드"
+                  title="이전 카드 (←)"
+                >
+                  ‹
+                </button>
+              )}
               <CardCanvas
                 src={cardImage(card)}
                 alt={`카드 ${card}`}
@@ -564,6 +575,17 @@ export default function RecordPage() {
                 wholeLabel={r.wholeW ? `W : ${r.no}` : null}
                 onDraw={(shape) => draw(r, shape)}
               />
+              {idx === 0 && editable && (
+                <button
+                  className={`btn ${styles.cardNav} ${styles.navNext}`}
+                  onClick={() => move(1)}
+                  disabled={cardIndex === CARDS.length - 1}
+                  aria-label="다음 카드"
+                  title="다음 카드 (→)"
+                >
+                  ›
+                </button>
+              )}
               {editable && (
                 <div className={styles.tools}>
                   <button
@@ -665,29 +687,17 @@ export default function RecordPage() {
       </main>
       {editable && (
         <footer className={styles.footer}>
-          <div className={styles.footSide} style={{ justifyContent: "flex-end" }}>
-            <button className="btn" onClick={() => move(-1)} disabled={cardIndex === 0}>
-              ‹ 이전 카드
+          <span className="ex">[검사 완료]를 누르면 기록이 저장됩니다. 이때 AI 분석은 실행되지 않습니다.</span>
+          <span className="sp" />
+          {doc.state === "WRITING" ? (
+            <button className="btn pri" onClick={complete}>
+              검사 완료
             </button>
-          </div>
-          <div className={styles.footMain}>
-            <span className="ex">[검사 완료]를 누르면 기록이 저장됩니다. 이때 AI 분석은 실행되지 않습니다.</span>
-            <span className="sp" />
-            {doc.state === "WRITING" ? (
-              <button className="btn pri" onClick={complete}>
-                검사 완료
-              </button>
-            ) : (
-              <Link href={`/exams/${id}/analysis`} className="btn pri" onClick={(e) => saveWordThenGo(e, `/exams/${id}/analysis`)}>
-                결과지 분석
-              </Link>
-            )}
-          </div>
-          <div className={styles.footSide}>
-            <button className="btn" onClick={() => move(1)} disabled={cardIndex === CARDS.length - 1}>
-              다음 카드 ›
-            </button>
-          </div>
+          ) : (
+            <Link href={`/exams/${id}/analysis`} className="btn pri" onClick={(e) => saveWordThenGo(e, `/exams/${id}/analysis`)}>
+              결과지 분석
+            </Link>
+          )}
         </footer>
       )}
     </>
