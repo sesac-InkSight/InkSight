@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
+import AiProgress from "@/components/AiProgress";
 import CardCanvas from "@/components/CardCanvas";
 import { useToast } from "@/components/Toast";
 import { api, cardImage } from "@/lib/api";
@@ -38,6 +39,7 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
   const [drafts, setDrafts] = useState({});
   const [open, setOpen] = useState(() => new Set());
   const [folded, setFolded] = useState(true);
+  const [progress, setProgress] = useState(null); // AI 분석 진행 창에 보일 서버 진행 상태
 
   const id = doc.id;
   const analyzed = doc.responses.some((r) => r.coding);
@@ -80,6 +82,14 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
     };
   }, []);
   const startAnalysis = async (force) => {
+    setProgress({ total: doc.responses.length, done: 0, receivedAt: Date.now() });
+    try {
+      await pollAnalysis(force);
+    } finally {
+      if (alive.current) setProgress(null);
+    }
+  };
+  const pollAnalysis = async (force) => {
     await api.analyze(id, force);
     const giveUp = Date.now() + POLL_LIMIT_MS;
     let misses = 0; // 상태 확인이 연달아 실패한 횟수. 서버는 분석을 계속하므로 잠깐의 실패로 멈추지 않는다
@@ -101,6 +111,8 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
         setDoc(await api.getAnalysis(id));
         return;
       }
+      // 진행 중: 끝난 반응 수와 예상 시간을 진행 창에 넘긴다(차례를 기다리는 중이면 값이 없다)
+      if (s.total != null) setProgress({ ...s, receivedAt: Date.now() });
     }
   };
 
@@ -154,6 +166,17 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
   };
 
   return (
+    <>
+    {progress && (
+      <AiProgress
+        title="AI가 부호를 제안하고 있습니다"
+        done={progress.done}
+        total={progress.total}
+        elapsedMs={progress.elapsedMs}
+        expectedMs={progress.expectedMs}
+        receivedAt={progress.receivedAt}
+      />
+    )}
     <section id="coding" className={`sec ${styles.anchor} ${passed ? styles.done : ""}`}>
       <div className={styles.secH}>
         <span className={styles.num}>1</span>
@@ -383,5 +406,6 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
         </>
       )}
     </section>
+    </>
   );
 }

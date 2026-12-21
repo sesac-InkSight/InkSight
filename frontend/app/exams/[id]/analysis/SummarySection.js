@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import AiProgress from "@/components/AiProgress";
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
 import styles from "./analysis.module.css";
@@ -25,6 +26,32 @@ const GROUPS = [
 ];
 
 const isPositive = (v) => v?.positive === true;
+
+// 보고서 초안 작성 시간. AI를 한 번 부르므로 서버도 진행률을 모른다. 지난 작성 시간으로 예상 시간을 보여 준다.
+const REPORT_TIME_KEY = "inksight.reportDraftMs"; // 이 브라우저에서 최근 작성에 걸린 시간들(ms)
+const REPORT_TIME_KEEP = 5; // 최근 몇 번의 평균을 쓸지
+// 기록이 없을 때의 예상 시간. 2026-12-21 실제 AI(gpt-4.1-mini, 보고서 프롬프트 v7)로 반응 14개 검사의 초안을 만드는 데 22.1초 걸렸다
+const DEFAULT_REPORT_MS = 22000;
+
+const recentReportTimes = () => {
+  try {
+    const list = JSON.parse(localStorage.getItem(REPORT_TIME_KEY) || "[]");
+    return Array.isArray(list) ? list.filter((n) => Number.isFinite(n) && n > 0) : [];
+  } catch {
+    return [];
+  }
+};
+const expectedReportMs = () => {
+  const list = recentReportTimes();
+  return list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : DEFAULT_REPORT_MS;
+};
+const rememberReportMs = (ms) => {
+  try {
+    localStorage.setItem(REPORT_TIME_KEY, JSON.stringify([...recentReportTimes(), ms].slice(-REPORT_TIME_KEEP)));
+  } catch {
+    // 저장 공간을 쓸 수 없으면 다음에도 기본값을 쓴다
+  }
+};
 
 // 값 표시: {left, right} → "7:4", 특수지표 → "음성 (4개 일치)", 목록 → "W, D"
 const fmt = (v) =>
@@ -51,6 +78,7 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
   const toast = useToast();
   const [full, setFull] = useState(false);
   const [edits, setEdits] = useState({});
+  const [drafting, setDrafting] = useState(null); // 보고서 초안 작성 진행 창: { startedAt, expectedMs }
   const summary = doc.summary;
   const editing = doc.state === "SUMMARY";
   const reached = summary && ["SUMMARY", "REPORT", "COMPLETE"].includes(doc.state);
@@ -92,7 +120,16 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
   const confirm = () =>
     run(async () => {
       if (dirty) await api.saveSummary(doc.id, payload());
-      setDoc(await api.confirmSummary(doc.id));
+      const startedAt = Date.now();
+      setDrafting({ startedAt, expectedMs: expectedReportMs() });
+      let updated;
+      try {
+        updated = await api.confirmSummary(doc.id);
+      } finally {
+        setDrafting(null);
+      }
+      rememberReportMs(Date.now() - startedAt); // 성공한 작성 시간만 다음 예상에 쓴다
+      setDoc(updated);
       toast("점수를 확정했습니다. 보고서 초안을 만들었습니다.");
     });
 
@@ -131,6 +168,15 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
   };
 
   return (
+    <>
+    {drafting && (
+      <AiProgress
+        title="AI가 보고서 초안을 작성하고 있습니다"
+        expectedMs={drafting.expectedMs}
+        receivedAt={drafting.startedAt}
+        estimated
+      />
+    )}
     <section
       id="summary"
       data-locked={reached ? undefined : "1"}
@@ -232,6 +278,7 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
         </div>
       )}
     </section>
+    </>
   );
 }
 

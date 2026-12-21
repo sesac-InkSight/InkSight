@@ -1,0 +1,14 @@
+.backdrop {
+  position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, 0.35);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.box {
+  width: 100%; max-width: 420px; background: var(--card); border-radius: 12px;
+  padding: 24px; display: grid; gap: 12px;
+}
+.box h2 { margin: 0; font-size: 16px; }
+.bar { height: 10px; border-radius: 999px; background: var(--ai-bg); overflow: hidden; }
+.fill { height: 100%; background: var(--ai); border-radius: 999px; transition: width 0.5s linear; }
+.row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 13px; }
+.percent { font-size: 20px; color: var(--ai); }
+.note { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.6; }
