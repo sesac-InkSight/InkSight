@@ -19,7 +19,8 @@ async function csrfToken() {
     const res = await fetch(API_BASE + "/api/account/csrf", { credentials: "include" });
     csrf = await res.json();
   }
-  return csrf;
+  const row = document.cookie.split("; ").find(c => c.startsWith("XSRF-TOKEN="));
+  csrf.cookie = row ? row.split("XSRF-TOKEN=")[1] : null;
 }
 
 export const resetCsrf = () => {
@@ -29,9 +30,11 @@ export const resetCsrf = () => {
 async function send(method, path, body) {
   const headers = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (!csrf) {
+    await csrfToken();
+  }
   if (needsCsrf(method, path)) {
-    const t = await csrfToken();
-    headers[t.headerName] = t.token;
+    headers[csrf.headerName] = csrf.cookie;
   }
   return fetch(API_BASE + path, {
     method,
