@@ -217,6 +217,77 @@ class OpenAIClient(LLMClient):
         })
 
 
+class GeminiClient(LLMClient):
+    """Google Gemini로 사진 읽기(OCR)만 한다. REST를 직접 부른다(SDK를 더하지 않으려고. httpx는 anthropic·openai SDK가 이미 쓴다).
+    주의: 실제 Gemini 호출로는 아직 시험하지 못했다(키 없이 짠 코드). 쓰기 전에 가짜 데이터 사진 한 장으로 확인한다."""
+
+    URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    # 안전·저작권 등으로 답을 막은 경우의 finishReason
+    _BLOCKED = {"SAFETY", "RECITATION", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "IMAGE_SAFETY"}
+
+    def __init__(self, s: Settings):
+        import httpx
+
+        if not s.api_key:
+            raise FatalLLMError(f"{key_var(s.provider)} 환경 변수가 비어 있습니다")
+        self._httpx = httpx
+        # 한 장을 읽는 데는 60초(llm_timeout)를 넘길 수 있다(생각하는 모델 + 긴 JSON 출력). 응답은 다 만든 뒤에야 오므로
+        # 읽기 시간 제한이 짧으면 매 시도가 끊기고 다시 요청이 반복된다. 전체 시간은 ocr.read의 예산(ocr_budget)이 지킨다
+        self._client = httpx.AsyncClient(timeout=max(s.llm_timeout, s.ocr_budget))
+        self._key = s.api_key
+        self.model = s.model
+        self.ocr_model = s.ocr_model
+        self._ocr_max_tokens = s.ocr_max_tokens
+
+    async def read_image(self, jpeg: bytes, prompt: str, model: str | None = None) -> LLMResult:
+        httpx = self._httpx
+        body = {
+            "contents": [{"parts": [{"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(jpeg).decode()}},
+                                    {"text": prompt}]}],
+            "generationConfig": {"maxOutputTokens": self._ocr_max_tokens, "responseMimeType": "application/json",
+                                 "temperature": 0},
+        }
+        try:  # 키는 주소가 아니라 헤더로 보낸다(주소는 로그에 남을 수 있다)
+            r = await self._client.post(self.URL.format(model=model or self.ocr_model), json=body,
+                                        headers={"x-goog-api-key": self._key})
+        except (httpx.TimeoutException, httpx.TransportError) as e:
+            raise RetryableLLMError(type(e).__name__) from e
+        if r.status_code >= 400:
+            self._raise_for_status(r)
+        data = r.json()
+        feedback = data.get("promptFeedback") or {}
+        if feedback.get("blockReason"):
+            raise FatalLLMError("답변 거절")
+        cand = (data.get("candidates") or [{}])[0]
+        reason = cand.get("finishReason", "")
+        if reason in self._BLOCKED:
+            raise FatalLLMError("답변 거절")
+        if reason == "MAX_TOKENS":
+            raise OutputTooLongError("출력이 max_tokens에서 잘림")
+        text = "".join(p.get("text", "") for p in (cand.get("content") or {}).get("parts") or [] if not p.get("thought"))
+        u = data.get("usageMetadata") or {}
+        return LLMResult(text, {"input": u.get("promptTokenCount", 0),
+                                "output": u.get("candidatesTokenCount", 0) + u.get("thoughtsTokenCount", 0)})
+
+    @staticmethod
+    def _raise_for_status(r) -> None:
+        code = r.status_code
+        try:
+            err = r.json().get("error") or {}
+        except ValueError:
+            err = {}
+        text = (str(err.get("status") or "") + " " + str(err.get("message") or "") + " " + str(err.get("details") or "")).lower()
+        # 429는 분당 한도(기다리면 풀림)와 일일 한도·잔액 소진(기다려도 안 풀림)이 같이 온다. 뒤쪽만 한도 초과로 본다
+        if code == 429 and any(w in text for w in ("perday", "per day", "billing", "depleted", "prepayment")):
+            raise QuotaExceededError(f"HTTP {code} 사용 한도 초과")
+        if code == 429 or code >= 500:
+            raise RetryableLLMError(f"HTTP {code}")
+        raise FatalLLMError(f"HTTP {code}")
+
+    async def complete(self, system: str, user: str, schema: dict = OUTPUT_SCHEMA) -> LLMResult:
+        raise FatalLLMError("Gemini는 사진 읽기(OCR)에만 쓸 수 있습니다. AI_PROVIDER가 아니라 AI_OCR_PROVIDER로 지정하세요")
+
+
 class FakeClient(LLMClient):
     """API 키 없이 흐름을 시험하는 가짜 LLM. 정확도를 기대하지 않는다.
 
@@ -269,4 +340,6 @@ def make_client(s: Settings) -> LLMClient:
         return AnthropicClient(s)
     if s.provider == "openai":
         return OpenAIClient(s)
+    if s.provider == "gemini":
+        return GeminiClient(s)
     return FakeClient(s)

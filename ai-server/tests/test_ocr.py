@@ -178,6 +178,7 @@ def test_prompts_do_not_ask_model_to_make_text_natural():
 
     assert "자연스러운 한국어가 되도록" not in REVIEW_PROMPT  # 글을 매끄럽게 고치라고 하면 없는 말을 지어낸다
     assert "덧붙이지" in PROMPT and "덧붙이지" in REVIEW_PROMPT
+    assert "띄어쓰기만" in PROMPT and "애매한 경우" in PROMPT and "띄어쓰기만" in REVIEW_PROMPT
 
 
 def test_confident_looking_but_low_confidence_row_is_flagged_even_without_review_model():
@@ -266,3 +267,76 @@ def test_body_at_the_limit_is_accepted_and_chunks_are_joined():
 def test_empty_body_is_rejected():
     http, _ = client_with([DRAFT])
     assert http.post("/ocr/read", content=b"", headers=HEADERS).status_code == 422
+
+
+# ---- Gemini ----
+def gemini(handler, **kw):
+    import httpx
+    from app.llm import GeminiClient
+
+    s = load_settings(provider="gemini", api_key="k", ocr_model="gem-test", **kw)
+    c = GeminiClient(s)
+    c._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    return c
+
+
+def test_gemini_reads_image_and_sends_key_in_header_not_url():
+    import httpx
+
+    seen = {}
+
+    def handler(req):
+        seen["url"], seen["key"], seen["body"] = str(req.url), req.headers.get("x-goog-api-key"), json.loads(req.content)
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "{\"cards\": []}"}]}, "finishReason": "STOP"}],
+                                         "usageMetadata": {"promptTokenCount": 7, "candidatesTokenCount": 3, "thoughtsTokenCount": 2}})
+
+    r = asyncio.run(gemini(handler).read_image(b"\xff\xd8jpeg", "읽어"))
+    assert r.text == '{"cards": []}' and r.usage == {"input": 7, "output": 5}
+    assert "k" not in seen["url"].split("?")[-1] and seen["key"] == "k" and "gem-test:generateContent" in seen["url"]
+    part = seen["body"]["contents"][0]["parts"]
+    assert part[0]["inline_data"]["mime_type"] == "image/jpeg" and part[1]["text"] == "읽어"
+
+
+def test_gemini_error_mapping():
+    import httpx
+    import pytest
+
+    from app.llm import OutputTooLongError, QuotaExceededError, RetryableLLMError
+
+    def run(status, body):
+        return asyncio.run(gemini(lambda req: httpx.Response(status, json=body)).read_image(b"j", "p"))
+
+    with pytest.raises(RetryableLLMError):
+        run(429, {"error": {"status": "RESOURCE_EXHAUSTED", "message": "quota exceeded for metric PerMinute"}})
+    with pytest.raises(QuotaExceededError):
+        run(429, {"error": {"status": "RESOURCE_EXHAUSTED", "message": "quota exceeded for metric PerDay"}})
+    with pytest.raises(RetryableLLMError):
+        run(503, {})
+    with pytest.raises(FatalLLMError):
+        run(400, {"error": {"message": "bad"}})
+    with pytest.raises(FatalLLMError):
+        run(200, {"candidates": [{"finishReason": "SAFETY"}]})
+    with pytest.raises(OutputTooLongError):
+        run(200, {"candidates": [{"finishReason": "MAX_TOKENS", "content": {"parts": [{"text": "{"}]}}]})
+
+
+def test_gemini_is_ocr_only(monkeypatch):
+    import pytest
+
+    monkeypatch.setenv("AI_PROVIDER", "gemini")
+    with pytest.raises(ValueError):
+        load_settings()
+    monkeypatch.setenv("AI_PROVIDER", "fake")
+    monkeypatch.setenv("AI_OCR_PROVIDER", "gemini")
+    monkeypatch.delenv("AI_OCR_MODEL_GEMINI", raising=False)  # 개발자의 .env 값에 흔들리지 않게
+    s = load_settings()
+    assert s.ocr_provider == "gemini" and s.ocr_model == "gemini-2.5-pro" and s.ocr_review_model == ""
+    with pytest.raises(FatalLLMError):
+        asyncio.run(gemini(lambda r: None).complete("s", "u"))
+
+
+def test_gemini_read_timeout_is_not_shorter_than_ocr_budget():
+    from app.llm import GeminiClient
+
+    s = load_settings(provider="gemini", api_key="k", llm_timeout=60, ocr_budget=170)
+    assert GeminiClient(s)._client.timeout.read == 170

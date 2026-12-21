@@ -324,7 +324,7 @@ public class OcrService {
             throw ApiException.conflict("이미 기록에 추가한 사진은 지울 수 없습니다.");
         }
         deleteImage(job);
-        jobs.delete(job);
+        jobs.deleteAllByIdInBatch(List.of(id)); // 이미 다른 요청이 지웠어도(행 0개) 실패하지 않는다
     }
 
     /**
@@ -335,7 +335,9 @@ public class OcrService {
     public int discardOpen(Long examId) {
         List<OcrJob> open = jobs.findByExam_IdAndStatusNot(examId, OcrStatus.CONFIRMED);
         open.forEach(this::deleteImage);
-        jobs.deleteAll(open);
+        // 화면이 열릴 때 이 정리를 두 번 부르거나 개별 삭제와 겹치면 같은 행을 두 번 지우려 해 낙관적 잠금 오류(500)가 났다.
+        // 일괄 삭제는 이미 없는 행도 오류로 보지 않는다
+        jobs.deleteAllByIdInBatch(open.stream().map(OcrJob::getId).toList());
         return open.size();
     }
 
