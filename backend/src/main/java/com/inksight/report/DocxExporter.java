@@ -69,7 +69,7 @@ public class DocxExporter {
     private static final int MARGIN = 1134; // 2cm
     private static final int CONTENT_WIDTH = PAGE_WIDTH - 2 * MARGIN;
     private static final String NOT_YET = "아직 작성되지 않음";
-    private static final Map<String, String> SUMMARY_LABELS = Map.ofEntries(
+    static final Map<String, String> SUMMARY_LABELS = Map.ofEntries(
         Map.entry("location", "반응영역"), Map.entry("fq", "형태질"), Map.entry("determinants", "결정인"),
         Map.entry("contents", "반응내용"), Map.entry("approach", "접근방식"), Map.entry("specialScores", "특수점수"),
         Map.entry("core", "핵심 (Core)"), Map.entry("ideation", "관념 (Ideation)"), Map.entry("affect", "정서 (Affect)"),
@@ -94,7 +94,7 @@ public class DocxExporter {
     /**
      * 확정된 부호, 없으면 AI 제안(확정 전), 둘 다 없으면 빈칸
      */
-    private static String codeText(ExamDocument.Coding c) {
+    static String codeText(ExamDocument.Coding c) {
         if (c == null) {
             return "";
         }
@@ -318,7 +318,7 @@ public class DocxExporter {
      * 구조적 요약 값 하나를 결과지에 적을 글자로 바꾼다.
      * {left, right} → "7:4", 특수지표 → "6" / "4 (해당)" / "해당 없음", 목록 → "W, D", 1.0 → "1"
      */
-    private static String summaryText(Object v) {
+    static String summaryText(Object v) {
         if (v == null) {
             return "-";
         }
@@ -350,7 +350,7 @@ public class DocxExporter {
     /**
      * 섹션을 (항목, 값) 목록으로 편다. location 의 DQ 처럼 안에 항목이 더 있으면 "DQ +" 식으로 풀어 적는다.
      */
-    private static List<String[]> summaryRows(Map<?, ?> section) {
+    static List<String[]> summaryRows(Map<?, ?> section) {
         List<String[]> rows = new ArrayList<>();
         section.forEach((k, v) -> {
             if (v instanceof Map<?, ?> sub && !sub.containsKey("left") && !sub.containsKey("positive")) {
@@ -365,7 +365,7 @@ public class DocxExporter {
     /**
      * 결정인: 혼합 → 단일 결정인들 → (2) 순서로 적는다.
      */
-    private static List<String[]> determinantRows(Map<?, ?> det) {
+    static List<String[]> determinantRows(Map<?, ?> det) {
         List<String[]> rows = new ArrayList<>();
         Object blends = det.get("blends");
         rows.add(new String[]{"혼합", blends instanceof List<?> l && l.isEmpty() ? "없음" : summaryText(blends)});

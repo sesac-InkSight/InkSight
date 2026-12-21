@@ -53,7 +53,7 @@ public class AuditInterceptor implements HandlerInterceptor {
     }
 
     static String actionOf(String method, String path) {
-        if (path.endsWith(".docx")) {
+        if (path.endsWith(".docx") || path.endsWith(".hwpx")) {
             return "DOWNLOAD";
         }
         return switch (method) {

@@ -67,7 +67,7 @@ class LoginRequiredTest {
     @Test
     @WithAnonymousUser
     void loggedOutIsRefusedOnExamData() throws Exception {
-        for (String path : new String[] {"/api/exams", "/api/exams/1", "/api/exams/1/report.docx", "/api/exams/suggest",
+        for (String path : new String[] {"/api/exams", "/api/exams/1", "/api/exams/1/report.docx", "/api/exams/1/report.hwpx", "/api/exams/suggest",
                 "/api/record?examId=1", "/api/analysis?examId=1", "/api/ocr/1", "/api/reference/hospitals"}) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized());
         }

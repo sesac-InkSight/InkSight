@@ -534,7 +534,7 @@ class ReportPr31ReviewTest {
 
         @BeforeEach
         void mvc() {
-            mvc = MockMvcBuilders.standaloneSetup(new ReportController(service, mock(ScoreService.class), mock(DocxExporter.class)))
+            mvc = MockMvcBuilders.standaloneSetup(new ReportController(service, mock(ScoreService.class), mock(DocxExporter.class), mock(HwpxExporter.class)))
                     .setControllerAdvice(new GlobalExceptionHandler()).build();
         }
 
@@ -570,7 +570,7 @@ class ReportPr31ReviewTest {
             RestClient.Builder b = RestClient.builder().baseUrl("http://ai").defaultHeader("X-Internal-Token", TOKEN);
             MockRestServiceServer aiServer = MockRestServiceServer.bindTo(b).build();
             ReportService real = new ReportService(exams, new ServerReportAi(b.build()), summaries);
-            MockMvc m = MockMvcBuilders.standaloneSetup(new ReportController(real, mock(ScoreService.class), mock(DocxExporter.class)))
+            MockMvc m = MockMvcBuilders.standaloneSetup(new ReportController(real, mock(ScoreService.class), mock(DocxExporter.class), mock(HwpxExporter.class)))
                     .setControllerAdvice(new GlobalExceptionHandler()).build();
             when(exams.get(ID)).thenReturn(exam(ID, ExamState.SUMMARY));
             var resp = withStatus(HttpStatus.valueOf(py)).contentType(MediaType.APPLICATION_JSON);
@@ -862,7 +862,7 @@ class ReportPr31ReviewTest {
         @Test
         @DisplayName("HTTP: 생성 중 접근 권한 없는 요청은 403(409 아님)")
         void accessErrorBeatsDuplicateOverHttp() throws Exception {
-            MockMvc mvc = MockMvcBuilders.standaloneSetup(new ReportController(service, mock(ScoreService.class), mock(DocxExporter.class)))
+            MockMvc mvc = MockMvcBuilders.standaloneSetup(new ReportController(service, mock(ScoreService.class), mock(DocxExporter.class), mock(HwpxExporter.class)))
                     .setControllerAdvice(new GlobalExceptionHandler()).build();
             ExamDocument doc = exam(ID, ExamState.SUMMARY);
             when(exams.get(ID)).thenAnswer(inv -> {

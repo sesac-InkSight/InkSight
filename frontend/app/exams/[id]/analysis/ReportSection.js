@@ -415,6 +415,7 @@ function ReportEditor({ doc, setDoc, busy, run }) {
 
   // Word 다운로드 실패 시 서버 오류 사유를 알림으로 표시한다.
   const download = () => run(() => api.downloadDocx(doc.id));
+  const downloadHwpx = () => run(() => api.downloadHwpx(doc.id));
 
   // 초안 복원은 화면의 편집 내용만 변경한다.
   const restoreDraft = () => {
@@ -582,6 +583,9 @@ function ReportEditor({ doc, setDoc, busy, run }) {
               </button>
               <button className="btn pri" disabled={blocked} onClick={download}>
                 ⤓ Word (.docx) 내려받기
+              </button>
+              <button className="btn" disabled={blocked} onClick={downloadHwpx}>
+                ⤓ 한글 (.hwpx) 내려받기
               </button>
             </>
           )}
