@@ -5,7 +5,7 @@ import org.springframework.http.HttpStatus;
 import com.inksight.exam.ExamDtos.CreateExamRequest;
 import com.inksight.exam.ExamDtos.ExamListItem;
 import com.inksight.exam.ExamDtos.PageResult;
-import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -67,14 +67,16 @@ public class ExamService {
     @Transactional(readOnly = true)
     public PageResult<ExamListItem> list(String q, ExamState state, int page, int size) {
         String query = q == null || q.isBlank() ? null : q.trim();
-        Page<ExamFile> result = repository.search(query, state,
-                PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 50),
-                        Sort.by(Sort.Order.desc("examDate"), Sort.Order.desc("id"))));
+        // 파일이 없는 행(고아 행)은 목록에서 빼므로, 쪽 수도 그것을 뺀 뒤 센다. DB의 쪽 수를 쓰면 보이는 검사가 2건뿐인데 "1/2쪽"이 나온다.
+        // shortcut: 조건에 맞는 행을 모두 읽어 파일 유무를 확인한 뒤 메모리에서 자른다. 검사가 수천 건이 되면 고아 행을 정리하는 쪽으로 바꾼다.
+        List<ExamFile> existing = repository.search(query, state,
+                        Pageable.unpaged(Sort.by(Sort.Order.desc("examDate"), Sort.Order.desc("id"))))
+                .getContent().stream().filter(f -> storage.exists(f.getFileName())).toList();
+        int pageSize = Math.clamp(size, 1, 50);
+        int pageNo = Math.max(page, 0);
+        int from = (int) Math.min((long) pageNo * pageSize, existing.size());
         List<ExamListItem> items = new ArrayList<>();
-        for (ExamFile f : result.getContent()) {
-            if (!storage.exists(f.getFileName())) {
-                continue;
-            }
+        for (ExamFile f : existing.subList(from, Math.min(from + pageSize, existing.size()))) {
             int count = f.getState().atLeast(ExamState.ENCODING)
                     ? storage.read(f.getFileName()).getResponses().size()
                     : (int) codings.countByExamId(f.getId());
@@ -82,8 +84,7 @@ public class ExamService {
                     f.getState(), f.getState().getLabel(), count,
                     f.getUpdatedAt() == null ? null : f.getUpdatedAt().withNano(0).toString()));
         }
-        return new PageResult<>(items, result.getNumber(), result.getSize(), result.getTotalElements(),
-                result.getTotalPages());
+        return new PageResult<>(items, pageNo, pageSize, existing.size(), (existing.size() + pageSize - 1) / pageSize);
     }
 
     /**
