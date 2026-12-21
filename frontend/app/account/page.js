@@ -89,7 +89,8 @@ export default function MyPage() {
           </div>
         )}
 
-        <section className="sec" style={{ padding: 20, marginBottom: 16 }}>
+        {/* .sec은 넘치는 것을 숨기므로, 병원 추천 목록이 카드 밖으로 나올 수 있게 푼다 */}
+        <section className="sec" style={{ padding: 20, marginBottom: 16, overflow: "visible" }}>
           <h2 style={{ fontSize: 16, margin: "0 0 4px" }}>소속 병원</h2>
           <form className={s.form} style={{ marginTop: 12 }} onSubmit={saveWork} noValidate>
             {workError && (
