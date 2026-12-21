@@ -204,7 +204,32 @@ public class CodingService {
         return doc;
     }
 
+    static final String CODE_ONE_FAILED = "프로그램 오류로 AI 제안을 정리하지 못했습니다. 부호를 직접 입력해 주세요.";
+
+    /**
+     * 반응 하나의 부호 제안. AI 서버에 연결할 수 없으면 분석 전체를 멈추지만(AiUnavailableException),
+     * 그 밖의 예상치 못한 오류(규칙 검사·부호 조립 중 버그 등)는 그 반응만 "AI 제안 없음"으로 두고 나머지 반응은 계속한다.
+     */
     private Coding codeOne(ExamDocument doc, Response r) {
+        try {
+            return suggestAndCheck(doc, r);
+        } catch (CodingAi.AiUnavailableException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            // 반응 원문이 로그에 섞이지 않도록 오류 메시지는 빼고 반응 번호, 오류 종류, 오류가 난 코드 위치만 남긴다
+            StackTraceElement[] at = e.getStackTrace();
+            log.error("반응 부호 정리 실패 (반응 {}): {} at {}", r.getNo(), e.getClass().getName(),
+                    at.length > 0 ? at[0] : "?");
+            Coding c = new Coding();
+            c.setAiModel(ai.modelName());
+            c.setPromptVersion(ai.promptVersion());
+            c.setRuleIssues(new ArrayList<>(List.of(CODE_ONE_FAILED)));
+            c.setStatus(NO_AI);
+            return c;
+        }
+    }
+
+    private Coding suggestAndCheck(ExamDocument doc, Response r) {
         Coding c = new Coding();
         LocationJudge.Result loc = judge.judge(r.getCard(), r.isWholeW(), r.getMarks());
         c.setLocation(loc.location());
