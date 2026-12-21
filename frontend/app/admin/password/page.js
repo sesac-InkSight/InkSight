@@ -46,7 +46,7 @@ export default function AdminPasswordPage() {
       <div className={styles.head}>
         <h1>비밀번호 변경</h1>
       </div>
-      <form className={`sec ${styles.form}`} onSubmit={submit} style={{ maxWidth: 420 }}>
+      <form className={`sec ${styles.form}`} onSubmit={submit} style={{ maxWidth: 420, margin: "0 auto" }}>
         {error && (
           <div className="error" role="alert">
             {error}
