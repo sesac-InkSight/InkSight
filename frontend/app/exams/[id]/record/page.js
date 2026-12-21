@@ -665,23 +665,29 @@ export default function RecordPage() {
       </main>
       {editable && (
         <footer className={styles.footer}>
-          <span className="ex">[검사 완료]를 누르면 기록이 저장됩니다. 이때 AI 분석은 실행되지 않습니다.</span>
-          <span className="sp" />
-          <button className="btn" onClick={() => move(-1)} disabled={cardIndex === 0}>
-            ‹ 이전 카드
-          </button>
-          <button className="btn" onClick={() => move(1)} disabled={cardIndex === CARDS.length - 1}>
-            다음 카드 ›
-          </button>
-          {doc.state === "WRITING" ? (
-            <button className="btn pri" onClick={complete}>
-              검사 완료
+          <div className={styles.footSide} style={{ justifyContent: "flex-end" }}>
+            <button className="btn" onClick={() => move(-1)} disabled={cardIndex === 0}>
+              ‹ 이전 카드
             </button>
-          ) : (
-            <Link href={`/exams/${id}/analysis`} className="btn pri" onClick={(e) => saveWordThenGo(e, `/exams/${id}/analysis`)}>
-              결과지 분석
-            </Link>
-          )}
+          </div>
+          <div className={styles.footMain}>
+            <span className="ex">[검사 완료]를 누르면 기록이 저장됩니다. 이때 AI 분석은 실행되지 않습니다.</span>
+            <span className="sp" />
+            {doc.state === "WRITING" ? (
+              <button className="btn pri" onClick={complete}>
+                검사 완료
+              </button>
+            ) : (
+              <Link href={`/exams/${id}/analysis`} className="btn pri" onClick={(e) => saveWordThenGo(e, `/exams/${id}/analysis`)}>
+                결과지 분석
+              </Link>
+            )}
+          </div>
+          <div className={styles.footSide}>
+            <button className="btn" onClick={() => move(1)} disabled={cardIndex === CARDS.length - 1}>
+              다음 카드 ›
+            </button>
+          </div>
         </footer>
       )}
     </>
