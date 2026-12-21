@@ -690,7 +690,11 @@ export default function RecordPage() {
       {editable && (
         <footer className={styles.footer}>
           {doc.state === "WRITING" ? (
-            <button className={`btn pri ${styles.finish}`} onClick={complete}>
+            <button
+              className={`btn pri ${styles.finish}`}
+              onClick={complete}
+              title="[검사 완료]를 누르면 기록이 저장됩니다. 이때 AI 분석은 실행되지 않습니다."
+            >
               검사 완료
             </button>
           ) : (
