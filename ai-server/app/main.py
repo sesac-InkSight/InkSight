@@ -9,9 +9,9 @@ import os
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
-from . import coding, ocr
+from . import coding, hwpx_export, ocr
 from .config import load_settings
 from .llm import FatalLLMError, make_client
 from .prompts import load_prompt
@@ -109,6 +109,16 @@ def create_app(
             return JSONResponse(status_code=503, content={"message": "AI 사용 한도를 넘었습니다."})
         except coding.SuggestFailed:
             return JSONResponse(status_code=502, content={"message": "AI 부호 제안을 만들지 못했습니다."})
+
+    @app.post("/report/hwpx", responses={422: {"model": ErrorBody}, 500: {"model": ErrorBody}})
+    async def report_hwpx(req: hwpx_export.HwpxRequest):
+        """결과지를 HWPX 파일로 만들어 돌려준다. 요약 값은 Spring 이 글자로 풀어 보낸다."""
+        try:
+            data = hwpx_export.build(req)
+        except Exception:
+            log.exception("HWPX 결과지 생성 실패")
+            return JSONResponse(status_code=500, content={"message": "HWPX 결과지를 만들지 못했습니다."})
+        return Response(data, media_type="application/vnd.hancom.hwpx")
 
     @app.post("/ocr/read", response_model=OcrResponse,
               responses={413: {"model": ErrorBody}, 422: {"model": ErrorBody}, 502: {"model": ErrorBody},
