@@ -672,7 +672,8 @@ export default function RecordPage() {
             aria-label="이전 카드"
             title="이전 카드 (←)"
           >
-            ‹
+            <span className={styles.glyph} aria-hidden="true">‹</span>
+            이전 카드
           </button>
           <button
             className={`btn ${styles.sideNav} ${styles.sideNext}`}
@@ -681,7 +682,8 @@ export default function RecordPage() {
             aria-label="다음 카드"
             title="다음 카드 (→)"
           >
-            ›
+            다음 카드
+            <span className={styles.glyph} aria-hidden="true">›</span>
           </button>
         </>
       )}
