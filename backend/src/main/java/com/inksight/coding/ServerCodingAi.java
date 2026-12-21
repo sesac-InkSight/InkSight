@@ -112,10 +112,42 @@ public class ServerCodingAi implements CodingAi {
         if (r == null) {
             throw new NoSuggestionException("AI 서버 응답이 비어 있습니다.");
         }
+        List<String> uncertain = reviewFields(r.uncertainFields);
         return new Suggestion(r.dq, r.determinants, r.fq, r.pair, r.contents, r.popular, r.zActivity,
                 r.specials == null ? List.of() : r.specials, r.space, r.evidence, r.confidence,
                 r.responseMasked, r.reasonMasked, r.aiModel, r.promptVersion == null ? null : r.promptVersion.toString(), r.fqItem,
-                "list".equals(r.pSource) || "table".equals(r.pSource));
+                "list".equals(r.pSource) || "table".equals(r.pSource), uncertain, reviewAlternatives(r.alternatives, uncertain));
+    }
+
+    /** 확인 필요 칸으로 받는 이름. AI 서버 출력 스키마(coding-v7 uncertain)와 같다 */
+    static final List<String> REVIEW_FIELDS = List.of("dq", "det", "fq", "pair", "cont", "p", "z", "sp", "s");
+    private static final int MAX_REVIEW_FIELDS = 3;
+    private static final int MAX_ALTERNATIVE_LENGTH = 100;
+
+    /** 알려진 칸 이름만, 겹치지 않게, 최대 3개 */
+    static List<String> reviewFields(List<String> fields) {
+        if (fields == null) {
+            return List.of();
+        }
+        return fields.stream().filter(REVIEW_FIELDS::contains).distinct().limit(MAX_REVIEW_FIELDS).toList();
+    }
+
+    /** 확인 필요 칸에 대한 대안만, 칸마다 하나, 너무 긴 값은 버린다 */
+    static List<Alternative> reviewAlternatives(List<Alternative> alternatives, List<String> fields) {
+        if (alternatives == null) {
+            return List.of();
+        }
+        Map<String, Alternative> byField = new LinkedHashMap<>();
+        for (Alternative a : alternatives) {
+            if (a == null || a.field() == null || a.value() == null || !fields.contains(a.field())) {
+                continue;
+            }
+            String value = a.value().strip();
+            if (!value.isEmpty() && value.length() <= MAX_ALTERNATIVE_LENGTH) {
+                byField.putIfAbsent(a.field(), new Alternative(a.field(), value));
+            }
+        }
+        return List.copyOf(byField.values());
     }
 
     @Override
@@ -160,5 +192,8 @@ public class ServerCodingAi implements CodingAi {
         public String fqItem;
         @JsonProperty("p_source")
         public String pSource;
+        @JsonProperty("uncertain_fields")
+        public List<String> uncertainFields;
+        public List<Alternative> alternatives;
     }
 }
