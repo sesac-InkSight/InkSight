@@ -81,7 +81,9 @@ button.metaLink { background: none; border: 0; padding: 0; font: inherit; font-w
 .thumb { display: block; padding: 0; border: none; background: none; cursor: zoom-in; }
 .thumb:hover > * { border-color: var(--accent); }
 .locLine { margin-top: 3px; font-family: Consolas, monospace; font-size: 11.5px; color: var(--muted); text-align: center; }
-.issueRow td { border-bottom: 1px solid var(--line); padding-top: 0; background: #fffaf0; }
+.issueRow td { border-bottom: 1px solid var(--line); padding-top: 0; } /* 바탕색은 위 행을 따른다(.low) */
+/* 경고 줄 바로 위 행의 아래 선은 지운다(경고가 그 행에 딸린 것이라, 선이 위아래로 둘 그어져 어색했다) */
+tr:has(+ .issueRow) > td { border-bottom: none; }
 
 /* 구조적 요약 */
 .notes { margin: 0 0 12px; padding: 10px 14px 10px 30px; background: var(--warn-bg); color: var(--warn); border-radius: 8px; font-size: 12.5px; }

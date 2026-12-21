@@ -16,7 +16,7 @@ const MENU = [
 ];
 
 // 관리자 화면 틀. 로그인하지 않았으면 로그인 화면으로 보낸다.
-export default function AdminFrame({ children }) {
+export default function AdminFrame({ children, centered = false }) {
   const router = useRouter();
   const path = usePathname();
   const toast = useToast();
@@ -53,7 +53,7 @@ export default function AdminFrame({ children }) {
         </button>
       </TopBar>
       <main className="wrap">
-        <nav className={styles.nav}>
+        <nav className={styles.nav} style={centered ? { justifyContent: "center" } : undefined}>
           {MENU.map((m) => (
             <Link key={m.href} href={m.href} className={`btn sm ${path === m.href ? styles.on : ""}`}>
               {m.label}

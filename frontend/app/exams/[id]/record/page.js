@@ -193,6 +193,8 @@ export default function RecordPage() {
   }, [save]);
 
   const cardResponses = useMemo(() => responses.filter((r) => r.card === card), [responses, card]);
+  // 이 카드의 마지막 반응이 비어 있으면 빈 반응을 또 만들지 못하게 한다
+  const lastBlank = cardResponses.length > 0 && isBlank(cardResponses[cardResponses.length - 1]);
   const filledCount = useMemo(() => responses.filter((r) => !isBlank(r)).length, [responses]);
   const cardsWithResponses = useMemo(
     () => new Set(responses.filter((r) => !isBlank(r)).map((r) => r.card)),
@@ -636,7 +638,12 @@ export default function RecordPage() {
         {editable && (
           <>
             <div className={styles.addrow}>
-              <button className="btn" onClick={addResponse}>
+              <button
+                className="btn"
+                onClick={addResponse}
+                disabled={lastBlank}
+                title={lastBlank ? "방금 추가한 반응에 아무것도 적지 않았습니다. 먼저 적어 주세요." : undefined}
+              >
                 + 반응 추가
               </button>
             </div>
@@ -657,21 +664,41 @@ export default function RecordPage() {
         )}
       </main>
       {editable && (
+        <>
+          <button
+            className={`btn ${styles.sideNav} ${styles.sidePrev}`}
+            onClick={() => move(-1)}
+            disabled={cardIndex === 0}
+            aria-label="이전 카드"
+            title="이전 카드 (←)"
+          >
+            <span className={styles.glyph} aria-hidden="true">‹</span>
+            이전 카드
+          </button>
+          <button
+            className={`btn ${styles.sideNav} ${styles.sideNext}`}
+            onClick={() => move(1)}
+            disabled={cardIndex === CARDS.length - 1}
+            aria-label="다음 카드"
+            title="다음 카드 (→)"
+          >
+            다음 카드
+            <span className={styles.glyph} aria-hidden="true">›</span>
+          </button>
+        </>
+      )}
+      {editable && (
         <footer className={styles.footer}>
-          <span className="ex">[검사 완료]를 누르면 기록이 저장됩니다. 이때 AI 분석은 실행되지 않습니다.</span>
-          <span className="sp" />
-          <button className="btn" onClick={() => move(-1)} disabled={cardIndex === 0}>
-            ‹ 이전 카드
-          </button>
-          <button className="btn" onClick={() => move(1)} disabled={cardIndex === CARDS.length - 1}>
-            다음 카드 ›
-          </button>
           {doc.state === "WRITING" ? (
-            <button className="btn pri" onClick={complete}>
+            <button
+              className={`btn pri ${styles.finish}`}
+              onClick={complete}
+              title="[검사 완료]를 누르면 기록이 저장됩니다. 이때 AI 분석은 실행되지 않습니다."
+            >
               검사 완료
             </button>
           ) : (
-            <Link href={`/exams/${id}/analysis`} className="btn pri" onClick={(e) => saveWordThenGo(e, `/exams/${id}/analysis`)}>
+            <Link href={`/exams/${id}/analysis`} className={`btn pri ${styles.finish}`} onClick={(e) => saveWordThenGo(e, `/exams/${id}/analysis`)}>
               결과지 분석
             </Link>
           )}

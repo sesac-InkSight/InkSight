@@ -68,7 +68,8 @@ export default function TopBar({ client, children, showListLink = true }) {
       )}
       <nav className={styles.links}>
         <Link href="/notices">공지사항</Link>
-        {!me?.loggedIn && <Link href="/admin">관리자</Link>}
+        {/* /admin은 서버에서 /admin/inquiries로 보내는 주소다. 이미 그 화면에서 누르면 Next가 "Rendered more hooks" 오류를 내서 바로 가리킨다 */}
+        {!me?.loggedIn && <Link href="/admin/inquiries">관리자</Link>}
       </nav>
       {adminHere && (
         <div className={styles.account}>
@@ -87,9 +88,8 @@ export default function TopBar({ client, children, showListLink = true }) {
         <div className={styles.account}>
           {me.loggedIn ? (
             <>
-              <span className={styles.email}>{me.email}</span>
-              <Link href="/account/password" className="btn sm">
-                비밀번호 변경
+              <Link href="/account" className={styles.email} title="마이페이지">
+                {me.email}
               </Link>
               <button type="button" className="btn sm" onClick={logout}>
                 로그아웃

@@ -172,6 +172,7 @@ cd 4_개발/backend
 | POST | `/api/account/password/reset` | - | 비밀번호 찾기: 가입한 이메일이면 재설정 링크(30분, 한 번만)를 메일로 보낸다. 링크를 누르기 전에는 비밀번호가 바뀌지 않는다(가입 여부와 상관없이 같은 답, 같은 이메일은 1분에 한 번) |
 | POST | `/api/account/password/reset/confirm` | - | 메일 링크의 token과 새 비밀번호로 비밀번호를 바꾼다 |
 | POST | `/api/account/password` | 임상심리사 | 비밀번호 변경(지금 비밀번호 확인) |
+| PUT | `/api/account/work` | 임상심리사 | 소속 병원 변경(마이페이지). 비우면 소속 없음, 100자 이하. 다른 기기의 로그인은 끊지 않는다 |
 | GET | `/api/inquiries/options` | 누구나 | 문의 종류·관련 기능 목록 |
 | GET | `/api/hospitals?q=&limit=` | 누구나 | 소속 병원 찾기(지금은 임시 병원 100곳, `hospital/HospitalDirectory`를 외부 API로 바꿀 자리) |
 | POST | `/api/inquiries` | 누구나 | 문의 쓰기. 병원을 비우면 "익명" |

@@ -35,6 +35,10 @@
   padding-left: 14px;
   border-left: 1px solid var(--line);
 }
+.email:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
 .email {
   font-size: 13px;
   color: var(--muted);
