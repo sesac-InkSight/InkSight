@@ -16,6 +16,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -101,6 +102,15 @@ public class AccountController {
         AdminUser u = accounts.changePassword(auth.getName(), body.currentPassword(), body.newPassword());
         sessions.markLogin(req.getSession(true)); // 비밀번호를 바꾼 이 기기의 로그인은 이어 간다
         return toMe(u);
+    }
+
+    /** 로그인한 임상심리사의 소속 병원 변경 */
+    @PutMapping("/work")
+    public AccountDtos.Me updateWork(@Valid @RequestBody AccountDtos.WorkRequest body, Authentication auth) {
+        if (!isUser(auth)) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다.");
+        }
+        return toMe(accounts.updateWork(auth.getName(), body.work()));
     }
 
     private static boolean isUser(Authentication auth) {
