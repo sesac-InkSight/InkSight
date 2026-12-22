@@ -49,7 +49,7 @@ public class ExamInterceptor  implements HandlerInterceptor {
         // 로그인 정보가 없는 유저는 거절한다.
         if(userId == null) {
 //            return false;
-            throw ApiException.forbidden("사용자의 로그인 정보가 없습니다.");
+            throw ApiException.unAuthorized("사용자의 로그인 정보가 없습니다.");
         }
 
         // examId 가 있을 경우 해당 소유권을 가졌는지 확인
