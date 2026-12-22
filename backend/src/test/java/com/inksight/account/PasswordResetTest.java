@@ -98,6 +98,15 @@ class PasswordResetTest {
     }
 
     @Test
+    void resetLinkPageCanConfirmWithoutLogin() throws Exception {
+        // 비밀번호를 잊은 사람은 로그아웃 상태다. 잘못된 링크는 400이어야 하고, 401(로그인 필요)이면 안 된다
+        mvc.perform(post("/api/account/password/reset/confirm").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"garbage\",\"newPassword\":\"NewPassw0rd1\"}")).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/account/password/reset").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"nobody-open@example.com\"}")).andExpect(status().isOk());
+    }
+
+    @Test
     void resetEndsAlreadyOpenSessionsButNotTheNextLogin() throws Exception {
         AdminUser u = accounts.signup("reset-d@example.com", "Passw0rdA", null);
         MockHttpSession open = login("reset-d@example.com", "Passw0rdA");
