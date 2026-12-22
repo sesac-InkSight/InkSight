@@ -38,11 +38,12 @@ public interface ExamFileRepository extends JpaRepository<ExamFile, Long> {
 
     @Query("""
             select f from ExamFile f
-            where (:q is null or lower(f.clientCode) like lower(concat('%', :q, '%'))
+            where f.userId = :userId
+              and (:q is null or lower(f.clientCode) like lower(concat('%', :q, '%'))
                    or lower(coalesce(f.clientName, '')) like lower(concat('%', :q, '%')))
               and (:state is null or f.state = :state)
             """)
-    Page<ExamFile> search(@Param("q") String q, @Param("state") ExamState state, Pageable pageable);
+    Page<ExamFile> search(@Param("userId") Long userId, @Param("q") String q, @Param("state") ExamState state, Pageable pageable);
 
     ExamFile findByIdAndUserId(Long id, Long userId);
 }
