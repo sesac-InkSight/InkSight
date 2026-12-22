@@ -43,6 +43,10 @@ public class ExamInterceptor  implements HandlerInterceptor {
             return true;
         }
         Long examId = Long.valueOf(raw);
+        ExamFile exam = examRepository.findById(examId).orElse(null);
+        if(exam == null) {
+            throw ApiException.notFound("해당 검사가 존재하지 않습니다.");
+        }
 
         // 현재 로그인한 유저
         Long userId = currentUser.id();
@@ -53,7 +57,7 @@ public class ExamInterceptor  implements HandlerInterceptor {
         }
 
         // examId 가 있을 경우 해당 소유권을 가졌는지 확인
-        ExamFile exam = examRepository.findByIdAndUserId(examId, userId);
+        exam = examRepository.findByIdAndUserId(examId, userId);
         if(exam == null) {
             throw ApiException.forbidden("해당 검사에 접근할 권한이 없습니다.");
         }
