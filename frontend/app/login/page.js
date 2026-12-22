@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import AuthCard, { AuthField, authStyles as s } from "@/components/AuthCard";
 import { api } from "@/lib/api";
 
-// 임상심리사 로그인. 이메일이 곧 아이디. 임시 비밀번호로 들어오면 비밀번호 변경 화면으로 보낸다.
+// 임상심리사 로그인. 이메일이 곧 아이디.
 export default function LoginPage() {
   const router = useRouter();
   const [form, setForm] = useState({ email: "", password: "" });
@@ -16,7 +16,7 @@ export default function LoginPage() {
   useEffect(() => {
     api
       .accountMe()
-      .then((m) => m.loggedIn && router.replace(m.tempPassword ? "/account" : "/"))
+      .then((m) => m.loggedIn && router.replace("/"))
       .catch(() => {});
   }, [router]);
 
@@ -25,8 +25,8 @@ export default function LoginPage() {
     setError("");
     setBusy(true);
     try {
-      const me = await api.accountLogin({ email: form.email.trim(), password: form.password });
-      router.replace(me.tempPassword ? "/account" : "/");
+      await api.accountLogin({ email: form.email.trim(), password: form.password });
+      router.replace("/");
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -77,6 +77,7 @@ export default function LoginPage() {
         </button>
         <div className={s.links}>
           <Link href="/">처음 화면으로</Link>
+          <Link href="/forgot-password">비밀번호가 기억나지 않으세요?</Link>
         </div>
       </form>
     </AuthCard>

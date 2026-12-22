@@ -46,6 +46,7 @@ inksight:
   # 개발·시험 중 AI 토큰을 아끼려고 계정당 사진 읽기(OCR) 횟수를 제한한다. 사진 한 장 올릴 때마다 1회. 0이면 제한 없음.
   # 로그인하지 않으면 사진 읽기를 쓸 수 없고, 관리자 계정은 제한이 없다. 서버를 다시 켜면 횟수는 0으로 돌아간다. 운영에 낼 때는 INKSIGHT_OCR_LIMIT_PER_ACCOUNT=0
   ocr-limit-per-account: ${INKSIGHT_OCR_LIMIT_PER_ACCOUNT:10}
+  # 비밀번호 재설정 메일의 링크 주소는 cors-origins의 첫 주소다. 다르면 환경 변수 INKSIGHT_FRONTEND_URL로 바꾼다
   # 결과지(docx)에 넣을 카드 그림(card1.jpg ~ card10.jpg)이 있는 폴더. 화면이 쓰는 그림과 같은 파일이다
   card-image-path: ../frontend/public/cards
   # 검사 반응(EXAM_CODING)을 암호화하는 AES-256 키(Base64 32바이트). 환경 변수로만 넣는다: openssl rand -base64 32
@@ -73,6 +74,12 @@ inksight:
     low-confidence: 0.5
     # 보고서 초안 AI. 보고서 담당이 AI 서버(/internal/reports/draft)를 연결하기 전까지 dummy
     report-provider: dummy
+  # 비밀번호 찾기 메일의 보내는 사람. 비우면 SPRING_MAIL_USERNAME을 쓴다.
+  # 메일 서버는 환경 변수로만 넣는다: SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME, SPRING_MAIL_PASSWORD
+  # (예: Gmail은 smtp.gmail.com, 587, 앱 비밀번호, SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true)
+  mail-from: ${MAIL_FROM:}
+  # 메일 서버 설정이 없을 때 비밀번호 재설정 링크를 서버 로그에 남길지. 개발용(h2)에서만 true
+  mail-log-fallback: false
 
 ---
 # 내 PC 개발용: 내 PC에 설치한 MySQL 8(localhost:3306, DB 이름 inksight). README "MySQL 준비" 참고
@@ -91,6 +98,7 @@ inksight:
   demo-data: true
   # 개발용 고정 키. 운영(mysql)에서는 쓰지 말고 INKSIGHT_CRYPTO_KEY를 넣는다
   crypto-key: ${INKSIGHT_CRYPTO_KEY:ZGV2LW9ubHktaW5rc2lnaHQta2V5LTMyYnl0ZXMhISE=}
+  mail-log-fallback: true
 
 ---
 # MySQL을 못 쓰는 PC용 개발 DB: 파일 H2(기본 프로필). 표는 같은 Flyway SQL이 만든다.
@@ -114,6 +122,8 @@ inksight:
   demo-data: true
   # 개발용(h2) 고정 키. 운영(mysql)에서는 쓰지 말고 INKSIGHT_CRYPTO_KEY를 넣는다
   crypto-key: ${INKSIGHT_CRYPTO_KEY:ZGV2LW9ubHktaW5rc2lnaHQta2V5LTMyYnl0ZXMhISE=}
+  # 메일 서버 없이 개발할 때 비밀번호 재설정 링크를 서버 로그로 확인한다
+  mail-log-fallback: true
 
 ---
 spring:
@@ -149,3 +159,4 @@ spring:
       ddl-auto: none
 inksight:
   crypto-key: ZGV2LW9ubHktaW5rc2lnaHQta2V5LTMyYnl0ZXMhISE=
+  mail-log-fallback: true

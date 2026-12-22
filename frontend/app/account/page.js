@@ -8,7 +8,7 @@ import TopBar from "@/components/TopBar";
 import { useToast } from "@/components/Toast";
 import { api, PASSWORD_HINT, PASSWORD_RULE } from "@/lib/api";
 
-// 마이페이지: 소속 병원 변경과 비밀번호 변경. 임시 비밀번호로 로그인하면 이 화면으로 온다.
+// 마이페이지: 소속 병원 변경과 비밀번호 변경.
 export default function MyPage() {
   const router = useRouter();
   const toast = useToast();
@@ -32,9 +32,8 @@ export default function MyPage() {
       .catch((e) => setError(e.message));
   }, [router]);
 
-  const temp = me?.tempPassword;
   const problems = {
-    currentPassword: form.currentPassword ? "" : `${temp ? "임시 비밀번호" : "지금 비밀번호"}를 입력해 주세요.`,
+    currentPassword: form.currentPassword ? "" : "지금 비밀번호를 입력해 주세요.",
     newPassword: PASSWORD_RULE.test(form.newPassword) ? "" : `새 비밀번호는 ${PASSWORD_HINT}로 입력해 주세요.`,
     confirm: form.confirm === form.newPassword ? "" : "새 비밀번호가 서로 다릅니다.",
   };
@@ -67,7 +66,6 @@ export default function MyPage() {
     try {
       await api.changePassword({ currentPassword: form.currentPassword, newPassword: form.newPassword });
       toast("비밀번호를 바꿨습니다.");
-      if (temp) return router.replace("/"); // 임시 비밀번호를 바꿨으니 이제 쓰던 화면으로 간다
       setForm({ currentPassword: "", newPassword: "", confirm: "" });
       setTouched({});
       setBusy(false);
@@ -83,12 +81,6 @@ export default function MyPage() {
       <main className="wrap" style={{ maxWidth: 520 }}>
         <h1 style={{ fontSize: 20, margin: "4px 0 4px" }}>마이페이지</h1>
         <p className="ex" style={{ margin: "0 0 16px" }}>{me ? me.email : ""}</p>
-        {temp && (
-          <div className="error" role="alert" style={{ marginBottom: 12 }}>
-            임시 비밀번호로 로그인했습니다. 계속 쓰려면 아래에서 새 비밀번호를 정해 주세요.
-          </div>
-        )}
-
         {/* .sec은 넘치는 것을 숨기므로, 병원 추천 목록이 카드 밖으로 나올 수 있게 푼다 */}
         <section className="sec" style={{ padding: 20, marginBottom: 16, overflow: "visible" }}>
           <h2 style={{ fontSize: 16, margin: "0 0 4px" }}>소속 병원</h2>
@@ -121,7 +113,7 @@ export default function MyPage() {
                 {error}
               </div>
             )}
-            <AuthField label={temp ? "임시 비밀번호" : "지금 비밀번호"} error={show("currentPassword")}>
+            <AuthField label="지금 비밀번호" error={show("currentPassword")}>
               <input
                 className={s.input}
                 type="password"

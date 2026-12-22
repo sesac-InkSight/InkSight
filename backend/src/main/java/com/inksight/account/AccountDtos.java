@@ -25,6 +25,15 @@ public final class AccountDtos {
             @NotBlank(message = EMAIL_MESSAGE) String email,
             @NotBlank(message = "비밀번호를 입력해 주세요.") String password) {}
 
+    public record ResetRequest(
+            @NotBlank(message = EMAIL_MESSAGE) @Email(message = EMAIL_MESSAGE) String email) {}
+
+    /** 메일의 재설정 링크에 든 token과 새 비밀번호 */
+    public record ConfirmResetRequest(
+            @NotBlank(message = "재설정 링크가 올바르지 않습니다.") @Size(max = 500) String token,
+            @NotBlank(message = PASSWORD_MESSAGE) @Pattern(regexp = PASSWORD_RULE, message = PASSWORD_MESSAGE)
+            String newPassword) {}
+
     public record ChangePasswordRequest(
             @NotBlank(message = "지금 비밀번호를 입력해 주세요.") String currentPassword,
             @NotBlank(message = PASSWORD_MESSAGE) @Pattern(regexp = PASSWORD_RULE, message = PASSWORD_MESSAGE)
@@ -33,10 +42,11 @@ public final class AccountDtos {
     /** 마이페이지에서 소속 병원을 바꾼다. 비우면 소속 없음 */
     public record WorkRequest(@Size(max = 100, message = "소속 병원은 100자 이하로 입력해 주세요.") String work) {}
 
-    /** tempPassword: 임시 비밀번호로 로그인한 상태라 비밀번호를 바꿔야 한다 */
-    public record Me(boolean loggedIn, String email, String work, boolean tempPassword) {
+    public record Me(boolean loggedIn, String email, String work) {
         static Me out() {
-            return new Me(false, null, null, false);
+            return new Me(false, null, null);
         }
     }
+
+    public record Message(String message) {}
 }
