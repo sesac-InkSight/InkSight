@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/exams/{examId}")
+@RequestMapping("/api/exams/{id}")
 public class ExamSummaryController {
     private final ScoreService scores;
 
