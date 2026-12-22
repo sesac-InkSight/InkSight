@@ -109,6 +109,14 @@ public class AccountService {
         sessions.revokeAll(u.getLoginId()); // 비밀번호를 잃어버린 상황이므로 이미 열려 있는 로그인은 모두 끊는다
     }
 
+    /** 소속 병원을 바꾼다. 비어 있으면 소속 없음으로 둔다. 다른 기기의 로그인은 그대로 둔다 */
+    @Transactional
+    public AdminUser updateWork(String email, String work) {
+        AdminUser u = find(email);
+        u.setWork(work == null || work.isBlank() ? null : work.trim());
+        return users.save(u);
+    }
+
     @Transactional
     public AdminUser changePassword(String email, String currentPassword, String newPassword) {
         AdminUser u = find(email);

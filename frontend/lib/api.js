@@ -223,6 +223,7 @@ export const api = {
   resetPassword: (email) => request("POST", "/api/account/password/reset", { email }),
   confirmReset: (token, newPassword) => request("POST", "/api/account/password/reset/confirm", { token, newPassword }),
   changePassword: (body) => request("POST", "/api/account/password", body),
+  updateWork: (work) => request("PUT", "/api/account/work", { work }),
 
   // 관리자 로그인
   me: () => request("GET", "/api/auth/me"),

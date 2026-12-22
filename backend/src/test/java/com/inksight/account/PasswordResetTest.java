@@ -12,6 +12,7 @@ import java.time.Duration;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -131,5 +132,25 @@ class PasswordResetTest {
         assertLoggedIn(here, true);
         assertLoggedIn(other, false);
         assertLoggedIn(login("change-a@example.com", "NewPassw0rd1"), true);
+    }
+
+    @Test
+    void workCanBeChangedOrClearedAndOnlyWhenLoggedIn() throws Exception {
+        accounts.signup("work-a@example.com", "Passw0rdA", "가병원");
+        MockHttpSession here = login("work-a@example.com", "Passw0rdA");
+        MockHttpSession other = login("work-a@example.com", "Passw0rdA");
+
+        mvc.perform(put("/api/account/work").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"work\":\"  나병원 정신건강의학과 \"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.work").value("나병원 정신건강의학과"));
+        mvc.perform(get("/api/account/me").session(here)).andExpect(jsonPath("$.work").value("나병원 정신건강의학과"));
+        assertLoggedIn(other, true); // 소속 변경은 다른 기기의 로그인을 끊지 않는다
+
+        mvc.perform(put("/api/account/work").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"work\":\"\"}")).andExpect(status().isOk()).andExpect(jsonPath("$.work").doesNotExist());
+        mvc.perform(put("/api/account/work").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"work\":\"" + "가".repeat(101) + "\"}")).andExpect(status().isBadRequest());
+        mvc.perform(put("/api/account/work").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"work\":\"다병원\"}")).andExpect(status().isUnauthorized());
     }
 }

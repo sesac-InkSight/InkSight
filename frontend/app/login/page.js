@@ -16,7 +16,7 @@ export default function LoginPage() {
   useEffect(() => {
     api
       .accountMe()
-      .then((m) => m.loggedIn && router.replace(m.tempPassword ? "/account/password" : "/"))
+      .then((m) => m.loggedIn && router.replace(m.tempPassword ? "/account" : "/"))
       .catch(() => {});
   }, [router]);
 
@@ -26,7 +26,7 @@ export default function LoginPage() {
     setBusy(true);
     try {
       const me = await api.accountLogin({ email: form.email.trim(), password: form.password });
-      router.replace(me.tempPassword ? "/account/password" : "/");
+      router.replace(me.tempPassword ? "/account" : "/");
     } catch (err) {
       setError(err.message);
       setBusy(false);

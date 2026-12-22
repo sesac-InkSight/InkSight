@@ -136,13 +136,54 @@ export default function ClientListPage() {
 
   return (
     <>
-      <TopBar showListLink={false}>
-        <button className="btn pri sm" onClick={() => setForm({ clientCode: "", clientName: "", examDate: today() })}>
-          + 새 검사
-        </button>
-      </TopBar>
+      <TopBar showListLink={false} />
       <NoticeBanner />
       <main className="wrap">
+        <div className={styles.filters}>
+          <form
+            className={styles.search}
+            onSubmit={(e) => {
+              e.preventDefault();
+              setPage(0);
+              setQuery(q.trim());
+            }}
+          >
+            <ExamSearchInput
+              className="input"
+              placeholder="내담자 코드 또는 이름"
+              value={q}
+              onChange={setQ}
+              onPick={(text) => {
+                setPage(0);
+                setQuery(text);
+              }}
+            />
+            <button className="btn">검색</button>
+          </form>
+          <select
+            className={`input ${styles.select}`}
+            value={state}
+            onChange={(e) => {
+              setPage(0);
+              setState(e.target.value);
+            }}
+          >
+            <option value="">전체 단계</option>
+            {STATES.map((s) => (
+              <option key={s.key} value={s.key}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+          <button
+            className={`btn pri ${styles.newExam}`}
+            disabled={!!form}
+            onClick={() => setForm({ clientCode: "", clientName: "", examDate: today() })}
+          >
+            + 새 검사
+          </button>
+        </div>
+
         {form && (
           <form className={`sec ${styles.newForm}`} onSubmit={create}>
             <h2 className={styles.formTitle}>새 검사 시작</h2>
@@ -187,44 +228,6 @@ export default function ClientListPage() {
             </div>
           </form>
         )}
-
-        <div className={styles.filters}>
-          <form
-            className={styles.search}
-            onSubmit={(e) => {
-              e.preventDefault();
-              setPage(0);
-              setQuery(q.trim());
-            }}
-          >
-            <ExamSearchInput
-              className="input"
-              placeholder="내담자 코드 또는 이름"
-              value={q}
-              onChange={setQ}
-              onPick={(text) => {
-                setPage(0);
-                setQuery(text);
-              }}
-            />
-            <button className="btn">검색</button>
-          </form>
-          <select
-            className={`input ${styles.select}`}
-            value={state}
-            onChange={(e) => {
-              setPage(0);
-              setState(e.target.value);
-            }}
-          >
-            <option value="">전체 단계</option>
-            {STATES.map((s) => (
-              <option key={s.key} value={s.key}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </div>
 
         {error && <div className="error" role="alert">{error}</div>}
 
