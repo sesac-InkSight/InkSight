@@ -115,9 +115,9 @@ export default function ClientListPage() {
   };
 
   // 받다가 실패하면(로그인 풀림, 지워진 검사 등) 오류 화면으로 가지 않고 서버가 준 사유를 알림으로 보여 준다
-  const downloadWord = async (item) => {
+  const downloadWord = async (item, hwpx = false) => {
     try {
-      await api.downloadDocx(item.id);
+      await (hwpx ? api.downloadHwpx(item.id) : api.downloadDocx(item.id));
     } catch (err) {
       toast(err.message, "error");
     }
@@ -299,6 +299,14 @@ export default function ClientListPage() {
                           }
                         >
                           ⤓ Word (.docx)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => downloadWord(item, true)}
+                          className="btn sm"
+                          title="지금까지 작성한 내용을 한글(.hwpx)로 내려받습니다."
+                        >
+                          ⤓ 한글 (.hwpx)
                         </button>
                         <Progress state={item.state} />
                       </div>

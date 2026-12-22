@@ -24,11 +24,13 @@ public class ReportController {
     private final ReportService reports;
     private final ScoreService scores;
     private final DocxExporter docx;
+    private final HwpxExporter hwpx;
 
-    public ReportController(ReportService reports, ScoreService scores, DocxExporter docx) {
+    public ReportController(ReportService reports, ScoreService scores, DocxExporter docx, HwpxExporter hwpx) {
         this.reports = reports;
         this.scores = scores;
         this.docx = docx;
+        this.hwpx = hwpx;
     }
 
     /** [점수 확정] → 보고서 초안 */
@@ -72,5 +74,18 @@ public class ReportController {
                 .contentType(MediaType.parseMediaType(
                         "application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
                 .body(docx.export(doc, DocxExporter.fontFor(userAgent))); // Mac은 Apple SD Gothic Neo, 그 밖에는 맑은 고딕
+    }
+
+    @GetMapping("/report.hwpx")
+    public ResponseEntity<byte[]> downloadHwpx(@PathVariable long id) {
+        ExamDocument doc = reports.forDownload(id);
+        String suffix = doc.getState() == ExamState.COMPLETE ? "" : "_" + doc.getState().getLabel().replace(" ", "");
+        String name = "결과지_" + doc.getClientCode() + "_" + doc.getExamDate() + suffix + ".hwpx";
+        byte[] body = hwpx.export(doc);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(name, StandardCharsets.UTF_8).build().toString())
+                .contentType(MediaType.parseMediaType("application/vnd.hancom.hwpx"))
+                .body(body);
     }
 }
