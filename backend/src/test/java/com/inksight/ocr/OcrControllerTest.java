@@ -1,6 +1,7 @@
 package com.inksight.ocr;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -48,7 +49,7 @@ class OcrControllerTest {
     @Test
     void uploadCreatesJobThenDummyFinishes() throws Exception {
         long exam = newExam();
-        var res = mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam))
+        var res = mvc.perform(multipart("/api/ocr").with(csrf()).param("examId", String.valueOf(exam))
                         .file(new MockMultipartFile("file", "a.png", "image/png", png(3000, 1000))))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.id").exists())
@@ -80,7 +81,7 @@ class OcrControllerTest {
     }
 
     private long uploadAndWait(long exam) throws Exception {
-        var res = mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam))
+        var res = mvc.perform(multipart("/api/ocr").with(csrf()).param("examId", String.valueOf(exam))
                 .file(new MockMultipartFile("file", "a.png", "image/png", png(100, 100)))).andReturn().getResponse().getContentAsString();
         long id = JsonMapper.builder().build().readTree(res).get("id").asLong();
         for (int i = 0; i < 50; i++) {
@@ -95,7 +96,7 @@ class OcrControllerTest {
     @Test
     void confirmAppendsToRecordOnceAndKeepsExisting() throws Exception {
         long exam = newExam();
-        mvc.perform(post("/api/record").contentType("application/json")
+        mvc.perform(post("/api/record").with(csrf()).contentType("application/json")
                 .content("{\"examId\":" + exam + ",\"responses\":[{\"card\":\"I\",\"response\":\"기존\"}]}"))
                 .andExpect(status().isOk());
         long job = uploadAndWait(exam);
@@ -105,7 +106,7 @@ class OcrControllerTest {
         String body = "{\"jobIds\":[" + job + "],\"cards\":[{\"cardNo\":3,\"responses\":[{\"responseText\":\" 나비 \",\"inquiryText\":\"대칭이라서\"},"
                 + "{\"responseText\":\"  \",\"inquiryText\":\"\"}]},"
                 + "{\"cardNo\":2,\"responses\":[{\"responseText\":\"곰\",\"inquiryText\":\"\"}]}]}";
-        mvc.perform(post("/api/ocr/confirm").contentType("application/json").content(body))
+        mvc.perform(post("/api/ocr/confirm").with(csrf()).contentType("application/json").content(body))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.added").value(2));
         // 카드 순서대로 정렬되고 기존 반응은 그대로다
         mvc.perform(get("/api/record").param("examId", String.valueOf(exam)))
@@ -117,7 +118,7 @@ class OcrControllerTest {
                 .andExpect(jsonPath("$.responses[2].response").value("나비"))
                 .andExpect(jsonPath("$.responses[2].inquiry").value("대칭이라서"));
         // 같은 사진은 두 번 넣을 수 없다
-        mvc.perform(post("/api/ocr/confirm").contentType("application/json").content(body))
+        mvc.perform(post("/api/ocr/confirm").with(csrf()).contentType("application/json").content(body))
                 .andExpect(status().isConflict());
     }
 
@@ -130,14 +131,14 @@ class OcrControllerTest {
         long jo = uploadAndWait(other);
         String cards = "\"cards\":[{\"cardNo\":1,\"responses\":[{\"responseText\":\"박쥐\",\"inquiryText\":\"\"}]}]";
         // 다른 검사의 사진이 섞이면 아무것도 넣지 않는다
-        mvc.perform(post("/api/ocr/confirm").contentType("application/json")
+        mvc.perform(post("/api/ocr/confirm").with(csrf()).contentType("application/json")
                 .content("{\"jobIds\":[" + j1 + "," + jo + "]," + cards + "}")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/record").param("examId", String.valueOf(exam))).andExpect(jsonPath("$.responses.length()").value(0));
-        mvc.perform(post("/api/ocr/confirm").contentType("application/json")
+        mvc.perform(post("/api/ocr/confirm").with(csrf()).contentType("application/json")
                 .content("{\"jobIds\":[" + j1 + "," + j2 + "]," + cards + "}")).andExpect(status().isOk());
         // 두 사진 모두 확정 처리되어 다시 넣을 수 없다
         for (long j : new long[] {j1, j2}) {
-            mvc.perform(post("/api/ocr/confirm").contentType("application/json")
+            mvc.perform(post("/api/ocr/confirm").with(csrf()).contentType("application/json")
                     .content("{\"jobIds\":[" + j + "]," + cards + "}")).andExpect(status().isConflict());
         }
     }
@@ -156,7 +157,7 @@ class OcrControllerTest {
                 + "{\"cardNo\":3,\"responses\":[{\"responseText\":\"" + "가".repeat(201) + "\",\"inquiryText\":\"\"}]}]}"
         };
         for (String b : bad) {
-            mvc.perform(post("/api/ocr/confirm").contentType("application/json").content(b))
+            mvc.perform(post("/api/ocr/confirm").with(csrf()).contentType("application/json").content(b))
                     .andExpect(status().isBadRequest());
         }
         mvc.perform(get("/api/record").param("examId", String.valueOf(exam)))
@@ -183,7 +184,7 @@ class OcrControllerTest {
         long exam = newExam();
         byte[] bomb = bigBinaryPng(12000, 9000); // 1억 8백만 화소
         assertThat(bomb.length).isLessThan(10 * 1024 * 1024);
-        mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "b.png", "image/png", bomb)))
+        mvc.perform(multipart("/api/ocr").with(csrf()).param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "b.png", "image/png", bomb)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("너무 큽니다")));
     }
@@ -192,7 +193,7 @@ class OcrControllerTest {
     void shrinksLargePhotoWhileReadingInsteadOfLoadingFullSize() throws Exception {
         long exam = newExam();
         byte[] big = bigBinaryPng(8000, 6000); // 4,800만 화소: 거절 기준 아래, 긴 변은 상한의 3배
-        var res = mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "b.png", "image/png", big)))
+        var res = mvc.perform(multipart("/api/ocr").with(csrf()).param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "b.png", "image/png", big)))
                 .andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
         long id = JsonMapper.builder().build().readTree(res).get("id").asLong();
         var img = ImageIO.read(new java.io.ByteArrayInputStream(
@@ -206,7 +207,7 @@ class OcrControllerTest {
         long exam = newExam();
         byte[] png = png(50, 50);
         byte[] broken = java.util.Arrays.copyOf(png, png.length / 2);
-        mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "c.png", "image/png", broken)))
+        mvc.perform(multipart("/api/ocr").with(csrf()).param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "c.png", "image/png", broken)))
                 .andExpect(status().isBadRequest());
     }
 
@@ -237,7 +238,7 @@ class OcrControllerTest {
 
     private BufferedImage storedImageOf(byte[] upload) throws Exception {
         long exam = newExam();
-        var res = mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam))
+        var res = mvc.perform(multipart("/api/ocr").with(csrf()).param("examId", String.valueOf(exam))
                         .file(new MockMultipartFile("file", "p.jpg", "image/jpeg", upload)))
                 .andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
         long id = JsonMapper.builder().build().readTree(res).get("id").asLong();
@@ -286,10 +287,10 @@ class OcrControllerTest {
     @Test
     void rejectsNonImageAndUnknownExam() throws Exception {
         long exam = newExam();
-        mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam))
+        mvc.perform(multipart("/api/ocr").with(csrf()).param("examId", String.valueOf(exam))
                         .file(new MockMultipartFile("file", "a.txt", "text/plain", "hello world".getBytes())))
                 .andExpect(status().isBadRequest());
-        mvc.perform(multipart("/api/ocr").param("examId", "99999999")
+        mvc.perform(multipart("/api/ocr").with(csrf()).param("examId", "99999999")
                         .file(new MockMultipartFile("file", "a.png", "image/png", png(10, 10))))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/ocr/99999999")).andExpect(status().isNotFound());
@@ -303,7 +304,7 @@ class OcrControllerTest {
     }
 
     private void upload(long exam, int expectedStatus) throws Exception {
-        mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam))
+        mvc.perform(multipart("/api/ocr").with(csrf()).param("examId", String.valueOf(exam))
                         .file(new MockMultipartFile("file", "a.png", "image/png", png(100, 100))))
                 .andExpect(status().is(expectedStatus));
     }
@@ -338,7 +339,7 @@ class OcrControllerTest {
             upload(exam, 202);
         }
         upload(exam, 409); // 10장이 차 있다
-        mvc.perform(delete("/api/ocr/" + first)).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/ocr/" + first).with(csrf())).andExpect(status().isNoContent());
         assertThat(image).doesNotExist();
         mvc.perform(get("/api/ocr/" + first)).andExpect(status().isNotFound());
         upload(exam, 202); // 지운 만큼 다시 올릴 수 있다
@@ -348,11 +349,11 @@ class OcrControllerTest {
     void confirmedPhotoCannotBeDeletedAndUnknownIsNotFound() throws Exception {
         long exam = newExam();
         long job = uploadAndWait(exam);
-        mvc.perform(post("/api/ocr/confirm").contentType("application/json")
+        mvc.perform(post("/api/ocr/confirm").with(csrf()).contentType("application/json")
                 .content("{\"jobIds\":[" + job + "],\"cards\":[{\"cardNo\":1,\"responses\":[{\"responseText\":\"나비\",\"inquiryText\":\"\"}]}]}"))
                 .andExpect(status().isOk());
-        mvc.perform(delete("/api/ocr/" + job)).andExpect(status().isConflict());
-        mvc.perform(delete("/api/ocr/99999999")).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/ocr/" + job).with(csrf())).andExpect(status().isConflict());
+        mvc.perform(delete("/api/ocr/99999999").with(csrf())).andExpect(status().isNotFound());
     }
 
     @Test
@@ -360,7 +361,7 @@ class OcrControllerTest {
         long exam = newExam();
         long other = newExam();
         long confirmed = uploadAndWait(exam);
-        mvc.perform(post("/api/ocr/confirm").contentType("application/json")
+        mvc.perform(post("/api/ocr/confirm").with(csrf()).contentType("application/json")
                 .content("{\"jobIds\":[" + confirmed + "],\"cards\":[{\"cardNo\":1,\"responses\":[{\"responseText\":\"나비\",\"inquiryText\":\"\"}]}]}"))
                 .andExpect(status().isOk());
         long left1 = uploadAndWait(exam);
@@ -368,7 +369,7 @@ class OcrControllerTest {
         long keep = uploadAndWait(other);
         java.nio.file.Path image = java.nio.file.Path.of(jobs.findById(left1).orElseThrow().getImagePath());
 
-        mvc.perform(delete("/api/ocr").param("examId", String.valueOf(exam)))
+        mvc.perform(delete("/api/ocr").with(csrf()).param("examId", String.valueOf(exam)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.discarded").value(2));
 
         assertThat(image).doesNotExist();

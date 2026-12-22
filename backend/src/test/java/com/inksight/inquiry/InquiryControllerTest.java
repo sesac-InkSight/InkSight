@@ -23,7 +23,7 @@ class InquiryControllerTest {
 
     @Test
     void postSavesInquiryToDatabase() throws Exception {
-        String res = mvc.perform(post("/api/inquiries").contentType(MediaType.APPLICATION_JSON)
+        String res = mvc.perform(post("/api/inquiries").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"category\":\"버그\",\"targetFunc\":\"부호 검토\",\"writer\":\"서울병원\",\"text\":\" 오류가 납니다 \"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber())
@@ -39,7 +39,7 @@ class InquiryControllerTest {
 
     @Test
     void blankTextIsRejected() throws Exception {
-        mvc.perform(post("/api/inquiries").contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"  \"}"))
+        mvc.perform(post("/api/inquiries").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"  \"}"))
                 .andExpect(status().isBadRequest());
     }
 

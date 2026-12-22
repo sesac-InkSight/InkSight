@@ -1,6 +1,7 @@
 package com.inksight.ocr;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 
@@ -48,7 +49,7 @@ class OcrFailureTest {
     }
 
     private String errorOf(long exam, byte[] png) throws Exception {
-        var res = mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png)))
+        var res = mvc.perform(multipart("/api/ocr").with(csrf()).param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png)))
                 .andReturn().getResponse().getContentAsString();
         long id = JsonMapper.builder().build().readTree(res).get("id").asLong();
         for (int i = 0; i < 50; i++) {
