@@ -53,7 +53,7 @@ export default function TopBar({ client, children, showListLink = true }) {
 
   return (
     <header className={styles.top}>
-      <Link href="/" className={styles.logo} aria-label="InkSight 처음 화면">
+      <Link href="/notices" className={styles.logo} aria-label="InkSight 처음 화면">
         <Logo />
       </Link>
       {client && (
