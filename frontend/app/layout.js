@@ -12,6 +12,14 @@ const pretendard = localFont({
   variable: "--font-pretendard",
 });
 
+// 부호·점수처럼 자리를 맞춰 보여 줄 값에 쓰는 고정폭 글꼴
+const sfMono = localFont({
+  src: "../public/fonts/SFMono.otf",
+  weight: "400",
+  display: "swap",
+  variable: "--font-sfmono",
+});
+
 export const metadata = {
   title: "InkSight · 로르샤흐 검사 결과지 작성",
   description: "로르샤흐 검사 기록, 부호화 검토, 구조적 요약, 보고서 초안 작성",
@@ -19,7 +27,7 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="ko" className={pretendard.variable}>
+    <html lang="ko" className={`${pretendard.variable} ${sfMono.variable}`}>
       <body>
         <ToastProvider>
           <AuthGate>{children}</AuthGate>
