@@ -33,7 +33,7 @@ public class ExamFile {
     @Column(name = "exam_id")
     private Long id;
 
-    /** 담당 임상심리사(users.user_id). 만든 사람을 저장한다. 계정을 찾을 수 없으면 비어 있다 */
+    /** 담당 임상심리사(user.user_id). 만든 사람을 저장한다. 계정을 찾을 수 없으면 비어 있다 */
     @Column(name = "user_id")
     private Long userId;
 

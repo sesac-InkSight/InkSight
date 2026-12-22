@@ -2,8 +2,8 @@
 -- 스키마를 바꿀 때는 이 파일을 고치지 말고 V2__설명.sql처럼 새 파일을 추가한다(이미 적용된 파일은 고치면 오류가 난다).
 -- 표·칸 이름은 모두 소문자로 쓴다. Linux의 MySQL(RDS)은 표 이름의 대소문자를 구분한다.
 
--- 이용자(테이블 정의서의 USER). USER는 예약어라 users
-create table users (
+-- 이용자(테이블 정의서의 USER). user는 H2에서 예약어라 application.yml의 connection-init-sql로 허용한다(MySQL은 그냥 쓸 수 있다)
+create table user (
     user_id       bigint       not null auto_increment,
     email         varchar(255) not null,               -- 임상심리사는 이메일, 관리자는 아이디
     password      varchar(255) not null,               -- bcrypt 해시
@@ -12,7 +12,7 @@ create table users (
     temp_password bit,                                 -- 임시 비밀번호로 바뀐 상태
     enroll_at     datetime(6)  not null default current_timestamp(6),
     primary key (user_id),
-    constraint uk_users_email unique (email)
+    constraint uk_user_email unique (email)
 );
 
 -- 검사 목록(테이블 정의서의 EXAM). 메타데이터만 두고 검사 내용(JSON)은 파일로 둔다.
@@ -28,7 +28,7 @@ create table exam (
     created_at     datetime(6) not null default current_timestamp(6),
     updated_at     datetime(6) default current_timestamp(6),
     primary key (exam_id),
-    constraint fk_exam_user foreign key (user_id) references users (user_id)
+    constraint fk_exam_user foreign key (user_id) references user (user_id)
 );
 
 -- 검사지/부호화(테이블 정의서의 EXAM_CODING). response, reason, area는 앱이 암호화해서 저장한다(암호문이 길어 TEXT).
@@ -91,7 +91,7 @@ create table ai_feedback (
     reason_masked    text,
     created_at       datetime(6)  not null,
     primary key (feedback_id),
-    constraint fk_ai_feedback_user foreign key (user_id) references users (user_id)
+    constraint fk_ai_feedback_user foreign key (user_id) references user (user_id)
 );
 create index idx_ai_feedback_coding on ai_feedback (coding_id);
 create index idx_ai_feedback_created on ai_feedback (created_at);
@@ -125,7 +125,7 @@ create table notice (
     created_at datetime(6)  not null default current_timestamp(6),
     updated_at datetime(6) default current_timestamp(6),
     primary key (notice_id),
-    constraint fk_notice_user foreign key (user_id) references users (user_id)
+    constraint fk_notice_user foreign key (user_id) references user (user_id)
 );
 
 -- 문의 사항(테이블 정의서의 INQUIRY)
@@ -139,6 +139,6 @@ create table inquiry (
     state       varchar(20)  not null default 'WAITING', -- WAITING, IN_PROGRESS, RESOLVED
     created_at  datetime(6)  not null default current_timestamp(6),
     primary key (inquiry_id),
-    constraint fk_inquiry_user foreign key (user_id) references users (user_id)
+    constraint fk_inquiry_user foreign key (user_id) references user (user_id)
 );
 create index idx_inquiry_category on inquiry (category);

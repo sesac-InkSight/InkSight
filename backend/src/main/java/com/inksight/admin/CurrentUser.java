@@ -4,7 +4,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
-/** 지금 요청을 보낸 이용자의 번호(users.user_id). 담당자·작성자를 저장할 때 쓴다. */
+/** 지금 요청을 보낸 이용자의 번호(user.user_id). 담당자·작성자를 저장할 때 쓴다. */
 @Component
 public class CurrentUser {
     private final AdminUserRepository users;

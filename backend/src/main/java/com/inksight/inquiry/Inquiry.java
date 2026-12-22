@@ -43,7 +43,7 @@ public class Inquiry {
     @Column(name = "target_func", length = 100)
     private String targetFunc;
 
-    /** 작성자(users.user_id). 로그인하지 않았으면 비어 있다 */
+    /** 작성자(user.user_id). 로그인하지 않았으면 비어 있다 */
     @Column(name = "user_id")
     private Long userId;
 

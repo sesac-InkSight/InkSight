@@ -103,6 +103,9 @@ spring:
     url: jdbc:h2:file:./data/db/inksight;MODE=MySQL
     username: sa
     password:
+    hikari:
+      # user는 H2의 예약어라 표 이름으로 쓸 수 있게 허용한다(접속할 때마다 적용)
+      connection-init-sql: SET NON_KEYWORDS USER
   h2:
     console:
       enabled: true
@@ -138,6 +141,9 @@ spring:
     url: jdbc:h2:mem:test;MODE=MySQL;DB_CLOSE_DELAY=-1
     username: sa
     password:
+    hikari:
+      # user는 H2의 예약어라 표 이름으로 쓸 수 있게 허용한다(접속할 때마다 적용)
+      connection-init-sql: SET NON_KEYWORDS USER
   jpa:
     hibernate:
       ddl-auto: none

@@ -13,11 +13,11 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * 계정(테이블 정의서의 USER). 관리자(ADMIN)와 임상심리사(USER)가 함께 들어 있다. USER는 DB 예약어라 테이블 이름은 users로 둔다.
+ * 계정(테이블 정의서의 USER). 관리자(ADMIN)와 임상심리사(USER)가 함께 들어 있다. user는 H2에서 예약어라 application.yml에서 허용해 둔다.
  * 로그인할 때 쓰는 값은 email 칸에 둔다. 임상심리사는 이메일, 관리자는 이메일이 아닌 아이디다.
  */
 @Entity
-@Table(name = "users")
+@Table(name = "user")
 @Getter
 @Setter
 @NoArgsConstructor

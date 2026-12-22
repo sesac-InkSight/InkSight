@@ -32,7 +32,7 @@ public class Notice {
     @Column(name = "content", nullable = false, columnDefinition = "TEXT")
     private String text;
 
-    /** 작성자(users.user_id) */
+    /** 작성자(user.user_id) */
     @Column(name = "user_id")
     private Long userId;
 
