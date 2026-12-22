@@ -2,6 +2,7 @@ package com.inksight.ocr;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -49,7 +50,7 @@ class OcrQuotaTest {
     }
 
     private void upload(long exam, byte[] bytes) throws Exception {
-        mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", bytes)));
+        mvc.perform(multipart("/api/ocr").with(csrf()).param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", bytes)));
     }
 
     @Test
@@ -64,7 +65,7 @@ class OcrQuotaTest {
         mvc.perform(get("/api/ocr/status")).andExpect(jsonPath("$.used").value(1)).andExpect(jsonPath("$.limit").value(2));
         upload(exam, png);
 
-        mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png)))
+        mvc.perform(multipart("/api/ocr").with(csrf()).param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png)))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("OCR_LIMIT_REACHED"));
         mvc.perform(get("/api/ocr/status")).andExpect(jsonPath("$.used").value(2));
@@ -79,7 +80,7 @@ class OcrQuotaTest {
         try {
             mvc.perform(get("/api/ocr/status")).andExpect(jsonPath("$.available").value(false))
                     .andExpect(jsonPath("$.reason").value("AI_QUOTA_EXHAUSTED"));
-            mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png())))
+            mvc.perform(multipart("/api/ocr").with(csrf()).param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png())))
                     .andExpect(status().isServiceUnavailable())
                     .andExpect(jsonPath("$.code").value("AI_QUOTA_EXHAUSTED"));
             mvc.perform(get("/api/ocr/status")).andExpect(jsonPath("$.used").value(0));
@@ -99,7 +100,7 @@ class OcrQuotaTest {
     @WithAnonymousUser
     void loggedOutCannotUploadButStatusExplainsWhy() throws Exception {
         long exam = exams.create(new CreateExamRequest("L-" + System.nanoTime(), null, "2026-12-13")).getId();
-        mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png())))
+        mvc.perform(multipart("/api/ocr").with(csrf()).param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png())))
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/ocr/status")).andExpect(status().isOk()).andExpect(jsonPath("$.reason").value("LOGIN_REQUIRED"));
     }
@@ -109,7 +110,7 @@ class OcrQuotaTest {
     void adminIsNotLimited() throws Exception {
         long exam = exams.create(new CreateExamRequest("A-" + System.nanoTime(), null, "2026-12-13")).getId();
         for (int i = 0; i < 4; i++) { // 한도(2)를 넘겨도 계속 받는다
-            mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png())))
+            mvc.perform(multipart("/api/ocr").with(csrf()).param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png())))
                     .andExpect(status().isAccepted());
         }
         mvc.perform(get("/api/ocr/status")).andExpect(jsonPath("$.limit").value(0)).andExpect(jsonPath("$.used").value(0));

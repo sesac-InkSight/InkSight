@@ -1,6 +1,7 @@
 package com.inksight.ocr;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -46,7 +47,7 @@ class OcrCleanupTest {
         long exam = exams.create(new CreateExamRequest("C-" + System.nanoTime(), null, "2026-12-13")).getId();
         ByteArrayOutputStream o = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(20, 20, BufferedImage.TYPE_INT_RGB), "png", o);
-        var res = mvc.perform(multipart("/api/ocr").param("examId", String.valueOf(exam))
+        var res = mvc.perform(multipart("/api/ocr").with(csrf()).param("examId", String.valueOf(exam))
                         .file(new MockMultipartFile("file", "a.png", "image/png", o.toByteArray())))
                 .andReturn().getResponse().getContentAsString();
         return JsonMapper.builder().build().readTree(res).get("id").asLong();
@@ -82,7 +83,7 @@ class OcrCleanupTest {
         long id = upload();
         waitFor(id, "DONE");
         assertThat(imageOf(id)).exists();
-        mvc.perform(post("/api/ocr/confirm").contentType("application/json")
+        mvc.perform(post("/api/ocr/confirm").with(csrf()).contentType("application/json")
                         .content("{\"jobIds\":[" + id + "],\"cards\":[{\"cardNo\":1,\"responses\":[{\"responseText\":\"나비\",\"inquiryText\":\"\"}]}]}"))
                 .andExpect(status().isOk());
         assertThat(imageOf(id)).doesNotExist();

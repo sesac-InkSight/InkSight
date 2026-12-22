@@ -6,7 +6,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
-import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -14,6 +13,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -21,9 +21,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 /**
- * 임상심리사 회원가입·로그인·비밀번호 찾기·비밀번호 변경. 로그인 상태는 관리자와 같은 서버 세션을 쓴다.
- * 요청에는 CSRF 토큰(GET /api/auth/csrf)이 필요하다.
+ * 임상심리사 회원가입·로그인·비밀번호 변경·소속 병원 변경. 로그인 상태는 관리자와 같은 서버 세션을 쓴다.
+ * 요청에는 CSRF 토큰(GET /api/account/csrf)이 필요하다.
  */
 @RestController
 @RequestMapping("/api/account")
@@ -39,6 +41,12 @@ public class AccountController {
         this.accounts = accounts;
         this.sessions = sessions;
         this.contextRepository = contextRepository;
+    }
+
+    /** 처음 csrf 통과를 위한 쿠키 발급 */
+    @GetMapping("/csrf")
+    public CsrfToken csrf(CsrfToken csrf) {
+        return csrf;
     }
 
     @GetMapping("/me")
@@ -119,11 +127,11 @@ public class AccountController {
     }
 
     private static AccountDtos.Me toMe(AdminUser u) {
-        return new AccountDtos.Me(true, u.getLoginId(), u.getWork());
+        return new AccountDtos.Me(true, u.getEmail(), u.getWork(), u.isUsingTempPassword());
     }
 
     private AccountDtos.Me logIn(AdminUser u, HttpServletRequest req, HttpServletResponse res) {
-        var auth = UsernamePasswordAuthenticationToken.authenticated(u.getLoginId(), null,
+        var auth = UsernamePasswordAuthenticationToken.authenticated(u.getEmail(), null,
                 List.of(new SimpleGrantedAuthority(ROLE)));
         SecurityContext ctx = SecurityContextHolder.createEmptyContext();
         ctx.setAuthentication(auth);

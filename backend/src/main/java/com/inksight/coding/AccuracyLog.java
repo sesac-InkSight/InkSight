@@ -1,13 +1,11 @@
 package com.inksight.coding;
 
-import com.inksight.admin.AdminUserRepository;
+import com.inksight.admin.CurrentUser;
 import com.inksight.exam.ExamDocument;
 import java.util.List;
 import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -21,12 +19,12 @@ public class AccuracyLog {
     private static final Logger log = LoggerFactory.getLogger(AccuracyLog.class);
     private static final List<String> ROMAN = List.of("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X");
     private final AiFeedbackRepository repo;
-    private final AdminUserRepository users;
+    private final CurrentUser currentUser;
     private final ObjectMapper mapper = JsonMapper.builder().build();
 
-    public AccuracyLog(AiFeedbackRepository repo, AdminUserRepository users) {
+    public AccuracyLog(AiFeedbackRepository repo, CurrentUser currentUser) {
         this.repo = repo;
-        this.users = users;
+        this.currentUser = currentUser;
     }
 
     public void record(ExamDocument doc, ExamDocument.Response r) {
@@ -35,7 +33,7 @@ public class AccuracyLog {
             AiFeedback f = new AiFeedback();
             f.setExamId(doc.getId());
             f.setCodingId(parseLong(r.getId()));
-            f.setUserId(currentUserId());
+            f.setUserId(currentUser.id());
             f.setCardNo(ROMAN.indexOf(r.getCard()) + 1);
             f.setResponseNo(r.getNo());
             f.setCode(c.getCode());
@@ -43,6 +41,8 @@ public class AccuracyLog {
             List<String> issues = c.getRuleIssues() == null ? List.of() : c.getRuleIssues();
             f.setRuleIssues(issues.size());
             f.setRuleIssueList(mapper.writeValueAsString(issues));
+            f.setUncertainFields(c.getUncertainFields() == null ? null
+                    : mapper.writeValueAsString(c.getUncertainFields()));
             f.setAiModel(c.getAiModel());
             f.setPromptVersion(parseInt(c.getPromptVersion()));
             f.setConfidence(c.getConfidence());
@@ -53,14 +53,6 @@ public class AccuracyLog {
         } catch (RuntimeException e) {
             log.warn("정확도 기록을 남기지 못했습니다 (검사 {}, 반응 {}): {}", doc.getId(), r.getNo(), e.getMessage());
         }
-    }
-
-    private Long currentUserId() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || auth.getName() == null) {
-            return null;
-        }
-        return users.findByLoginId(auth.getName()).map(u -> u.getId()).orElse(null);
     }
 
     private static Long parseLong(String s) {
