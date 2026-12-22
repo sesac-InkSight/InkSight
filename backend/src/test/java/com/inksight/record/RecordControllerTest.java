@@ -4,14 +4,18 @@ import com.inksight.exam.ExamCodingRepository;
 import com.inksight.exam.ExamDtos.CreateExamRequest;
 import com.inksight.exam.ExamService;
 import org.junit.jupiter.api.Test;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.test.context.TestSecurityContextHolder;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.Objects;
+import java.util.UUID;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -31,8 +35,19 @@ class RecordControllerTest {
     @Autowired
     org.springframework.jdbc.core.JdbcTemplate jdbc;
 
+    private MockHttpSession here;
+
     private String body(long examId, String text) {
         return "{\"examId\":" + examId + ",\"responses\":[{\"card\":\"I\",\"response\":\"" + text + "\"}]}";
+    }
+
+    private void signUp() throws Exception {
+        String email = UUID.randomUUID().toString().substring(0, 5) + "@hospital.com";
+        here = new MockHttpSession();
+        mvc.perform(post("/api/account/signup").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"email\":\"" + email + "\",\"password\":\"" + "test1234" + "\"}")).andExpect(status().isOk());
+
+        TestSecurityContextHolder.setAuthentication(new TestingAuthenticationToken(email, null, "ROLE_USER"));
     }
 
     @Test
@@ -100,11 +115,13 @@ class RecordControllerTest {
 
     @Test
     void getRecordAndAnalysisTakeExamIdQuery() throws Exception {
+        signUp();
+
         long id = exams.create(new CreateExamRequest("T-" + System.nanoTime(), null, "2026-12-11")).getId();
-        mvc.perform(post("/api/record").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body(id, "나비")))
+        mvc.perform(post("/api/record").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON).content(body(id, "나비")))
                 .andExpect(status().isOk());
         for (String path : new String[]{"/api/record", "/api/analysis"}) {
-            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path).param("examId", String.valueOf(id)))
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path).session(here).param("examId", String.valueOf(id)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.responses[0].response").value("나비"));
         }

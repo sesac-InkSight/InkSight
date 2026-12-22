@@ -1,5 +1,23 @@
 package com.inksight.audit;
 
+import com.inksight.exam.ExamDtos.CreateExamRequest;
+import com.inksight.exam.ExamService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.test.context.TestSecurityContextHolder;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.List;
+import java.util.stream.Stream;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -7,20 +25,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
-import com.inksight.exam.ExamDtos.CreateExamRequest;
-import com.inksight.exam.ExamService;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.util.List;
-import java.util.stream.Stream;
-import org.junit.jupiter.api.Test;
-import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:audittest;MODE=MySQL")
 @AutoConfigureMockMvc
@@ -57,13 +61,23 @@ class AuditLogTest {
         return lines().stream().skip(start).filter(l -> l.contains("\"examId\":" + id + ",")).toList();
     }
 
+    private MockHttpSession signUp(String email) throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        mvc.perform(post("/api/account/signup").with(csrf()).session(session).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"email\":\"" + email + "\",\"password\":\"" + "test1234" + "\"}")).andExpect(status().isOk());
+        return session;
+    }
+
     @Test
     void viewAndDeleteAreRecordedWithWhoAndWhich() throws Exception {
+        MockHttpSession here = signUp("kim@hospital.com");
+        TestSecurityContextHolder.setAuthentication(new TestingAuthenticationToken("kim@hospital.com", null, "ROLE_USER"));
+
         long id = exams.create(new CreateExamRequest("AU-" + System.nanoTime(), null, "2026-12-17")).getId();
 
-        mvc.perform(get("/api/record").param("examId", String.valueOf(id)).with(user("kim@hospital.com").roles("USER")))
+        mvc.perform(get("/api/record").session(here).param("examId", String.valueOf(id)).with(user("kim@hospital.com").roles("USER")))
                 .andExpect(status().isOk());
-        mvc.perform(delete("/api/exams/" + id).with(csrf()).with(user("kim@hospital.com").roles("USER")))
+        mvc.perform(delete("/api/exams/" + id).with(csrf()).session(here).with(user("kim@hospital.com").roles("USER")))
                 .andExpect(status().isNoContent());
 
         List<String> mine = forExam(id);

@@ -15,7 +15,12 @@ import com.inksight.exam.ExamState;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.test.context.TestSecurityContextHolder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -31,29 +36,41 @@ class AnalysisAsyncTest {
     @Autowired MockMvc mvc;
     @Autowired ExamService exams;
 
-    private long submittedExam() throws Exception {
+    private MockHttpSession here = new MockHttpSession();
+
+    private MockHttpSession signUp(String email) throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        mvc.perform(post("/api/account/signup").with(csrf()).session(session).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"email\":\"" + email + "\",\"password\":\"" + "test1234" + "\"}")).andExpect(status().isOk());
+        return session;
+    }
+
+    private long submittedExam(String email) throws Exception {
+        here = signUp(email);
+        TestSecurityContextHolder.setAuthentication(new TestingAuthenticationToken(email, null, "ROLE_USER"));
+
         long id = exams.create(new CreateExamRequest("AA-" + System.nanoTime(), null, "2026-12-17")).getId();
-        mvc.perform(post("/api/record/submit").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/record/submit").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"examId\":" + id + ",\"responses\":[{\"card\":\"I\",\"response\":\"나비\"}]}"))
                 .andExpect(status().isOk());
         return id;
     }
 
     private String statusOf(long id) throws Exception {
-        String body = mvc.perform(get("/api/exams/" + id + "/analysis/status")).andExpect(status().isOk())
+        String body = mvc.perform(get("/api/exams/" + id + "/analysis/status").session(here)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return JsonMapper.builder().build().readTree(body).path("status").asString();
     }
 
     @Test
     void startReturnsImmediatelyAndTheResultIsFetchedAfterItFinishes() throws Exception {
-        long id = submittedExam();
+        long id = submittedExam("kim3@hospital.com");
         assertThat(statusOf(id)).isEqualTo("NONE");
 
-        mvc.perform(post("/api/exams/" + id + "/analysis").with(csrf())).andExpect(status().isAccepted())
+        mvc.perform(post("/api/exams/" + id + "/analysis").with(csrf()).session(here)).andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.status").value("RUNNING"));
         // 버튼을 두 번 눌러도 오류 없이 같은 분석을 가리킨다(이미 끝났다면 처음 분석 결과를 덮어쓸 수 없어 409)
-        int second = mvc.perform(post("/api/exams/" + id + "/analysis").with(csrf())).andReturn().getResponse().getStatus();
+        int second = mvc.perform(post("/api/exams/" + id + "/analysis").with(csrf()).session(here)).andReturn().getResponse().getStatus();
         assertThat(second).isIn(202, 409);
 
         String state = "RUNNING";
@@ -62,28 +79,31 @@ class AnalysisAsyncTest {
             state = statusOf(id);
         }
         assertThat(state).isEqualTo("DONE");
-        mvc.perform(get("/api/analysis").param("examId", String.valueOf(id)))
+        mvc.perform(get("/api/analysis").session(here).param("examId", String.valueOf(id)))
                 .andExpect(jsonPath("$.state").value("ENCODING"))
                 .andExpect(jsonPath("$.responses[0].coding").isNotEmpty());
     }
 
     @Test
     void examNotYetSubmittedIsRejectedRightAway() throws Exception {
+        here = signUp("kim2@hospital.com");
+        TestSecurityContextHolder.setAuthentication(new TestingAuthenticationToken("kim2@hospital.com", null, "ROLE_USER"));
+
         long id = exams.create(new CreateExamRequest("AB-" + System.nanoTime(), null, "2026-12-17")).getId();
 
-        mvc.perform(post("/api/exams/" + id + "/analysis").with(csrf())).andExpect(status().isConflict());
+        mvc.perform(post("/api/exams/" + id + "/analysis").with(csrf()).session(here)).andExpect(status().isConflict());
         assertThat(statusOf(id)).isEqualTo("NONE");
     }
 
     @Test
     void unknownExamIsNotFound() throws Exception {
-        mvc.perform(get("/api/exams/999999/analysis/status").with(csrf())).andExpect(status().isNotFound());
-        mvc.perform(post("/api/exams/999999/analysis").with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/exams/999999/analysis/status").with(csrf()).session(here)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/exams/999999/analysis").with(csrf()).session(here)).andExpect(status().isNotFound());
     }
 
     @Test
     void confirmedManualAreaAndWarningsSurviveReloadAndStructuralSummary() throws Exception {
-        long id = submittedExam();
+        long id = submittedExam("kim1@hospital.com");
         ExamDocument doc = exams.get(id);
         doc.setState(ExamState.ENCODING);
         var response = doc.getResponses().getFirst();
@@ -96,19 +116,19 @@ class AnalysisAsyncTest {
         exams.save(doc);
 
         String path = "/api/exams/" + id + "/responses/" + response.getId();
-        mvc.perform(post(path + "/accept").with(csrf())).andExpect(status().isBadRequest());
-        mvc.perform(post(path + "/accept").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post(path + "/accept").with(csrf()).session(here)).andExpect(status().isBadRequest());
+        mvc.perform(post(path + "/accept").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"areaConfirmed\":true}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.responses[0].coding.code").value("Do Fo A"))
                 .andExpect(jsonPath("$.responses[0].coding.areaCodes[0]").value("D2"))
                 .andExpect(jsonPath("$.responses[0].coding.locationUncertain").value(false))
                 .andExpect(jsonPath("$.responses[0].coding.confirmed").value(true));
-        mvc.perform(post(path + "/unconfirm").with(csrf())).andExpect(status().isOk());
+        mvc.perform(post(path + "/unconfirm").with(csrf()).session(here)).andExpect(status().isOk());
 
         var mapper = JsonMapper.builder().build();
         String input = "D1 o F o A 6.0";
-        String preview = mvc.perform(put(path + "/code").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+        String preview = mvc.perform(put(path + "/code").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsString(Map.of("code", input))))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CODING_WARNINGS"))
@@ -116,21 +136,21 @@ class AnalysisAsyncTest {
         String warnings = mapper.readTree(preview).path("message").asString();
         assertThat(warnings).contains("발달질 o");
         assertThat(exams.get(id).getResponses().getFirst().getCoding().isConfirmed()).isFalse();
-        mvc.perform(put(path + "/code").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put(path + "/code").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsString(Map.of("code", input, "reviewedWarnings", warnings))))
                 .andExpect(status().isOk());
 
-        mvc.perform(get("/api/analysis").param("examId", String.valueOf(id)))
+        mvc.perform(get("/api/analysis").session(here).param("examId", String.valueOf(id)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.responses[0].coding.areaCodes[0]").value("D1"))
                 .andExpect(jsonPath("$.responses[0].coding.code").value("D1o Fo A 6.0"))
                 .andExpect(jsonPath("$.responses[0].coding.confirmed").value(true))
                 .andExpect(jsonPath("$.responses[0].coding.ruleIssues[0]").isNotEmpty());
-        mvc.perform(post("/api/exams/" + id + "/coding/confirm").with(csrf()))
+        mvc.perform(post("/api/exams/" + id + "/coding/confirm").with(csrf()).session(here))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.state").value("SUMMARY"))
                 .andExpect(jsonPath("$.summary.location.ZSum").value("6"));
-        mvc.perform(get("/api/analysis").param("examId", String.valueOf(id)))
+        mvc.perform(get("/api/analysis").session(here).param("examId", String.valueOf(id)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.summary.location.ZSum").value("6"));
     }
