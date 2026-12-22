@@ -24,6 +24,6 @@ public final class AdminDtos {
     /** 관리자 화면의 임상심리사 목록 한 줄 */
     public record ClinicianItem(Long id, String email, String work, String enrollAt, boolean tempPassword) {}
 
-    /** 발급한 임시 비밀번호. 이 응답에서만 볼 수 있다 */
-    public record TempPassword(String email, String password) {}
+    /** 임시 비밀번호를 보낸 이메일. 비밀번호는 관리자에게도 보여 주지 않는다 */
+    public record TempPasswordSent(String email) {}
 }

@@ -1,6 +1,10 @@
 package com.inksight.admin;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -9,12 +13,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.inksight.account.AccountService;
+import com.inksight.account.PasswordMailer;
+import com.inksight.common.ApiException;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @AutoConfigureMockMvc
@@ -23,6 +32,7 @@ class TempPasswordTest {
     @Autowired MockMvc mvc;
     @Autowired AdminService admins;
     @Autowired AccountService accounts;
+    @MockitoBean PasswordMailer mailer;
 
     private MockHttpSession login(String url, String body) throws Exception {
         MockHttpSession s = new MockHttpSession();
@@ -44,9 +54,12 @@ class TempPasswordTest {
 
         String body = mvc.perform(post("/api/admin/users/clinicians/" + id + "/temp-password").with(csrf()).session(boss))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
-                .andExpect(jsonPath("$.email").value("tmp-a@example.com"))
+                .andExpect(jsonPath("$.email").value("tmp-a@example.com")).andExpect(jsonPath("$.password").doesNotExist())
                 .andReturn().getResponse().getContentAsString();
-        String temp = body.replaceAll(".*\"password\":\"([^\"]+)\".*", "$1");
+        assertThat(body).doesNotContain("assword"); // 관리자에게는 비밀번호를 보여 주지 않는다
+        ArgumentCaptor<String> sent = ArgumentCaptor.forClass(String.class);
+        verify(mailer).sendTempPassword(eq("tmp-a@example.com"), sent.capture());
+        String temp = sent.getValue();
 
         assertThat(temp).matches("^(?=.*[A-Za-z])(?=.*\\d).{12}$"); // 비밀번호 규칙을 지킨다
         mvc.perform(get("/api/account/me").session(open)).andExpect(jsonPath("$.loggedIn").value(false)); // 열려 있던 로그인은 끊긴다
@@ -58,6 +71,22 @@ class TempPasswordTest {
         mvc.perform(post("/api/account/password").with(csrf()).session(fresh).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"currentPassword\":\"" + temp + "\",\"newPassword\":\"NewPassw0rd1\"}")).andExpect(status().isOk());
         mvc.perform(get("/api/account/me").session(fresh)).andExpect(jsonPath("$.tempPassword").value(false));
+    }
+
+    @Test
+    void failedMailChangesNothing() throws Exception {
+        long id = accounts.signup("tmp-d@example.com", "Passw0rdA", null).getId();
+        admins.add("tmp.boss4", "Passw0rdA");
+        MockHttpSession boss = login("/api/auth/login", "{\"loginId\":\"tmp.boss4\",\"password\":\"Passw0rdA\"}");
+        MockHttpSession open = clinician("tmp-d@example.com", "Passw0rdA");
+        doThrow(new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "메일을 보내지 못했습니다.")).when(mailer).sendTempPassword(any(), any());
+
+        mvc.perform(post("/api/admin/users/clinicians/" + id + "/temp-password").with(csrf()).session(boss))
+                .andExpect(status().isServiceUnavailable());
+
+        mvc.perform(get("/api/account/me").session(open)).andExpect(jsonPath("$.loggedIn").value(true)); // 로그인이 그대로
+        clinician("tmp-d@example.com", "Passw0rdA"); // 기존 비밀번호도 그대로
+        mvc.perform(get("/api/account/me").session(open)).andExpect(jsonPath("$.tempPassword").value(false));
     }
 
     @Test

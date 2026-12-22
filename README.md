@@ -181,11 +181,13 @@ cd 4_개발/backend
 | POST / PUT / DELETE | `/api/admin/notices[/{id}]` | 관리자 | 공지 쓰기·고치기·지우기 |
 | GET / POST | `/api/admin/users` | 관리자 | 관리자 목록 / 관리자 추가 |
 | GET | `/api/admin/users/clinicians` | 관리자 | 임상심리사 계정 목록(이메일, 소속, 가입일, 임시 비밀번호 사용 여부) |
-| POST | `/api/admin/users/clinicians/{id}/temp-password` | 관리자 | 비밀번호를 잊은 임상심리사에게 줄 임시 비밀번호 발급(12자, 응답에서 한 번만 보임). 열려 있는 로그인은 끊기고, 이 비밀번호로 로그인하면 마이페이지에서 바로 바꾼다 |
+| POST | `/api/admin/users/clinicians/{id}/temp-password` | 관리자 | 비밀번호를 잊은 임상심리사에게 임시 비밀번호 메일 발송(12자)를 그 계정의 이메일로 보낸다. 관리자에게는 비밀번호를 보여 주지 않는다. 메일을 못 보내면 아무것도 바꾸지 않는다. 열려 있는 로그인은 끊기고, 이 비밀번호로 로그인하면 마이페이지에서 바로 바꾼다 |
 
 - 관리자 화면은 `http://localhost:3000/admin`. 관리자가 한 명도 없으면 로그인 화면에 [첫 관리자 만들기]가 보인다. 그 뒤로는 로그인한 관리자만 다른 관리자를 추가한다.
 - 로그인은 서버 세션(쿠키) 방식. 비밀번호는 bcrypt로 저장하고, 5번 틀리면 5분 동안 막는다.
 - `/api/auth/**`, `/api/account/**`, `/api/admin/**`의 POST·PUT·PATCH·DELETE는 `X-CSRF-TOKEN` 헤더가 필요하다(프런트 `lib/api.js`가 알아서 붙인다).
+- 임시 비밀번호 메일은 SMTP로 보낸다. 메일 서버는 환경 변수로만 넣는다: `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`(Gmail이면 앱 비밀번호), `SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH=true`, `SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true`, 보내는 사람을 따로 쓰려면 `MAIL_FROM`.
+- 메일 서버 설정이 없으면: 개발용(local)은 임시 비밀번호를 서버 로그에만 남기고, 서버(mysql)에서는 "메일 서버가 설정되지 않아 보낼 수 없습니다"로 알린다. 메일이 안 가면 비밀번호도 바뀌지 않는다.
 - 임상심리사 계정은 관리자와 같은 `users` 표에 role `USER`로 들어간다(테이블 정의서의 USER/ADMIN). PR #39부터 검사 기능을 사용하려면 임상심리사 또는 관리자 로그인이 필요하다. "본인 검사만 보기"는 다음 작업이다.
 
 ## 실제 AI 연결

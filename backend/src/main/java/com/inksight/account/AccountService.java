@@ -21,9 +21,11 @@ public class AccountService {
     private final AdminService logins;
     private final PasswordEncoder encoder;
     private final SessionRevoker sessions;
+    private final PasswordMailer mailer;
 
     public AccountService(AdminUserRepository users, AdminService logins, PasswordEncoder encoder,
-                          SessionRevoker sessions) {
+                          SessionRevoker sessions, PasswordMailer mailer) {
+        this.mailer = mailer;
         this.users = users;
         this.logins = logins;
         this.encoder = encoder;
@@ -96,19 +98,20 @@ public class AccountService {
     }
 
     /**
-     * 비밀번호를 잊은 임상심리사에게 줄 임시 비밀번호를 만든다. 이 비밀번호로 로그인하면 마이페이지에서 바로 바꾸게 한다.
-     * 열려 있는 로그인은 모두 끊는다. 비밀번호는 응답으로만 알려 주고 어디에도 남기지 않는다.
+     * 비밀번호를 잊은 임상심리사의 이메일로 임시 비밀번호를 보낸다. 이 비밀번호로 로그인하면 마이페이지에서 바로 바꾸게 한다.
+     * 메일을 못 보내면 아무것도 바꾸지 않는다(기존 비밀번호와 로그인이 그대로). 비밀번호는 메일 말고는 어디에도 남기지 않는다.
      */
     @Transactional
-    public AdminDtos.TempPassword issueTempPassword(long id) {
+    public AdminDtos.TempPasswordSent issueTempPassword(long id) {
         AdminUser u = users.findById(id).filter(x -> AdminUser.ROLE_USER.equals(x.getRole()))
                 .orElseThrow(() -> ApiException.notFound("임상심리사 계정을 찾을 수 없습니다."));
         String password = newTempPassword();
         u.setPassword(encoder.encode(password));
         u.setTempPassword(true);
         users.save(u);
+        mailer.sendTempPassword(u.getLoginId(), password); // 실패하면 예외로 위 변경이 취소된다
         sessions.revokeAll(u.getLoginId());
-        return new AdminDtos.TempPassword(u.getLoginId(), password);
+        return new AdminDtos.TempPasswordSent(u.getLoginId());
     }
 
     /** 12자. 비밀번호 규칙(영문+숫자)을 항상 만족하도록 숫자 하나와 영문 하나를 먼저 넣는다 */

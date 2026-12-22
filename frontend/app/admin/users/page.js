@@ -14,7 +14,7 @@ export default function AdminUsersPage() {
   const toast = useToast();
   const [users, setUsers] = useState(null);
   const [clinicians, setClinicians] = useState(null);
-  const [issued, setIssued] = useState(null); // 방금 발급한 { email, password }. 화면에서만 보여 주고 닫으면 사라진다
+  const [sending, setSending] = useState(null); // 메일을 보내는 중인 계정 id
   const [form, setForm] = useState(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -53,21 +53,16 @@ export default function AdminUsersPage() {
   };
 
   const issue = async (c) => {
-    if (!window.confirm(`${c.email} 계정의 임시 비밀번호를 발급할까요? 지금 비밀번호는 바로 못 쓰게 되고, 열려 있는 로그인도 모두 끊깁니다.`)) return;
+    if (!window.confirm(`${c.email}로 임시 비밀번호를 보낼까요? 지금 비밀번호는 바로 못 쓰게 되고, 열려 있는 로그인도 모두 끊깁니다.`)) return;
+    setSending(c.id);
     try {
-      setIssued(await api.issueTempPassword(c.id));
+      const r = await api.issueTempPassword(c.id);
+      toast(`${r.email}로 임시 비밀번호를 보냈습니다.`);
       setClinicians(await api.clinicians());
     } catch (err) {
       toast(err.message, "error");
-    }
-  };
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(issued.password);
-      toast("복사했습니다.");
-    } catch {
-      toast("복사하지 못했습니다. 직접 선택해 복사해 주세요.", "error");
+    } finally {
+      setSending(null);
     }
   };
 
@@ -120,20 +115,8 @@ export default function AdminUsersPage() {
       </div>
       <div className={styles.head} style={{ marginTop: 28 }}>
         <h1>임상심리사 계정</h1>
-        <span className="ex">비밀번호를 잊은 분에게는 임시 비밀번호를 발급해 직접 알려 주세요.</span>
+        <span className="ex">비밀번호를 잊은 분에게는 임시 비밀번호를 이메일로 보내 주세요.</span>
       </div>
-      {issued && (
-        <div className="sec" role="status" style={{ maxWidth: 520 }}>
-          <p style={{ margin: "0 0 8px" }}>
-            <b>{issued.email}</b>의 임시 비밀번호예요. 이 창을 닫으면 다시 볼 수 없어요.
-          </p>
-          <p style={{ margin: "0 0 12px", fontFamily: "monospace", fontSize: 20, letterSpacing: 1 }}>{issued.password}</p>
-          <div className={styles.buttons}>
-            <button className="btn sm" onClick={copy}>복사</button>
-            <button className="btn sm" onClick={() => setIssued(null)}>닫기</button>
-          </div>
-        </div>
-      )}
       <div className="sec">
         <table>
           <thead>
@@ -155,7 +138,9 @@ export default function AdminUsersPage() {
                 <td>{c.work || "-"}</td>
                 <td className="ex">{c.enrollAt}</td>
                 <td>
-                  <button className="btn sm" onClick={() => issue(c)}>임시 비밀번호 발급</button>
+                  <button className="btn sm" disabled={sending === c.id} onClick={() => issue(c)}>
+                    {sending === c.id ? "보내는 중…" : "임시 비밀번호 발급"}
+                  </button>
                 </td>
               </tr>
             ))}

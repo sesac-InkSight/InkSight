@@ -58,9 +58,9 @@ public class AdminUserController {
         return accounts.clinicians();
     }
 
-    /** 비밀번호를 잊은 임상심리사에게 임시 비밀번호를 발급한다. 응답은 저장하지 않게 한다 */
+    /** 비밀번호를 잊은 임상심리사의 이메일로 임시 비밀번호를 보낸다 */
     @PostMapping("/clinicians/{id}/temp-password")
-    public ResponseEntity<AdminDtos.TempPassword> tempPassword(@PathVariable long id) {
+    public ResponseEntity<AdminDtos.TempPasswordSent> tempPassword(@PathVariable long id) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(accounts.issueTempPassword(id));
     }
 }
