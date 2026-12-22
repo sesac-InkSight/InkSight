@@ -10,7 +10,7 @@
 }
 
 .word {
-  font-family: "Segoe UI", "Inter", system-ui, sans-serif;
+  font-family: var(--font);
   font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.3px;

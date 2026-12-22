@@ -1,5 +1,13 @@
 /* 공통 색과 부품. 3_화면 예시/화면 예시 (v2).html을 따른다. */
+@font-face {
+  font-family: "Pretendard";
+  src: url("/fonts/Pretendard.woff2") format("woff2");
+  font-weight: 45 920; /* 가변 글꼴이라 굵기를 한 파일로 다 쓴다 */
+  font-display: swap;
+}
+
 :root {
+  --font: "Pretendard", system-ui, sans-serif;
   --bg: #f4f5f7;
   --card: #fff;
   --line: #e3e5ea;
@@ -32,7 +40,7 @@ html {
 body {
   margin: 0;
   background: var(--bg);
-  font-family: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+  font-family: var(--font);
   color: var(--text);
   font-size: 14px;
 }
@@ -66,7 +74,7 @@ select {
 }
 
 .code {
-  font-family: Consolas, "D2Coding", monospace;
+  font-family: var(--font);
   font-size: 13.5px;
 }
 
