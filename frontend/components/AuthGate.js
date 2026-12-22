@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
 // 로그인하지 않아도 볼 수 있는 화면: 공지사항, 로그인·가입·재설정 화면, 오류 화면
-const PUBLIC = /^\/(notices|login|signup|forgot-password|reset-password|admin\/login|admin\/signup|error)(\/|$)/;
+const PUBLIC = /^\/(notices|login|signup|admin\/login|admin\/signup|error)(\/|$)/;
 
 // 나머지 화면은 임상심리사나 관리자로 로그인해야 들어갈 수 있다. 아니면 로그인 화면으로 보낸다.
 // 화면을 숨기는 것일 뿐이라 데이터 보호는 서버(SecurityConfig)가 따로 한다.
