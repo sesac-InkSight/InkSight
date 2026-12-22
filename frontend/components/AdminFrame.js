@@ -12,7 +12,7 @@ const MENU = [
   { href: "/admin/inquiries", label: "문의 관리" },
   { href: "/admin/notices", label: "공지 관리" },
   { href: "/admin/ai", label: "AI 정확도" },
-  { href: "/admin/users", label: "계정 관리" },
+  { href: "/admin/users", label: "관리자 계정" },
 ];
 
 // 관리자 화면 틀. 로그인하지 않았으면 로그인 화면으로 보낸다.

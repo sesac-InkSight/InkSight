@@ -1,16 +1,12 @@
 package com.inksight.admin;
 
-import com.inksight.account.AccountService;
 import com.inksight.account.SessionRevoker;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.List;
-import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -23,11 +19,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminUserController {
     private final AdminService admins;
     private final SessionRevoker sessions;
-    private final AccountService accounts;
 
-    public AdminUserController(AdminService admins, SessionRevoker sessions, AccountService accounts) {
+    public AdminUserController(AdminService admins, SessionRevoker sessions) {
         this.admins = admins;
-        this.accounts = accounts;
         this.sessions = sessions;
     }
 
@@ -51,16 +45,5 @@ public class AdminUserController {
     public List<AdminDtos.AdminItem> add(@Valid @RequestBody AdminDtos.SignupRequest body) {
         admins.add(body.loginId(), body.password());
         return admins.list();
-    }
-
-    @GetMapping("/clinicians")
-    public List<AdminDtos.ClinicianItem> clinicians() {
-        return accounts.clinicians();
-    }
-
-    /** 비밀번호를 잊은 임상심리사의 이메일로 임시 비밀번호를 보낸다 */
-    @PostMapping("/clinicians/{id}/temp-password")
-    public ResponseEntity<AdminDtos.TempPasswordSent> tempPassword(@PathVariable long id) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(accounts.issueTempPassword(id));
     }
 }

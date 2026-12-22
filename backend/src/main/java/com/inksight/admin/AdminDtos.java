@@ -20,10 +20,4 @@ public final class AdminDtos {
     public record Me(boolean loggedIn, String loginId) {}
 
     public record AdminItem(Long id, String loginId, String role, String enrollAt) {}
-
-    /** 관리자 화면의 임상심리사 목록 한 줄 */
-    public record ClinicianItem(Long id, String email, String work, String enrollAt, boolean tempPassword) {}
-
-    /** 임시 비밀번호를 보낸 이메일. 비밀번호는 관리자에게도 보여 주지 않는다 */
-    public record TempPasswordSent(String email) {}
 }

@@ -29,6 +29,7 @@ class LoginRequiredTest {
             "GET /api/notices", "GET /api/notices/latest", "GET /api/notices/{id}",
             "GET /api/inquiries/options", "POST /api/inquiries", "GET /api/hospitals", "GET /api/ocr/status",
             "GET /api/account/me", "POST /api/account/signup", "POST /api/account/login", "POST /api/account/logout",
+            "POST /api/account/password/reset", "POST /api/account/password/reset/confirm",
             "GET /api/auth/csrf", "GET /api/auth/me", "GET /api/auth/signup-open", "POST /api/auth/signup",
             "POST /api/auth/login", "POST /api/auth/logout");
 

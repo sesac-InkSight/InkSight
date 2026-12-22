@@ -73,7 +73,7 @@ export default function SignupPage() {
   return (
     <AuthCard
       title="회원가입"
-      subtitle="InkSight를 쓰는 임상심리사 계정을 만듭니다."
+      subtitle="InkSight를 쓰는 임상심리사 계정을 만듭니다. 비밀번호를 잊으면 이 이메일로 재설정 링크를 보내 드립니다."
       footer={
         <>
           이미 계정이 있나요?

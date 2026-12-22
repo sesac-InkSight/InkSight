@@ -77,6 +77,7 @@ export default function LoginPage() {
         </button>
         <div className={s.links}>
           <Link href="/">처음 화면으로</Link>
+          <Link href="/forgot-password">비밀번호가 기억나지 않으세요?</Link>
         </div>
       </form>
     </AuthCard>

@@ -31,7 +31,7 @@ class PasswordMailerTest {
         ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(mail);
         when(mail.createMimeMessage()).thenReturn(new JavaMailSenderImpl().createMimeMessage());
-        return new PasswordMailer(provider, "no-reply@example.com", "", fallback, "https://app.example.com/");
+        return new PasswordMailer(provider, "no-reply@example.com", "", fallback);
     }
 
     /** 메시지 안의 text/* 조각을 종류별로 모은다 */
@@ -49,12 +49,12 @@ class PasswordMailerTest {
 
     @Test
     void sendsHtmlAndPlainTextWithNamedSender() throws Exception {
-        mailer(false).sendTempPassword("user@example.com", "Ab3dEf5hJk7m");
+        mailer(false).sendResetLink("user@example.com", "https://app.example.com/reset-password?token=abc.def");
 
         ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
         verify(mail).send(sent.capture());
         MimeMessage m = sent.getValue();
-        assertThat(m.getSubject()).isEqualTo("[InkSight] 임시 비밀번호 안내");
+        assertThat(m.getSubject()).isEqualTo("[InkSight] 비밀번호 재설정 안내");
         InternetAddress from = (InternetAddress) m.getFrom()[0];
         assertThat(from.getAddress()).isEqualTo("no-reply@example.com");
         assertThat(from.getPersonal()).isEqualTo("InkSight");
@@ -66,14 +66,15 @@ class PasswordMailerTest {
         String plain = parts.stream().filter(x -> x.startsWith("text/plain")).findFirst().orElseThrow();
         String html = parts.stream().filter(x -> x.startsWith("text/html")).findFirst().orElseThrow();
         for (String body : List.of(plain, html)) {
-            assertThat(body).contains("Ab3dEf5hJk7m").contains("https://app.example.com/login"); // 끝 슬래시를 정리한다
+            assertThat(body).contains("https://app.example.com/reset-password?token=abc.def") // 링크가 그대로 들어간다
+                    .contains("30분");
         }
-        assertThat(html).contains("<a href=\"https://app.example.com/login\"");
+        assertThat(html).contains("<a href=\"https://app.example.com/reset-password?token=abc.def\"");
     }
 
     @Test
-    void htmlEscapesTheValues() throws Exception {
-        mailer(false).sendTempPassword("user@example.com", "<b>&x");
+    void htmlEscapesTheLink() throws Exception {
+        mailer(false).sendResetLink("user@example.com", "https://x.test/?a=1&b=<2>");
 
         ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
         verify(mail).send(sent.capture());
@@ -81,7 +82,7 @@ class PasswordMailerTest {
         List<String> parts = new ArrayList<>();
         collect(sent.getValue(), parts);
         String html = parts.stream().filter(x -> x.startsWith("text/html")).findFirst().orElseThrow();
-        assertThat(html).contains("&lt;b&gt;&amp;x").doesNotContain("<b>&x");
+        assertThat(html).contains("a=1&amp;b=&lt;2&gt;").doesNotContain("<2>");
     }
 
     @Test
@@ -89,7 +90,7 @@ class PasswordMailerTest {
         PasswordMailer mailer = mailer(false);
         doThrow(new MailSendException("boom")).when(mail).send(any(MimeMessage.class));
 
-        assertThatThrownBy(() -> mailer.sendTempPassword("user@example.com", "Ab3dEf5hJk7m"))
+        assertThatThrownBy(() -> mailer.sendResetLink("user@example.com", "https://app.example.com/reset-password?token=abc.def"))
                 .isInstanceOf(ApiException.class).hasMessageContaining("메일을 보내지 못했습니다");
     }
 }

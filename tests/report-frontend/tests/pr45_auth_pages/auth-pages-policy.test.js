@@ -86,6 +86,8 @@ describe("PR #45 분석 화면은 401 이어도 로그인 화면으로 옮기지
     ["/login", examCall],
     ["/admin/login", adminCall],
     ["/signup", examCall],
+    ["/forgot-password", examCall],
+    ["/reset-password", examCall],
   ])("%s 에서 401 → 이동 시도 0회 (%#)", async (p, fn) => {
     expect(await call401(p, fn)).toBe(0);
   });
