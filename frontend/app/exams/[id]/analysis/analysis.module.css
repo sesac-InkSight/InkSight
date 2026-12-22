@@ -109,6 +109,7 @@ tr:has(+ .issueRow) > td { border-bottom: none; }
 .sb { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
 .sb h6 { margin: 0 0 6px; font-size: 12px; color: var(--accent); }
 .p { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12.5px; padding: 1.5px 0; }
+.p > span:first-child, .kv > span:first-child, .ftab th, .ftab td:first-child { font-family: var(--font-mono); } /* 변수 이름·부호 */
 .pairGrid { display: grid; gap: 2px 14px; }
 .ftab td, .ftab th { padding: 3px 6px; font-size: 12.5px; border: none; background: none; text-align: right; }
 .ftab th:first-child, .ftab td:first-child { text-align: left; }
