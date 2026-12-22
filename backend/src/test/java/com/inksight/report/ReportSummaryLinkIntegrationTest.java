@@ -1,6 +1,7 @@
 package com.inksight.report;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -217,7 +218,7 @@ class ReportSummaryLinkIntegrationTest {
     }
 
     private int confirmSummary(long id) throws Exception {
-        return mvc.perform(post("/api/exams/" + id + "/summary/confirm")).andReturn().getResponse().getStatus();
+        return mvc.perform(post("/api/exams/" + id + "/summary/confirm").with(csrf())).andReturn().getResponse().getStatus();
     }
 
     private ExamDocument fileDoc(long id) {
@@ -413,18 +414,18 @@ class ReportSummaryLinkIntegrationTest {
         assertThat(w2).containsPattern("EB\\s+9:1").containsPattern("XA%\\s+0\\.11").doesNotContain("5:5").doesNotContainPattern("XA%\\s+0\\.55");
 
         // 11. 저장 → 확정 → (10. COMPLETE) → 재개 → 저장
-        mvc.perform(put("/api/exams/" + id + "/report").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/api/exams/" + id + "/report").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"text\":\"수정한 보고서\"}")).andExpect(status().isOk());
         assertThat(fileDoc(id).getReport().getText()).isEqualTo("수정한 보고서");
-        mvc.perform(post("/api/exams/" + id + "/report/confirm")).andExpect(status().isOk());
+        mvc.perform(post("/api/exams/" + id + "/report/confirm").with(csrf())).andExpect(status().isOk());
         assertThat(files.findById(id).orElseThrow().getState()).isEqualTo(ExamState.COMPLETE);
         assertThat(fileDoc(id).getReport().isConfirmed()).isTrue();
         String w3 = word(id);
         assertThat(w3).containsPattern("EB\\s+9:1").contains("수정한 보고서").doesNotContain("5:5");
-        mvc.perform(post("/api/exams/" + id + "/report/reopen")).andExpect(status().isOk());
+        mvc.perform(post("/api/exams/" + id + "/report/reopen").with(csrf())).andExpect(status().isOk());
         assertThat(files.findById(id).orElseThrow().getState()).isEqualTo(ExamState.REPORT);
         assertThat(word(id)).containsPattern("EB\\s+9:1").doesNotContain("5:5");
-        mvc.perform(put("/api/exams/" + id + "/report").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/api/exams/" + id + "/report").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"text\":\"다시 고친 보고서\"}")).andExpect(status().isOk());
         ExamDocument f = fileDoc(id);
         assertThat(f.getReport().getText()).isEqualTo("다시 고친 보고서");
@@ -434,7 +435,7 @@ class ReportSummaryLinkIntegrationTest {
         assertThat(BODIES).as("저장·확정·재개·내려받기는 AI를 부르지 않는다").hasSize(1);
 
         // 요약표로 돌아가면 다시 DB 최신(5:5)으로 내려받고, 재생성은 DB 최신을 보낸다
-        mvc.perform(post("/api/exams/" + id + "/summary/reopen")).andExpect(status().isOk());
+        mvc.perform(post("/api/exams/" + id + "/summary/reopen").with(csrf())).andExpect(status().isOk());
         assertThat(word(id)).containsPattern("EB\\s+5:5").doesNotContain("9:1");
         assertThat(confirmSummary(id)).isEqualTo(200);
         assertThat(JSON.readTree(BODIES.get(1)).get("summary").get("core").get("EB")).isEqualTo(JSON.valueToTree(eb("5", "5")));

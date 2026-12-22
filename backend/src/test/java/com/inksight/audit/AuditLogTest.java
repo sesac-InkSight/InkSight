@@ -1,6 +1,7 @@
 package com.inksight.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -62,7 +63,7 @@ class AuditLogTest {
 
         mvc.perform(get("/api/record").param("examId", String.valueOf(id)).with(user("kim@hospital.com").roles("USER")))
                 .andExpect(status().isOk());
-        mvc.perform(delete("/api/exams/" + id).with(user("kim@hospital.com").roles("USER")))
+        mvc.perform(delete("/api/exams/" + id).with(csrf()).with(user("kim@hospital.com").roles("USER")))
                 .andExpect(status().isNoContent());
 
         List<String> mine = forExam(id);
@@ -74,12 +75,12 @@ class AuditLogTest {
 
     @Test
     void failedAttemptsAreRecordedAndNotLoggedInIsRefusedBeforeReachingTheRecord() throws Exception {
-        mvc.perform(delete("/api/exams/987654")).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/exams/987654").with(csrf())).andExpect(status().isNotFound());
         assertThat(forExam(987654)).singleElement().satisfies(l ->
                 assertThat(l).contains("\"actor\":\"user\"", "\"action\":\"DELETE\"", "\"status\":404"));
 
         // 로그인하지 않은 요청은 서버가 401로 막아서 검사 기록에 닿지 않는다
-        mvc.perform(delete("/api/exams/987655").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous()))
+        mvc.perform(delete("/api/exams/987655").with(csrf()).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous()))
                 .andExpect(status().isUnauthorized());
         assertThat(forExam(987655)).isEmpty();
     }
@@ -91,7 +92,7 @@ class AuditLogTest {
 
         for (int i = 0; i < 3; i++) {
             mvc.perform(get("/api/exams/" + id + "/analysis/status"));
-            mvc.perform(post("/api/record").contentType(MediaType.APPLICATION_JSON).content(body));
+            mvc.perform(post("/api/record").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body));
         }
 
         List<String> mine = forExam(id);
