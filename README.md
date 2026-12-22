@@ -180,6 +180,8 @@ cd 4_개발/backend
 | GET / PATCH | `/api/admin/inquiries`, `/counts`, `/{id}` | 관리자 | 문의 목록 / 상태별 개수 / 상태 바꾸기(대기·처리 중·해결) |
 | POST / PUT / DELETE | `/api/admin/notices[/{id}]` | 관리자 | 공지 쓰기·고치기·지우기 |
 | GET / POST | `/api/admin/users` | 관리자 | 관리자 목록 / 관리자 추가 |
+| GET | `/api/admin/users/clinicians` | 관리자 | 임상심리사 계정 목록(이메일, 소속, 가입일, 임시 비밀번호 사용 여부) |
+| POST | `/api/admin/users/clinicians/{id}/temp-password` | 관리자 | 비밀번호를 잊은 임상심리사에게 줄 임시 비밀번호 발급(12자, 응답에서 한 번만 보임). 열려 있는 로그인은 끊기고, 이 비밀번호로 로그인하면 마이페이지에서 바로 바꾼다 |
 
 - 관리자 화면은 `http://localhost:3000/admin`. 관리자가 한 명도 없으면 로그인 화면에 [첫 관리자 만들기]가 보인다. 그 뒤로는 로그인한 관리자만 다른 관리자를 추가한다.
 - 로그인은 서버 세션(쿠키) 방식. 비밀번호는 bcrypt로 저장하고, 5번 틀리면 5분 동안 막는다.

@@ -253,6 +253,8 @@ export const api = {
   changeAdminPassword: (body) => request("POST", "/api/admin/users/password", body),
   adminUsers: () => request("GET", "/api/admin/users"),
   addAdmin: (body) => request("POST", "/api/admin/users", body),
+  clinicians: () => request("GET", "/api/admin/users/clinicians"),
+  issueTempPassword: (id) => request("POST", `/api/admin/users/clinicians/${id}/temp-password`),
   // AI 정확도: 수락률·항목별/카드별 수정률·확신도별·버전별
   aiAccuracy: ({ from, to, model, promptVersion } = {}) =>
     request("GET", `/api/admin/ai/accuracy?${qs({ from, to, model, promptVersion })}`),
