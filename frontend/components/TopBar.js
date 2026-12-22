@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Logo from "./Logo";
 import { useToast } from "./Toast";
@@ -13,6 +13,7 @@ export default function TopBar({ client, children, showListLink = true }) {
   const toast = useToast();
   const [me, setMe] = useState(null);
   const pathname = usePathname();
+  const router = useRouter();
   const [admin, setAdmin] = useState(null); // 관리자로 로그인해 있으면 로그인·회원가입 대신 관리자 아이디와 로그아웃을 보인다
 
   useEffect(() => {
@@ -31,6 +32,7 @@ export default function TopBar({ client, children, showListLink = true }) {
       await api.accountLogout();
       setMe({ loggedIn: false });
       toast("로그아웃했습니다.");
+      router.replace("/notices");
     } catch (err) {
       toast(err.message, "error");
     }
