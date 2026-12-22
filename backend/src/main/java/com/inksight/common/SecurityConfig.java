@@ -76,7 +76,7 @@ public class SecurityConfig {
                         // 공지, 문의, 병원 이름 추천, 로그인·가입·비밀번호 찾기 API는 로그인 전에도 열려 있다
                         .requestMatchers("/api/ocr/status", "/api/notices/**", "/api/inquiries/**", "/api/hospitals"
                             , "/api/account/csrf", "/api/account/signup", "/api/account/login", "/api/account/password/reset"
-                            , "/api/account/me").permitAll()
+                            , "/api/account/me", "/api/auth/**").permitAll()
 //                        .requestMatchers("/api/exams/**", "/api/record/**", "/api/analysis/**", "/api/ocr/**", "/api/reference/**")
                         .anyRequest().hasAnyRole("ADMIN", "USER"))
                 .securityContext(s -> s.securityContextRepository(securityContextRepository()))
