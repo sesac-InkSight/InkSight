@@ -8,15 +8,21 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 public class AuditConfig implements WebMvcConfigurer {
     private final AuditLog audit;
+    private final ExamInterceptor examInterceptor;
 
-    public AuditConfig(AuditLog audit) {
+    public AuditConfig(AuditLog audit, ExamInterceptor examInterceptor) {
         this.audit = audit;
+        this.examInterceptor = examInterceptor;
     }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new AuditInterceptor(audit))
-                .addPathPatterns("/api/exams", "/api/exams/**", "/api/record", "/api/record/**", "/api/analysis",
-                        "/api/ocr", "/api/ocr/**", "/api/admin/ai/**");
+            .addPathPatterns("/api/exams", "/api/exams/**", "/api/record", "/api/record/**", "/api/analysis",
+                "/api/ocr", "/api/ocr/**", "/api/admin/ai/**")
+            .order(1);
+        registry.addInterceptor(examInterceptor)
+                .addPathPatterns("/api/exams/**", "/api/analysis")
+                .order(2);
     }
 }

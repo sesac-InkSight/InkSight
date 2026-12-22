@@ -74,7 +74,7 @@ public class ExamService {
         String query = q == null || q.isBlank() ? null : q.trim();
         // 파일이 없는 행(고아 행)은 목록에서 빼므로, 쪽 수도 그것을 뺀 뒤 센다. DB의 쪽 수를 쓰면 보이는 검사가 2건뿐인데 "1/2쪽"이 나온다.
         // shortcut: 조건에 맞는 행을 모두 읽어 파일 유무를 확인한 뒤 메모리에서 자른다. 검사가 수천 건이 되면 고아 행을 정리하는 쪽으로 바꾼다.
-        List<ExamFile> existing = repository.search(query, state,
+        List<ExamFile> existing = repository.search(currentUser.id(), query, state,
                         Pageable.unpaged(Sort.by(Sort.Order.desc("examDate"), Sort.Order.desc("id"))))
                 .getContent().stream().filter(f -> storage.exists(f.getFileName())).toList();
         int pageSize = Math.clamp(size, 1, 50);

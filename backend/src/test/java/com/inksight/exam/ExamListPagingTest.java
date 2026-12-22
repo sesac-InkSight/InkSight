@@ -1,20 +1,44 @@
 package com.inksight.exam;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import com.inksight.exam.ExamDtos.CreateExamRequest;
 import com.inksight.exam.ExamDtos.ExamListItem;
 import com.inksight.exam.ExamDtos.PageResult;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.test.context.TestSecurityContextHolder;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** 파일이 없는 행은 목록에서 빠지므로 쪽 수도 그것을 빼고 세야 한다("2건인데 1/2쪽" 방지) */
+@AutoConfigureMockMvc
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:examlistpaging;MODE=MySQL")
 class ExamListPagingTest {
     @Autowired ExamService service;
     @Autowired ExamFileRepository files;
     @Autowired ExamStorage storage;
+    @Autowired MockMvc mvc;
+
+    @BeforeEach
+    private void signUp() throws Exception {
+        String email = UUID.randomUUID().toString().substring(0, 5) + "@hospital.com";
+        MockHttpSession session = new MockHttpSession();
+        mvc.perform(post("/api/account/signup").with(csrf()).session(session).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"email\":\"" + email + "\",\"password\":\"" + "test1234" + "\"}")).andExpect(status().isOk());
+
+        TestSecurityContextHolder.setAuthentication(new TestingAuthenticationToken(email, null, "ROLE_USER"));
+    }
 
     @Test
     void pagesAreCountedWithoutRowsWhoseFileIsMissing() {
