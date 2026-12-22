@@ -18,7 +18,7 @@ import lombok.Setter;
  * 부호 정확도 기록(테이블 정의서 AI_FEEDBACK + 부호 추천 Agent 4-2의 칸). 반응 하나를 확정할 때마다 한 줄.
  *
  * <ul>
- *   <li>외래키로 묶지 않고 값만 보관한다. 검사를 지워도 정확도 기록은 남는다.</li>
+ *   <li>검사·반응은 외래키로 묶지 않고 값만 보관한다. 검사를 지워도 정확도 기록은 남는다.</li>
  *   <li>[다시 고치기] 뒤 다시 확정하면 같은 반응이 여러 줄이 된다. 집계할 때는 반응마다 마지막 줄만 센다.</li>
  *   <li>가린 원문은 few-shot·정답 세트 후보다. 암호화해서 저장한다.</li>
  * </ul>
@@ -67,6 +67,10 @@ public class AiFeedback {
     /** 규칙 불일치 내용 JSON 배열 */
     @Column(name = "rule_issue_list", columnDefinition = "TEXT")
     private String ruleIssueList;
+
+    /** AI가 "확인 필요"로 표시한 칸 이름 JSON 배열. 이 표시가 없던 때 분석한 반응은 비어 있다 */
+    @Column(name = "uncertain_fields", columnDefinition = "TEXT")
+    private String uncertainFields;
 
     @Column(name = "ai_model", length = 45)
     private String aiModel;

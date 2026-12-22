@@ -37,17 +37,17 @@ public class AccountService {
     @Transactional
     public synchronized AdminUser signup(String email, String password, String work) {
         String id = normalize(email);
-        if (users.existsByLoginId(id)) {
+        if (users.existsByEmail(id)) {
             throw ApiException.conflict("이미 가입한 이메일입니다. 로그인해 주세요.");
         }
         AdminUser u = new AdminUser();
         u.setRole(AdminUser.ROLE_USER);
-        u.setLoginId(id);
+        u.setEmail(id);
         u.setPassword(encoder.encode(password));
         u.setWork(work == null || work.isBlank() ? null : work.trim());
         u.setTempPassword(false);
         users.save(u);
-        sessions.revokeAll(u.getLoginId()); // 다른 기기에서 열려 있는 로그인을 끊는다. 지금 세션은 컨트롤러가 다시 표시한다
+        sessions.revokeAll(u.getEmail()); // 다른 기기에서 열려 있는 로그인을 끊는다. 지금 세션은 컨트롤러가 다시 표시한다
         return u;
     }
 
@@ -56,7 +56,7 @@ public class AccountService {
     }
 
     public AdminUser find(String email) {
-        return users.findByLoginId(normalize(email)).filter(u -> AdminUser.ROLE_USER.equals(u.getRole()))
+        return users.findByEmail(normalize(email)).filter(u -> AdminUser.ROLE_USER.equals(u.getRole()))
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."));
     }
 
@@ -80,7 +80,7 @@ public class AccountService {
         u.setPassword(encoder.encode(newPassword));
         u.setTempPassword(false);
         AdminUser saved = users.save(u);
-        sessions.revokeAll(saved.getLoginId()); // 다른 기기에서 열려 있는 로그인을 끊는다. 지금 세션은 컨트롤러가 다시 표시한다
+        sessions.revokeAll(saved.getEmail()); // 다른 기기에서 열려 있는 로그인을 끊는다. 지금 세션은 컨트롤러가 다시 표시한다
         return saved;
     }
 
@@ -90,7 +90,7 @@ public class AccountService {
 
     public List<AdminDtos.ClinicianItem> clinicians() {
         return users.findAllByRoleOrderByIdAsc(AdminUser.ROLE_USER).stream()
-                .map(u -> new AdminDtos.ClinicianItem(u.getId(), u.getLoginId(), u.getWork(),
+                .map(u -> new AdminDtos.ClinicianItem(u.getId(), u.getEmail(), u.getWork(),
                         DATE.format(u.getEnrollAt()), u.isUsingTempPassword()))
                 .toList();
     }
@@ -107,8 +107,8 @@ public class AccountService {
         u.setPassword(encoder.encode(password));
         u.setTempPassword(true);
         users.save(u);
-        sessions.revokeAll(u.getLoginId());
-        return new AdminDtos.TempPassword(u.getLoginId(), password);
+        sessions.revokeAll(u.getEmail());
+        return new AdminDtos.TempPassword(u.getEmail(), password);
     }
 
     /** 12자. 비밀번호 규칙(영문+숫자)을 항상 만족하도록 숫자 하나와 영문 하나를 먼저 넣는다 */

@@ -28,8 +28,13 @@ public class Notice {
     @Column(nullable = false, length = 200)
     private String title;
 
-    @Column(nullable = false, length = 4000)
+    /** 본문. 4000자 제한은 서비스에서 검사한다 */
+    @Column(name = "content", nullable = false, columnDefinition = "TEXT")
     private String text;
+
+    /** 작성자(user.user_id) */
+    @Column(name = "user_id")
+    private Long userId;
 
     @Column(nullable = false)
     private int priority = 2;

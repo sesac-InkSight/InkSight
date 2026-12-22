@@ -16,7 +16,7 @@ public final class AccountDtos {
 
     public record SignupRequest(
             @NotBlank(message = EMAIL_MESSAGE) @Email(message = EMAIL_MESSAGE)
-            @Size(max = 45, message = "이메일은 45자 이하로 입력해 주세요.") String email,
+            @Size(max = 255, message = "이메일은 255자 이하로 입력해 주세요.") String email,
             @NotBlank(message = PASSWORD_MESSAGE) @Pattern(regexp = PASSWORD_RULE, message = PASSWORD_MESSAGE)
             String password,
             @Size(max = 100, message = "소속 병원은 100자 이하로 입력해 주세요.") String work) {}
