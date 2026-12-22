@@ -43,6 +43,7 @@ export default function TopBar({ client, children, showListLink = true }) {
       await api.logout();
       setAdmin(null);
       toast("로그아웃했습니다.");
+      router.replace("/admin/login");
     } catch (err) {
       toast(err.message, "error");
     }
