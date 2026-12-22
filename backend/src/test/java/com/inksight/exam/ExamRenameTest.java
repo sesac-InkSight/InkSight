@@ -1,6 +1,7 @@
 package com.inksight.exam;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -25,7 +26,7 @@ class ExamRenameTest {
     @Autowired ExamStorage storage;
 
     private void rename(long id, String json, int expected) throws Exception {
-        mvc.perform(patch("/api/exams/" + id + "/client-name").contentType(MediaType.APPLICATION_JSON).content(json))
+        mvc.perform(patch("/api/exams/" + id + "/client-name").with(csrf()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json))
                 .andExpect(status().is(expected));
     }
 
@@ -53,7 +54,7 @@ class ExamRenameTest {
     void tooLongOrUnknownIsRejectedInCommonFormat() throws Exception {
         long id = exams.create(new CreateExamRequest("RN-002", null, "2026-12-15")).getId();
         rename(id, "{\"clientName\":\"" + "가".repeat(46) + "\"}", 400);
-        mvc.perform(patch("/api/exams/999999/client-name").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(patch("/api/exams/999999/client-name").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"clientName\":\"a\"}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));

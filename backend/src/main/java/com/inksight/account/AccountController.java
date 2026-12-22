@@ -6,7 +6,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
-import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -14,6 +13,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -21,9 +21,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 /**
- * 임상심리사 회원가입·로그인·비밀번호 찾기·비밀번호 변경. 로그인 상태는 관리자와 같은 서버 세션을 쓴다.
- * 요청에는 CSRF 토큰(GET /api/auth/csrf)이 필요하다.
+ * 임상심리사 회원가입·로그인·비밀번호 변경·소속 병원 변경. 로그인 상태는 관리자와 같은 서버 세션을 쓴다.
+ * 요청에는 CSRF 토큰(GET /api/account/csrf)이 필요하다.
  */
 @RestController
 @RequestMapping("/api/account")
@@ -39,6 +41,12 @@ public class AccountController {
         this.accounts = accounts;
         this.sessions = sessions;
         this.contextRepository = contextRepository;
+    }
+
+    /** 처음 csrf 통과를 위한 쿠키 발급 */
+    @GetMapping("/csrf")
+    public CsrfToken csrf(CsrfToken csrf) {
+        return csrf;
     }
 
     @GetMapping("/me")
@@ -76,20 +84,6 @@ public class AccountController {
             session.invalidate();
         }
         return AccountDtos.Me.out();
-    }
-
-    /** 비밀번호 찾기: 가입 여부와 상관없이 같은 문구로 답한다 */
-    @PostMapping("/password/reset")
-    public AccountDtos.Message reset(@Valid @RequestBody AccountDtos.ResetRequest body) {
-        accounts.resetPassword(body.email());
-        return new AccountDtos.Message("가입한 이메일이면 비밀번호 재설정 링크를 보냈습니다. 메일함(스팸함 포함)을 확인해 주세요.");
-    }
-
-    /** 메일의 링크로 들어와 새 비밀번호를 정한다. 같은 링크는 한 번만 쓸 수 있다 */
-    @PostMapping("/password/reset/confirm")
-    public AccountDtos.Message confirmReset(@Valid @RequestBody AccountDtos.ConfirmResetRequest body) {
-        accounts.confirmReset(body.token(), body.newPassword());
-        return new AccountDtos.Message("비밀번호를 바꿨습니다. 새 비밀번호로 로그인해 주세요.");
     }
 
     /** 로그인한 임상심리사의 비밀번호 변경 */

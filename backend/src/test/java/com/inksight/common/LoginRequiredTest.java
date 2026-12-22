@@ -26,10 +26,9 @@ class LoginRequiredTest {
 
     /** 로그인 없이 열어 두기로 한 API. 새 API는 여기에 없으면 로그인이 필요하다고 본다 */
     private static final Set<String> PUBLIC = Set.of(
-            "GET /api/notices", "GET /api/notices/latest", "GET /api/notices/{id}",
+            "GET /api/account/csrf", "GET /api/notices", "GET /api/notices/latest", "GET /api/notices/{id}",
             "GET /api/inquiries/options", "POST /api/inquiries", "GET /api/hospitals", "GET /api/ocr/status",
             "GET /api/account/me", "POST /api/account/signup", "POST /api/account/login", "POST /api/account/logout",
-            "POST /api/account/password/reset", "POST /api/account/password/reset/confirm",
             "GET /api/auth/csrf", "GET /api/auth/me", "GET /api/auth/signup-open", "POST /api/auth/signup",
             "POST /api/auth/login", "POST /api/auth/logout");
 

@@ -1,6 +1,7 @@
 package com.inksight.coding;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -61,12 +62,12 @@ class CodeOneFallbackTest {
     @Test
     void unexpectedErrorInOneResponseLeavesOnlyThatResponseWithoutSuggestion() throws Exception {
         long id = exams.create(new CreateExamRequest("CF-" + System.nanoTime(), null, "2026-12-21")).getId();
-        mvc.perform(post("/api/record/submit").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/record/submit").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"examId\":" + id + ",\"responses\":[{\"card\":\"I\",\"response\":\"나비\"},"
                         + "{\"card\":\"I\",\"response\":\"고장\"}]}"))
                 .andExpect(status().isOk());
 
-        mvc.perform(post("/api/exams/" + id + "/analysis")).andExpect(status().isAccepted());
+        mvc.perform(post("/api/exams/" + id + "/analysis").with(csrf())).andExpect(status().isAccepted());
         String state = "RUNNING";
         for (int i = 0; i < 300 && state.equals("RUNNING"); i++) {
             Thread.sleep(100);

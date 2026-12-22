@@ -16,10 +16,11 @@ const needsCsrf = (method, path) => method !== "GET" && /^\/api\/(auth|admin|acc
 
 async function csrfToken() {
   if (!csrf) {
-    const res = await fetch(API_BASE + "/api/auth/csrf", { credentials: "include" });
+    const res = await fetch(API_BASE + "/api/account/csrf", { credentials: "include" });
     csrf = await res.json();
   }
-  return csrf;
+  const row = document.cookie.split("; ").find(c => c.startsWith("XSRF-TOKEN="));
+  csrf.cookie = row ? row.split("XSRF-TOKEN=")[1] : null;
 }
 
 export const resetCsrf = () => {
@@ -29,9 +30,11 @@ export const resetCsrf = () => {
 async function send(method, path, body) {
   const headers = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (!csrf) {
+    await csrfToken();
+  }
   if (needsCsrf(method, path)) {
-    const t = await csrfToken();
-    headers[t.headerName] = t.token;
+    headers[csrf.headerName] = csrf.cookie;
   }
   return fetch(API_BASE + path, {
     method,
@@ -56,9 +59,9 @@ async function failure(res, fallback = "요청을 처리하지 못했습니다."
 }
 
 // 로그인 상태를 묻거나 로그인·가입·재설정을 하는 요청은 401이 "틀린 입력"이나 "로그인 안 됨"이라는 정상 답이라 화면을 옮기지 않는다
-const AUTH_FLOW = /^\/api\/(auth|account)\/(me|login|logout|signup|signup-open|password\/reset)/;
+const AUTH_FLOW = /^\/api\/(auth|account)\/(me|login|logout|signup|signup-open)/;
 // 검사 기록 화면은 입력 중인 내용을 지키려고 옮기지 않는다. 화면이 안내를 띄우고, 다른 탭에서 로그인하면 저장이 이어진다
-const AUTH_PAGES = /^\/((admin\/)?(login|signup|forgot-password|reset-password)|exams\/\d+\/(record|analysis))(\/|$)/;
+const AUTH_PAGES = /^\/((admin\/)?(login|signup)|exams\/\d+\/(record|analysis))(\/|$)/;
 
 // 로그인이 풀린 채 다른 요청이 401을 받으면 해당 로그인 화면으로 보낸다. 이미 로그인 관련 화면이면 그대로 둔다
 function redirectToLogin(path) {
@@ -221,8 +224,6 @@ export const api = {
     await request("POST", "/api/account/logout");
     resetCsrf();
   },
-  resetPassword: (email) => request("POST", "/api/account/password/reset", { email }),
-  confirmReset: (token, newPassword) => request("POST", "/api/account/password/reset/confirm", { token, newPassword }),
   changePassword: (body) => request("POST", "/api/account/password", body),
   updateWork: (work) => request("PUT", "/api/account/work", { work }),
 
@@ -255,6 +256,8 @@ export const api = {
   changeAdminPassword: (body) => request("POST", "/api/admin/users/password", body),
   adminUsers: () => request("GET", "/api/admin/users"),
   addAdmin: (body) => request("POST", "/api/admin/users", body),
+  clinicians: () => request("GET", "/api/admin/users/clinicians"),
+  issueTempPassword: (id) => request("POST", `/api/admin/users/clinicians/${id}/temp-password`),
   // AI 정확도: 수락률·항목별/카드별 수정률·확신도별·버전별
   aiAccuracy: ({ from, to, model, promptVersion } = {}) =>
     request("GET", `/api/admin/ai/accuracy?${qs({ from, to, model, promptVersion })}`),
