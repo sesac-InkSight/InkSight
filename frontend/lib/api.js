@@ -10,9 +10,9 @@ export class ApiError extends Error {
   }
 }
 
-// 로그인 API(/api/auth, /api/account)와 관리자 API(/api/admin)는 로그인 세션 쿠키와 CSRF 토큰이 필요하다.
+// 백엔드는 GET이 아닌 모든 /api 요청에 로그인 세션 쿠키와 CSRF 토큰을 요구한다(검사 기록 저장, 사진 올리기 포함).
 let csrf = null;
-const needsCsrf = (method, path) => method !== "GET" && /^\/api\/(auth|admin|account)\//.test(path);
+const needsCsrf = (method, path) => !["GET", "HEAD", "OPTIONS"].includes(method) && path.startsWith("/api/");
 
 async function csrfToken() {
   if (!csrf) {
@@ -169,7 +169,13 @@ export const api = {
     form.append("file", file);
     let res;
     try {
-      res = await fetch(`${API_BASE}/api/ocr`, { method: "POST", credentials: "include", body: form });
+      if (!csrf) await csrfToken();
+      res = await fetch(`${API_BASE}/api/ocr`, {
+        method: "POST",
+        credentials: "include",
+        headers: { [csrf.headerName]: csrf.cookie },
+        body: form,
+      });
     } catch {
       throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
     }
