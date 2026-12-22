@@ -46,14 +46,6 @@ public class AdminUser {
     @Column(length = 100)
     private String work;
 
-    /** 비밀번호 찾기로 받은 임시 비밀번호로 바뀐 상태. 로그인하면 비밀번호 변경 화면으로 보낸다. */
-    @Column(name = "temp_password")
-    private Boolean tempPassword;
-
-    public boolean isUsingTempPassword() {
-        return Boolean.TRUE.equals(tempPassword);
-    }
-
     @Column(name = "enroll_at", nullable = false)
     private LocalDateTime enrollAt;
 

@@ -59,7 +59,6 @@ public class AccountService {
         u.setLoginId(id);
         u.setPassword(encoder.encode(password));
         u.setWork(work == null || work.isBlank() ? null : work.trim());
-        u.setTempPassword(false);
         users.save(u);
         sessions.revokeAll(u.getLoginId()); // 다른 기기에서 열려 있는 로그인을 끊는다. 지금 세션은 컨트롤러가 다시 표시한다
         return u;
@@ -104,7 +103,6 @@ public class AccountService {
                 .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "재설정 링크가 만료되었거나 올바르지 않습니다. 비밀번호 찾기를 다시 해 주세요."));
         tokens.verify(token, u);
         u.setPassword(encoder.encode(newPassword));
-        u.setTempPassword(false);
         users.save(u);
         sessions.revokeAll(u.getLoginId()); // 비밀번호를 잃어버린 상황이므로 이미 열려 있는 로그인은 모두 끊는다
     }
@@ -127,7 +125,6 @@ public class AccountService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "지금 비밀번호와 다른 비밀번호를 입력해 주세요.");
         }
         u.setPassword(encoder.encode(newPassword));
-        u.setTempPassword(false);
         AdminUser saved = users.save(u);
         sessions.revokeAll(saved.getLoginId()); // 다른 기기에서 열려 있는 로그인을 끊는다. 지금 세션은 컨트롤러가 다시 표시한다
         return saved;

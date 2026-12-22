@@ -119,7 +119,7 @@ public class AccountController {
     }
 
     private static AccountDtos.Me toMe(AdminUser u) {
-        return new AccountDtos.Me(true, u.getLoginId(), u.getWork(), u.isUsingTempPassword());
+        return new AccountDtos.Me(true, u.getLoginId(), u.getWork());
     }
 
     private AccountDtos.Me logIn(AdminUser u, HttpServletRequest req, HttpServletResponse res) {
