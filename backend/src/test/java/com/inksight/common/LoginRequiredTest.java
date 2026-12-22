@@ -29,7 +29,6 @@ class LoginRequiredTest {
             "GET /api/account/csrf", "GET /api/notices", "GET /api/notices/latest", "GET /api/notices/{id}",
             "GET /api/inquiries/options", "POST /api/inquiries", "GET /api/hospitals", "GET /api/ocr/status",
             "GET /api/account/me", "POST /api/account/signup", "POST /api/account/login", "POST /api/account/logout",
-            "POST /api/account/password/reset", "POST /api/account/password/reset/confirm",
             "GET /api/auth/csrf", "GET /api/auth/me", "GET /api/auth/signup-open", "POST /api/auth/signup",
             "POST /api/auth/login", "POST /api/auth/logout");
 
@@ -67,7 +66,7 @@ class LoginRequiredTest {
     @Test
     @WithAnonymousUser
     void loggedOutIsRefusedOnExamData() throws Exception {
-        for (String path : new String[] {"/api/exams", "/api/exams/1", "/api/exams/1/report.docx", "/api/exams/suggest",
+        for (String path : new String[] {"/api/exams", "/api/exams/1", "/api/exams/1/report.docx", "/api/exams/1/report.hwpx", "/api/exams/suggest",
                 "/api/record?examId=1", "/api/analysis?examId=1", "/api/ocr/1", "/api/reference/hospitals"}) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized());
         }

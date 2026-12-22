@@ -2,7 +2,7 @@ import Link from "next/link";
 import Logo from "./Logo";
 import styles from "./AuthCard.module.css";
 
-// 로그인·회원가입·비밀번호 찾기·비밀번호 변경 화면의 공통 틀. 가운데 흰 카드 하나.
+// 로그인·회원가입·비밀번호 변경 화면의 공통 틀. 가운데 흰 카드 하나.
 export default function AuthCard({ title, subtitle, children, footer }) {
   return (
     <main className={styles.page}>

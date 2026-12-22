@@ -7,5 +7,6 @@ openai==3.66.0
 httpx==0.29.0  # Gemini 호출(anthropic·openai SDK도 쓴다)
 python-dotenv==1.2.4
 pillow==13.0.0
+python-hwpx==7.4.0  # 결과지 HWPX 내보내기(lxml도 함께 깔린다)
 # 시험
 pytest==9.2.0

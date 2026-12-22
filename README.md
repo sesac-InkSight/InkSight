@@ -29,7 +29,7 @@ git clone <저장소 주소> && cd InkSight
 |---|---|---|
 | `frontend/.env.local` | 항상(없으면 `dev.sh`/`run.bat`이 만든다) | `NEXT_PUBLIC_API_BASE_URL`(백엔드 주소, 기본 `http://localhost:8080`) |
 | `ai-server/.env` | AI 서버를 실제 모델로 쓸 때. 없으면 `fake`(가짜 응답) | `AI_PROVIDER`, `AI_API_KEY_ANTHROPIC`/`AI_API_KEY_OPENAI`, `AI_OCR_PROVIDER` |
-| `.env`(저장소 맨 위) | MySQL을 쓰거나 암호화 키·메일을 바꿀 때. `./dev.sh`만 읽는다 | `DB_USERNAME`, `DB_PASSWORD`, `INKSIGHT_CRYPTO_KEY` 등 |
+| `.env`(저장소 맨 위) | MySQL을 쓰거나 암호화 키를 바꿀 때. `./dev.sh`만 읽는다 | `DB_USERNAME`, `DB_PASSWORD`, `INKSIGHT_CRYPTO_KEY` 등 |
 
 - **API 키는 `ai-server/.env`에만** 넣는다. 백엔드(Spring)는 키를 모르고 AI 서버를 부를 뿐이다. 키를 채팅·문서·커밋에 적지 않는다.
 - **AI 서버 인증**: 백엔드는 `X-Internal-Token` 헤더로 공유 비밀(`AI_SERVER_TOKEN`)을 보내고, AI 서버는 값이 다르면 401로 거절한다. 같은 값을 루트 `.env`에 넣으면 `./dev.sh`가 두 서버에 함께 넘긴다(만들기: `openssl rand -hex 32`). 비우면 인증 없이 돌며 개발용이다. `./dev.sh`는 AI 서버를 `127.0.0.1`에만 연다. 다른 컴퓨터에서 닿는 곳(`--host 0.0.0.0`, 서버 배포)에서는 반드시 토큰을 채운다.
@@ -160,6 +160,7 @@ cd 4_개발/backend
 | PUT / POST | `/api/exams/{id}/summary`, `/summary/confirm`, `/summary/reopen` | 요약 값 고치기 / 점수 확정(보고서 초안) / 다시 고치기 |
 | PUT / POST | `/api/exams/{id}/report`, `/report/confirm`, `/report/reopen` | 보고서 저장 / 확정 / 다시 고치기 |
 | GET | `/api/exams/{id}/report.docx` | Word 내려받기(어느 단계든. 아직 없는 부분은 "아직 작성되지 않음". [검사 완료]를 누르면 자동으로 저장) |
+| GET | `/api/exams/{id}/report.hwpx` | 한글(.hwpx) 내려받기. docx와 같은 구조. 파일은 AI 서버(`POST /report/hwpx`)가 만들어서 AI 서버가 켜져 있어야 한다 |
 
 ### 공지·문의·관리자
 
@@ -169,8 +170,6 @@ cd 4_개발/backend
 | GET | `/api/notices/latest`, `/api/notices/{id}` | 누구나 | 가장 최근에 쓴 공지 1개(없으면 204, 처음 화면 공지 띠) / 공지 하나 |
 | GET | `/api/account/me` | 누구나 | 임상심리사 로그인 상태(이메일, 소속 병원, 임시 비밀번호 여부) |
 | POST | `/api/account/signup`, `/login`, `/logout` | - | 임상심리사 회원가입(이메일이 아이디, 비밀번호 영문+숫자 8자 이상, 소속 병원 선택) / 로그인 / 로그아웃 |
-| POST | `/api/account/password/reset` | - | 비밀번호 찾기: 가입한 이메일이면 재설정 링크(30분, 한 번만)를 메일로 보낸다. 링크를 누르기 전에는 비밀번호가 바뀌지 않는다(가입 여부와 상관없이 같은 답, 같은 이메일은 1분에 한 번) |
-| POST | `/api/account/password/reset/confirm` | - | 메일 링크의 token과 새 비밀번호로 비밀번호를 바꾼다 |
 | POST | `/api/account/password` | 임상심리사 | 비밀번호 변경(지금 비밀번호 확인) |
 | PUT | `/api/account/work` | 임상심리사 | 소속 병원 변경(마이페이지). 비우면 소속 없음, 100자 이하. 다른 기기의 로그인은 끊지 않는다 |
 | GET | `/api/inquiries/options` | 누구나 | 문의 종류·관련 기능 목록 |
@@ -181,13 +180,13 @@ cd 4_개발/backend
 | GET / PATCH | `/api/admin/inquiries`, `/counts`, `/{id}` | 관리자 | 문의 목록 / 상태별 개수 / 상태 바꾸기(대기·처리 중·해결) |
 | POST / PUT / DELETE | `/api/admin/notices[/{id}]` | 관리자 | 공지 쓰기·고치기·지우기 |
 | GET / POST | `/api/admin/users` | 관리자 | 관리자 목록 / 관리자 추가 |
+| GET | `/api/admin/users/clinicians` | 관리자 | 임상심리사 계정 목록(이메일, 소속, 가입일, 임시 비밀번호 사용 여부) |
+| POST | `/api/admin/users/clinicians/{id}/temp-password` | 관리자 | 비밀번호를 잊은 임상심리사에게 줄 임시 비밀번호 발급(12자, 응답에서 한 번만 보임). 열려 있는 로그인은 끊기고, 이 비밀번호로 로그인하면 마이페이지에서 바로 바꾼다 |
 
 - 관리자 화면은 `http://localhost:3000/admin`. 관리자가 한 명도 없으면 로그인 화면에 [첫 관리자 만들기]가 보인다. 그 뒤로는 로그인한 관리자만 다른 관리자를 추가한다.
 - 로그인은 서버 세션(쿠키) 방식. 비밀번호는 bcrypt로 저장하고, 5번 틀리면 5분 동안 막는다.
 - `/api/auth/**`, `/api/account/**`, `/api/admin/**`의 POST·PUT·PATCH·DELETE는 `X-CSRF-TOKEN` 헤더가 필요하다(프런트 `lib/api.js`가 알아서 붙인다).
 - 임상심리사 계정은 관리자와 같은 `users` 표에 role `USER`로 들어간다(테이블 정의서의 USER/ADMIN). PR #39부터 검사 기능을 사용하려면 임상심리사 또는 관리자 로그인이 필요하다. "본인 검사만 보기"는 다음 작업이다.
-- 비밀번호 찾기 메일은 SMTP로 보낸다. 메일 서버는 환경 변수로만 넣는다: `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`(Gmail이면 앱 비밀번호), `SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH=true`, `SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true`, 보내는 사람을 따로 쓰려면 `MAIL_FROM`.
-- 메일 서버 설정이 없으면: 개발용(local)은 재설정 링크를 서버 로그에만 남기고, 서버(mysql)에서는 "지금은 메일을 보낼 수 없습니다"로 알린다. 재설정 링크는 `INKSIGHT_FRONTEND_URL`(없으면 `cors-origins`의 첫 주소) 기준으로 만든다. 메일이 안 가도 기존 비밀번호는 그대로다.
 
 ## 실제 AI 연결
 

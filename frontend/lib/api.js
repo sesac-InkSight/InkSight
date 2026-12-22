@@ -59,9 +59,9 @@ async function failure(res, fallback = "요청을 처리하지 못했습니다."
 }
 
 // 로그인 상태를 묻거나 로그인·가입·재설정을 하는 요청은 401이 "틀린 입력"이나 "로그인 안 됨"이라는 정상 답이라 화면을 옮기지 않는다
-const AUTH_FLOW = /^\/api\/(auth|account)\/(me|login|logout|signup|signup-open|password\/reset)/;
+const AUTH_FLOW = /^\/api\/(auth|account)\/(me|login|logout|signup|signup-open)/;
 // 검사 기록 화면은 입력 중인 내용을 지키려고 옮기지 않는다. 화면이 안내를 띄우고, 다른 탭에서 로그인하면 저장이 이어진다
-const AUTH_PAGES = /^\/((admin\/)?(login|signup|forgot-password|reset-password)|exams\/\d+\/(record|analysis))(\/|$)/;
+const AUTH_PAGES = /^\/((admin\/)?(login|signup)|exams\/\d+\/(record|analysis))(\/|$)/;
 
 // 로그인이 풀린 채 다른 요청이 401을 받으면 해당 로그인 화면으로 보낸다. 이미 로그인 관련 화면이면 그대로 둔다
 function redirectToLogin(path) {
@@ -97,6 +97,30 @@ const qs = (obj) => {
   return p.toString();
 };
 
+// 결과지 파일(Word 또는 한글)을 받아 바로 저장한다(화면을 옮기기 전에 끝까지 받아야 할 때)
+async function downloadReport(id, ext) {
+  const kind = ext === "hwpx" ? "한글" : "Word";
+  let res;
+  try {
+    res = await fetch(`${API_BASE}/api/exams/${id}/report.${ext}`, { credentials: "include" });
+  } catch {
+    throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
+  }
+  if (!res.ok) throw await failure(res, `${kind} 파일을 만들지 못했습니다.`);
+  const blob = await res.blob();
+  const cd = res.headers.get("Content-Disposition") || "";
+  const m = /filename\*=UTF-8''([^;]+)/i.exec(cd);
+  const name = m ? decodeURIComponent(m[1]) : `결과지_${id}.${ext}`;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export const api = {
   listExams: ({ q = "", state = "", page = 0, size = 10 } = {}) => {
     const params = new URLSearchParams({ page: String(page), size: String(size) });
@@ -130,28 +154,8 @@ export const api = {
   saveReport: (id, text) => request("PUT", `/api/exams/${id}/report`, { text }),
   confirmReport: (id) => request("POST", `/api/exams/${id}/report/confirm`),
   reopenReport: (id) => request("POST", `/api/exams/${id}/report/reopen`),
-  // Word 파일을 받아 바로 저장한다(화면을 옮기기 전에 끝까지 받아야 할 때)
-  downloadDocx: async (id) => {
-    let res;
-    try {
-      res = await fetch(`${API_BASE}/api/exams/${id}/report.docx`, { credentials: "include" });
-    } catch {
-      throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
-    }
-    if (!res.ok) throw await failure(res, "Word 파일을 만들지 못했습니다.");
-    const blob = await res.blob();
-    const cd = res.headers.get("Content-Disposition") || "";
-    const m = /filename\*=UTF-8''([^;]+)/i.exec(cd);
-    const name = m ? decodeURIComponent(m[1]) : `결과지_${id}.docx`;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  },
+  downloadDocx: (id) => downloadReport(id, "docx"),
+  downloadHwpx: (id) => downloadReport(id, "hwpx"),
 
   // 검사 기록 자동 저장: 반응 전체를 보내 서버의 기록을 덮어쓴다
   // baseVersion: 마지막으로 받은 기록 번호. 그사이 다른 탭에서 기록이 바뀌었으면 서버가 409(RECORD_CONFLICT)로 거절한다
@@ -220,8 +224,6 @@ export const api = {
     await request("POST", "/api/account/logout");
     resetCsrf();
   },
-  resetPassword: (email) => request("POST", "/api/account/password/reset", { email }),
-  confirmReset: (token, newPassword) => request("POST", "/api/account/password/reset/confirm", { token, newPassword }),
   changePassword: (body) => request("POST", "/api/account/password", body),
   updateWork: (work) => request("PUT", "/api/account/work", { work }),
 
@@ -254,6 +256,8 @@ export const api = {
   changeAdminPassword: (body) => request("POST", "/api/admin/users/password", body),
   adminUsers: () => request("GET", "/api/admin/users"),
   addAdmin: (body) => request("POST", "/api/admin/users", body),
+  clinicians: () => request("GET", "/api/admin/users/clinicians"),
+  issueTempPassword: (id) => request("POST", `/api/admin/users/clinicians/${id}/temp-password`),
   // AI 정확도: 수락률·항목별/카드별 수정률·확신도별·버전별
   aiAccuracy: ({ from, to, model, promptVersion } = {}) =>
     request("GET", `/api/admin/ai/accuracy?${qs({ from, to, model, promptVersion })}`),
