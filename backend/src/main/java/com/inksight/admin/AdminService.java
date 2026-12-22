@@ -64,12 +64,12 @@ public class AdminService {
     }
 
     private AdminUser create(String loginId, String password) {
-        if (users.existsByLoginId(loginId)) {
+        if (users.existsByEmail(loginId)) {
             throw ApiException.conflict("이미 쓰고 있는 아이디입니다.");
         }
         AdminUser u = new AdminUser();
         u.setRole(AdminUser.ROLE_ADMIN);
-        u.setLoginId(loginId);
+        u.setEmail(loginId);
         u.setPassword(encoder.encode(password));
         return users.save(u);
     }
@@ -91,7 +91,7 @@ public class AdminService {
         if (pairs.locked(pair) || ips.locked(addr) || accounts.locked(account)) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "로그인을 여러 번 실패했습니다. 5분 뒤에 다시 시도해 주세요.");
         }
-        AdminUser u = users.findByLoginId(loginId).filter(x -> role.equals(x.getRole())).orElse(null);
+        AdminUser u = users.findByEmail(loginId).filter(x -> role.equals(x.getRole())).orElse(null);
         boolean ok = encoder.matches(password, u == null ? dummyHash : u.getPassword());
         if (u == null || !ok) {
             pairs.fail(pair);
@@ -108,7 +108,7 @@ public class AdminService {
     /** 로그인한 관리자가 자기 비밀번호를 바꾼다. 지금 비밀번호가 맞아야 한다. */
     @Transactional
     public void changePassword(String loginId, String currentPassword, String newPassword) {
-        AdminUser u = users.findByLoginId(loginId).filter(x -> AdminUser.ROLE_ADMIN.equals(x.getRole()))
+        AdminUser u = users.findByEmail(loginId).filter(x -> AdminUser.ROLE_ADMIN.equals(x.getRole()))
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "관리자 로그인이 필요합니다."));
         if (!encoder.matches(currentPassword, u.getPassword())) {
             throw ApiException.badRequest("지금 비밀번호가 맞지 않습니다.");
@@ -122,7 +122,7 @@ public class AdminService {
 
     public List<AdminDtos.AdminItem> list() {
         return users.findAllByRoleOrderByIdAsc(AdminUser.ROLE_ADMIN).stream()
-                .map(u -> new AdminDtos.AdminItem(u.getId(), u.getLoginId(), u.getRole(), FMT.format(u.getEnrollAt())))
+                .map(u -> new AdminDtos.AdminItem(u.getId(), u.getEmail(), u.getRole(), FMT.format(u.getEnrollAt())))
                 .toList();
     }
 

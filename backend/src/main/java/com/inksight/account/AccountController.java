@@ -119,11 +119,11 @@ public class AccountController {
     }
 
     private static AccountDtos.Me toMe(AdminUser u) {
-        return new AccountDtos.Me(true, u.getLoginId(), u.getWork(), u.isUsingTempPassword());
+        return new AccountDtos.Me(true, u.getEmail(), u.getWork(), u.isUsingTempPassword());
     }
 
     private AccountDtos.Me logIn(AdminUser u, HttpServletRequest req, HttpServletResponse res) {
-        var auth = UsernamePasswordAuthenticationToken.authenticated(u.getLoginId(), null,
+        var auth = UsernamePasswordAuthenticationToken.authenticated(u.getEmail(), null,
                 List.of(new SimpleGrantedAuthority(ROLE)));
         SecurityContext ctx = SecurityContextHolder.createEmptyContext();
         ctx.setAuthentication(auth);

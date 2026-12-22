@@ -44,8 +44,8 @@ export default function SignupPage() {
   const problems = {
     email: !EMAIL_RULE.test(email)
       ? "올바른 이메일 주소를 입력해 주세요."
-      : email.length > 45
-        ? "이메일은 45자 이하로 입력해 주세요."
+      : email.length > 255
+        ? "이메일은 255자 이하로 입력해 주세요."
         : "",
     password: PASSWORD_RULE.test(form.password) ? "" : `비밀번호는 ${PASSWORD_HINT}로 입력해 주세요.`,
     confirm: form.confirm === form.password ? "" : "비밀번호가 서로 다릅니다.",

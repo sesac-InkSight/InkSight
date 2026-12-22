@@ -1,5 +1,6 @@
 package com.inksight.exam;
 
+import com.inksight.admin.CurrentUser;
 import com.inksight.common.ApiException;
 import org.springframework.http.HttpStatus;
 import com.inksight.exam.ExamDtos.CreateExamRequest;
@@ -30,12 +31,15 @@ public class ExamService {
     private final ExamFileRepository repository;
     private final ExamStorage storage;
     private final ExamCodingRepository codings;
+    private final CurrentUser currentUser;
     private final ObjectMapper mapper = JsonMapper.builder().build();
 
-    public ExamService(ExamFileRepository repository, ExamStorage storage, ExamCodingRepository codings) {
+    public ExamService(ExamFileRepository repository, ExamStorage storage, ExamCodingRepository codings,
+                       CurrentUser currentUser) {
         this.repository = repository;
         this.storage = storage;
         this.codings = codings;
+        this.currentUser = currentUser;
     }
 
     private static double clamp(double v) {
@@ -45,6 +49,7 @@ public class ExamService {
     @Transactional
     public ExamDocument create(CreateExamRequest req) {
         ExamFile file = new ExamFile();
+        file.setUserId(currentUser.id());
         file.setClientCode(req.clientCode().trim());
         file.setClientName(req.clientName() == null || req.clientName().isBlank() ? null : req.clientName().trim());
         file.setExamDate(LocalDate.parse(req.examDate()));

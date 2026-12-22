@@ -1,5 +1,6 @@
 package com.inksight.inquiry;
 
+import com.inksight.admin.CurrentUser;
 import com.inksight.common.ApiException;
 import com.inksight.exam.ExamDtos.PageResult;
 import jakarta.validation.constraints.NotBlank;
@@ -25,13 +26,16 @@ public class InquiryService {
             "보고서 작성", "Word 내려받기", "공지·문의", "기타");
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private final InquiryRepository inquiries;
+    private final CurrentUser currentUser;
 
-    public InquiryService(InquiryRepository inquiries) {
+    public InquiryService(InquiryRepository inquiries, CurrentUser currentUser) {
         this.inquiries = inquiries;
+        this.currentUser = currentUser;
     }
 
     private static InquiryItem toItem(Inquiry i) {
-        return new InquiryItem(i.getId(), i.getText(), i.getCategory(), i.getTargetFunc(), i.getWriter(),
+        return new InquiryItem(i.getId(), i.getText(), i.getCategory(), i.getTargetFunc(),
+                i.getWriter() == null ? Inquiry.ANONYMOUS : i.getWriter(),
                 FMT.format(i.getCreatedAt()), i.getState(), i.getState().label());
     }
 
@@ -49,12 +53,13 @@ public class InquiryService {
         if (target != null && !TARGET_FUNCS.contains(target)) {
             throw ApiException.badRequest("관련 기능을 목록에서 골라 주세요.");
         }
-        String writer = body.writer() == null || body.writer().isBlank() ? Inquiry.ANONYMOUS : body.writer().trim();
+        String writer = body.writer() == null || body.writer().isBlank() ? null : body.writer().trim();
         Inquiry i = new Inquiry();
         i.setText(body.text().trim());
         i.setCategory(category);
         i.setTargetFunc(target);
         i.setWriter(writer);
+        i.setUserId(currentUser.id());
         return toItem(inquiries.save(i));
     }
 

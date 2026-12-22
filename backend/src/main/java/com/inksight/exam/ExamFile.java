@@ -15,21 +15,27 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
- * 검사 파일 메타데이터(테이블 정의서의 FILE). 검사 내용은 로컬 JSON 파일에 있고,
+ * 검사 파일 메타데이터(테이블 정의서의 EXAM). 검사 내용은 로컬 JSON 파일에 있고,
  * 여기에는 목록 조회와 상태 관리에 필요한 값만 둔다.
  */
 @Entity
-@Table(name = "file")
+@Table(name = "exam")
 @Getter
 @Setter
 @NoArgsConstructor
 public class ExamFile {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "file_id")
+    @Column(name = "exam_id")
     private Long id;
+
+    /** 담당 임상심리사(users.user_id). 만든 사람을 저장한다. 계정을 찾을 수 없으면 비어 있다 */
+    @Column(name = "user_id")
+    private Long userId;
 
     @Column(name = "client_code", nullable = false, length = 45)
     private String clientCode;
@@ -41,6 +47,7 @@ public class ExamFile {
     private LocalDate examDate;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 20)
     private ExamState state = ExamState.WRITING;
 

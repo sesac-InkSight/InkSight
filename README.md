@@ -79,10 +79,10 @@ cd 4_개발/backend
 #### DB 스키마 관리(Flyway)
 테이블 구조는 Flyway가 `backend/src/main/resources/db/migration/`의 SQL 파일로 만든다. 서버가 시작될 때 아직 적용하지 않은 파일을 번호 순서대로 실행한다.
 
-- V1(`V1__init_schema.sql`), V2(`V2__ocr_job.sql`)는 팀 레포와 같은 파일이다. 이 저장소에서만 쓰는 부호화 표는 V3(`V3__ai_feedback.sql`, AI 정확도 기록), V4(`V4__exam_coding_rotation.sql`, 카드 방향)다. H2와 MySQL에서 같은 문장으로 돌아간다.
+- 처음 만든 구조는 `V1__init_schema.sql` 하나다. H2와 MySQL에서 같은 문장으로 돌아간다. 표·칸 이름은 소문자로 쓴다(RDS는 대소문자를 구분한다).
 - **구조를 바꿀 때는 이미 있는 파일을 고치지 말고** 다음 번호로 새 파일을 추가한다(적용된 파일을 고치면 서버가 시작되지 않는다). 엔티티(`@Entity`)도 같이 고친다. 팀 레포와 번호가 겹치지 않게 미리 맞춘다.
 - `ddl-auto`는 `validate`다. 엔티티와 DB 구조가 다르면 어느 컬럼인지 알려 주며 서버가 멈춘다. TEXT 칸에는 `@Lob`을 붙이지 않는다(H2에서 타입이 달라 멈춘다).
-- Flyway 도입 전에 만든 개발 DB는 V1을 건너뛰고 그 상태를 V1로 보고 시작한다(`baseline-on-migrate`).
+- 12-22에 V1~V7을 새 V1 하나로 합쳤다. 그 전에 만든 DB로는 서버가 시작되지 않으니 지우고 새로 만든다. H2는 `backend/data/db/` 폴더, MySQL은 `inksight` 데이터베이스를 지운다. 검사 JSON(`backend/data/exams/`, `backend/data/local/`)도 같이 지운다(파일 이름에 검사 번호가 들어가 새 검사와 섞일 수 있다).
 - 자동 시험(`./gradlew test`)은 메모리 H2에 같은 SQL을 적용해 돌린다(`test` 프로필). 개발용 H2 파일 DB는 건드리지 않는다.
 
 ### 2. 프런트엔드
@@ -108,7 +108,7 @@ cd 4_개발/backend
 - 처음 만든 구조는 `V1__init_schema.sql`이다. H2와 MySQL에서 같은 문장으로 돌아간다.
 - **구조를 바꿀 때는 이미 있는 파일을 고치지 말고** `V2__설명.sql`처럼 새 파일을 추가한다(적용된 파일을 고치면 서버가 시작되지 않는다). 엔티티(`@Entity`)도 같이 고친다.
 - `ddl-auto`는 `validate`다. 엔티티와 DB 구조가 다르면 어느 컬럼인지 알려 주며 서버가 멈춘다.
-- Flyway 도입 전에 만든 개발 DB는 V1을 건너뛰고 그 상태를 V1로 보고 시작한다(`baseline-on-migrate`).
+- 12-22에 V1~V7을 새 V1 하나로 합쳤다. 그 전에 만든 DB로는 서버가 시작되지 않으니 지우고 새로 만든다. H2는 `backend/data/db/` 폴더, MySQL은 `inksight` 데이터베이스를 지운다. 검사 JSON(`backend/data/exams/`, `backend/data/local/`)도 같이 지운다(파일 이름에 검사 번호가 들어가 새 검사와 섞일 수 있다).
 - MySQL로 옮길 때는 빈 데이터베이스를 만들고 `SPRING_PROFILES_ACTIVE=mysql`로 시작하면 V1부터 자동으로 만들어진다. H2의 기존 데이터는 따로 옮겨야 한다.
 
 ## 검사지 사진 읽기(OCR, 1~2단계)

@@ -20,9 +20,9 @@ class AdminServiceFailuresTest {
     private void userKim() {
         AdminUser u = new AdminUser();
         u.setRole(AdminUser.ROLE_ADMIN);
-        u.setLoginId("kim");
+        u.setEmail("kim");
         u.setPassword(encoder.encode("right-pass"));
-        when(repo.findByLoginId("kim")).thenReturn(Optional.of(u));
+        when(repo.findByEmail("kim")).thenReturn(Optional.of(u));
     }
 
     private void wrong(String id, String ip) {

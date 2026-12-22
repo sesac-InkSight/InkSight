@@ -36,7 +36,7 @@ public class ResetToken {
     }
 
     String issue(AdminUser u, Duration ttl) {
-        String payload = u.getLoginId() + "|" + Instant.now().plus(ttl).getEpochSecond();
+        String payload = u.getEmail() + "|" + Instant.now().plus(ttl).getEpochSecond();
         return b64(payload.getBytes(StandardCharsets.UTF_8)) + "." + b64(sign(payload, u.getPassword()));
     }
 
@@ -48,7 +48,7 @@ public class ResetToken {
     public void verify(String token, AdminUser u) {
         String[] p = parts(token);
         String[] fields = p[0].split("\\|", 2);
-        boolean ok = fields.length == 2 && fields[0].equals(u.getLoginId())
+        boolean ok = fields.length == 2 && fields[0].equals(u.getEmail())
                 && MessageDigest.isEqual(sign(p[0], u.getPassword()), Base64.getUrlDecoder().decode(p[1]));
         if (!ok || Instant.now().getEpochSecond() > Long.parseLong(fields[1])) {
             throw invalid();

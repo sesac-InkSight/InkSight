@@ -79,7 +79,7 @@ public class AuthController {
     }
 
     private AdminDtos.Me logIn(AdminUser u, HttpServletRequest req, HttpServletResponse res) {
-        var auth = UsernamePasswordAuthenticationToken.authenticated(u.getLoginId(), null,
+        var auth = UsernamePasswordAuthenticationToken.authenticated(u.getEmail(), null,
                 List.of(new SimpleGrantedAuthority("ROLE_" + u.getRole())));
         SecurityContext ctx = SecurityContextHolder.createEmptyContext();
         ctx.setAuthentication(auth);
@@ -88,6 +88,6 @@ public class AuthController {
         sessions.markLogin(req.getSession(true)); // 비밀번호를 바꾼 뒤 다른 기기의 로그인을 끊을 때 기준이 되는 시각
         req.changeSessionId();
         contextRepository.saveContext(ctx, req, res);
-        return new AdminDtos.Me(true, u.getLoginId());
+        return new AdminDtos.Me(true, u.getEmail());
     }
 }
