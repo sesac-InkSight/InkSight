@@ -1,5 +1,8 @@
 /* 공통 색과 부품. 3_화면 예시/화면 예시 (v2).html을 따른다. */
 :root {
+  --font: var(--font-pretendard), system-ui, sans-serif;
+  /* SF Mono에는 한글이 없어서 한글은 Pretendard로 이어 받는다 */
+  --font-mono: var(--font-sfmono), var(--font-pretendard), ui-monospace, monospace;
   --bg: #f4f5f7;
   --card: #fff;
   --line: #e3e5ea;
@@ -32,7 +35,7 @@ html {
 body {
   margin: 0;
   background: var(--bg);
-  font-family: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+  font-family: var(--font);
   color: var(--text);
   font-size: 14px;
 }
@@ -66,7 +69,7 @@ select {
 }
 
 .code {
-  font-family: Consolas, "D2Coding", monospace;
+  font-family: var(--font-mono);
   font-size: 13.5px;
 }
 

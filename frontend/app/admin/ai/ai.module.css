@@ -48,7 +48,7 @@
 }
 .bar span { position: absolute; inset: 0 auto 0 0; background: var(--accent); opacity: 0.35; }
 .bar b { position: relative; padding-left: 6px; font-size: 12px; }
-.code { font-family: Consolas, monospace; }
+.code { font-family: var(--font-mono); }
 
 /* 칸 정확도 카드(주 지표) */
 .cards .main { border-color: var(--accent); background: var(--accent-bg); }

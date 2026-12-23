@@ -1,7 +1,24 @@
+import localFont from "next/font/local";
 import "./globals.css";
 import { ToastProvider } from "@/components/Toast";
 import AuthGate from "@/components/AuthGate";
 import InquiryWidget from "@/components/InquiryWidget";
+
+// 글꼴 파일을 빌드 때 함께 묶어 미리 내려받게 한다. 글꼴이 바뀔 때 글자가 출렁이는 것도 줄인다
+const pretendard = localFont({
+  src: "../public/fonts/Pretendard.woff2",
+  weight: "45 920", // 가변 글꼴이라 굵기를 한 파일로 다 쓴다
+  display: "swap",
+  variable: "--font-pretendard",
+});
+
+// 부호·점수처럼 자리를 맞춰 보여 줄 값에 쓰는 고정폭 글꼴
+const sfMono = localFont({
+  src: "../public/fonts/SFMono.otf",
+  weight: "400",
+  display: "swap",
+  variable: "--font-sfmono",
+});
 
 export const metadata = {
   title: "InkSight · 로르샤흐 검사 결과지 작성",
@@ -10,7 +27,7 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="ko">
+    <html lang="ko" className={`${pretendard.variable} ${sfMono.variable}`}>
       <body>
         <ToastProvider>
           <AuthGate>{children}</AuthGate>
