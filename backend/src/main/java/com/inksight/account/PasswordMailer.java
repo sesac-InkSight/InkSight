@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.HtmlUtils;
 
@@ -37,6 +38,11 @@ public class PasswordMailer {
         this.logFallback = logFallback;
     }
 
+    /**
+     * 뒤에서 보낸다. 요청 안에서 보내면 가입한 이메일만 응답이 느려져서, 응답 시간으로 가입 여부를 알 수 있다.
+     * 그래서 보내지 못해도 요청한 사람에게는 알리지 못한다. 실패는 서버 로그에 남는다(메일 서버 설정을 확인한다).
+     */
+    @Async
     public void sendResetLink(String to, String link) {
         JavaMailSender mail = sender.getIfAvailable();
         if (mail == null) {
