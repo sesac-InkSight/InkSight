@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -20,6 +21,14 @@ import org.springframework.stereotype.Service;
 @Service
 public class ReportService {
     private static final Logger log = LoggerFactory.getLogger(ReportService.class);
+
+    /**
+     * 눈에 보이지 않는 글자: 공백(유니코드 포함), 제어·서식 문자, 한글 채움 문자, 점자 빈칸, 변형 선택자 등.
+     * 화면(frontend ReportSection의 hasReportContent)과 같은 기준이라, 화면을 거치지 않아도 이런 글자만 있는 보고서는 확정할 수 없다.
+     */
+    private static final Pattern INVISIBLE = Pattern.compile(
+            "[\\s\\p{Z}\\p{Cc}\\p{Cf}\\u034F\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180D\\u180F\\u2800"
+                    + "\\u3164\\uFE00-\\uFE0F\\uFFA0\\x{E0100}-\\x{E01EF}]");
 
     private final ExamService exams;
     private final ReportAi ai;
@@ -142,6 +151,10 @@ public class ReportService {
         return doc;
     }
 
+    static boolean hasContent(String text) {
+        return text != null && !INVISIBLE.matcher(text).replaceAll("").isEmpty();
+    }
+
     /** [보고서 확정]: 작성 완료. 이후 내려받을 수 있다. */
     public ExamDocument confirm(long examId) {
         ExamDocument doc = exams.get(examId);
@@ -149,7 +162,7 @@ public class ReportService {
             throw ApiException.conflict("보고서 작성 단계가 아닙니다.");
         }
 
-        if (doc.getReport().getText() == null || doc.getReport().getText().isBlank()) {
+        if (!hasContent(doc.getReport().getText())) {
             throw ApiException.badRequest("보고서 내용이 비어 있습니다.");
         }
 
