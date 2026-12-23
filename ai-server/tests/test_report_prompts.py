@@ -17,7 +17,9 @@ def test_prompt_version():
     # v5: 첫 실제 API 응답이 중첩 경로를 section/name으로 나눠 써서 해석 제한·경로 규칙을 보강했다
     # v6: v5 실제 응답이 배열 원소를 근거 점수로 써서 서버 허용 목록을 사용자 메시지에 넣었다
     # v7: 해석 규칙 판단 결과와 전문 지식 검색 결과(RAG)를 사용자 메시지에 넣었다
-    assert PROMPT_VERSION == "v7"
+    # v8~v11: 서술·필수 근거·해석 계획을 차례로 보강했다(기본값으로 쓰지는 않았다)
+    # v12: 서버가 단계별로 판정한 최종 해석 결과와 필수 근거만 넘긴다. 기본값을 v7에서 v12로 바꿨다
+    assert PROMPT_VERSION == "v12"
 
 
 def test_current_prompt_is_loaded_by_default():
