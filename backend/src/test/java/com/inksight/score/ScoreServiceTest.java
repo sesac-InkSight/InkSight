@@ -113,7 +113,7 @@ public class ScoreServiceTest {
     }
 
     private ExamDocument makeDocument() {
-        ExamDocument doc = examService.create(new ExamDtos.CreateExamRequest("S-1", null, "2026-12-18"));
+        ExamDocument doc = examService.create(new ExamDtos.CreateExamRequest("S-" + System.nanoTime(), null, "2026-12-18"));
         ExamDocument.Response r = new ExamDocument.Response();
         r.setNo(1);
         r.setCard("I");

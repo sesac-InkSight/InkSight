@@ -1,19 +1,21 @@
 package com.inksight.score;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
-
 import com.inksight.score.StructuralSummaryCalculator.Item;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * 구조적 요약 계산을 손으로 채점한 두 표본과 비교한다.
@@ -51,7 +53,7 @@ class StructuralSummaryCalculatorTest {
                 new Item("X", "Do F- (2) A"),
                 new Item("X", "Do F- (2) A"),
                 new Item("X", "Do Fu (2) A"));
-        Map<String, Object> v = calc.calculate(items, tables).getValues();
+        Map<String, Object> v = flatten(calc.calculateSummary(items, tables));
         assertThat(v).containsEntry("R", 17)
                 .containsEntry("L", 1.83)
                 .containsEntry("EA", "4.5")
@@ -161,11 +163,34 @@ class StructuralSummaryCalculatorTest {
         for (JsonNode it : sample.path("items")) {
             items.add(new Item(it.get(0).asString(), it.get(1).asString()));
         }
-        Map<String, Object> v = calc.calculate(items, tables).getValues();
+        Map<String, Object> v = flatten(calc.calculateSummary(items, tables));
         for (Map.Entry<String, JsonNode> e : sample.path("expected").properties()) {
             JsonNode want = e.getValue();
             Object expected = want.isString() ? want.asString() : want.isInt() ? (Object) want.asInt() : want.asDouble();
             assertThat(v).as(e.getKey()).containsEntry(e.getKey(), expected);
         }
+    }
+
+    /** 섹션별로 나뉜 DTO 를 기존 기대값 형식("a:p" = "0:3", "CDI" = "4 (해당)")으로 펼친다. */
+    private static Map<String, Object> flatten(ExamSummaryDto dto) {
+        Map<String, Object> flat = new HashMap<>();
+        // 같은 키(D, S 등)가 여러 섹션에 있으면 뒤에 넣은 값을 쓰므로 core 를 마지막에 넣는다.
+        for (Map<String, Object> section : List.of(dto.getLocation(), dto.getSpecialScores(), dto.getIdeation(),
+            dto.getAffect(), dto.getMediation(), dto.getProcessing(), dto.getInterpersonal(),
+            dto.getSelfPerception(), dto.getCore())) {
+            section.forEach((k, v) -> flat.put(k,
+                v instanceof Map<?, ?> m && m.containsKey("left") ? m.get("left") + ":" + m.get("right") : v));
+        }
+        dto.getSpecialIndices().forEach((k, v) -> {
+            Map<?, ?> index = (Map<?, ?>) v;
+            boolean positive = Boolean.TRUE.equals(index.get("positive"));
+            Object score = index.get("score");
+            if (score == null) flat.put(k, positive ? "해당" : "해당 없음");
+            else flat.put(k, k.equals("PTI") ? score : score + (positive ? " (해당)" : ""));
+        });
+        // 이름이 바뀐 키
+        flat.put("Zest", flat.get("ZEst"));
+        flat.put("Isol Index", flat.get("Iso Index"));
+        return flat;
     }
 }

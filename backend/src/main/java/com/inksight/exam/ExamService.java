@@ -28,6 +28,9 @@ import java.util.UUID;
 public class ExamService {
     public static final List<String> CARDS = List.of("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X");
 
+    /** 새 검사의 내담자 코드가 같은 계정에 이미 있을 때의 오류 코드 */
+    public static final String DUPLICATE_CLIENT_CODE = "DUPLICATE_CLIENT_CODE";
+
     private final ExamFileRepository repository;
     private final ExamStorage storage;
     private final ExamCodingRepository codings;
@@ -48,9 +51,14 @@ public class ExamService {
 
     @Transactional
     public ExamDocument create(CreateExamRequest req) {
+        String code = req.clientCode().trim();
+        // shortcut: 동시에 두 번 눌러 둘 다 통과하는 경우는 막지 못한다(DB 유일 제약은 기존 중복 데이터 정리 뒤에 추가)
+        if (repository.existsByUserIdAndClientCodeIgnoreCase(currentUser.id(), code)) {
+            throw new ApiException(HttpStatus.CONFLICT, DUPLICATE_CLIENT_CODE, "이미 존재하는 내담자 코드입니다.");
+        }
         ExamFile file = new ExamFile();
         file.setUserId(currentUser.id());
-        file.setClientCode(req.clientCode().trim());
+        file.setClientCode(code);
         file.setClientName(req.clientName() == null || req.clientName().isBlank() ? null : req.clientName().trim());
         file.setExamDate(LocalDate.parse(req.examDate()));
         repository.save(file);
@@ -74,7 +82,7 @@ public class ExamService {
         String query = q == null || q.isBlank() ? null : q.trim();
         // 파일이 없는 행(고아 행)은 목록에서 빼므로, 쪽 수도 그것을 뺀 뒤 센다. DB의 쪽 수를 쓰면 보이는 검사가 2건뿐인데 "1/2쪽"이 나온다.
         // shortcut: 조건에 맞는 행을 모두 읽어 파일 유무를 확인한 뒤 메모리에서 자른다. 검사가 수천 건이 되면 고아 행을 정리하는 쪽으로 바꾼다.
-        List<ExamFile> existing = repository.search(query, state,
+        List<ExamFile> existing = repository.search(currentUser.id(), query, state,
                         Pageable.unpaged(Sort.by(Sort.Order.desc("examDate"), Sort.Order.desc("id"))))
                 .getContent().stream().filter(f -> storage.exists(f.getFileName())).toList();
         int pageSize = Math.clamp(size, 1, 50);
@@ -104,8 +112,8 @@ public class ExamService {
         int max = Math.clamp(limit, 1, 20);
         PageRequest page = PageRequest.of(0, max);
         List<ExamDtos.Suggestion> all = new ArrayList<>();
-        repository.suggestCodes(key, page).forEach(t -> all.add(new ExamDtos.Suggestion(t, "code")));
-        repository.suggestNames(key, page).forEach(t -> all.add(new ExamDtos.Suggestion(t, "name")));
+        repository.suggestCodes(currentUser.id(), key, page).forEach(t -> all.add(new ExamDtos.Suggestion(t, "code")));
+        repository.suggestNames(currentUser.id(), key, page).forEach(t -> all.add(new ExamDtos.Suggestion(t, "name")));
         String lower = key.toLowerCase();
         // 글자로 시작하는 것이 먼저, 그다음 가나다·알파벳 순(정렬은 안정적이라 코드가 이름보다 앞에 온다)
         all.sort((a, c) -> Boolean.compare(!a.text().toLowerCase().startsWith(lower), !c.text().toLowerCase().startsWith(lower)));
@@ -389,6 +397,19 @@ public class ExamService {
         f.setUpdatedAt(LocalDateTime.now());
         repository.save(f);
         storage.write(f.getFileName(), doc);
+    }
+
+    /**
+     * 로그인한 계정의 검사인지 확인한다. 없으면 404, 남의 검사면 403.
+     * 검사 번호를 본문이나 작업 번호로 받는 요청은 ExamInterceptor가 볼 수 없어서 서비스에서 직접 확인한다.
+     */
+    public ExamFile requireOwned(long id) {
+        ExamFile f = file(id);
+        Long me = currentUser.id();
+        if (me == null || !me.equals(f.getUserId())) {
+            throw ApiException.forbidden("해당 검사에 접근할 권한이 없습니다.");
+        }
+        return f;
     }
 
     private ExamFile file(long id) {

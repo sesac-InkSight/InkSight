@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Logo from "./Logo";
 import { useToast } from "./Toast";
@@ -13,6 +13,7 @@ export default function TopBar({ client, children, showListLink = true }) {
   const toast = useToast();
   const [me, setMe] = useState(null);
   const pathname = usePathname();
+  const router = useRouter();
   const [admin, setAdmin] = useState(null); // 관리자로 로그인해 있으면 로그인·회원가입 대신 관리자 아이디와 로그아웃을 보인다
 
   useEffect(() => {
@@ -31,6 +32,7 @@ export default function TopBar({ client, children, showListLink = true }) {
       await api.accountLogout();
       setMe({ loggedIn: false });
       toast("로그아웃했습니다.");
+      router.replace("/notices");
     } catch (err) {
       toast(err.message, "error");
     }
@@ -41,6 +43,7 @@ export default function TopBar({ client, children, showListLink = true }) {
       await api.logout();
       setAdmin(null);
       toast("로그아웃했습니다.");
+      router.replace("/admin/login");
     } catch (err) {
       toast(err.message, "error");
     }
@@ -51,7 +54,7 @@ export default function TopBar({ client, children, showListLink = true }) {
 
   return (
     <header className={styles.top}>
-      <Link href="/" className={styles.logo} aria-label="InkSight 처음 화면">
+      <Link href="/notices" className={styles.logo} aria-label="InkSight 처음 화면">
         <Logo />
       </Link>
       {client && (
@@ -69,7 +72,7 @@ export default function TopBar({ client, children, showListLink = true }) {
       <nav className={styles.links}>
         <Link href="/notices">공지사항</Link>
         {/* /admin은 서버에서 /admin/inquiries로 보내는 주소다. 이미 그 화면에서 누르면 Next가 "Rendered more hooks" 오류를 내서 바로 가리킨다 */}
-        {!me?.loggedIn && <Link href="/admin/inquiries">관리자</Link>}
+        {admin?.loggedIn && <Link href="/admin/inquiries">관리자</Link>}
       </nav>
       {adminHere && (
         <div className={styles.account}>

@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import OcrLeaveModal from "@/components/OcrLeaveModal";
 import OcrLimitModal from "@/components/OcrLimitModal";
 import OcrUnavailableModal from "@/components/OcrUnavailableModal";
 import TopBar from "@/components/TopBar";
 import { api, CARDS } from "@/lib/api";
+import { askNotifyPermission, notify } from "@/lib/notify";
 import { shrinkImage } from "@/lib/shrinkImage";
 import styles from "./ocr.module.css";
 
@@ -75,6 +77,7 @@ export default function OcrPage() {
   const [isDragging, setIsDragging] = useState(false);
   const [saving, setSaving] = useState(false);
   const [added, setAdded] = useState(null);
+  const [leaveAsk, setLeaveAsk] = useState(false); // 읽은 결과를 두고 기록 화면으로 나가려 할 때 묻는 창
   const timers = useRef({});
   const gone = useRef(new Set()); // 목록에서 지운 사진. 상태 확인을 더 이어 가지 않는다
   const alive = useRef(true); // 화면을 떠난 뒤에는 상태 확인을 이어 가지 않는다
@@ -240,6 +243,7 @@ export default function OcrPage() {
   };
 
   const readAll = () => {
+    askNotifyPermission(); // 다른 탭에서 기다려도 끝나면 알려 줄 수 있게 허용을 묻는다
     setAdded(null);
     setError("");
     items.filter((it) => !it.job && !it.error).forEach(readOne);
@@ -270,6 +274,18 @@ export default function OcrPage() {
   const anyFailed = items.some((it) => it.job?.status === "FAILED" || it.error);
   const notStarted = items.some((it) => !it.job && !it.error);
 
+  // 읽은 결과를 기록에 추가하기 전에 새로고침하거나 탭·창을 닫으면 브라우저 기본 경고를 띄운다.
+  // 문구는 브라우저가 정한다(바꿀 수 없다). 화면 안의 이동(링크, 뒤로 가기)은 이 경고가 막지 못한다.
+  useEffect(() => {
+    if (!reviewing) return;
+    const warn = (e) => {
+      e.preventDefault();
+      e.returnValue = ""; // 일부 브라우저는 이 값이 있어야 경고를 띄운다
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [reviewing]);
+
   // 진행률: 서버는 중간 진행도를 알려 주지 않으므로, 끝난 사진은 100%, 읽는 중인 사진은 걸린 시간으로 어림한 값(최대 90%)을 쓴다.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -278,6 +294,21 @@ export default function OcrPage() {
     return () => clearInterval(t);
   }, [anyBusy]);
   const started = items.filter((it) => it.job || it.error);
+
+  // 올린 사진을 모두 읽었으면(읽는 중이던 것이 하나도 안 남았으면) 한 번 알린다
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    if (anyBusy) {
+      wasBusy.current = true;
+    } else if (wasBusy.current) {
+      wasBusy.current = false;
+      const failed = started.filter((it) => it.job?.status === "FAILED" || it.error).length;
+      notify(
+        "사진 읽기가 끝났습니다",
+        failed ? `${started.length}장 중 ${failed}장은 읽지 못했습니다. 화면에서 확인해 주세요.` : `사진 ${started.length}장을 모두 읽었습니다. 결과를 확인해 주세요.`
+      );
+    }
+  }, [anyBusy]); // eslint-disable-line react-hooks/exhaustive-deps
   const finished = started.filter((it) => !busyOf(it)).length;
   const progress = started.length
     ? started.reduce((sum, it) => {
@@ -354,6 +385,7 @@ export default function OcrPage() {
   return (
     <>
       <TopBar />
+      {leaveAsk && <OcrLeaveModal onCancel={() => setLeaveAsk(false)} onLeave={() => router.push(`/exams/${id}/record`)} />}
       {quotaNotice && <OcrLimitModal limit={quota.limit} used={quota.used} onClose={() => setQuotaNotice(false)} />}
       <main className="wrap">
         <div className={styles.head}>
@@ -363,7 +395,15 @@ export default function OcrPage() {
               사진 읽기 남은 횟수 <b>{Math.max(0, quota.limit - quota.used)}</b> / {quota.limit}
             </span>
           )}
-          <Link href={`/exams/${id}/record`} className="btn sm">
+          <Link
+            href={`/exams/${id}/record`}
+            className="btn sm"
+            onClick={(e) => {
+              if (!reviewing || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; // 결과가 없거나 새 탭으로 여는 클릭은 그대로 둔다
+              e.preventDefault();
+              setLeaveAsk(true);
+            }}
+          >
             ← 기록 화면으로
           </Link>
         </div>

@@ -1,12 +1,5 @@
 package com.inksight.report;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
 import com.inksight.coding.CodingService;
 import com.inksight.exam.ExamDocument;
 import com.inksight.exam.ExamDtos.CreateExamRequest;
@@ -19,17 +12,6 @@ import com.inksight.score.ExamSummaryDto;
 import com.inksight.score.ExamSummaryRepository;
 import com.inksight.score.ScoreService;
 import com.sun.net.httpserver.HttpServer;
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
-import java.io.OutputStream;
-import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.apache.poi.xwpf.extractor.XWPFWordExtractor;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.junit.jupiter.api.AfterAll;
@@ -40,12 +22,35 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.test.context.TestSecurityContextHolder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * 실제 Spring + H2(Flyway) + 암호화 검사 파일 + 실제 계산기(StructuralSummaryCalculator) + 실제 ServerReportAi.
@@ -70,6 +75,8 @@ class ReportSummaryLinkIntegrationTest {
     static final HttpServer AI;
     static final List<String> BODIES = new CopyOnWriteArrayList<>();
     static final AtomicInteger NEXT_STATUS = new AtomicInteger(200);
+
+    private MockHttpSession here;
 
     static {
         try {
@@ -102,6 +109,16 @@ class ReportSummaryLinkIntegrationTest {
             }
         });
         AI.start();
+    }
+
+    @BeforeEach
+    private void signUp() throws Exception {
+        String email = UUID.randomUUID().toString().substring(0, 5) + "@hospital.com";
+        here = new MockHttpSession();
+        mvc.perform(post("/api/account/signup").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"email\":\"" + email + "\",\"password\":\"" + "test1234" + "\"}")).andExpect(status().isOk());
+
+        TestSecurityContextHolder.setAuthentication(new TestingAuthenticationToken(email, null, "ROLE_USER"));
     }
 
     @DynamicPropertySource
@@ -147,7 +164,7 @@ class ReportSummaryLinkIntegrationTest {
     }
 
     /** 부호 확정까지 마친 검사(SUMMARY). 요약표는 실제 계산기가 만들고 DB exam_summary에 저장된다 */
-    private long summaryExam(String code) {
+    private long summaryExam(String code) throws Exception {
         long id = exams.create(new CreateExamRequest(code, null, "2026-12-17")).getId();
         ExamDocument doc = exams.get(id);
         doc.setResponses(new ArrayList<>(List.of(
@@ -193,11 +210,11 @@ class ReportSummaryLinkIntegrationTest {
         summaries.saveAndFlush(row);
     }
 
-    /** 계산기와 같은 모양으로 고친 값: EB는 {left, right} 문자열 쌍, XA%는 실수 */
+    /** 계산기와 같은 모양으로 고친 값: EB는 {left, right} 정수와 실수의 쌍, XA%는 실수 */
     private static Map<String, Object> eb(String left, String right) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("left", left);
-        m.put("right", right);
+        m.put("left", Integer.parseInt(left));
+        m.put("right", Double.parseDouble(right));
         return m;
     }
 
@@ -209,7 +226,7 @@ class ReportSummaryLinkIntegrationTest {
     }
 
     private String word(long id) throws Exception {
-        byte[] bytes = mvc.perform(get("/api/exams/" + id + "/report.docx")).andExpect(status().isOk())
+        byte[] bytes = mvc.perform(get("/api/exams/" + id + "/report.docx").session(here)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsByteArray();
         try (XWPFDocument d = new XWPFDocument(new ByteArrayInputStream(bytes));
              XWPFWordExtractor x = new XWPFWordExtractor(d)) {
@@ -218,7 +235,7 @@ class ReportSummaryLinkIntegrationTest {
     }
 
     private int confirmSummary(long id) throws Exception {
-        return mvc.perform(post("/api/exams/" + id + "/summary/confirm").with(csrf())).andReturn().getResponse().getStatus();
+        return mvc.perform(post("/api/exams/" + id + "/summary/confirm").with(csrf()).session(here)).andReturn().getResponse().getStatus();
     }
 
     private ExamDocument fileDoc(long id) {
@@ -281,8 +298,8 @@ class ReportSummaryLinkIntegrationTest {
         // 8. note 유지, confirmed=true
         assertThat(file.getSummary().getNote()).isEqualTo("검사 파일 note");
         assertThat(file.getSummary().isConfirmed()).isTrue();
-        assertThat(file.getReport().getText()).isEqualTo("모의 초안 EB=9:1");
-        assertThat(file.getReport().getBasis()).containsEntry("핵심 / EB", "9:1");
+        assertThat(file.getReport().getText()).isEqualTo("모의 초안 EB=9:1.0");
+        assertThat(file.getReport().getBasis()).containsEntry("핵심 / EB", "9:1.0");
         // DB 요약표는 그대로
         assertThat((JsonNode) JSON.valueToTree(dbSummary(id).sections())).isEqualTo(sent);
     }
@@ -350,7 +367,7 @@ class ReportSummaryLinkIntegrationTest {
         java.nio.file.attribute.FileTime mtimeBefore = java.nio.file.Files.getLastModifiedTime(raw);
         long dbRowsBefore = summaries.count();
 
-        var res = mvc.perform(get("/api/exams/" + id + "/report.docx")).andReturn().getResponse();
+        var res = mvc.perform(get("/api/exams/" + id + "/report.docx").session(here)).andReturn().getResponse();
         assertThat(res.getStatus()).isEqualTo(200);
         assertThat(res.getContentType()).startsWith("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
         String text;
@@ -414,31 +431,31 @@ class ReportSummaryLinkIntegrationTest {
         assertThat(w2).containsPattern("EB\\s+9:1").containsPattern("XA%\\s+0\\.11").doesNotContain("5:5").doesNotContainPattern("XA%\\s+0\\.55");
 
         // 11. 저장 → 확정 → (10. COMPLETE) → 재개 → 저장
-        mvc.perform(put("/api/exams/" + id + "/report").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/api/exams/" + id + "/report").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"text\":\"수정한 보고서\"}")).andExpect(status().isOk());
         assertThat(fileDoc(id).getReport().getText()).isEqualTo("수정한 보고서");
-        mvc.perform(post("/api/exams/" + id + "/report/confirm").with(csrf())).andExpect(status().isOk());
+        mvc.perform(post("/api/exams/" + id + "/report/confirm").with(csrf()).session(here)).andExpect(status().isOk());
         assertThat(files.findById(id).orElseThrow().getState()).isEqualTo(ExamState.COMPLETE);
         assertThat(fileDoc(id).getReport().isConfirmed()).isTrue();
         String w3 = word(id);
         assertThat(w3).containsPattern("EB\\s+9:1").contains("수정한 보고서").doesNotContain("5:5");
-        mvc.perform(post("/api/exams/" + id + "/report/reopen").with(csrf())).andExpect(status().isOk());
+        mvc.perform(post("/api/exams/" + id + "/report/reopen").with(csrf()).session(here)).andExpect(status().isOk());
         assertThat(files.findById(id).orElseThrow().getState()).isEqualTo(ExamState.REPORT);
         assertThat(word(id)).containsPattern("EB\\s+9:1").doesNotContain("5:5");
-        mvc.perform(put("/api/exams/" + id + "/report").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/api/exams/" + id + "/report").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"text\":\"다시 고친 보고서\"}")).andExpect(status().isOk());
         ExamDocument f = fileDoc(id);
         assertThat(f.getReport().getText()).isEqualTo("다시 고친 보고서");
-        assertThat(f.getReport().getAiDraft()).isEqualTo("모의 초안 EB=9:1");
+        assertThat(f.getReport().getAiDraft()).isEqualTo("모의 초안 EB=9:1.0");
         assertThat(f.getSummary().getCore()).containsEntry("EB", eb("9", "1"));
         assertThat(f.getSummary().isConfirmed()).isTrue();
         assertThat(BODIES).as("저장·확정·재개·내려받기는 AI를 부르지 않는다").hasSize(1);
 
         // 요약표로 돌아가면 다시 DB 최신(5:5)으로 내려받고, 재생성은 DB 최신을 보낸다
-        mvc.perform(post("/api/exams/" + id + "/summary/reopen").with(csrf())).andExpect(status().isOk());
+        mvc.perform(post("/api/exams/" + id + "/summary/reopen").with(csrf()).session(here)).andExpect(status().isOk());
         assertThat(word(id)).containsPattern("EB\\s+5:5").doesNotContain("9:1");
         assertThat(confirmSummary(id)).isEqualTo(200);
         assertThat(JSON.readTree(BODIES.get(1)).get("summary").get("core").get("EB")).isEqualTo(JSON.valueToTree(eb("5", "5")));
-        assertThat(fileDoc(id).getReport().getText()).isEqualTo("모의 초안 EB=5:5");
+        assertThat(fileDoc(id).getReport().getText()).isEqualTo("모의 초안 EB=5:5.0");
     }
 }

@@ -125,7 +125,7 @@ class ReportSummaryLinkTest {
         s.getSpecialScores().put("WSum6", 7);
         s.getCore().put("R", 14);
         s.getCore().put("L", 0.4);
-        s.getCore().put("EB", "3:2.5");
+        s.getCore().put("EB", ratio(3, 2.5));
         s.getCore().put("EA", "5.5");
         s.getCore().put("EBPer", "N/A");
         s.getCore().put("D", "+1");
@@ -158,12 +158,20 @@ class ReportSummaryLinkTest {
         return s;
     }
 
+    /** EB 처럼 왼쪽:오른쪽으로 나뉘는 값 */
+    static Map<String, Object> ratio(Object left, Object right) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("left", left);
+        m.put("right", right);
+        return m;
+    }
+
     /** DB에서 임상심리사가 고친 값(운영 코드 ExamSummaryDto.update로 일부만 덮어쓴다) */
     static ExamSummaryDto edited() {
         ExamSummaryDto dto = calculated();
         ExamSummaryDto overrides = new ExamSummaryDto();
         overrides.getCore().put("R", 20);
-        overrides.getCore().put("EB", "7:4");
+        overrides.getCore().put("EB", ratio(7, 4));
         overrides.getMediation().put("XA%", 0.12);
         Map<String, Object> depi = new LinkedHashMap<>();
         depi.put("score", 6);
@@ -171,7 +179,7 @@ class ReportSummaryLinkTest {
         depi.put("met", new ArrayList<>(List.of("수정됨")));
         overrides.getSpecialIndices().put("DEPI", depi);
         dto.update(overrides);
-        dto.setNote(null);              // DB에는 note·confirmed 칼럼이 없다
+        dto.setNote(null);              // DB에는 confirmed 칼럼이 없다
         return dto;
     }
 
@@ -265,11 +273,11 @@ class ReportSummaryLinkTest {
 
             assertThat(sent).hasSize(1);
             Map<String, Object> m = sent.getFirst();
-            assertThat((Map<String, Object>) m.get("core")).containsEntry("R", 20).containsEntry("EB", "7:4");
+            assertThat((Map<String, Object>) m.get("core")).containsEntry("R", 20).containsEntry("EB", ratio(7, 4.0));
             assertThat((Map<String, Object>) m.get("mediation")).containsEntry("XA%", 0.12);
             Map<String, Object> depi = (Map<String, Object>) ((Map<String, Object>) m.get("specialIndices")).get("DEPI");
             assertThat(depi).containsEntry("score", 6).containsEntry("met", List.of("수정됨"));
-            assertThat((Map<String, Object>) m.get("core")).doesNotContainEntry("R", 14).doesNotContainEntry("EB", "3:2.5");
+            assertThat((Map<String, Object>) m.get("core")).doesNotContainEntry("R", 14).doesNotContainEntry("EB", ratio(3, 2.5));
             verify(summaries, times(1)).findByExamId(ID);
         }
 
@@ -360,7 +368,9 @@ class ReportSummaryLinkTest {
             assertThat(summary.get("core").get("R").isInt()).isTrue();
             assertThat(summary.get("mediation").get("XA%").isDouble()).isTrue();
             assertThat(summary.get("mediation").get("X-%").isDouble()).isTrue();
-            assertThat(summary.get("core").get("EB").isString()).isTrue();
+            assertThat(summary.get("core").get("EB").isObject()).isTrue();
+            assertThat(summary.get("core").get("EB").get("left").isInt()).isTrue();
+            assertThat(summary.get("core").get("EB").get("right").isDouble()).isTrue();
             assertThat(summary.get("interpersonal").get("Fd").isNull()).isTrue();
             assertThat(summary.get("specialIndices").get("DEPI").get("positive").isBoolean()).isTrue();
             assertThat(summary.get("determinants").get("blends").isArray()).isTrue();
@@ -420,7 +430,7 @@ class ReportSummaryLinkTest {
 
             assertThat(status(e)).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
             assertThat(doc).isEqualTo(before);
-            assertThat(doc.getSummary().getCore()).containsEntry("R", 14).containsEntry("EB", "3:2.5");
+            assertThat(doc.getSummary().getCore()).containsEntry("R", 14).containsEntry("EB", ratio(3, 2.5));
             assertThat(doc.getSummary().isConfirmed()).isFalse();
             assertThat(doc.getSummary().getNote()).isEqualTo("계산표 주석: Lambda 수기 확인");
             assertThat(doc.getReport()).isNull();
@@ -543,7 +553,7 @@ class ReportSummaryLinkTest {
 
             ExamDocument out = service.forDownload(ID);
 
-            assertThat(out.getSummary().getCore()).containsEntry("R", 20).containsEntry("EB", "7:4");
+            assertThat(out.getSummary().getCore()).containsEntry("R", 20).containsEntry("EB", ratio(7, 4.0));
             assertThat(out.getSummary().getNote()).isEqualTo("계산표 주석: Lambda 수기 확인");
             assertThat(out.getSummary().isConfirmed()).isFalse();
             verify(exams, never()).save(any());
@@ -570,7 +580,7 @@ class ReportSummaryLinkTest {
             assertThat(out).isSameAs(doc);
             assertThat(out).isEqualTo(before);                       // 검사 문서 전체가 그대로(상태·요약표·note·미확정)
             assertThat(out.getState()).isEqualTo(ExamState.SUMMARY);
-            assertThat(out.getSummary().getCore()).containsEntry("R", 14).containsEntry("EB", "3:2.5");
+            assertThat(out.getSummary().getCore()).containsEntry("R", 14).containsEntry("EB", ratio(3, 2.5));
             assertThat(out.getSummary().getNote()).isEqualTo("계산표 주석: Lambda 수기 확인");
             assertThat(out.getSummary().isConfirmed()).isFalse();
             assertThat(out.getReport()).isNull();
@@ -702,7 +712,7 @@ class ReportSummaryLinkTest {
                 service.confirm(ID);
             }
             ExamSummaryDto later = edited();  // 생성 뒤 DB가 바뀜
-            later.getCore().put("EB", "9:9");
+            later.getCore().put("EB", ratio(9, 9));
             later.getMediation().put("XA%", 0.33);
             db.set(later);
             org.mockito.Mockito.clearInvocations(summaries);
@@ -710,7 +720,7 @@ class ReportSummaryLinkTest {
             ExamDocument out = service.forDownload(ID);
 
             assertThat(out.getState()).isEqualTo(target);
-            assertThat(out.getSummary().getCore()).containsEntry("EB", "7:4");
+            assertThat(out.getSummary().getCore()).containsEntry("EB", ratio(7, 4.0));
             assertThat(sectionsOf(out.getSummary())).isEqualTo(sent.getFirst());
             verify(summaries, never()).findByExamId(anyLong());
             String text = wordText(out);
@@ -727,7 +737,7 @@ class ReportSummaryLinkTest {
             service.confirm(ID);
             service.reopen(ID);
             ExamSummaryDto later = edited();
-            later.getCore().put("EB", "9:9");
+            later.getCore().put("EB", ratio(9, 9));
             db.set(later);
 
             assertThat(wordText(service.forDownload(ID))).containsPattern("EB\\s+7:4").doesNotContain("9:9");
@@ -742,7 +752,7 @@ class ReportSummaryLinkTest {
             service.confirmSummary(ID);
             service.backToSummary(ID);
             ExamSummaryDto later = edited();
-            later.getCore().put("EB", "9:9");
+            later.getCore().put("EB", ratio(9, 9));
             db.set(later);
 
             assertThat(wordText(service.forDownload(ID))).containsPattern("EB\\s+9:9").doesNotContain("7:4");

@@ -19,6 +19,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.test.context.TestSecurityContextHolder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.json.JsonMapper;
@@ -31,6 +34,13 @@ import tools.jackson.databind.json.JsonMapper;
 class CodeOneFallbackTest {
     @Autowired MockMvc mvc;
     @Autowired ExamService exams;
+
+    private MockHttpSession signUp(String email) throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        mvc.perform(post("/api/account/signup").with(csrf()).session(session).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"email\":\"" + email + "\",\"password\":\"" + "test1234" + "\"}")).andExpect(status().isOk());
+        return session;
+    }
 
     /** 반응이 "고장"이면 결정인 목록이 빠진 답(정리 단계에서 오류가 나는 답)을 돌려주는 AI */
     @TestConfiguration
@@ -61,23 +71,26 @@ class CodeOneFallbackTest {
 
     @Test
     void unexpectedErrorInOneResponseLeavesOnlyThatResponseWithoutSuggestion() throws Exception {
+        MockHttpSession here = signUp("kim@hospital.com");
+        TestSecurityContextHolder.setAuthentication(new TestingAuthenticationToken("kim@hospital.com", null, "ROLE_USER"));
+
         long id = exams.create(new CreateExamRequest("CF-" + System.nanoTime(), null, "2026-12-21")).getId();
-        mvc.perform(post("/api/record/submit").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/record/submit").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"examId\":" + id + ",\"responses\":[{\"card\":\"I\",\"response\":\"나비\"},"
                         + "{\"card\":\"I\",\"response\":\"고장\"}]}"))
                 .andExpect(status().isOk());
 
-        mvc.perform(post("/api/exams/" + id + "/analysis").with(csrf())).andExpect(status().isAccepted());
+        mvc.perform(post("/api/exams/" + id + "/analysis").with(csrf()).session(here)).andExpect(status().isAccepted());
         String state = "RUNNING";
         for (int i = 0; i < 300 && state.equals("RUNNING"); i++) {
             Thread.sleep(100);
-            String body = mvc.perform(get("/api/exams/" + id + "/analysis/status")).andReturn().getResponse()
+            String body = mvc.perform(get("/api/exams/" + id + "/analysis/status").session(here)).andReturn().getResponse()
                     .getContentAsString();
             state = JsonMapper.builder().build().readTree(body).path("status").asString();
         }
         assertThat(state).isEqualTo("DONE");
 
-        mvc.perform(get("/api/analysis").param("examId", String.valueOf(id)))
+        mvc.perform(get("/api/analysis").session(here).param("examId", String.valueOf(id)))
                 .andExpect(jsonPath("$.state").value("ENCODING"))
                 .andExpect(jsonPath("$.responses[0].coding.code").isNotEmpty())
                 .andExpect(jsonPath("$.responses[1].coding.status").value(CodingService.NO_AI))
