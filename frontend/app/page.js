@@ -64,6 +64,7 @@ export default function ClientListPage() {
   const [error, setError] = useState("");
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [codeError, setCodeError] = useState(""); // 내담자 코드가 이미 있을 때 칸 아래에 보여 줄 경고
 
   const load = useCallback(async () => {
     try {
@@ -80,6 +81,7 @@ export default function ClientListPage() {
 
   const create = async (e) => {
     e.preventDefault();
+    setCodeError("");
     setSaving(true);
     try {
       const doc = await api.createExam({
@@ -89,6 +91,7 @@ export default function ClientListPage() {
       });
       router.push(`/exams/${doc.id}/record`);
     } catch (err) {
+      if (err.code === "DUPLICATE_CLIENT_CODE") setCodeError(err.message);
       toast(err.message, "error");
       setSaving(false);
     }
@@ -185,19 +188,28 @@ export default function ClientListPage() {
         </div>
 
         {form && (
-          <form className={`sec ${styles.newForm}`} onSubmit={create}>
+          <form className={`sec ${styles.newForm} ${codeError ? styles.withError : ""}`} onSubmit={create}>
             <h2 className={styles.formTitle}>새 검사 시작</h2>
             <label className={styles.field}>
               <span>내담자 코드</span>
               <input
-                className="input"
+                className={`input ${codeError ? styles.invalid : ""}`}
                 required
                 maxLength={45}
                 placeholder="예: C-0010"
                 value={form.clientCode}
-                onChange={(e) => setForm({ ...form, clientCode: e.target.value })}
+                onChange={(e) => {
+                  setCodeError("");
+                  setForm({ ...form, clientCode: e.target.value });
+                }}
+                aria-invalid={!!codeError}
                 autoFocus
               />
+              {codeError && (
+                <span className={styles.fieldError} role="alert">
+                  {codeError}
+                </span>
+              )}
             </label>
             <label className={styles.field}>
               <span>내담자 이름 (선택)</span>
@@ -219,7 +231,10 @@ export default function ClientListPage() {
               />
             </label>
             <div className={styles.formButtons}>
-              <button type="button" className="btn" onClick={() => setForm(null)}>
+              <button type="button" className="btn" onClick={() => {
+                  setForm(null);
+                  setCodeError("");
+                }}>
                 취소
               </button>
               <button type="submit" className="btn pri" disabled={saving}>
