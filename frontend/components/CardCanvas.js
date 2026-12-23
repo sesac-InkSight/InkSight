@@ -27,7 +27,8 @@ export default function CardCanvas({ src, alt, width = 300, marks = [], wholeLab
   });
 
   const onPointerDown = (e) => {
-    if (!editable) return;
+    // 왼쪽 버튼(또는 터치·펜 접촉)의 첫 포인터만 그린다. 오른쪽 클릭은 버튼을 뗀 신호가 안 와 점선이 남고, 두 번째 손가락은 그리던 것을 덮어쓴다
+    if (!editable || e.button !== 0 || !e.isPrimary) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     const p = point(e);
