@@ -29,7 +29,9 @@ export const resetCsrf = () => {
 
 async function send(method, path, body) {
   const headers = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // 파일을 올릴 때(FormData)는 브라우저가 경계 문자열이 든 Content-Type을 직접 붙이므로 우리가 정하지 않는다
+  const upload = body instanceof FormData;
+  if (body !== undefined && !upload) headers["Content-Type"] = "application/json";
   if (!csrf) {
     await csrfToken();
   }
@@ -40,7 +42,7 @@ async function send(method, path, body) {
     method,
     credentials: "include",
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined || upload ? body : JSON.stringify(body),
   });
 }
 
@@ -69,7 +71,7 @@ function redirectToLogin(path) {
   window.location.assign(path.startsWith("/api/admin") ? "/admin/login" : "/login");
 }
 
-async function request(method, path, body) {
+async function request(method, path, body, fallback) {
   let res;
   try {
     res = await send(method, path, body);
@@ -83,7 +85,7 @@ async function request(method, path, body) {
   }
   if (!res.ok) {
     if (res.status === 401) redirectToLogin(path);
-    throw await failure(res);
+    throw await failure(res, fallback);
   }
   const type = res.headers.get("Content-Type") || "";
   return type.includes("json") ? res.json() : null;
@@ -163,32 +165,11 @@ export const api = {
     request("POST", "/api/record/submit", { examId: Number(examId), responses, baseVersion }),
   // 검사지 사진 읽기(OCR). 올리면 작업이 만들어지고, 결과는 getOcr로 상태를 확인해 가져온다
   // 사진은 고르는 즉시 화면에서 줄여 두므로(lib/shrinkImage) 여기서는 받은 파일을 그대로 올린다
-  uploadOcr: async (examId, file) => {
+  uploadOcr: (examId, file) => {
     const form = new FormData();
     form.append("examId", examId);
     form.append("file", file);
-    let res;
-    try {
-      if (!csrf) await csrfToken();
-      res = await fetch(`${API_BASE}/api/ocr`, {
-        method: "POST",
-        credentials: "include",
-        headers: { [csrf.headerName]: csrf.cookie },
-        body: form,
-      });
-    } catch {
-      throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
-    }
-    if (!res.ok) {
-      let message = "사진을 올리지 못했습니다.";
-      try {
-        message = (await res.json()).message || message;
-      } catch {
-        // 본문이 JSON이 아니면 기본 문구를 쓴다
-      }
-      throw new ApiError(res.status, message);
-    }
-    return res.json();
+    return request("POST", "/api/ocr", form, "사진을 올리지 못했습니다.");
   },
   // 이 서버에서 실제 AI로 사진을 읽을 수 있는지(키·연결 설정)
   getOcrStatus: () => request("GET", "/api/ocr/status"),
