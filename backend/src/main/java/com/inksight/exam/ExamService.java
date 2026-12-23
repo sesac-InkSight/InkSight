@@ -400,6 +400,16 @@ public class ExamService {
     }
 
     /**
+     * 기록을 읽어 가서 오래 걸리는 일(결과지 분석)을 끝낸 뒤, 그사이 기록이 바뀌지 않았을 때만 기록 번호를 올린다.
+     * 바뀌었다면 false: 읽어 간 옛 반응으로 덮어쓰면 그사이 고친 기록이 사라지므로 결과를 버려야 한다.
+     * 번호 확인과 올리기가 한 번의 UPDATE라 확인한 뒤에 들어온 자동 저장은 옛 번호로 와서 막힌다.
+     */
+    @Transactional
+    public boolean claimRecordVersion(long id, long base) {
+        return repository.bumpRecordVersionIf(id, base) == 1;
+    }
+
+    /**
      * 로그인한 계정의 검사인지 확인한다. 없으면 404, 남의 검사면 403.
      * 검사 번호를 본문이나 작업 번호로 받는 요청은 ExamInterceptor가 볼 수 없어서 서비스에서 직접 확인한다.
      */

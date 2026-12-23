@@ -193,6 +193,10 @@ public class CodingService {
             Thread.currentThread().interrupt();
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, AI_DOWN);
         }
+        // 분석하는 동안 검사 기록을 고쳤으면(다른 탭 등) 읽어 둔 옛 반응으로 덮어쓰지 않고 결과를 버린다
+        if (!exams.claimRecordVersion(examId, doc.getRecordVersion())) {
+            throw ApiException.conflict("분석하는 동안 검사 기록이 바뀌어 결과를 버렸습니다. 다시 분석해 주세요.");
+        }
         for (int i = 0; i < responses.size(); i++) {
             responses.get(i).setCoding(results.get(i));
         }
