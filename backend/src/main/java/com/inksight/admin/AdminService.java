@@ -85,7 +85,8 @@ public class AdminService {
      */
     public AdminUser authenticate(String loginId, String password, String role, String ip) {
         String addr = ip == null || ip.isBlank() ? "unknown" : ip;
-        String account = role + ":" + loginId;
+        // MySQL은 대소문자·끝 공백을 무시하고 계정을 찾으므로, 잠금 키도 같게 맞춰야 표기를 바꿔 한도를 피하지 못한다
+        String account = role + ":" + loginId.strip().toLowerCase(java.util.Locale.ROOT);
         String pair = account + "|" + addr;
         if (pairs.locked(pair) || ips.locked(addr) || accounts.locked(account)) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "로그인을 여러 번 실패했습니다. 5분 뒤에 다시 시도해 주세요.");
