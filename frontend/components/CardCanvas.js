@@ -11,6 +11,9 @@ export default function CardCanvas({ src, alt, width = 300, marks = [], wholeLab
   const [start, setStart] = useState(null);
   const [draft, setDraft] = useState(null);
 
+  // 화면 읽기 프로그램용 설명: 타원 그림(svg)은 읽히지 않으므로 표시 개수와 전체(W) 여부를 그림 설명에 붙인다. 설명이 빈 장식용 그림은 그대로 둔다
+  const description = alt ? `${alt}${wholeLabel ? `, 전체(${wholeLabel})` : ""}, 표시 ${marks.length}개` : alt;
+
   const point = (e) => {
     const r = boxRef.current.getBoundingClientRect();
     return {
@@ -66,7 +69,7 @@ export default function CardCanvas({ src, alt, width = 300, marks = [], wholeLab
         }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt={alt} draggable={false} className={styles.img} />
+        <img src={src} alt={description} draggable={false} className={styles.img} />
         <svg className={styles.svg} viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
           {marks.map((m, i) => (
             <ellipse key={i} cx={m.center_x} cy={m.center_y} rx={m.radius_x} ry={m.radius_y} className={styles.ellipse} />
