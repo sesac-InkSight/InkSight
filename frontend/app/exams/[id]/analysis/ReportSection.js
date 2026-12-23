@@ -237,28 +237,6 @@ function ReportEditor({ doc, setDoc, busy, run }) {
     }
   };
 
-  // 수동 저장 버튼
-  const save = () => {
-    if (!editing || !dirty || confirmUncertain) return;
-
-    return execute("saving", async () => {
-      const result = await persist(text);
-
-      if (!active.current) return;
-
-      if (!result.success) {
-        throw new Error(
-          withErrorReason(
-            "보고서를 저장하지 못했습니다. 작성 내용은 유지됩니다. 다시 저장해 주세요.",
-            result.error,
-          ),
-        );
-      }
-
-      toast("보고서를 저장했습니다.");
-    });
-  };
-
   // 확정 응답에 문제가 발생하면 서버의 실제 보고서 상태를 조회한다.
   const reconcileConfirmation = async (value) => {
     let latest;
@@ -432,10 +410,8 @@ function ReportEditor({ doc, setDoc, busy, run }) {
     report && (doc.state === "REPORT" || doc.state === "COMPLETE");
 
   const statusText =
-    operation === "saving"
-      ? "저장 중"
-      : operation === "confirming"
-        ? "확정 처리 중"
+    operation === "confirming"
+      ? "확정 처리 중"
         : confirmUncertain
           ? "확정 결과 확인 필요"
           : saveFailed
@@ -536,7 +512,7 @@ function ReportEditor({ doc, setDoc, busy, run }) {
               <span className={styles.note}>
                 {confirmUncertain
                   ? "확정 상태를 확인한 뒤 보고서를 수정하거나 확정해 주세요."
-                  : "수정한 내용은 보고서 저장 버튼으로 저장해 주세요. 확정한 보고서만 내려받을 수 있습니다."}
+                  : "수정한 내용은 보고서를 확정할 때 함께 저장됩니다. 확정한 보고서만 내려받을 수 있습니다."}
               </span>
 
               {text !== report.aiDraft && (
@@ -548,14 +524,6 @@ function ReportEditor({ doc, setDoc, busy, run }) {
                   AI 초안으로 되돌리기
                 </button>
               )}
-
-              <button
-                className="btn sm"
-                disabled={blocked || !dirty || confirmUncertain}
-                onClick={save}
-              >
-                {operation === "saving" ? "저장 중..." : "보고서 저장"}
-              </button>
 
               <button
                 className="btn ok"
