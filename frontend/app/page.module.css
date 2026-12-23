@@ -125,3 +125,7 @@
   background: #f3f4f6;
   color: inherit;
 }
+
+/* 새 검사: 이미 있는 내담자 코드 */
+.field input.invalid { border-color: var(--red); }
+.field .fieldError { color: var(--red); font-size: 12.5px; font-weight: 600; }

@@ -36,6 +36,8 @@ public interface ExamFileRepository extends JpaRepository<ExamFile, Long> {
 
     boolean existsByClientCode(String clientCode);
 
+    boolean existsByUserIdAndClientCodeIgnoreCase(Long userId, String clientCode);
+
     @Query("""
             select f from ExamFile f
             where f.userId = :userId

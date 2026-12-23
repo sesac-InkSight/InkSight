@@ -28,6 +28,9 @@ import java.util.UUID;
 public class ExamService {
     public static final List<String> CARDS = List.of("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X");
 
+    /** 새 검사의 내담자 코드가 같은 계정에 이미 있을 때의 오류 코드 */
+    public static final String DUPLICATE_CLIENT_CODE = "DUPLICATE_CLIENT_CODE";
+
     private final ExamFileRepository repository;
     private final ExamStorage storage;
     private final ExamCodingRepository codings;
@@ -48,9 +51,14 @@ public class ExamService {
 
     @Transactional
     public ExamDocument create(CreateExamRequest req) {
+        String code = req.clientCode().trim();
+        // shortcut: 동시에 두 번 눌러 둘 다 통과하는 경우는 막지 못한다(DB 유일 제약은 기존 중복 데이터 정리 뒤에 추가)
+        if (repository.existsByUserIdAndClientCodeIgnoreCase(currentUser.id(), code)) {
+            throw new ApiException(HttpStatus.CONFLICT, DUPLICATE_CLIENT_CODE, "이미 존재하는 내담자 코드입니다.");
+        }
         ExamFile file = new ExamFile();
         file.setUserId(currentUser.id());
-        file.setClientCode(req.clientCode().trim());
+        file.setClientCode(code);
         file.setClientName(req.clientName() == null || req.clientName().isBlank() ? null : req.clientName().trim());
         file.setExamDate(LocalDate.parse(req.examDate()));
         repository.save(file);
