@@ -274,6 +274,18 @@ export default function OcrPage() {
   const anyFailed = items.some((it) => it.job?.status === "FAILED" || it.error);
   const notStarted = items.some((it) => !it.job && !it.error);
 
+  // 읽은 결과를 기록에 추가하기 전에 새로고침하거나 탭·창을 닫으면 브라우저 기본 경고를 띄운다.
+  // 문구는 브라우저가 정한다(바꿀 수 없다). 화면 안의 이동(링크, 뒤로 가기)은 이 경고가 막지 못한다.
+  useEffect(() => {
+    if (!reviewing) return;
+    const warn = (e) => {
+      e.preventDefault();
+      e.returnValue = ""; // 일부 브라우저는 이 값이 있어야 경고를 띄운다
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [reviewing]);
+
   // 진행률: 서버는 중간 진행도를 알려 주지 않으므로, 끝난 사진은 100%, 읽는 중인 사진은 걸린 시간으로 어림한 값(최대 90%)을 쓴다.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
