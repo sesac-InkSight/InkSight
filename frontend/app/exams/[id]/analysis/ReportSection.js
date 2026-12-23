@@ -424,15 +424,15 @@ function ReportEditor({ doc, setDoc, busy, run }) {
                   ? "미저장 변경 사항"
                   : "✓ 저장 완료";
 
+  // 실패와 확인이 필요한 상태는 빨간색, 진행 중이거나 저장 전이면 회색, 저장됐으면 초록색
   const statusClass =
-    operation ||
-    saveFailed ||
-    saveUncertain ||
-    confirmFailed ||
-    confirmUncertain ||
-    dirty
-      ? "p-gray"
-      : "p-ok";
+    operation
+      ? "p-gray" // 처리 중 문구("확정 처리 중")가 먼저 보이므로 색도 맞춘다
+      : saveFailed || confirmUncertain
+        ? "p-red"
+        : saveUncertain || confirmFailed || dirty
+          ? "p-gray"
+          : "p-ok";
 
   return (
     <section
