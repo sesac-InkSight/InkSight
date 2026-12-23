@@ -3,6 +3,7 @@ package com.inksight.account;
 import com.inksight.admin.AdminService;
 import com.inksight.admin.AdminUser;
 import com.inksight.admin.AdminUserRepository;
+import com.inksight.admin.CurrentUser;
 import com.inksight.common.ApiException;
 import java.time.Duration;
 import java.time.Instant;
@@ -128,5 +129,16 @@ public class AccountService {
         AdminUser saved = users.save(u);
         sessions.revokeAll(saved.getEmail()); // 다른 기기에서 열려 있는 로그인을 끊는다. 지금 세션은 컨트롤러가 다시 표시한다
         return saved;
+    }
+
+    /** 비밀번호가 일치하면 회원 탈퇴 진행 */
+    @Transactional
+    public void withdraw(String email, String password) {
+        AdminUser u = find(email);
+        if (!encoder.matches(password, u.getPassword())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "지금 비밀번호가 맞지 않습니다.");
+        }
+        users.delete(u);
+        sessions.revokeAll(u.getEmail()); // 다른 기기에서 열려 있는 로그인을 끊는다.
     }
 }

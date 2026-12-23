@@ -230,6 +230,10 @@ export const api = {
     await request("POST", "/api/account/logout");
     resetCsrf();
   },
+  accountWithdraw: async (body) => {
+    await request("DELETE", "/api/account/withdraw", body);
+    resetCsrf();
+  },
   resetPassword: (email) => request("POST", "/api/account/password/reset", { email }),
   confirmReset: (token, newPassword) => request("POST", "/api/account/password/reset/confirm", { token, newPassword }),
   changePassword: (body) => request("POST", "/api/account/password", body),
