@@ -11,6 +11,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -30,6 +32,8 @@ public class ExamService {
 
     /** 새 검사의 내담자 코드가 같은 계정에 이미 있을 때의 오류 코드 */
     public static final String DUPLICATE_CLIENT_CODE = "DUPLICATE_CLIENT_CODE";
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ExamService.class);
 
     private final ExamFileRepository repository;
     private final ExamStorage storage;
@@ -357,8 +361,20 @@ public class ExamService {
     @Transactional
     public void delete(long id) {
         ExamFile f = file(id);
-        storage.delete(f.getFileName());
         repository.delete(f);
+        // 파일은 DB 삭제가 커밋된 뒤에 지운다. 커밋이 실패(롤백)했는데 원본 파일만 없어지는 일을 막기 위해서다.
+        String fileName = f.getFileName();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try {
+                    storage.delete(fileName);
+                } catch (RuntimeException e) {
+                    // 검사는 이미 지워졌다. 남은 파일은 암호화되어 있고 목록에 나오지 않는다
+                    log.warn("검사 {}의 기록 파일을 지우지 못했습니다", id);
+                }
+            }
+        });
     }
 
     /**
