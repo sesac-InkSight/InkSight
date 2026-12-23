@@ -30,9 +30,16 @@ server:
         same-site: ${SESSION_COOKIE_SAME_SITE:lax}
         # HTTPS로만 쿠키를 보낸다. 개발(http://localhost)에서는 꺼 두고, 서버(mysql 프로필)에서는 기본으로 켠다
         secure: ${SESSION_COOKIE_SECURE:false}
-  # 로그인 잠금은 접속 IP(getRemoteAddr)를 기준으로 한다. 리버스 프록시 뒤에서 돌리면 모든 요청이 프록시 IP로 보이므로,
-  # 믿을 수 있는 프록시일 때만 server.forward-headers-strategy=framework 와 server.tomcat.remoteip.internal-proxies 를 설정한다.
-  # (아무 곳에서나 오는 X-Forwarded-For를 그냥 믿으면 IP를 속여 잠금을 피할 수 있다)
+  # 로그인 잠금은 접속 IP(getRemoteAddr)를 기준으로 한다. 리버스 프록시 뒤에서 돌리면 모든 요청이 프록시 IP로 보여서,
+  # 한 사람이 20번만 틀려도 모든 사용자가 5분 동안 잠긴다. 그래서 프록시 뒤에서는 X-Forwarded-For의 실제 IP를 쓰게 한다.
+  # native: Tomcat이 "직접 연결한 쪽이 internal-proxies에 든 프록시일 때만" 그 헤더를 믿는다(그 밖의 곳이 보낸 헤더는 무시한다).
+  # framework는 보낸 곳을 따지지 않고 믿으므로 IP를 속여 잠금을 피할 수 있다. 쓰지 않는다.
+  # 기본은 none(프록시 없이 개발). 서버(mysql 프로필)는 native다. 프록시가 사설망(10.x, 172.16~31.x, 192.168.x)이나
+  # 같은 PC(127.0.0.1)에 있으면 그대로 되고, 공인 IP에 있으면 SERVER_INTERNAL_PROXIES에 그 주소(정규식)를 넣는다.
+  forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:none}
+  tomcat:
+    remoteip:
+      internal-proxies: ${SERVER_INTERNAL_PROXIES:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|169\.254\.\d{1,3}\.\d{1,3}|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}|0:0:0:0:0:0:0:1|::1}
 
 inksight:
   # 내담자 검사 기록(JSON)을 저장하는 폴더
@@ -135,6 +142,8 @@ spring:
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
 server:
+  # 서버는 프록시(nginx 등) 뒤에서 돌린다고 보고 실제 접속 IP를 읽는다(위 설명 참고). 프록시 없이 직접 열면 SERVER_FORWARD_HEADERS_STRATEGY=none
+  forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:native}
   servlet:
     session:
       cookie:
