@@ -306,11 +306,15 @@ public class OcrService {
             }
             list.add(job);
         }
-        int added = examService.appendResponses(list.getFirst().getExam().getId(), byCard);
+        Long examId = list.getFirst().getExam().getId();
         for (OcrJob job : list) {
-            job.setStatus(OcrStatus.CONFIRMED);
-            job.setUpdatedAt(LocalDateTime.now());
-            jobs.save(job);
+            // 위의 상태 확인은 동시에 온 요청을 막지 못한다. 먼저 차지한 요청만 기록에 넣게 한다(졌으면 롤백)
+            if (jobs.claim(job.getId(), OcrStatus.DONE, OcrStatus.CONFIRMED, LocalDateTime.now()) == 0) {
+                throw ApiException.conflict("이미 기록에 추가한 사진이 있습니다.");
+            }
+        }
+        int added = examService.appendResponses(examId, byCard);
+        for (OcrJob job : list) {
             deleteImage(job); // 읽은 결과는 기록에 들어갔으니 사진은 더 쓰지 않는다
         }
         return added;
