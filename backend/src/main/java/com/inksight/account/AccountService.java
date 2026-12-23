@@ -138,7 +138,10 @@ public class AccountService {
         if (!encoder.matches(password, u.getPassword())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "지금 비밀번호가 맞지 않습니다.");
         }
+
         users.delete(u);
         sessions.revokeAll(u.getEmail()); // 다른 기기에서 열려 있는 로그인을 끊는다.
+
+        // TODO : 로컬 파일 삭제
     }
 }
