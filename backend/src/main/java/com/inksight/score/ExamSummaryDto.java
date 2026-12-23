@@ -7,8 +7,10 @@ import org.flywaydb.core.internal.util.JsonUtils;
 import org.springframework.http.HttpStatus;
 import tools.jackson.core.type.TypeReference;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 @Data
@@ -116,36 +118,64 @@ public class ExamSummaryDto {
     public void update(ExamSummaryDto overrides) {
         if(overrides == null) throw new ApiException(HttpStatus.BAD_REQUEST, "변경할 값이 존재하지 않습니다.");
 
-        Map<String, Map<String, Object>> sources = overrides.sections();
+        Map<String, Map<String, Object>> targets = this.sections();
+        // 전부 검증한 뒤 한 번에 반영한다. (중간에 실패해도 일부만 바뀌지 않도록)
+        List<Runnable> changes = new ArrayList<>();
 
-        // overrides 에는 변경될 값만 들어와있을테니, 해당 값으로만 조회해서 변경해도 될듯
-        sources.forEach((section, source)-> {
-            if(source != null) {
-                Map<String, Object> target = this.sections().get(section);
-                source.forEach((k, v) -> {
-                    if(target.containsKey(k) && v != null && !String.valueOf(v).isBlank()) {
-                        // 수정하기 전에 타입을 확인한다.
-                        if(checkType(target.get(k)) == checkType(v)) {
-                            if(checkType(v) == 5) {
-                                Map<String, Object> targetMap = (Map<String, Object>) target.get(k);
-                                ((Map<String, Object>) v).forEach((mapK, mapV) -> {
-                                    // 맵일 경우 그 안에서 하나씩 타입 체크 하고 있는 값만 put
-                                    if(checkType(targetMap.get(mapK)) == checkType(mapV)) {
-                                        targetMap.put(mapK, mapV);
-                                    } else {
-                                        throw ApiException.badRequest(k + "의 " + mapK + " 키의 수정하려는 값이 기존 값의 타입과 일치하지 않습니다.");
-                                    }
-                                });
-                            } else {
-                                target.put(k, v);
-                            }
-                        } else {
-                            throw ApiException.badRequest(k + " 키의 수정하려는 값이 기존 값의 타입과 일치하지 않습니다.");
-                        }
-                    }
-                });
-            }
+        overrides.sections().forEach((section, source) -> {
+            // location ~ specialScores 는 수정 대상이 아니므로 무시한다.
+            if(!SummarySchema.isEditable(section)) return;
+
+            Map<String, Object> target = targets.get(section);
+            if(source == null || target == null) return;
+
+            source.forEach((k, v) -> {
+                if(!target.containsKey(k) || isEmpty(v)) return;
+
+                String path = section + "." + k;
+                if(target.get(k) instanceof Map<?, ?> nested) {
+                    collectNested(section, k, nested, v, changes);
+                } else {
+                    Object converted = convert(path, SummarySchema.typeOf(section, k), v);
+                    changes.add(() -> target.put(k, converted));
+                }
+            });
         });
+
+        changes.forEach(Runnable::run);
+    }
+
+    /** 값이 Map 인 항목은 안쪽 키마다 변환한다. */
+    @SuppressWarnings("unchecked")
+    private void collectNested(String section, String key, Map<?, ?> nested, Object value, List<Runnable> changes) {
+        String path = section + "." + key;
+        if(!(value instanceof Map<?, ?> source)) {
+            throw ApiException.badRequest(path + " 항목은 객체 형태여야 합니다.");
+        }
+
+        Map<String, Object> target = (Map<String, Object>) nested;
+        source.forEach((rawKey, v) -> {
+            String subKey = String.valueOf(rawKey);
+            if(isEmpty(v)) return;
+            if(!target.containsKey(subKey)) {
+                throw ApiException.badRequest(path + "." + subKey + " 은(는) 존재하지 않는 항목입니다.");
+            }
+            Object converted = convert(path + "." + subKey, SummarySchema.typeOf(section, key, subKey), v);
+            changes.add(() -> target.put(subKey, converted));
+        });
+    }
+
+    private static Object convert(String path, FieldType type, Object value) {
+        if(type == null) throw ApiException.badRequest(path + " 항목의 타입이 정의되어 있지 않습니다.");
+        try {
+            return type.convert(value);
+        } catch(IllegalArgumentException e) {
+            throw ApiException.badRequest(path + " : " + e.getMessage());
+        }
+    }
+
+    private static boolean isEmpty(Object v) {
+        return v == null || (v instanceof String s && s.isBlank());
     }
 
     /** 구조적 요약 섹션들 (선언 순서 유지) */
