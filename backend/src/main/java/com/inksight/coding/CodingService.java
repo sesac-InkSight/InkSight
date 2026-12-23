@@ -19,6 +19,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -41,6 +43,26 @@ public class CodingService {
     public static final String CHECK = "NEEDS_CHECK"; // 확인 필요
     public static final String NO_AI = "NO_AI_SUGGESTION"; // AI 제안 없음
     public static final String DONE = "CONFIRMED"; // 확정
+
+    /**
+     * 부호를 확정·취소하는 일은 검사 전체를 읽어 고친 뒤 통째로 쓴다. 두 탭에서 서로 다른 반응을 거의 동시에 확정하면
+     * 나중에 쓴 쪽이 먼저 쓴 쪽의 확정을 덮어쓰므로, 같은 검사의 이 일들은 한 번에 하나씩 하게 한다.
+     * 검사 번호로 칸을 나눠(다른 검사끼리는 기다리지 않는다) 잠금을 쓰고, 서버가 하나일 때만 맞다.
+     * shortcut: 서버를 여러 대로 늘리면 DB 기록 번호 비교로 바꿔야 한다.
+     */
+    private static final int LOCK_STRIPES = 64;
+    private final ReentrantLock[] editLocks = java.util.stream.Stream.generate(ReentrantLock::new)
+            .limit(LOCK_STRIPES).toArray(ReentrantLock[]::new);
+
+    private <T> T exclusive(long examId, Supplier<T> body) {
+        ReentrantLock lock = editLocks[(int) (examId & (LOCK_STRIPES - 1))];
+        lock.lock();
+        try {
+            return body.get();
+        } finally {
+            lock.unlock();
+        }
+    }
 
     private final ExamService exams;
     private final LocationJudge judge;
@@ -388,23 +410,27 @@ public class CodingService {
 
     /** [수정]: 입력한 부호를 검토하고 확정한다. */
     public ExamDocument updateCode(long examId, String responseId, String text, String reviewedWarnings) {
-        ExamDocument doc = editable(examId);
-        Response r = find(doc, responseId);
-        return confirmCode(doc, r, text, reviewedWarnings);
+        return exclusive(examId, () -> {
+            ExamDocument doc = editable(examId);
+            Response r = find(doc, responseId);
+            return confirmCode(doc, r, text, reviewedWarnings);
+        });
     }
 
     /** [수락]: 제안된 부호를 그대로 확정한다. */
     public ExamDocument accept(long examId, String responseId, boolean areaConfirmed, String reviewedWarnings) {
-        ExamDocument doc = editable(examId);
-        Response r = find(doc, responseId);
-        Coding c = r.getCoding();
-        if (c == null || c.getCode() == null) {
-            throw ApiException.badRequest("제안된 부호가 없습니다. 부호를 직접 입력해 주세요.");
-        }
-        if (c.isLocationUncertain() && !areaConfirmed) {
-            throw ApiException.badRequest("반응영역을 확인한 뒤 [영역 확인 후 확정]을 눌러 주세요.");
-        }
-        return confirmCode(doc, r, c.getCode(), reviewedWarnings);
+        return exclusive(examId, () -> {
+            ExamDocument doc = editable(examId);
+            Response r = find(doc, responseId);
+            Coding c = r.getCoding();
+            if (c == null || c.getCode() == null) {
+                throw ApiException.badRequest("제안된 부호가 없습니다. 부호를 직접 입력해 주세요.");
+            }
+            if (c.isLocationUncertain() && !areaConfirmed) {
+                throw ApiException.badRequest("반응영역을 확인한 뒤 [영역 확인 후 확정]을 눌러 주세요.");
+            }
+            return confirmCode(doc, r, c.getCode(), reviewedWarnings);
+        });
     }
 
     private ExamDocument confirmCode(ExamDocument doc, Response r, String text, String reviewedWarnings) {
@@ -448,17 +474,23 @@ public class CodingService {
 
     /** 확정을 취소하고 다시 고칠 수 있게 한다. */
     public ExamDocument unconfirm(long examId, String responseId) {
-        ExamDocument doc = editable(examId);
-        Response r = find(doc, responseId);
-        if (r.getCoding() != null) {
-            r.getCoding().setConfirmed(false);
-            r.getCoding().setStatus(statusOf(r.getCoding()));
-        }
-        return save(doc);
+        return exclusive(examId, () -> {
+            ExamDocument doc = editable(examId);
+            Response r = find(doc, responseId);
+            if (r.getCoding() != null) {
+                r.getCoding().setConfirmed(false);
+                r.getCoding().setStatus(statusOf(r.getCoding()));
+            }
+            return save(doc);
+        });
     }
 
     /** [부호 확정]: 모든 반응이 확정되어야 한다. 구조적 요약을 계산하고 SUMMARY 단계로 넘어간다. */
     public ExamDocument confirmAll(long examId) {
+        return exclusive(examId, () -> confirmAllNow(examId));
+    }
+
+    private ExamDocument confirmAllNow(long examId) {
         ExamDocument doc = exams.get(examId);
         if (doc.getState() != ExamState.ENCODING) {
             throw ApiException.conflict("부호 검토 단계가 아닙니다.");
@@ -480,6 +512,10 @@ public class CodingService {
      * 점수는 부호를 다시 확정하면 다시 계산된다.
      */
     public ExamDocument reopen(long examId) {
+        return exclusive(examId, () -> reopenNow(examId));
+    }
+
+    private ExamDocument reopenNow(long examId) {
         ExamDocument doc = exams.get(examId);
         if (!doc.getState().atLeast(ExamState.SUMMARY)) {
             return doc;
