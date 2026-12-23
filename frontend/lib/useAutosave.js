@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { createAutosave, initialAutosave } from "@/lib/autosave";
+import { createAutosave, initialAutosave } from "./autosave.js";
 
 // 자동 저장 상태 전환(lib/autosave.js)을 화면에 붙인다. 돌려주는 값: [제어 객체, 상태]
 export function useAutosave({ save, getItems, onFailure }) {
