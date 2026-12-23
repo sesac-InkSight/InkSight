@@ -272,6 +272,7 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                             onClick={() => toggle(r.id)}
                             title="눌러서 크게 보기"
                             aria-label={`반응 ${r.no} 표시 위치 크게 보기`}
+                            aria-expanded={isOpen}
                           >
                             <CardCanvas
                               src={cardImage(r.card)}
@@ -288,7 +289,7 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                           </div>
                         </td>
                         <td>
-                          <button className={styles.respBtn} onClick={() => toggle(r.id)}>
+                          <button className={styles.respBtn} onClick={() => toggle(r.id)} aria-expanded={isOpen}>
                             <span className={styles.tw}>{isOpen ? "▼" : "▶"}</span>
                             {r.response}
                           </button>
@@ -300,6 +301,7 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                               <input
                                 className={`input code ${styles.codeInput}`}
                                 value={drafts[r.id] ?? ""}
+                                aria-label={`반응 ${r.no} 부호`}
                                 placeholder="예: W+ Mpo (H) Cg 1.0 GHR"
                                 onChange={(e) => setDrafts({ ...drafts, [r.id]: e.target.value.replace(HANGUL, "") })}
                                 // 한글 조합 중 Enter는 글자를 확정하는 키라서 "수락"으로 보지 않는다
