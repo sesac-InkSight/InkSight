@@ -7,6 +7,7 @@ import OcrLimitModal from "@/components/OcrLimitModal";
 import OcrUnavailableModal from "@/components/OcrUnavailableModal";
 import TopBar from "@/components/TopBar";
 import { api, CARDS } from "@/lib/api";
+import { askNotifyPermission, notify } from "@/lib/notify";
 import { shrinkImage } from "@/lib/shrinkImage";
 import styles from "./ocr.module.css";
 
@@ -240,6 +241,7 @@ export default function OcrPage() {
   };
 
   const readAll = () => {
+    askNotifyPermission(); // 다른 탭에서 기다려도 끝나면 알려 줄 수 있게 허용을 묻는다
     setAdded(null);
     setError("");
     items.filter((it) => !it.job && !it.error).forEach(readOne);
@@ -278,6 +280,21 @@ export default function OcrPage() {
     return () => clearInterval(t);
   }, [anyBusy]);
   const started = items.filter((it) => it.job || it.error);
+
+  // 올린 사진을 모두 읽었으면(읽는 중이던 것이 하나도 안 남았으면) 한 번 알린다
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    if (anyBusy) {
+      wasBusy.current = true;
+    } else if (wasBusy.current) {
+      wasBusy.current = false;
+      const failed = started.filter((it) => it.job?.status === "FAILED" || it.error).length;
+      notify(
+        "사진 읽기가 끝났습니다",
+        failed ? `${started.length}장 중 ${failed}장은 읽지 못했습니다. 화면에서 확인해 주세요.` : `사진 ${started.length}장을 모두 읽었습니다. 결과를 확인해 주세요.`
+      );
+    }
+  }, [anyBusy]); // eslint-disable-line react-hooks/exhaustive-deps
   const finished = started.filter((it) => !busyOf(it)).length;
   const progress = started.length
     ? started.reduce((sum, it) => {
