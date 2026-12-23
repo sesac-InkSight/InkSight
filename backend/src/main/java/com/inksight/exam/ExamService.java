@@ -112,8 +112,8 @@ public class ExamService {
         int max = Math.clamp(limit, 1, 20);
         PageRequest page = PageRequest.of(0, max);
         List<ExamDtos.Suggestion> all = new ArrayList<>();
-        repository.suggestCodes(key, page).forEach(t -> all.add(new ExamDtos.Suggestion(t, "code")));
-        repository.suggestNames(key, page).forEach(t -> all.add(new ExamDtos.Suggestion(t, "name")));
+        repository.suggestCodes(currentUser.id(), key, page).forEach(t -> all.add(new ExamDtos.Suggestion(t, "code")));
+        repository.suggestNames(currentUser.id(), key, page).forEach(t -> all.add(new ExamDtos.Suggestion(t, "name")));
         String lower = key.toLowerCase();
         // 글자로 시작하는 것이 먼저, 그다음 가나다·알파벳 순(정렬은 안정적이라 코드가 이름보다 앞에 온다)
         all.sort((a, c) -> Boolean.compare(!a.text().toLowerCase().startsWith(lower), !c.text().toLowerCase().startsWith(lower)));
