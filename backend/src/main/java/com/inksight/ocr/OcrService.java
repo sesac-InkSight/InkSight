@@ -189,7 +189,7 @@ public class OcrService {
     private static final List<OcrStatus> OPEN = List.of(OcrStatus.PENDING, OcrStatus.RUNNING, OcrStatus.DONE);
 
     public OcrJob create(Long examId, MultipartFile file) {
-        ExamFile exam = exams.findById(examId).orElseThrow(() -> ApiException.notFound("검사를 찾을 수 없습니다"));
+        ExamFile exam = ownedExam(examId);
         if (jobs.countByExam_IdAndStatusInAndCreatedAtAfter(examId, OPEN, LocalDateTime.now().minus(OPEN_WINDOW))
                 >= MAX_OPEN_PHOTOS) {
             throw ApiException.conflict("한 번에 올릴 수 있는 사진은 최대 " + MAX_OPEN_PHOTOS
@@ -333,6 +333,7 @@ public class OcrService {
      */
     @Transactional
     public int discardOpen(Long examId) {
+        ownedExam(examId);
         List<OcrJob> open = jobs.findByExam_IdAndStatusNot(examId, OcrStatus.CONFIRMED);
         open.forEach(this::deleteImage);
         // 화면이 열릴 때 이 정리를 두 번 부르거나 개별 삭제와 겹치면 같은 행을 두 번 지우려 해 낙관적 잠금 오류(500)가 났다.
@@ -341,8 +342,16 @@ public class OcrService {
         return open.size();
     }
 
+    /** 로그인한 계정의 검사만 돌려준다. 없으면 404, 남의 검사면 403 */
+    private ExamFile ownedExam(Long examId) {
+        return examService.requireOwned(examId);
+    }
+
+    /** 내 검사의 작업만 돌려준다. 작업 번호만 알면 남의 결과와 사진을 볼 수 있던 구멍을 막는다. */
     public OcrJob get(Long id) {
-        return jobs.findById(id).orElseThrow(() -> ApiException.notFound("작업을 찾을 수 없습니다"));
+        OcrJob job = jobs.findById(id).orElseThrow(() -> ApiException.notFound("작업을 찾을 수 없습니다"));
+        ownedExam(job.getExam().getId());
+        return job;
     }
 
     public byte[] image(OcrJob job) {

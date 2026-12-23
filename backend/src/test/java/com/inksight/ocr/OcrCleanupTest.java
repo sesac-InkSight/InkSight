@@ -18,6 +18,7 @@ import java.time.Duration;
 import java.time.Instant;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.test.context.TestSecurityContextHolder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +35,15 @@ import tools.jackson.databind.json.JsonMapper;
 class OcrCleanupTest {
     @Autowired
     MockMvc mvc;
+    private org.springframework.mock.web.MockHttpSession here;
+    private org.springframework.security.core.Authentication auth;
+
+    @org.junit.jupiter.api.BeforeEach
+    void account() throws Exception {
+        here = OcrTestAccounts.signUp(mvc, "ROLE_USER");
+        auth = TestSecurityContextHolder.getContext().getAuthentication();
+    }
+
     @Autowired
     ExamService exams;
     @Autowired
@@ -47,7 +57,7 @@ class OcrCleanupTest {
         long exam = exams.create(new CreateExamRequest("C-" + System.nanoTime(), null, "2026-12-13")).getId();
         ByteArrayOutputStream o = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(20, 20, BufferedImage.TYPE_INT_RGB), "png", o);
-        var res = mvc.perform(multipart("/api/ocr").with(csrf()).param("examId", String.valueOf(exam))
+        var res = mvc.perform(multipart("/api/ocr").with(csrf()).session(here).param("examId", String.valueOf(exam))
                         .file(new MockMultipartFile("file", "a.png", "image/png", o.toByteArray())))
                 .andReturn().getResponse().getContentAsString();
         return JsonMapper.builder().build().readTree(res).get("id").asLong();
@@ -56,7 +66,7 @@ class OcrCleanupTest {
     private void waitFor(long id, String state) throws Exception {
         for (int i = 0; i < 50; i++) {
             String now = JsonMapper.builder().build().readTree(
-                    mvc.perform(get("/api/ocr/" + id)).andReturn().getResponse().getContentAsString()).get("status").asString();
+                    mvc.perform(get("/api/ocr/" + id).session(here)).andReturn().getResponse().getContentAsString()).get("status").asString();
             if (now.equals(state)) {
                 return;
             }
@@ -83,7 +93,7 @@ class OcrCleanupTest {
         long id = upload();
         waitFor(id, "DONE");
         assertThat(imageOf(id)).exists();
-        mvc.perform(post("/api/ocr/confirm").with(csrf()).contentType("application/json")
+        mvc.perform(post("/api/ocr/confirm").with(csrf()).session(here).contentType("application/json")
                         .content("{\"jobIds\":[" + id + "],\"cards\":[{\"cardNo\":1,\"responses\":[{\"responseText\":\"나비\",\"inquiryText\":\"\"}]}]}"))
                 .andExpect(status().isOk());
         assertThat(imageOf(id)).doesNotExist();
@@ -111,6 +121,7 @@ class OcrCleanupTest {
         Path image = imageOf(id);
         assertThat(image).exists();
 
+        TestSecurityContextHolder.setAuthentication(auth); // 요청이 끝나면 로그인 상태가 지워지므로 다시 건다
         service.discard(id);
 
         assertThat(jobs.existsById(id)).isFalse(); // 같은 트랜잭션에서는 작업이 지워진 것으로 보이지만

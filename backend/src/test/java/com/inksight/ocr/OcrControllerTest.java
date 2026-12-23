@@ -44,6 +44,7 @@ class OcrControllerTest {
     org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     private MockHttpSession here;
+    private TestingAuthenticationToken me;
 
     @BeforeEach
     private void signUp() throws Exception {
@@ -52,7 +53,8 @@ class OcrControllerTest {
         mvc.perform(post("/api/account/signup").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
             .content("{\"email\":\"" + email + "\",\"password\":\"" + "test1234" + "\"}")).andExpect(status().isOk());
 
-        TestSecurityContextHolder.setAuthentication(new TestingAuthenticationToken(email, null, "ROLE_USER"));
+        me = new TestingAuthenticationToken(email, null, "ROLE_USER");
+        TestSecurityContextHolder.setAuthentication(me);
     }
 
     private static byte[] png(int w, int h) throws Exception {
@@ -62,6 +64,7 @@ class OcrControllerTest {
     }
 
     private long newExam() {
+        TestSecurityContextHolder.setAuthentication(me); // 요청이 끝나면 로그인 상태가 지워지므로 다시 건다
         return exams.create(new CreateExamRequest("O-" + System.nanoTime(), null, "2026-12-13")).getId();
     }
 

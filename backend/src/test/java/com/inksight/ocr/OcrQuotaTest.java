@@ -19,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.test.context.TestSecurityContextHolder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.test.web.servlet.MockMvc;
@@ -29,6 +30,13 @@ import org.springframework.test.web.servlet.MockMvc;
 @WithMockUser(roles = "USER")
 class OcrQuotaTest {
     @Autowired MockMvc mvc;
+    private org.springframework.mock.web.MockHttpSession here;
+
+    @org.junit.jupiter.api.BeforeEach
+    void account() throws Exception {
+        here = OcrTestAccounts.signUp(mvc, "ROLE_USER");
+    }
+
     @Autowired ExamService exams;
 
     @Test
@@ -50,7 +58,7 @@ class OcrQuotaTest {
     }
 
     private void upload(long exam, byte[] bytes) throws Exception {
-        mvc.perform(multipart("/api/ocr").with(csrf()).param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", bytes)));
+        mvc.perform(multipart("/api/ocr").with(csrf()).session(here).param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", bytes)));
     }
 
     @Test
@@ -62,13 +70,13 @@ class OcrQuotaTest {
 
         upload(exam, png);
         upload(exam, new byte[] {1, 2, 3}); // 사진이 아니라서 거절되면 횟수를 쓰지 않는다
-        mvc.perform(get("/api/ocr/status")).andExpect(jsonPath("$.used").value(1)).andExpect(jsonPath("$.limit").value(2));
+        mvc.perform(get("/api/ocr/status").session(here)).andExpect(jsonPath("$.used").value(1)).andExpect(jsonPath("$.limit").value(2));
         upload(exam, png);
 
-        mvc.perform(multipart("/api/ocr").with(csrf()).param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png)))
+        mvc.perform(multipart("/api/ocr").with(csrf()).session(here).param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png)))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("OCR_LIMIT_REACHED"));
-        mvc.perform(get("/api/ocr/status")).andExpect(jsonPath("$.used").value(2));
+        mvc.perform(get("/api/ocr/status").session(here)).andExpect(jsonPath("$.used").value(2));
     }
 
     @Autowired OcrQuota quota;
@@ -78,16 +86,16 @@ class OcrQuotaTest {
         long exam = exams.create(new CreateExamRequest("X-" + System.nanoTime(), null, "2026-12-13")).getId();
         quota.markExhausted();
         try {
-            mvc.perform(get("/api/ocr/status")).andExpect(jsonPath("$.available").value(false))
+            mvc.perform(get("/api/ocr/status").session(here)).andExpect(jsonPath("$.available").value(false))
                     .andExpect(jsonPath("$.reason").value("AI_QUOTA_EXHAUSTED"));
-            mvc.perform(multipart("/api/ocr").with(csrf()).param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png())))
+            mvc.perform(multipart("/api/ocr").with(csrf()).session(here).param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png())))
                     .andExpect(status().isServiceUnavailable())
                     .andExpect(jsonPath("$.code").value("AI_QUOTA_EXHAUSTED"));
-            mvc.perform(get("/api/ocr/status")).andExpect(jsonPath("$.used").value(0));
+            mvc.perform(get("/api/ocr/status").session(here)).andExpect(jsonPath("$.used").value(0));
         } finally {
             quota.clearExhausted();
         }
-        mvc.perform(get("/api/ocr/status")).andExpect(jsonPath("$.reason").value("PROVIDER_OFF")); // 이 시험은 더미 모드라 풀리면 원래 이유로 돌아간다
+        mvc.perform(get("/api/ocr/status").session(here)).andExpect(jsonPath("$.reason").value("PROVIDER_OFF")); // 이 시험은 더미 모드라 풀리면 원래 이유로 돌아간다
     }
 
     private byte[] png() throws Exception {
@@ -100,19 +108,21 @@ class OcrQuotaTest {
     @WithAnonymousUser
     void loggedOutCannotUploadButStatusExplainsWhy() throws Exception {
         long exam = exams.create(new CreateExamRequest("L-" + System.nanoTime(), null, "2026-12-13")).getId();
+        TestSecurityContextHolder.clearContext(); // 검사는 가입한 계정으로 만들고, 요청은 로그인하지 않은 채로 보낸다
         mvc.perform(multipart("/api/ocr").with(csrf()).param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png())))
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/ocr/status")).andExpect(status().isOk()).andExpect(jsonPath("$.reason").value("LOGIN_REQUIRED"));
     }
 
     @Test
-    @WithMockUser(username = "boss", roles = "ADMIN")
     void adminIsNotLimited() throws Exception {
+        TestSecurityContextHolder.setAuthentication(new org.springframework.security.authentication.TestingAuthenticationToken(
+                TestSecurityContextHolder.getContext().getAuthentication().getName(), null, "ROLE_ADMIN"));
         long exam = exams.create(new CreateExamRequest("A-" + System.nanoTime(), null, "2026-12-13")).getId();
         for (int i = 0; i < 4; i++) { // 한도(2)를 넘겨도 계속 받는다
-            mvc.perform(multipart("/api/ocr").with(csrf()).param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png())))
+            mvc.perform(multipart("/api/ocr").with(csrf()).session(here).param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png())))
                     .andExpect(status().isAccepted());
         }
-        mvc.perform(get("/api/ocr/status")).andExpect(jsonPath("$.limit").value(0)).andExpect(jsonPath("$.used").value(0));
+        mvc.perform(get("/api/ocr/status").session(here)).andExpect(jsonPath("$.limit").value(0)).andExpect(jsonPath("$.used").value(0));
     }
 }
