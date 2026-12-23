@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import OcrLeaveModal from "@/components/OcrLeaveModal";
 import OcrLimitModal from "@/components/OcrLimitModal";
 import OcrUnavailableModal from "@/components/OcrUnavailableModal";
 import TopBar from "@/components/TopBar";
@@ -76,6 +77,7 @@ export default function OcrPage() {
   const [isDragging, setIsDragging] = useState(false);
   const [saving, setSaving] = useState(false);
   const [added, setAdded] = useState(null);
+  const [leaveAsk, setLeaveAsk] = useState(false); // 읽은 결과를 두고 기록 화면으로 나가려 할 때 묻는 창
   const timers = useRef({});
   const gone = useRef(new Set()); // 목록에서 지운 사진. 상태 확인을 더 이어 가지 않는다
   const alive = useRef(true); // 화면을 떠난 뒤에는 상태 확인을 이어 가지 않는다
@@ -371,6 +373,7 @@ export default function OcrPage() {
   return (
     <>
       <TopBar />
+      {leaveAsk && <OcrLeaveModal onCancel={() => setLeaveAsk(false)} onLeave={() => router.push(`/exams/${id}/record`)} />}
       {quotaNotice && <OcrLimitModal limit={quota.limit} used={quota.used} onClose={() => setQuotaNotice(false)} />}
       <main className="wrap">
         <div className={styles.head}>
@@ -380,7 +383,15 @@ export default function OcrPage() {
               사진 읽기 남은 횟수 <b>{Math.max(0, quota.limit - quota.used)}</b> / {quota.limit}
             </span>
           )}
-          <Link href={`/exams/${id}/record`} className="btn sm">
+          <Link
+            href={`/exams/${id}/record`}
+            className="btn sm"
+            onClick={(e) => {
+              if (!reviewing || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; // 결과가 없거나 새 탭으로 여는 클릭은 그대로 둔다
+              e.preventDefault();
+              setLeaveAsk(true);
+            }}
+          >
             ← 기록 화면으로
           </Link>
         </div>
