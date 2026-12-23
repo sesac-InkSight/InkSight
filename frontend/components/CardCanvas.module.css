@@ -9,11 +9,12 @@
 .stage {
   position: relative;
   user-select: none;
-  touch-action: none;
 }
 
+/* 그릴 수 있을 때만 터치 이동을 막는다. 읽기 전용 그림 위에서는 페이지가 그대로 스크롤된다 */
 .editable {
   cursor: crosshair;
+  touch-action: none;
 }
 
 .img {
