@@ -399,6 +399,19 @@ public class ExamService {
         storage.write(f.getFileName(), doc);
     }
 
+    /**
+     * 로그인한 계정의 검사인지 확인한다. 없으면 404, 남의 검사면 403.
+     * 검사 번호를 본문이나 작업 번호로 받는 요청은 ExamInterceptor가 볼 수 없어서 서비스에서 직접 확인한다.
+     */
+    public ExamFile requireOwned(long id) {
+        ExamFile f = file(id);
+        Long me = currentUser.id();
+        if (me == null || !me.equals(f.getUserId())) {
+            throw ApiException.forbidden("해당 검사에 접근할 권한이 없습니다.");
+        }
+        return f;
+    }
+
     private ExamFile file(long id) {
         return repository.findById(id).orElseThrow(() -> ApiException.notFound("검사를 찾을 수 없습니다."));
     }
