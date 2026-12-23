@@ -22,7 +22,7 @@ public class AuditConfig implements WebMvcConfigurer {
                 "/api/ocr", "/api/ocr/**", "/api/admin/ai/**")
             .order(1);
         registry.addInterceptor(examInterceptor)
-                .addPathPatterns("/api/exams/**", "/api/analysis")
+                .addPathPatterns("/api/exams", "/api/exams/**", "/api/analysis", "/api/record", "/api/record/**")
                 .order(2);
     }
 }
