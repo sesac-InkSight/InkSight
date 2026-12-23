@@ -492,11 +492,11 @@ function ReportEditor({ doc, setDoc, busy, run }) {
 
       {reached && (
         <div className={styles.secB}>
+          <h3 className={styles.docTitle}>
+            해석 보고서 {editing ? "초안 (직접 고칠 수 있음)" : ""}
+          </h3>
           <div className={styles.repGrid}>
             <div>
-              <h3 className={styles.docTitle}>
-                해석 보고서 {editing ? "초안 (직접 고칠 수 있음)" : ""}
-              </h3>
               {editing ? (
                 <textarea
                   className={`input ${styles.docText}`}
