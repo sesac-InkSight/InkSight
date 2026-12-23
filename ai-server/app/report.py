@@ -1031,7 +1031,7 @@ async def generate_report_draft(
     # 사용할 수 있는 근거가 없으면 LLM을 호출하지 않는다.
     ea_eb_mismatch = False
 
-    if prompt.version == 12:
+    if prompt.version in (12, 13, 14, 15, 16):
         from app.report_interpretation_v2 import (
             build_control_report_context_v2,
         )
@@ -1040,6 +1040,22 @@ async def generate_report_draft(
             control_context = build_control_report_context_v2(
                 request.summary
             )
+
+            if prompt.version == 16:
+                from app.report_interpretation_v2 import (
+                    prepare_report_context_v16,
+                )
+                control_context = prepare_report_context_v16(
+                    control_context, request.summary
+                )
+
+            elif prompt.version == 15:
+                from app.report_interpretation_v2 import (
+                    prepare_report_context_v15,
+                )
+                control_context = prepare_report_context_v15(
+                    control_context
+                )
 
             available_scores = dict(
                 control_context["required_evidence"]
@@ -1099,11 +1115,11 @@ async def generate_report_draft(
 
 
     # v7에서는 해석 규칙 판단과 전문 지식 검색 결과를 추가한다.
-    if prompt.version == 12:
+    if prompt.version in (12, 13, 14, 15, 16):
         user_prompt = build_user_prompt(
             summary="{}",
             allowed_evidence=allowed_evidence_json,
-            version=12,
+            version=prompt.version,
             control_context=json.dumps(
                 control_context,
                 ensure_ascii=False,
@@ -1290,11 +1306,12 @@ async def generate_report_draft(
             "AI 보고서 본문이 비어 있습니다."
         )
 
-    if prompt.version == 12:
+    if prompt.version in (12, 13, 14, 15, 16):
         validated_output = validate_v12_report_output(
             validated_output,
             available_scores,
             control_context,
+            require_all=prompt.version in (15, 16),
         )
 
     elif prompt.version == 11:
@@ -1542,6 +1559,8 @@ def validate_v12_report_output(
     output,
     available_scores,
     control_context,
+    *,
+    require_all=False,
 ):
     import math
     import re
@@ -1616,6 +1635,10 @@ def validate_v12_report_output(
     )
 
     internal_fields = {
+        "discarded_hypothesis",
+        "finding_role",
+        "hypothesis_action",
+        "required_in_report",
         "hypothesis_status",
         "initial_hypothesis",
         "active_hypothesis",
@@ -1691,12 +1714,13 @@ def validate_v12_report_output(
     validate_v12_body_numbers(
         canonical_output.content,
         available_scores,
+        require_all=require_all,
     )
 
     return canonical_output
 
 
-def validate_v12_body_numbers(content, allowed_evidence):
+def validate_v12_body_numbers(content, allowed_evidence, *, require_all=False):
     import re
     from decimal import Decimal
 
@@ -1730,6 +1754,22 @@ def validate_v12_body_numbers(content, allowed_evidence):
         "eb(right)": "core.eb.right",
     }
 
+    if require_all:
+        labels.update({
+            "SumY": "core.SumY",
+            "m": "core.m",
+            "Afr": "affect.Afr",
+            "Zd": "mediation.Zd",
+            "EB (M)": "core.EB.left",
+            "EB (WSumC)": "core.EB.right",
+            "eb (FM+m)": "core.eb.left",
+            "eb (right)": "core.eb.right",
+        })
+
+    if require_all:
+        content = content.replace("\u2032", "'")
+        content = content.replace("\u02b9", "'")
+
     text = normalize_v12_validation_text(content)
     text = re.sub(r"[\u2010-\u2015\u2212](?=\s*\d)", "-", text)
 
@@ -1744,6 +1784,61 @@ def validate_v12_body_numbers(content, allowed_evidence):
         r"(?:약\s*)?"
     )
 
+    if require_all:
+        connector = (
+            r"\s*(?:의\s*)?"
+            r"(?:(?:점수|수치|값|총점|비율|"
+            r"두\s*구성값)\s*)?"
+            r"(?:에서|은|는|이|가|도|=|:|\(|\|)?\s*"
+            r"(?:(?:약|실제로|각각)\s*)*"
+        )
+
+    def is_non_observed(suffix):
+        suffix = suffix.lstrip()
+
+        suffix = re.sub(r"^점\s*", "", suffix)
+
+        if re.match(
+            r"(?:이라면|라면|이면|일\s*(?:때|경우)|"
+            r"인\s*경우|이었다면|"
+            r"이라고\s*(?:가정|볼\s*수\s*없)|"
+            r"이거나|"
+            r"(?:이|가|은|는)\s*아니|"
+            r"(?:으)?로\s*나타나지\s*않)",
+            suffix,
+        ):
+            return True
+
+        comparison = re.sub(
+            r"^(?:을|를|에)?\s*", "", suffix
+        )
+
+        if re.match(
+            r"(?:미만|이상|이하|초과|보다|"
+            r"기준|넘|도달하지\s*않|"
+            r"미치지\s*못|"
+            r"차적|차원|차|단계|가지|번째|"
+            r"개\s*(?:구성값|구성요소))",
+            comparison,
+        ):
+            return True
+
+        if re.match(
+            r"(?:에서|부터|~|∼|–)\s*[+-]?\d",
+            suffix,
+        ):
+            return True
+
+        if re.match(
+            r"(?:[+*/=]|-)\s*[+-]?\d",
+            suffix,
+        ):
+            return True
+
+        return False
+
+    seen_paths = set()
+
     def check_value(path, value):
         if path not in allowed_evidence:
             raise output_check_failed(
@@ -1755,6 +1850,8 @@ def validate_v12_body_numbers(content, allowed_evidence):
                 "보고서 본문의 지표 수치가 원본 근거와 일치하지 않습니다."
             )
 
+        seen_paths.add(path)
+
     # EB and eb paired values.
 
     pair_pattern = (
@@ -1762,12 +1859,27 @@ def validate_v12_body_numbers(content, allowed_evidence):
         r"(?P<label>EB|eb)"
         + connector
         + r"(?P<left>" + number + r")"
-        + r"\s*[:：]\s*"
+        + (
+            r"\s*(?:[:：]|대|과|와)\s*"
+            if require_all
+            else r"\s*[:：]\s*"
+        )
         + r"(?P<right>" + number + r")"
     )
 
     for match in re.finditer(pair_pattern, text):
         label = match.group("label")
+
+        if require_all:
+            suffix = text[match.end():].lstrip()
+
+            if re.match(r"[:：]\s*[+-]?\d", suffix):
+                raise output_check_failed(
+                    "보고서 본문의 지표 수치가 원본 근거와 일치하지 않습니다."
+                )
+
+            if is_non_observed(suffix):
+                continue
 
         check_value(
             f"core.{label}.left",
@@ -1801,6 +1913,9 @@ def validate_v12_body_numbers(content, allowed_evidence):
         if label in {"D", "es"}:
             if re.search(r"Adj\s+$", prefix):
                 continue
+
+        if require_all and is_non_observed(suffix):
+            continue
 
         # Comparisons, ranges, ordinals and arithmetic
         # are not direct assertions of observed values.
@@ -1843,6 +1958,17 @@ def validate_v12_body_numbers(content, allowed_evidence):
             indicator,
             match.group("number"),
         )
+
+    if require_all:
+        missing_paths = set(allowed_evidence) - seen_paths
+
+        if missing_paths:
+            raise output_check_failed(
+                "보고서 본문에 필수 근거 지표의 실제 수치가 누락되었습니다."
+            )
+
+    return seen_paths
+
 
 
 def normalize_v12_validation_text(text):

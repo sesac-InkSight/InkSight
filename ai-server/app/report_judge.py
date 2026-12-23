@@ -5,6 +5,9 @@ from typing import Any
 from app.report_judge_schemas import (
     CRITERION_IDS,
     LLMJudgeOutput,
+    LLMJudgeOutputV4,
+    JudgeCriterionResult,
+    QUALITY_CRITERION_IDS,
 )
 
 
@@ -257,6 +260,9 @@ def validate_judge_output(
             required_result=required_result,
         )
     )
+
+    if isinstance(output, LLMJudgeOutputV4):
+        applicable_criteria.update(QUALITY_CRITERION_IDS)
 
     # 9-6. 항목별 평가 결과 검증
     for criterion in output.criteria:
@@ -620,3 +626,140 @@ def validate_judge_v3_consistency(
         raise JudgeValidationError(
             "Identified problems require improvements."
         )
+
+
+def calculate_judge_v4_score(output: LLMJudgeOutputV4):
+    """Keep clinical and writing-quality scores independent."""
+
+    def summarize(ids):
+        items = [
+            item for item in output.criteria
+            if item.criterion_id in ids and item.applicable
+        ]
+
+        total = sum(item.score for item in items)
+        maximum = len(items) * 4
+
+        return {
+            "total_score": total,
+            "max_score": maximum,
+            "normalized_score": (
+                round(total / maximum * 100, 2)
+                if maximum else None
+            ),
+            "applicable_count": len(items),
+            "total_criteria_count": len(ids),
+            "not_applicable_count": len(ids) - len(items),
+            "not_applicable_ids": sorted(
+                item.criterion_id
+                for item in output.criteria
+                if item.criterion_id in ids
+                and not item.applicable
+            ),
+        }
+
+    return {
+        "clinical": summarize(CRITERION_IDS),
+        "writing_quality": summarize(QUALITY_CRITERION_IDS),
+    }
+
+
+def build_review_status_v4(output, required_evidence_check):
+    """Do not let writing quality compensate for clinical errors."""
+
+    clinical_output = LLMJudgeOutput(
+        criteria=[
+            JudgeCriterionResult.model_validate(item.model_dump())
+            for item in output.criteria
+            if item.criterion_id in CRITERION_IDS
+        ],
+        critical_issues=output.critical_issues,
+        strengths=output.strengths,
+        improvements=output.improvements,
+    )
+
+    status = build_review_status(
+        clinical_output,
+        required_evidence_check,
+    )
+
+    quality = calculate_judge_v4_score(output)["writing_quality"]
+    reasons = status["review_reasons"]
+
+    if quality["normalized_score"] < MIN_JUDGE_NORMALIZED_SCORE:
+        reasons.append("LOW_WRITING_QUALITY_SCORE")
+
+    if any(
+        item.criterion_id in QUALITY_CRITERION_IDS
+        and item.score < MIN_JUDGE_CRITERION_SCORE
+        for item in output.criteria
+    ):
+        reasons.append("LOW_WRITING_CRITERION_SCORE")
+
+    status["additional_review_required"] = bool(reasons)
+
+    return status
+
+
+def validate_judge_v4_consistency(output):
+    validate_judge_v3_consistency(output)
+
+    for item in output.criteria:
+        if item.criterion_id not in QUALITY_CRITERION_IDS:
+            continue
+
+        if item.score == 4:
+            continue
+
+        problems = [
+            finding for finding in item.findings
+            if finding.finding_type in {"error", "omission"}
+        ]
+
+        if not problems:
+            raise JudgeValidationError(
+                "Writing quality deduction requires "
+                "an error or omission finding."
+            )
+
+        if not output.improvements:
+            raise JudgeValidationError(
+                "Writing quality deduction requires improvements."
+            )
+
+
+def evaluate_judge_v4_body(content, allowed_evidence):
+    from app.report import (
+        ReportError,
+        validate_v12_body_numbers,
+    )
+
+    if not allowed_evidence:
+        return {
+            "passed": False,
+            "error_code": "NO_REQUIRED_EVIDENCE",
+            "validated_paths": [],
+        }
+
+    try:
+        seen = validate_v12_body_numbers(
+            content,
+            allowed_evidence,
+            require_all=True,
+        )
+    except ReportError as error:
+        if error.code != "OUTPUT_CHECK_FAILED":
+            raise
+
+        return {
+            "passed": False,
+            "error_code": error.code,
+            "message": error.message,
+            "validated_paths": None,
+        }
+
+    return {
+        "passed": True,
+        "error_code": None,
+        "validated_paths": sorted(seen),
+    }

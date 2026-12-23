@@ -30,6 +30,8 @@ from app.report_evidence import (
 
 from app.report_judge_schemas import (
     JUDGE_OUTPUT_SCHEMA,
+    JUDGE_OUTPUT_SCHEMA_V4,
+    LLMJudgeOutputV4,
     LLMJudgeOutput,
 )
 
@@ -45,6 +47,10 @@ from app.report_judge import (
     validate_judge_v3_consistency,
     calculate_judge_score,
     build_review_status,
+    calculate_judge_v4_score,
+    build_review_status_v4,
+    validate_judge_v4_consistency,
+    evaluate_judge_v4_body,
 )
 
 
@@ -266,22 +272,47 @@ async def run_report_judge(
 
     # 6-1. Judge 시스템 프롬프트 준비
     if prompt is None:
-        if report_version == "v12":
+        if report_version == "v16":
+            prompt = load_judge_prompt(version=5)
+        elif report_version == "v15":
+            prompt = load_judge_prompt(version=4)
+        elif report_version in ("v12", "v13", "v14"):
             prompt = load_judge_prompt(version=3)
         else:
             prompt = load_judge_prompt()
 
-    if (report_version == "v12") != (prompt.version == 3):
-        raise ValueError(
-            "Judge v3 requires report v12 and vice versa."
+    if prompt.version == 5:
+        compatible = report_version == "v16"
+    elif prompt.version == 4:
+        compatible = report_version in (
+            "v12", "v13", "v14", "v15"
+        )
+    elif prompt.version == 3:
+        compatible = report_version in (
+            "v12", "v13", "v14"
+        )
+    else:
+        compatible = report_version not in (
+            "v12", "v13", "v14", "v15", "v16"
         )
 
-    if prompt.version == 3:
+    if not compatible:
+        raise ValueError(
+            "Incompatible report and Judge versions."
+        )
+
+    if prompt.version in (3, 4, 5):
         from app.report_interpretation_v2 import (
             build_control_report_context_v2,
         )
 
         final_context = build_control_report_context_v2(summary)
+
+        if prompt.version == 5:
+            from app.report_interpretation_v2 import (
+                prepare_report_context_v16,
+            )
+            final_context = prepare_report_context_v16(final_context, summary)
 
         required_result = {
             key: value
@@ -330,12 +361,13 @@ async def run_report_judge(
         required_result=required_result,
         report_content=report_content,
         evidence_scores=evidence_scores,
+        judge_version=prompt.version,
     )
 
     # 6-3. Python 필수 근거 검증
     evidence_validator = (
         validate_required_evidence_v3
-        if prompt.version == 3
+        if prompt.version in (3, 4, 5)
         else validate_required_evidence
     )
 
@@ -343,6 +375,14 @@ async def run_report_judge(
         required_result=required_result,
         evidence_scores=evidence_scores,
     )
+
+    body_number_check = None
+
+    if prompt.version in (4, 5):
+        body_number_check = evaluate_judge_v4_body(
+            report_content,
+            allowed_evidence,
+        )
 
     # 6-4. 평가 실행 메타데이터
     metadata = {
@@ -371,7 +411,9 @@ async def run_report_judge(
         result = await client.complete(
             prompt.system,
             user_prompt,
-            JUDGE_OUTPUT_SCHEMA,
+            JUDGE_OUTPUT_SCHEMA_V4
+            if prompt.version in (4, 5)
+            else JUDGE_OUTPUT_SCHEMA,
         )
 
     except (
@@ -448,7 +490,11 @@ async def run_report_judge(
             )
 
         # JSON 구조 및 자료형 검증
-        output = LLMJudgeOutput.model_validate_json(
+        output_model = (
+            LLMJudgeOutputV4 if prompt.version in (4, 5)
+            else LLMJudgeOutput
+        )
+        output = output_model.model_validate_json(
             result.text
         )
 
@@ -463,7 +509,9 @@ async def run_report_judge(
             required_result=required_result,
         )
 
-        if prompt.version == 3:
+        if prompt.version in (4, 5):
+            validate_judge_v4_consistency(output)
+        elif prompt.version == 3:
             validate_judge_v3_consistency(output)
 
     except (
@@ -482,15 +530,31 @@ async def run_report_judge(
         ) from None
 
     # 6-8. 종합 점수 계산
-    score_summary = calculate_judge_score(
-        output
+    score_summary = (
+        calculate_judge_v4_score(output)
+        if prompt.version in (4, 5)
+        else calculate_judge_score(output)
     )
 
     # 6-9. 추가 검토 상태 구성
-    review_status = build_review_status(
+    review_builder = (
+        build_review_status_v4
+        if prompt.version in (4, 5)
+        else build_review_status
+    )
+    review_status = review_builder(
         output,
         required_evidence_check,
     )
+
+    if (
+        body_number_check is not None
+        and body_number_check["passed"] is not True
+    ):
+        review_status["review_reasons"].append(
+            "BODY_NUMBER_CHECK_FAILED"
+        )
+        review_status["additional_review_required"] = True
 
     # 6-10. 전체 실행 시간 계산
     metadata["elapsed_seconds"] = (
@@ -504,6 +568,11 @@ async def run_report_judge(
         "deterministic_evaluation": {
             "required_evidence_check": (
                 required_evidence_check
+            ),
+            **(
+                {"body_number_check": body_number_check}
+                if prompt.version in (4, 5)
+                else {}
             ),
         },
         "judge_evaluation": output.model_dump(

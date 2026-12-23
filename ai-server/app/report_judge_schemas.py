@@ -205,3 +205,67 @@ class LLMJudgeOutput(JudgeBaseModel):
 
 # 9. LLM 구조화 출력용 JSON Schema
 JUDGE_OUTPUT_SCHEMA = LLMJudgeOutput.model_json_schema()
+
+# Judge v4: separate report-writing quality criteria.
+QUALITY_CRITERION_IDS = (
+    "patient_centeredness",
+    "clinical_synthesis",
+    "professional_writing",
+    "conciseness",
+)
+
+QualityCriterionId = Literal[
+    "patient_centeredness",
+    "clinical_synthesis",
+    "professional_writing",
+    "conciseness",
+]
+
+CRITERION_IDS_V4 = CRITERION_IDS + QUALITY_CRITERION_IDS
+
+
+class JudgeCriterionResultV4(JudgeCriterionResult):
+    criterion_id: CriterionId | QualityCriterionId
+
+
+class LLMJudgeOutputV4(JudgeBaseModel):
+    criteria: list[JudgeCriterionResultV4] = Field(
+        min_length=12,
+        max_length=12,
+    )
+
+    critical_issues: list[JudgeCriticalIssue]
+    strengths: list[str]
+    improvements: list[str]
+
+    @model_validator(mode="after")
+    def validate_criteria(self):
+        ids = [item.criterion_id for item in self.criteria]
+
+        if len(ids) != len(set(ids)):
+            raise ValueError("Duplicate Judge criteria.")
+
+        if set(ids) != set(CRITERION_IDS_V4):
+            raise ValueError("Invalid Judge v4 criteria.")
+
+        by_id = {
+            item.criterion_id: item
+            for item in self.criteria
+        }
+
+        for criterion_id in QUALITY_CRITERION_IDS:
+            if not by_id[criterion_id].applicable:
+                raise ValueError(
+                    "Writing quality criteria must be applicable."
+                )
+
+        for issue in self.critical_issues:
+            if not by_id[issue.criterion_id].applicable:
+                raise ValueError(
+                    "Critical issue requires an applicable criterion."
+                )
+
+        return self
+
+
+JUDGE_OUTPUT_SCHEMA_V4 = LLMJudgeOutputV4.model_json_schema()

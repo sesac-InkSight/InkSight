@@ -16,10 +16,10 @@ from pathlib import Path
 
 
 # 실제 운영 기본 버전
-REPORT_PROMPT_VERSION = 12
+REPORT_PROMPT_VERSION = 14
 
 # 현재 지원하는 최대 프롬프트 버전
-MAX_REPORT_PROMPT_VERSION = 12
+MAX_REPORT_PROMPT_VERSION = 16
 
 # API 응답 promptVersion 칸에 나가는 기본값
 PROMPT_VERSION = f"v{REPORT_PROMPT_VERSION}"
@@ -129,7 +129,7 @@ section과 name에 지표 경로를 나누어 작성하지 마세요.
 """
 
     # v12 uses the final server interpretation context.
-    if version == 12:
+    if version in (12, 13, 14, 15, 16):
         required_inputs = (
             ("사용 가능한 근거 지표", allowed_evidence),
             ("최종 단계별 해석 결과", control_context),

@@ -656,3 +656,135 @@ def build_control_report_context_v2(summary):
         "stopped": result["stopped"],
         "clinical_review_status": "pending",
     }
+
+
+def prepare_report_context_v15(context):
+    """Prepare a report-writing view without changing clinical decisions."""
+    from copy import deepcopy
+
+    prepared = deepcopy(context)
+    qualified = prepared.get("qualified_hypothesis")
+
+    if qualified and qualified.get("rule_id") == "CONTROL_005":
+        qualified["interpretation"] = (
+            "스트레스가 증가하는 상황에서 심리적 과부하와 "
+            "행동 조절의 어려움을 경험할 가능성이 시사된다."
+        )
+
+        redundant = {
+            "후속 단계에서 가설의 타당성을 검토한다.",
+            "Do not infer actual past behavior from the score.",
+        }
+
+        qualified["limitations"] = [
+            item for item in qualified.get("limitations", [])
+            if item not in redundant
+        ]
+
+    for finding in prepared.get("findings", []):
+        if finding.get("rule_id") == "CONTROL_013":
+            finding["limitations"] = [
+                item for item in finding.get("limitations", [])
+                if item != "4단계와 5단계의 검토를 통해 초기 가설을 재평가한다."
+            ]
+
+    prepared.pop("observed_evidence", None)
+
+    return prepared
+
+
+
+def explain_reassessment_v16(context, summary):
+    """Explain evaluation limits without adding clinical findings."""
+    if context.get("hypothesis_status") != "reassess":
+        return
+
+    if context.get("stopped"):
+        return
+
+    if context.get("qualified_hypothesis") is not None:
+        return
+
+    result = interpret_control_v2(summary)
+
+    if result.get("initial_hypothesis") is None:
+        return
+
+    evaluations = {
+        item["rule_id"]: item
+        for item in result["evaluations"]
+    }
+
+    support = evaluations.get("CONTROL_012", {})
+    age_rule = evaluations.get("CONTROL_014", {})
+
+    limitations = context["limitations"]
+
+    if support.get("status") == "not_matched":
+        limitations.append(
+            "EA와 EB 및 Lambda의 관계가 초기 통제능력 "
+            "가설의 신뢰성을 지지하는 조건을 충족하지 않았다. "
+            "이는 초기 가설이 틀렸다는 판정이 아니다."
+        )
+
+    elif support.get("status") == "undetermined":
+        limitations.append(
+            "EA와 EB 및 Lambda를 통한 신뢰성 평가가 "
+            "확정되지 않아 초기 가설의 판단을 유보한다."
+        )
+
+    if (
+        age_rule.get("status") == "skipped"
+        and age_rule.get("reason") == "age_dependent_rule"
+    ):
+        limitations.append(
+            "연령 정보가 없어 연령 의존적 재평가 규칙을 "
+            "적용하지 않았다. 해당 규칙의 임상 해석은 "
+            "확정하거나 추정하지 않는다."
+        )
+
+    required = context["required_evidence"]
+
+    if "core.Adj es" in required:
+        limitations.append(
+            "Adj es는 Adj D의 과대평가 또는 과소평가 "
+            "가능성을 검토하는 지표이나, 연령별 기대 "
+            "범위와 비교하지 않았으므로 방향을 단정하지 않는다."
+        )
+
+    if "core.R" in required:
+        limitations.append(
+            "R은 통제능력 평가의 타당성을 검토하는 "
+            "보조 지표이며, R만으로 Adj D의 신뢰성을 "
+            "확정할 수 없다."
+        )
+
+    limitations.append(
+        "관련 지표의 관계와 판단 유보 이유를 설명하되 "
+        "보류된 초기 가설을 임상 소견으로 복원하지 않는다."
+    )
+
+
+def prepare_report_context_v16(context, summary=None):
+    """Distinguish discarded hypotheses from valid replacement findings."""
+    prepared = prepare_report_context_v15(context)
+
+    if summary is not None:
+        explain_reassessment_v16(prepared, summary)
+
+    if prepared.get("hypothesis_status") == "discarded":
+        prepared["discarded_hypothesis"] = {
+            "scope": "Adj D 기반 초기 통제능력 가설",
+            "reportable": False,
+        }
+
+        for finding in prepared.get("findings", []):
+            if (
+                finding.get("rule_id") in {"CONTROL_016", "CONTROL_017"}
+                and finding.get("action") == "discard"
+            ):
+                finding["hypothesis_action"] = finding.pop("action")
+                finding["finding_role"] = "replacement"
+                finding["required_in_report"] = True
+
+    return prepared
