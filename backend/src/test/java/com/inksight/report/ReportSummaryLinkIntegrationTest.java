@@ -1,6 +1,7 @@
 package com.inksight.report;
 
 import com.inksight.coding.CodingService;
+import com.inksight.exam.CodedExams;
 import com.inksight.exam.ExamDocument;
 import com.inksight.exam.ExamDtos.CreateExamRequest;
 import com.inksight.exam.ExamFileRepository;
@@ -166,8 +167,7 @@ class ReportSummaryLinkIntegrationTest {
     /** 부호 확정까지 마친 검사(SUMMARY). 요약표는 실제 계산기가 만들고 DB exam_summary에 저장된다 */
     private long summaryExam(String code) throws Exception {
         long id = exams.create(new CreateExamRequest(code, null, "2026-12-17")).getId();
-        ExamDocument doc = exams.get(id);
-        doc.setResponses(new ArrayList<>(List.of(
+        CodedExams.save(exams, id, new ArrayList<>(List.of(
                 response(1, "I", "Wo Fo A P 1.0"),
                 response(2, "II", "D+ Mpo (2) A P 3.0 FABCOM1"),
                 response(3, "III", "D+ FC- Hd,Cg 3.0 PHR"),
@@ -178,8 +178,6 @@ class ReportSummaryLinkIntegrationTest {
                 response(8, "VIII", "Do FCo Bt"),
                 response(9, "IX", "Ddo Fu (2) Ad"),
                 response(10, "X", "Do Mpu (2) Hd GHR"))));
-        doc.setState(ExamState.ENCODING);
-        exams.save(doc);
         ExamDocument s = coding.confirmAll(id);
         assertThat(s.getState()).isEqualTo(ExamState.SUMMARY);
         assertThat(summaries.findByExamId(id)).as("부호 확정 때 DB 요약표가 만들어진다").isNotNull();
