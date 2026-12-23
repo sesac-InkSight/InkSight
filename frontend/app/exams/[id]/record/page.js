@@ -10,6 +10,7 @@ import OcrUnavailableModal from "@/components/OcrUnavailableModal";
 import TopBar from "@/components/TopBar";
 import { useToast } from "@/components/Toast";
 import { api, CARDS, cardImage } from "@/lib/api";
+import { useAutosave } from "@/lib/useAutosave";
 import styles from "./record.module.css";
 
 const newId = () =>
@@ -51,12 +52,6 @@ const SAVE_LABEL = {
   conflict: { text: "저장 중단 · 다른 탭에서 바뀜", cls: "p-red" },
 };
 
-const AUTOSAVE_MS = 5000;
-
-// 다시 보내면 성공할 수 있는 오류: 연결 끊김, 로그인 풀림(다시 로그인하면 이어진다), 너무 잦은 요청, 서버 오류.
-// 그 밖의 4xx(분석이 시작된 검사, 지워진 검사, 권한 없음 등)는 몇 번을 보내도 같은 답이라 재시도하지 않는다.
-const retryable = (e) => e.status === 0 || e.status === 401 || e.status === 429 || e.status >= 500;
-
 export default function RecordPage() {
   const { id } = useParams();
   const router = useRouter();
@@ -80,7 +75,6 @@ export default function RecordPage() {
   const [doc, setDoc] = useState(null);
   const [responses, setResponses] = useState([]);
   const [card, setCard] = useState("I");
-  const [save, setSave] = useState("saved");
   const [error, setError] = useState("");
   const [fresh, setFresh] = useState(null);
   const [askWords, setAskWords] = useState(false); // 저장 안내 다음에 뜨는 '대체할 단어 입력' 창
@@ -88,20 +82,16 @@ export default function RecordPage() {
   const [sendingWords, setSendingWords] = useState(false);
   const [savedTo, setSavedTo] = useState(null); // Word 저장 안내 창이 열려 있으면 확인 뒤에 갈 주소
   const latest = useRef(responses);
-  const timer = useRef(null);
-  const saving = useRef(Promise.resolve());
-  const version = useRef(0); // 마지막으로 받은 기록 번호. 저장할 때 보내 두 탭의 덮어쓰기를 막는다
-  const conflict = useRef(false); // 다른 탭이 먼저 저장해 이 화면의 저장을 멈춘 상태
-  const [conflicted, setConflicted] = useState(false);
-  const halted = useRef(false); // 다시 보내도 소용없는 오류로 저장을 멈춘 상태
-  const [haltedMsg, setHaltedMsg] = useState("");
-  const mounted = useRef(true);
-  const [loggedOut, setLoggedOut] = useState(false); // 저장하다 로그인이 풀렸음을 알게 된 상태. 다시 로그인하면 저장이 이어진다
-  const failedNotified = useRef(false); // 자동 저장이 연달아 실패하는 동안 알림은 처음 한 번만 띄운다(그다음은 상태 알약이 알려 준다)
+  // 자동 저장 규칙(5초 뒤 저장, 재시도, 충돌·중단)은 lib/autosave.js에 있다
+  const [autosave, { status: save, conflict: conflicted, halted, haltedMessage: haltedMsg, loggedOut }] = useAutosave({
+    save: (items, version) => api.autoSave(id, items.filter((r) => !isBlank(r)), version), // 빈 칸은 저장하지 않는다. 번호는 서버가 다시 붙인다
+    getItems: () => latest.current,
+    onFailure: (e) => toast(`${e.message} 4초마다 다시 시도합니다.`, "error"),
+  });
   // 서버에서 받은 검사로 화면을 채운다. 고칠 수 있는 단계면 반응이 없는 카드에 빈 칸을 만든다.
   const applyDoc = useCallback((d, keepCard) => {
     setDoc(d);
-    version.current = d.recordVersion ?? 0;
+    autosave.setVersion(d.recordVersion);
     const saved = d.responses || [];
     const canEdit = d.state === "WRITING" || d.state === "EXAMINATION";
     const list = ordered(canEdit ? withBlankCards(saved) : saved);
@@ -109,7 +99,7 @@ export default function RecordPage() {
     latest.current = list;
     const last = saved.length ? ordered(saved)[saved.length - 1] : null;
     if (last && !keepCard) setCard(last.card);
-  }, []);
+  }, [autosave]);
 
   useEffect(() => {
     api
@@ -134,85 +124,13 @@ export default function RecordPage() {
 
   const editable = doc && (doc.state === "WRITING" || doc.state === "EXAMINATION");
 
-  // 다른 탭이 먼저 저장했다는 답을 받았을 때: 저장을 멈추고 어느 쪽을 쓸지 묻는다
-  const stopOnConflict = useCallback(() => {
-    conflict.current = true;
-    setConflicted(true);
-    clearTimeout(timer.current);
-    timer.current = null;
-    setSave("conflict");
-  }, []);
-
-  // 서버가 같은 답만 줄 오류를 받았을 때: 저장을 멈추고 이유를 알린다
-  const halt = useCallback((message) => {
-    halted.current = true;
-    setHaltedMsg(message);
-    clearTimeout(timer.current);
-    timer.current = null;
-    setSave("halted");
-  }, []);
-
-  const flush = useCallback(() => {
-    clearTimeout(timer.current);
-    timer.current = null;
-    saving.current = saving.current.then(async () => {
-      if (conflict.current || halted.current) return false; // 어느 쪽을 쓸지 정하기 전이나 멈춘 뒤에는 보내지 않는다
-      setSave("saving");
-      try {
-        // 빈 칸은 저장하지 않는다. 번호는 서버가 다시 붙인다.
-        const res = await api.autoSave(id, latest.current.filter((r) => !isBlank(r)), version.current);
-        version.current = res.recordVersion ?? version.current;
-        failedNotified.current = false;
-        setLoggedOut(false);
-        setSave("saved");
-        return true;
-      } catch (e) {
-        if (e.code === "RECORD_CONFLICT") {
-          stopOnConflict();
-          return false;
-        }
-        if (!retryable(e)) {
-          halt(e.message);
-          return false;
-        }
-        setSave("error");
-        setLoggedOut(e.status === 401);
-        if (e.status === 401) {
-          // 안내 띠가 알려 주므로 알림은 띄우지 않는다. 글은 화면에 남고 4초마다 다시 보낸다
-          failedNotified.current = true;
-        } else if (!failedNotified.current) {
-          failedNotified.current = true;
-          toast(`${e.message} 4초마다 다시 시도합니다.`, "error");
-        }
-        if (mounted.current) timer.current = setTimeout(flush, 4000); // 화면을 떠난 뒤에는 다시 보내지 않는다
-        return false;
-      }
-    });
-    return saving.current;
-  }, [id, toast, stopOnConflict, halt]);
-
+  // 5초마다 한 번, 그때까지 바뀐 반응 전체를 보내 서버의 기록을 덮어쓴다(계속 쓰는 중에도 미뤄지지 않는다)
   const update = (next) => {
     const list = ordered(next);
     latest.current = list;
     setResponses(list);
-    if (conflict.current || halted.current) return; // 저장이 멈춘 동안은 화면에서만 고치고, 어느 쪽을 쓸지 정한 뒤에 보낸다
-    setSave("dirty");
-    // 5초마다 한 번, 그때까지 바뀐 반응 전체를 보내 서버의 기록을 덮어쓴다(계속 쓰는 중에도 미뤄지지 않는다)
-    if (!timer.current) timer.current = setTimeout(flush, AUTOSAVE_MS);
+    autosave.touch(); // 저장이 멈춘 동안은 화면에서만 고치고, 어느 쪽을 쓸지 정한 뒤에 보낸다
   };
-
-  // 화면 안에서 다른 곳으로 옮길 때: 보내기를 기다리던 내용은 한 번 보내 두고, 그 뒤 재시도 타이머는 남기지 않는다
-  const flushRef = useRef(flush);
-  flushRef.current = flush;
-  useEffect(() => {
-    mounted.current = true; // 개발 모드(StrictMode)는 효과를 한 번 지웠다 다시 켠다
-    return () => {
-      mounted.current = false;
-      if (timer.current) flushRef.current();
-      clearTimeout(timer.current);
-      timer.current = null;
-    };
-  }, []);
 
   // 화면을 떠날 때 저장하지 않은 내용이 있으면 알려 준다
   useEffect(() => {
@@ -294,42 +212,22 @@ export default function RecordPage() {
 
   // 반응 전체를 한 번에 보낸다(저장 + JSON 기록 + 기록 중이면 검사 완료). 보내지 못하면 false
   const submit = async () => {
-    clearTimeout(timer.current);
-    timer.current = null;
-    await saving.current; // 이미 나간 자동 저장이 끝난 뒤에 보낸다
-    if (conflict.current) {
-      toast("다른 탭에서 기록이 바뀌었습니다. 위 안내에서 어느 쪽을 쓸지 먼저 골라 주세요.", "error");
-      return false;
-    }
-    setSave("saving");
-    try {
-      const d = await api.submitRecord(id, latest.current.filter((r) => !isBlank(r)), version.current);
-      setDoc(d);
-      version.current = d.recordVersion ?? version.current;
-      failedNotified.current = false;
-      setSave("saved");
-      return true;
-    } catch (e) {
-      if (e.code === "RECORD_CONFLICT") {
-        stopOnConflict();
-        return false;
-      }
-      setSave("error");
-      toast(e.message, "error");
-      return false;
-    }
+    const r = await autosave.submit((items, version) =>
+      api.submitRecord(id, items.filter((x) => !isBlank(x)), version),
+    );
+    if (r.blocked) toast("다른 탭에서 기록이 바뀌었습니다. 위 안내에서 어느 쪽을 쓸지 먼저 골라 주세요.", "error");
+    else if (!r.ok) {
+      if (r.error.code !== "RECORD_CONFLICT") toast(r.error.message, "error");
+    } else setDoc(r.result);
+    return r.ok;
   };
 
   // 충돌 해결 ①: 다른 탭에서 저장한 최신 기록을 불러온다(이 화면에서 고친 내용은 버린다)
   const loadLatest = async () => {
     try {
       const d = await api.getRecord(id);
-      conflict.current = false;
-      setConflicted(false);
-      halted.current = false;
-      setHaltedMsg("");
       applyDoc(d, true);
-      setSave("saved");
+      autosave.reset(d.recordVersion);
       toast("최신 기록을 불러왔습니다.");
     } catch (e) {
       toast(e.message, "error");
@@ -341,11 +239,7 @@ export default function RecordPage() {
     if (!window.confirm("다른 탭에서 저장한 내용이 사라지고, 이 화면의 내용으로 바뀝니다. 계속할까요?")) return;
     try {
       const d = await api.getRecord(id);
-      version.current = d.recordVersion ?? 0;
-      conflict.current = false;
-      setConflicted(false);
-      setSave("dirty");
-      flush();
+      autosave.overwrite(d.recordVersion);
     } catch (e) {
       toast(e.message, "error");
     }
@@ -524,7 +418,7 @@ export default function RecordPage() {
           </div>
         )}
 
-        {haltedMsg && (
+        {halted && (
           <div className={styles.notice} role="alert">
             <span>
               <b>저장을 멈췄습니다.</b> {haltedMsg} 이 화면에서 고친 내용은 저장되지 않았습니다.
