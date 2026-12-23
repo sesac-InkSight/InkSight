@@ -31,7 +31,10 @@ export async function shrinkImage(file) {
     const canvas = document.createElement("canvas");
     canvas.width = w;
     canvas.height = h;
-    canvas.getContext("2d").drawImage(bitmap, 0, 0, w, h);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff"; // JPEG는 투명을 담지 못해 검게 나오므로 흰 종이 위에 그린다
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(bitmap, 0, 0, w, h);
     bitmap.close();
     const toBlob = (quality) => new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
     let blob = await toBlob(0.9);
