@@ -301,7 +301,6 @@ function UpperTables({ upper }) {
   return (
     <div className={styles.upper}>
       <Pairs title="반응영역" map={upper["location"]} />
-      {/* <Pairs title="발달질 (DQ)" map={upper["발달질"]} /> */}
       <div className={styles.sb}>
         <h6>형태질</h6>
         <table className={styles.ftab}>
