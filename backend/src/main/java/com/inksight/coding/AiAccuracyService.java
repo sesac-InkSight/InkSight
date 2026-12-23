@@ -63,17 +63,15 @@ public class AiAccuracyService {
         LocalDateTime end = (to == null ? LocalDate.now() : to).plusDays(1).atStartOfDay();
         Map<String, AiFeedback> last = new LinkedHashMap<>();
         for (AiFeedback f : repo.findByCreatedAtBetweenOrderByCreatedAtAscIdAsc(start, end)) {
-            if (model != null && !model.isBlank() && !model.equals(f.getAiModel())) {
-                continue;
-            }
-            if (promptVersion != null && !promptVersion.equals(f.getPromptVersion())) {
-                continue;
-            }
             String key = f.getCodingId() != null ? "c" + f.getCodingId() : f.getExamId() + "-" + f.getResponseNo();
             last.remove(key);
             last.put(key, f);
         }
-        return new ArrayList<>(last.values());
+        // 마지막 줄을 먼저 고른 뒤에 거른다. 먼저 거르면 다시 확정한 반응의 옛 줄이 마지막 줄처럼 남는다
+        return last.values().stream()
+                .filter(f -> model == null || model.isBlank() || model.equals(f.getAiModel()))
+                .filter(f -> promptVersion == null || promptVersion.equals(f.getPromptVersion()))
+                .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
     }
 
     @Transactional(readOnly = true)

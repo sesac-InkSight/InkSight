@@ -56,6 +56,19 @@ class AiAccuracyServiceTest {
     }
 
     @Test
+    void modelFilterAppliesAfterPickingLastRow() {
+        AiFeedbackRepository repo = mock(AiFeedbackRepository.class);
+        AiFeedback old = row(1, 11, 1, 2, "Do Fo A", "Do Fo A", 0.9, 0);
+        AiFeedback again = row(2, 11, 1, 2, "Do Fo A", "Do Fo A", 0.9, 1);
+        again.setAiModel("other-model");
+        when(repo.findByCreatedAtBetweenOrderByCreatedAtAscIdAsc(any(), any())).thenReturn(List.of(old, again));
+
+        // 마지막 줄이 다른 모델이므로 옛 모델로 거르면 한 건도 남지 않는다
+        assertThat(new AiAccuracyService(repo).latest(null, null, "claude-sonnet-5-5", null)).isEmpty();
+        assertThat(new AiAccuracyService(repo).latest(null, null, "other-model", null)).hasSize(1);
+    }
+
+    @Test
     void cellAccuracyCountsUntouchedFieldsOutOfTen() {
         AiFeedbackRepository repo = mock(AiFeedbackRepository.class);
         AiFeedback day2 = row(3, 13, 1, 4, "Do Fo A", "Do F- Ad", 0.5, 0);   // 형태질·반응내용 2칸 고침

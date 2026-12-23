@@ -49,7 +49,7 @@ public class AdminService {
     }
 
     /** 첫 관리자 가입. 이미 관리자가 있으면 막는다(동시에 두 명이 가입하지 못하게 synchronized). */
-    @Transactional
+    // @Transactional을 붙이면 잠금이 풀린 뒤에 commit되어 동시 가입이 둘 다 통과한다. save()가 잠금 안에서 commit한다.
     public synchronized AdminUser signupFirst(String loginId, String password) {
         if (!signupOpen()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "이미 관리자가 있습니다. 기존 관리자에게 계정 추가를 요청해 주세요.");
@@ -58,7 +58,6 @@ public class AdminService {
     }
 
     /** 로그인한 관리자가 새 관리자를 추가한다 */
-    @Transactional
     public synchronized AdminUser add(String loginId, String password) {
         return create(loginId, password);
     }
