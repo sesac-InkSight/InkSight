@@ -210,11 +210,11 @@ class ReportSummaryLinkIntegrationTest {
         summaries.saveAndFlush(row);
     }
 
-    /** 계산기와 같은 모양으로 고친 값: EB는 {left, right} 문자열 쌍, XA%는 실수 */
+    /** 계산기와 같은 모양으로 고친 값: EB는 {left, right} 정수와 실수의 쌍, XA%는 실수 */
     private static Map<String, Object> eb(String left, String right) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("left", left);
-        m.put("right", right);
+        m.put("left", Integer.parseInt(left));
+        m.put("right", Double.parseDouble(right));
         return m;
     }
 
@@ -298,8 +298,8 @@ class ReportSummaryLinkIntegrationTest {
         // 8. note 유지, confirmed=true
         assertThat(file.getSummary().getNote()).isEqualTo("검사 파일 note");
         assertThat(file.getSummary().isConfirmed()).isTrue();
-        assertThat(file.getReport().getText()).isEqualTo("모의 초안 EB=9:1");
-        assertThat(file.getReport().getBasis()).containsEntry("핵심 / EB", "9:1");
+        assertThat(file.getReport().getText()).isEqualTo("모의 초안 EB=9:1.0");
+        assertThat(file.getReport().getBasis()).containsEntry("핵심 / EB", "9:1.0");
         // DB 요약표는 그대로
         assertThat((JsonNode) JSON.valueToTree(dbSummary(id).sections())).isEqualTo(sent);
     }
@@ -446,7 +446,7 @@ class ReportSummaryLinkIntegrationTest {
                 .content("{\"text\":\"다시 고친 보고서\"}")).andExpect(status().isOk());
         ExamDocument f = fileDoc(id);
         assertThat(f.getReport().getText()).isEqualTo("다시 고친 보고서");
-        assertThat(f.getReport().getAiDraft()).isEqualTo("모의 초안 EB=9:1");
+        assertThat(f.getReport().getAiDraft()).isEqualTo("모의 초안 EB=9:1.0");
         assertThat(f.getSummary().getCore()).containsEntry("EB", eb("9", "1"));
         assertThat(f.getSummary().isConfirmed()).isTrue();
         assertThat(BODIES).as("저장·확정·재개·내려받기는 AI를 부르지 않는다").hasSize(1);
@@ -456,6 +456,6 @@ class ReportSummaryLinkIntegrationTest {
         assertThat(word(id)).containsPattern("EB\\s+5:5").doesNotContain("9:1");
         assertThat(confirmSummary(id)).isEqualTo(200);
         assertThat(JSON.readTree(BODIES.get(1)).get("summary").get("core").get("EB")).isEqualTo(JSON.valueToTree(eb("5", "5")));
-        assertThat(fileDoc(id).getReport().getText()).isEqualTo("모의 초안 EB=5:5");
+        assertThat(fileDoc(id).getReport().getText()).isEqualTo("모의 초안 EB=5:5.0");
     }
 }
