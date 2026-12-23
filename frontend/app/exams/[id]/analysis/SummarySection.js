@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import AiProgress from "@/components/AiProgress";
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
+import { useLeaveWarning } from "@/lib/useLeaveWarning";
 import styles from "./analysis.module.css";
 
 const KEY_BOXES = [
@@ -88,6 +89,7 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
   }, [summary]);
 
   const dirty = Object.keys(edits).length > 0;
+  useLeaveWarning(editing && dirty, "저장하지 않은 고친 값이 있습니다. 저장하지 않고 이동할까요?");
 
   // 저장할 값: 원래 숫자였던 칸에 숫자를 넣었으면 숫자로 바꿔서 보낸다
    const payload = () => {
