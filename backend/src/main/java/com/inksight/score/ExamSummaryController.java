@@ -18,7 +18,7 @@ public class ExamSummaryController {
 
     /** 구조적 요약 값 고치기 */
     @PutMapping("/summary")
-    public ExamDocument saveSummary(@PathVariable long examId, @RequestBody ExamSummaryDto overrides) {
+    public ExamDocument saveSummary(@PathVariable("id") long examId, @RequestBody ExamSummaryDto overrides) {
         return scores.saveOverrides(examId, overrides);
     }
 }
