@@ -560,7 +560,7 @@ export default function RecordPage() {
                 alt={`카드 ${card}`}
                 width={480}
                 editable={editable}
-                marks={r.marks.map((m, i) => ({ ...m, label: i + 1 }))}
+                marks={r.marks}
                 wholeLabel={r.wholeW ? `W : ${r.no}` : null}
                 onDraw={(shape) => draw(r, shape)}
               />

@@ -4,12 +4,14 @@ import { useRef, useState } from "react";
 import styles from "./CardCanvas.module.css";
 
 // 카드 그림 위에 타원(동그라미)을 그린다. 좌표는 그림 크기 기준 0~1 값으로 주고받는다.
-// marks: [{ center_x, center_y, radius_x, radius_y, label }], wholeLabel: 전체(W)일 때 표시할 글자
+// marks: [{ center_x, center_y, radius_x, radius_y }], 번호(label)는 그린 순서대로 1부터 붙인다. wholeLabel: 전체(W)일 때 표시할 글자
 // compact: 표 안의 작은 그림. 테두리 여백과 번호 크기를 줄인다.
 export default function CardCanvas({ src, alt, width = 300, marks = [], wholeLabel = null, editable = false, compact = false, onDraw }) {
   const boxRef = useRef(null);
   const [start, setStart] = useState(null);
   const [draft, setDraft] = useState(null);
+
+  const shown = marks.map((m, i) => ({ ...m, label: i + 1 }));
 
   // 화면 읽기 프로그램용 설명: 타원 그림(svg)은 읽히지 않으므로 표시 개수와 전체(W) 여부를 그림 설명에 붙인다. 설명이 빈 장식용 그림은 그대로 둔다
   const description = alt ? `${alt}${wholeLabel ? `, 전체(${wholeLabel})` : ""}, 표시 ${marks.length}개` : alt;
@@ -71,24 +73,22 @@ export default function CardCanvas({ src, alt, width = 300, marks = [], wholeLab
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={src} alt={description} draggable={false} className={styles.img} />
         <svg className={styles.svg} viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
-          {marks.map((m, i) => (
+          {shown.map((m, i) => (
             <ellipse key={i} cx={m.center_x} cy={m.center_y} rx={m.radius_x} ry={m.radius_y} className={styles.ellipse} />
           ))}
           {draft && (
             <ellipse cx={draft.center_x} cy={draft.center_y} rx={draft.radius_x} ry={draft.radius_y} className={`${styles.ellipse} ${styles.draft}`} />
           )}
         </svg>
-        {marks.map((m, i) =>
-          m.label ? (
-            <span
-              key={i}
-              className={styles.num}
-              style={{ left: `${Math.min(96, (m.center_x + m.radius_x * 0.75) * 100)}%`, top: `${Math.min(94, (m.center_y + m.radius_y * 0.75) * 100)}%` }}
-            >
-              {m.label}
-            </span>
-          ) : null,
-        )}
+        {shown.map((m, i) => (
+          <span
+            key={i}
+            className={styles.num}
+            style={{ left: `${Math.min(96, (m.center_x + m.radius_x * 0.75) * 100)}%`, top: `${Math.min(94, (m.center_y + m.radius_y * 0.75) * 100)}%` }}
+          >
+            {m.label}
+          </span>
+        ))}
         {wholeLabel && <span className={styles.whole}>{wholeLabel}</span>}
       </div>
     </div>

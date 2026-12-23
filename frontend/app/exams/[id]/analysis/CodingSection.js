@@ -295,7 +295,7 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                               alt=""
                               width={78}
                               compact
-                              marks={r.marks.map((m, i) => ({ ...m, label: i + 1 }))}
+                              marks={r.marks}
                               wholeLabel={r.wholeW ? "W" : null}
                             />
                           </button>
@@ -354,7 +354,7 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                                 src={cardImage(r.card)}
                                 alt={`카드 ${r.card}`}
                                 width={280}
-                                marks={r.marks.map((m, i) => ({ ...m, label: i + 1 }))}
+                                marks={r.marks}
                                 wholeLabel={r.wholeW ? `W : ${r.no}` : null}
                               />
                               <div className={styles.expText}>
