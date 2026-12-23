@@ -8,6 +8,7 @@ import NoticeBanner from "@/components/NoticeBanner";
 import Pager from "@/components/Pager";
 import TopBar from "@/components/TopBar";
 import { useToast } from "@/components/Toast";
+import { useLatest } from "@/lib/useLatest";
 import { api, STATES, stateIndex } from "@/lib/api";
 import styles from "./page.module.css";
 
@@ -66,18 +67,18 @@ export default function ClientListPage() {
   const [saving, setSaving] = useState(false);
   const [codeError, setCodeError] = useState(""); // 내담자 코드가 이미 있을 때 칸 아래에 보여 줄 경고
 
-  const latestLoad = useRef(0); // 가장 마지막에 보낸 목록 요청의 번호. 먼저 보낸 요청이 늦게 도착해도 덮어쓰지 않게 한다
+  const next = useLatest();
   const load = useCallback(async () => {
-    const mine = ++latestLoad.current;
+    const fresh = next();
     try {
       const res = await api.listExams({ q: query, state, page });
-      if (mine !== latestLoad.current) return;
+      if (!fresh()) return;
       setData(res);
       setError("");
     } catch (e) {
-      if (mine === latestLoad.current) setError(e.message);
+      if (fresh()) setError(e.message);
     }
-  }, [query, state, page]);
+  }, [query, state, page]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     load();
