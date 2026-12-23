@@ -128,4 +128,7 @@
 
 /* 새 검사: 이미 있는 내담자 코드 */
 .field input.invalid { border-color: var(--red); }
-.field .fieldError { color: var(--red); font-size: 12.5px; font-weight: 600; }
+.field { position: relative; }
+/* 경고는 칸 아래에 띄워 둔다. 흐름에 넣으면 이 칸만 높아져 다른 칸과 줄이 어긋난다 */
+.field .fieldError { position: absolute; top: 100%; left: 0; margin: 3px 0 0; white-space: nowrap; color: var(--red); font-size: 12.5px; font-weight: 600; }
+.withError { padding-bottom: 28px; } /* 경고가 들어갈 자리 */

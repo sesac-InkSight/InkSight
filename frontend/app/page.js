@@ -188,7 +188,7 @@ export default function ClientListPage() {
         </div>
 
         {form && (
-          <form className={`sec ${styles.newForm}`} onSubmit={create}>
+          <form className={`sec ${styles.newForm} ${codeError ? styles.withError : ""}`} onSubmit={create}>
             <h2 className={styles.formTitle}>새 검사 시작</h2>
             <label className={styles.field}>
               <span>내담자 코드</span>
