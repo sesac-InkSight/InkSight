@@ -99,29 +99,32 @@ const qs = (obj) => {
   return p.toString();
 };
 
-// 결과지 파일(Word 또는 한글)을 받아 바로 저장한다(화면을 옮기기 전에 끝까지 받아야 할 때)
-async function downloadReport(id, ext) {
-  const kind = ext === "hwpx" ? "한글" : "Word";
+// 파일을 받아 바로 저장한다(화면을 옮기기 전에 끝까지 받아야 할 때). 이름은 응답 헤더에서 읽고, 없으면 fallbackName
+async function saveFile(path, fallbackName, failMessage) {
   let res;
   try {
-    res = await fetch(`${API_BASE}/api/exams/${id}/report.${ext}`, { credentials: "include" });
+    res = await fetch(`${API_BASE}${path}`, { credentials: "include" });
   } catch {
     throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
   }
-  if (!res.ok) throw await failure(res, `${kind} 파일을 만들지 못했습니다.`);
+  if (!res.ok) throw await failure(res, failMessage);
   const blob = await res.blob();
   const cd = res.headers.get("Content-Disposition") || "";
-  const m = /filename\*=UTF-8''([^;]+)/i.exec(cd);
-  const name = m ? decodeURIComponent(m[1]) : `결과지_${id}.${ext}`;
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(cd);
+  const plain = /filename="([^"]+)"/i.exec(cd);
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = name;
+  a.download = star ? decodeURIComponent(star[1]) : plain ? plain[1] : fallbackName;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+// 결과지 파일(Word 또는 한글)
+const downloadReport = (id, ext) =>
+  saveFile(`/api/exams/${id}/report.${ext}`, `결과지_${id}.${ext}`, `${ext === "hwpx" ? "한글" : "Word"} 파일을 만들지 못했습니다.`);
 
 export const api = {
   listExams: ({ q = "", state = "", page = 0, size = 10 } = {}) => {
@@ -179,7 +182,6 @@ export const api = {
   deleteOcr: (jobId) => request("DELETE", `/api/ocr/${jobId}`),
   getOcr: (jobId) => request("GET", `/api/ocr/${jobId}`),
   confirmOcr: (jobIds, cards) => request("POST", "/api/ocr/confirm", { jobIds, cards }),
-  ocrImageUrl: (jobId) => `${API_BASE}/api/ocr/${jobId}/image`,
   autoSave: (examId, responses, baseVersion) =>
     request("POST", "/api/record", { examId: Number(examId), responses, baseVersion }),
 
@@ -249,25 +251,8 @@ export const api = {
   aiAccuracy: ({ from, to, model, promptVersion } = {}) =>
     request("GET", `/api/admin/ai/accuracy?${qs({ from, to, model, promptVersion })}`),
   // 사용 기록(JSON Lines) 내려받기. ai-server/eval/feedback_report.py로 분석한다
-  downloadAiFeedback: async ({ from, to } = {}) => {
-    let res;
-    try {
-      res = await fetch(`${API_BASE}/api/admin/ai/feedback/export?${qs({ from, to })}`, { credentials: "include" });
-    } catch {
-      throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
-    }
-    if (!res.ok) throw await failure(res, "기록을 내려받지 못했습니다.");
-    const blob = await res.blob();
-    const m = /filename="([^"]+)"/i.exec(res.headers.get("Content-Disposition") || "");
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = m ? m[1] : "ai-feedback.jsonl";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  },
+  downloadAiFeedback: ({ from, to } = {}) =>
+    saveFile(`/api/admin/ai/feedback/export?${qs({ from, to })}`, "ai-feedback.jsonl", "기록을 내려받지 못했습니다."),
 };
 
 export const PRIORITIES = [
