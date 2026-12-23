@@ -116,8 +116,8 @@ public class ExamService {
         int max = Math.clamp(limit, 1, 20);
         PageRequest page = PageRequest.of(0, max);
         List<ExamDtos.Suggestion> all = new ArrayList<>();
-        repository.suggestCodes(key, page).forEach(t -> all.add(new ExamDtos.Suggestion(t, "code")));
-        repository.suggestNames(key, page).forEach(t -> all.add(new ExamDtos.Suggestion(t, "name")));
+        repository.suggestCodes(currentUser.id(), key, page).forEach(t -> all.add(new ExamDtos.Suggestion(t, "code")));
+        repository.suggestNames(currentUser.id(), key, page).forEach(t -> all.add(new ExamDtos.Suggestion(t, "name")));
         String lower = key.toLowerCase();
         // 글자로 시작하는 것이 먼저, 그다음 가나다·알파벳 순(정렬은 안정적이라 코드가 이름보다 앞에 온다)
         all.sort((a, c) -> Boolean.compare(!a.text().toLowerCase().startsWith(lower), !c.text().toLowerCase().startsWith(lower)));
@@ -413,6 +413,19 @@ public class ExamService {
         f.setUpdatedAt(LocalDateTime.now());
         repository.save(f);
         storage.write(f.getFileName(), doc);
+    }
+
+    /**
+     * 로그인한 계정의 검사인지 확인한다. 없으면 404, 남의 검사면 403.
+     * 검사 번호를 본문이나 작업 번호로 받는 요청은 ExamInterceptor가 볼 수 없어서 서비스에서 직접 확인한다.
+     */
+    public ExamFile requireOwned(long id) {
+        ExamFile f = file(id);
+        Long me = currentUser.id();
+        if (me == null || !me.equals(f.getUserId())) {
+            throw ApiException.forbidden("해당 검사에 접근할 권한이 없습니다.");
+        }
+        return f;
     }
 
     private ExamFile file(long id) {

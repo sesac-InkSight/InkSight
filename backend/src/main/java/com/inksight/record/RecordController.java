@@ -44,6 +44,7 @@ public class RecordController {
     @PostMapping("/api/record")
     @ResponseStatus(HttpStatus.OK)
     public ExamDocument record(@Valid @RequestBody RecordRequest body) {
+        exams.requireOwned(body.examId());
         AuditInterceptor.target(body.examId());
         return exams.saveResponses(body.examId(), body.responses(), body.baseVersion());
     }
@@ -51,6 +52,7 @@ public class RecordController {
     /** 대체할 단어 목록으로 반응(response)과 질문 단계 답변(reason)의 단어를 모두 바꾼다. 바뀐 반응 수를 돌려준다. */
     @PatchMapping("/api/record/words")
     public WordsResult replaceWords(@Valid @RequestBody WordsRequest body) {
+        exams.requireOwned(body.examId());
         AuditInterceptor.target(body.examId());
         return new WordsResult(exams.replaceWords(body.examId(),
                 body.words().stream().map(w -> new String[] {w.from(), w.to() == null ? "" : w.to()}).toList()));
@@ -62,6 +64,7 @@ public class RecordController {
      */
     @PostMapping("/api/record/submit")
     public ExamDocument submit(@Valid @RequestBody RecordRequest body) {
+        exams.requireOwned(body.examId());
         AuditInterceptor.target(body.examId());
         return exams.submitRecord(body.examId(), body.responses(), body.baseVersion());
     }

@@ -29,6 +29,13 @@ import tools.jackson.databind.json.JsonMapper;
 class OcrFailureTest {
     @Autowired
     MockMvc mvc;
+    private org.springframework.mock.web.MockHttpSession here;
+
+    @org.junit.jupiter.api.BeforeEach
+    void account() throws Exception {
+        here = OcrTestAccounts.signUp(mvc, "ROLE_USER");
+    }
+
     @Autowired
     ExamService exams;
     @MockitoBean
@@ -49,12 +56,12 @@ class OcrFailureTest {
     }
 
     private String errorOf(long exam, byte[] png) throws Exception {
-        var res = mvc.perform(multipart("/api/ocr").with(csrf()).param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png)))
+        var res = mvc.perform(multipart("/api/ocr").with(csrf()).session(here).param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png)))
                 .andReturn().getResponse().getContentAsString();
         long id = JsonMapper.builder().build().readTree(res).get("id").asLong();
         for (int i = 0; i < 50; i++) {
             Thread.sleep(100);
-            var n = JsonMapper.builder().build().readTree(mvc.perform(get("/api/ocr/" + id)).andReturn().getResponse().getContentAsString());
+            var n = JsonMapper.builder().build().readTree(mvc.perform(get("/api/ocr/" + id).session(here)).andReturn().getResponse().getContentAsString());
             if (n.get("status").asString().equals("FAILED")) {
                 return n.get("error").asString();
             }
