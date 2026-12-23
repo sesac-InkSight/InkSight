@@ -115,17 +115,6 @@ public class ExamDocument {
         private String value;
     }
 
-    // TODO : 요약표 로직이 전체 교체되면 제거
-    @Data
-    public static class Summary {
-        /** 계산값. 키는 변수 이름 */
-        private Map<String, Object> values = new LinkedHashMap<>();
-        /** 임상심리사가 고친 값 */
-        private Map<String, Object> overrides = new LinkedHashMap<>();
-        private List<String> notes = new ArrayList<>();
-        private boolean confirmed;
-    }
-
     @Data
     public static class Report {
         private String aiDraft;
