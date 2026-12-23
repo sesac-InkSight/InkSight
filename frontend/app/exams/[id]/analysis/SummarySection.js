@@ -152,6 +152,7 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
           className={`${styles.vInput} ${overridden ? styles.edited : ""}`}
           value={shown}
           placeholder={fmt(original)}
+          disabled={busy} // 저장·확정 중 넣은 값은 응답이 오면 지워지므로 막는다
           onChange={(e) => {
             const next = { ...edits, [category]: { ...edits[category] } };
             if (e.target.value === "") delete next[category][k];
