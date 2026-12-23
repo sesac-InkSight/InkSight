@@ -66,12 +66,16 @@ export default function ClientListPage() {
   const [saving, setSaving] = useState(false);
   const [codeError, setCodeError] = useState(""); // 내담자 코드가 이미 있을 때 칸 아래에 보여 줄 경고
 
+  const latestLoad = useRef(0); // 가장 마지막에 보낸 목록 요청의 번호. 먼저 보낸 요청이 늦게 도착해도 덮어쓰지 않게 한다
   const load = useCallback(async () => {
+    const mine = ++latestLoad.current;
     try {
-      setData(await api.listExams({ q: query, state, page }));
+      const res = await api.listExams({ q: query, state, page });
+      if (mine !== latestLoad.current) return;
+      setData(res);
       setError("");
     } catch (e) {
-      setError(e.message);
+      if (mine === latestLoad.current) setError(e.message);
     }
   }, [query, state, page]);
 

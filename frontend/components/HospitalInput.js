@@ -13,13 +13,17 @@ export default function HospitalInput({ value, onChange, ...props }) {
 
   // 병원 이름을 칠 때마다 목록을 다시 찾는다(외부 병원 API로 바꿔도 이 화면은 그대로)
   useEffect(() => {
+    let stale = false; // 그사이 글자가 바뀌었으면 늦게 온 답은 버린다
     const t = setTimeout(() => {
       api
         .searchHospitals(value.trim(), 30)
-        .then(setHospitals)
-        .catch(() => setHospitals([]));
+        .then((r) => !stale && setHospitals(r))
+        .catch(() => !stale && setHospitals([]));
     }, 200);
-    return () => clearTimeout(t);
+    return () => {
+      stale = true;
+      clearTimeout(t);
+    };
   }, [value]);
 
   const showList = open && value.trim() && hospitals.length > 0;
