@@ -405,6 +405,9 @@ public class ExamService {
         if (!doc.getState().atLeast(ExamState.ENCODING)) {
             return doc;
         }
+        // 돌고 있는 재분석이 끝나면서 분석 단계로 되돌리지 못하게 기록 번호를 올린다
+        repository.bumpRecordVersion(id);
+        doc.setRecordVersion(doc.getRecordVersion() + 1);
         doc.getResponses().forEach(r -> r.setCoding(null));
         doc.setSummary(null);
         doc.setReport(null);
