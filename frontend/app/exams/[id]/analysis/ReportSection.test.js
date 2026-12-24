@@ -72,6 +72,11 @@ describe("확정이 실패할 때", () => {
       locked: () => host.querySelector("textarea").disabled,
       press: (label) => act(async () => [...host.querySelectorAll("button")].find((b) => b.textContent === label).click()),
       close: () => act(() => root.unmount()),
+      type: (value) => {
+        const box = host.querySelector("textarea");
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(box, value);
+        return act(async () => box.dispatchEvent(new Event("input", { bubbles: true })));
+      },
     };
   }
   const offline = async () => {
@@ -87,6 +92,16 @@ describe("확정이 실패할 때", () => {
     expect(page.errors[0]).toContain("저장하지 못해 확정하지 않았습니다");
     expect(page.status()).toBe("저장 실패");
     expect(page.locked()).toBe(false);
+    page.close();
+  });
+
+  it("저장 결과를 모른 채 글을 고치면 없는 저장 버튼 대신 다시 확정하라고 안내한다", async () => {
+    api.saveReport.mockImplementation(offline);
+    const page = await open();
+    await page.press("보고서 확정");
+    await page.type("고친 글");
+
+    expect(page.status()).toBe("저장 결과 확인 필요 · 다시 확정해 주세요");
     page.close();
   });
 

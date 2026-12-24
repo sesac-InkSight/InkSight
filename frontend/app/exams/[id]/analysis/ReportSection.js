@@ -32,7 +32,7 @@ function withErrorReason(message, error) {
   return message;
 }
 
-// ③ 보고서 작성. AI 초안을 임상심리사가 수정하고 수동 저장한 뒤 확정한다.
+// ③ 보고서 작성. AI 초안을 임상심리사가 수정한 뒤 확정한다. 글은 확정할 때 저장한다.
 export default function ReportSection({ doc, setDoc, busy, run, onLeaveWarning }) {
   const report = doc.report;
 
@@ -336,7 +336,7 @@ function ReportEditor({ doc, setDoc, busy, run, onLeaveWarning }) {
     operation === "confirming" ? "확정 처리 중"
     : confirmUncertain ? "확정 결과 확인 필요"
     : saveFailed ? "저장 실패"
-    : saveUncertain ? "저장 결과 확인 필요 · 다시 저장"
+    : saveUncertain ? "저장 결과 확인 필요 · 다시 확정해 주세요"
     : confirmFailed ? "저장 완료 · 확정 실패"
     : dirty ? "미저장 변경 사항"
     : "✓ 저장 완료";
