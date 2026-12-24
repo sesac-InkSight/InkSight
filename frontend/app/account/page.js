@@ -121,8 +121,9 @@ export default function MyPage() {
                 {workError}
               </div>
             )}
-            <AuthField label={<>소속 병원<small>(비우면 소속 없음)</small></>}>
+            <AuthField htmlFor="work" label={<>소속 병원<small>(비우면 소속 없음)</small></>}>
               <HospitalInput
+                id="work"
                 className={s.input}
                 placeholder="예: OO대학교병원 정신건강의학과"
                 maxLength={100}

@@ -128,6 +128,7 @@ export default function SignupPage() {
           />
         </AuthField>
         <AuthField
+          htmlFor="work"
           label={
             <>
               소속 병원<small>(선택)</small>
@@ -135,6 +136,7 @@ export default function SignupPage() {
           }
         >
           <HospitalInput
+            id="work"
             className={s.input}
             placeholder="예: OO대학교병원 정신건강의학과"
             maxLength={100}

@@ -20,13 +20,18 @@ export default function AuthCard({ title, subtitle, children, footer }) {
 }
 
 // 입력 칸 하나: 이름표, 입력, 아래 도움말 또는 오류
-export function AuthField({ label, hint, error, children }) {
+// 추천 목록이 뜨는 입력칸은 htmlFor를 준다. label로 감싸면 추천 글자까지 칸 이름으로 읽힌다
+export function AuthField({ label, hint, error, htmlFor, children }) {
+  const Box = htmlFor ? "div" : "label";
+  const Name = htmlFor ? "label" : "span";
   return (
-    <label className={styles.field}>
-      <span className={styles.label}>{label}</span>
+    <Box className={styles.field}>
+      <Name className={styles.label} htmlFor={htmlFor}>
+        {label}
+      </Name>
       {children}
       {error ? <span className={styles.fieldError}>{error}</span> : hint && <span className={styles.hint}>{hint}</span>}
-    </label>
+    </Box>
   );
 }
 
