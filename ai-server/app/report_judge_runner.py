@@ -279,7 +279,7 @@ async def run_report_judge(
         elif report_version in ("v12", "v13", "v14"):
             prompt = load_judge_prompt(version=3)
         else:
-            prompt = load_judge_prompt()
+            prompt = load_judge_prompt(version=2)
 
     if prompt.version == 5:
         compatible = report_version == "v16"

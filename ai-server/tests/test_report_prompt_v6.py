@@ -148,7 +148,7 @@ def post_output(client, fake, output, request=BACKEND_REQUEST):
 
 
 def v6_client(monkeypatch, fake):
-    """앱 프롬프트를 v6으로 고정한 HTTP 클라이언트(운영 기본은 v12)."""
+    """앱 프롬프트를 v6으로 고정한 HTTP 클라이언트(운영 기본은 v16)."""
     pin_app_report_prompt(monkeypatch, 6)
     return TestClient(create_app(report_settings(backoff=0.0), fake))
 
@@ -161,8 +161,8 @@ def ok_output(scores):
 # ---- 1. v6 fingerprint(버전 명시), JSON 예시·스키마 ----
 
 def test_v6_prompt_loads_explicitly_with_fingerprint():
-    # 현재 기본 버전은 v12이므로 v6은 버전을 명시해 불러온다
-    assert REPORT_PROMPT_VERSION == 12 and PROMPT_VERSION == "v12"
+    # 현재 기본 버전은 v16이므로 v6은 버전을 명시해 불러온다
+    assert REPORT_PROMPT_VERSION == 16 and PROMPT_VERSION == "v16"
     p = load_report_prompt(PROMPTS, 6)
     assert (p.version, p.label, p.fingerprint) == (6, "v6", V6_FINGERPRINT)
     assert p.text == V6

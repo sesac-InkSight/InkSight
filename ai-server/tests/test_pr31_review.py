@@ -191,7 +191,7 @@ def test_success_log_has_no_summary_or_body(caplog):
     http, _ = make_app([GOOD])
     r = post(http)
     assert r.status_code == 200
-    assert r.json()["promptVersion"] == {"v7": "v7", "default": "v12"}[PROFILE.name]
+    assert r.json()["promptVersion"] == {"v7": "v7", "default": "v16"}[PROFILE.name]
     assert r.json()["model"] == {"v7": "gpt-4.1-mini", "default": "gpt-6.1-terra"}[PROFILE.name]
     for secret in (API_KEY, TOKEN, SUMMARY_MARK, CONTENT_MARK):
         assert secret not in caplog.text
@@ -201,7 +201,7 @@ def test_prompt_version_label_kept():
     s = report.report_settings(provider="fake", backoff=0.0)
     # v7은 버전을 명시해 읽고, 현재 기본값은 버전 없이 읽는다
     p = load_report_prompt(s.prompts_dir, 7) if PROFILE.name == "v7" else load_report_prompt(s.prompts_dir)
-    label = {"v7": "v7", "default": "v12"}[PROFILE.name]
+    label = {"v7": "v7", "default": "v16"}[PROFILE.name]
     summary = {"core": {"R": 20}} if PROFILE.name == "v7" else PROFILE.summary
     assert p.label == label and len(p.fingerprint) == 12
     draft = asyncio.run(report.generate_report_draft(

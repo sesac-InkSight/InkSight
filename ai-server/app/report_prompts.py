@@ -16,7 +16,7 @@ from pathlib import Path
 
 
 # 실제 운영 기본 버전
-REPORT_PROMPT_VERSION = 14
+REPORT_PROMPT_VERSION = 16
 
 # 현재 지원하는 최대 프롬프트 버전
 MAX_REPORT_PROMPT_VERSION = 16

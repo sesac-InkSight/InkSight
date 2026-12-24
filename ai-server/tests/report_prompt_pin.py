@@ -1,6 +1,6 @@
 """HTTP 경유 시험에서 보고서 앱이 쓰는 프롬프트 버전을 고정한다(시험 전용 도구).
 
-운영 코드의 앱(report_api.create_report_router)은 기본 프롬프트(현재 v12)만 읽고
+운영 코드의 앱(report_api.create_report_router)은 기본 프롬프트(현재 v16)만 읽고
 버전을 고르는 설정이 없다. 기존 v6 회귀 시험은 앱을 만들기 전에 이 함수로
 load_report_prompt를 감싸 v6을 읽게 한 뒤 앱을 만든다. monkeypatch라 시험이 끝나면 원래대로 돌아온다.
 """
@@ -12,7 +12,7 @@ from app.report_prompts import load_report_prompt
 V6_ONLY_HEADING = "[해석 기준 제공 상태]"
 V7_ONLY_HEADING = "[해석 규칙 판단 결과]"
 
-# v12·gpt-6.1-terra로 바뀌기 전의 기본값. 그 시절 동작을 보는 시험은 이 값을 명시해 고정한다.
+# v12 이상·gpt-6.1-terra로 바뀌기 전의 기본값. 그 시절 동작을 보는 시험은 이 값을 명시해 고정한다.
 LEGACY_REPORT_VERSION = 7
 LEGACY_REPORT_MODEL = "gpt-4.1-mini"
 

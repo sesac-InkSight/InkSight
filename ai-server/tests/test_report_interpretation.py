@@ -1911,11 +1911,11 @@ def test_G_eb_zero_with_missing_other_keeps_missing_path(synthetic_summary):
 # H. 기존 운영 기능 회귀 확인 (전체 회귀는 ai-server 전체 pytest로 수행)
 # ===========================================================================
 
-def test_H_default_report_prompt_version_is_v12():
+def test_H_default_report_prompt_version_is_v16():
     from app import report_prompts
 
-    assert report_prompts.REPORT_PROMPT_VERSION == 12
-    assert report_prompts.PROMPT_VERSION == "v12"
+    assert report_prompts.REPORT_PROMPT_VERSION == 16
+    assert report_prompts.PROMPT_VERSION == "v16"
 
 
 @pytest.mark.parametrize("version", range(1, 11))

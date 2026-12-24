@@ -83,9 +83,9 @@ def post_output(client, fake, output, request=BACKEND_REQUEST):
 
 # ---- 1. 기본 버전 v5 로딩과 fingerprint ----
 
-def test_v5_loads_explicitly_with_fingerprint_while_default_is_v12():
-    # v6 이후 기본 버전은 v5가 아니다(현재 기본 v12). v5는 버전을 명시해 불러온다
-    assert REPORT_PROMPT_VERSION == 12 and PROMPT_VERSION == "v12"
+def test_v5_loads_explicitly_with_fingerprint_while_default_is_v16():
+    # v6 이후 기본 버전은 v5가 아니다(현재 기본 v16). v5는 버전을 명시해 불러온다
+    assert REPORT_PROMPT_VERSION == 16 and PROMPT_VERSION == "v16"
     prompt = load_report_prompt(PROMPTS, 5)
     assert prompt.version == 5 and prompt.label == "v5"
     assert prompt.fingerprint == V5_FINGERPRINT
@@ -94,7 +94,7 @@ def test_v5_loads_explicitly_with_fingerprint_while_default_is_v12():
 
 @pytest.mark.parametrize("name", PROFILE_NAMES)
 def test_draft_response_reports_app_version(monkeypatch, name):
-    """v7로 고정한 앱은 v7, 고정하지 않은 앱은 현재 기본 버전(v12)을 응답에 적는다."""
+    """v7로 고정한 앱은 v7, 고정하지 않은 앱은 현재 기본 버전(v16)을 응답에 적는다."""
     for env in ("AI_REPORT_PROVIDER", "AI_REPORT_MODEL"):
         monkeypatch.delenv(env, raising=False)
     profile = make_profile(name, monkeypatch, BACKEND_SUMMARY, {"R": 18})
@@ -103,7 +103,7 @@ def test_draft_response_reports_app_version(monkeypatch, name):
     r = post_output(client, fake, profile.output(content="초안", section="기본 지표"),
                     {"examId": 34, "summary": profile.summary})
     assert r.status_code == 200, r.text
-    assert r.json()["promptVersion"] == {"v7": "v7", "default": "v12"}[name]
+    assert r.json()["promptVersion"] == {"v7": "v7", "default": "v16"}[name]
 
 
 # ---- 2. v1~v4 명시적 로딩과 보존 ----

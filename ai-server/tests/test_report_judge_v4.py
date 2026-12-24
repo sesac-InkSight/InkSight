@@ -470,7 +470,7 @@ def test_judge_version_selection(version, judge_version, expected):
 
 @pytest.mark.parametrize("version,judge_version", [
     ("v15", 1), ("v15", 2), ("v15", 3), ("v14", 1), ("v14", 2), ("v13", 2), ("v12", 2),
-    ("v11", 3), ("v11", 4), ("v1", 4), (None, 3), (None, 4)])
+    ("v11", 3), ("v11", 4), ("v1", 4), (None, 3), (None, 4), ("v16", 4)])
 def test_incompatible_versions_are_rejected_before_call(version, judge_version):
     client = StubClient(dumps(verdict()))
     with pytest.raises(ValueError, match="Incompatible"):
@@ -478,7 +478,7 @@ def test_incompatible_versions_are_rejected_before_call(version, judge_version):
     assert client.calls == []
 
 
-@pytest.mark.parametrize("version", ["v0", "v16", "15", "V15", "", 15])
+@pytest.mark.parametrize("version", ["v0", "v17", "15", "V15", "", 15])
 @pytest.mark.parametrize("judge_version", [None, 4])
 def test_unsupported_report_version_is_rejected_before_call(version, judge_version):
     client = StubClient(dumps(verdict()))
@@ -487,7 +487,7 @@ def test_unsupported_report_version_is_rejected_before_call(version, judge_versi
     assert client.calls == []
 
 
-@pytest.mark.parametrize("version", [0, 5, "4", 4.0, True])
+@pytest.mark.parametrize("version", [0, 6, "4", 4.0, True])
 def test_judge_prompt_loader_rejects_unsupported_versions(version):
     with pytest.raises(ValueError):
         load_judge_prompt(version=version)
@@ -510,9 +510,17 @@ def test_v4_prompt_extends_v3_and_defines_quality_criteria():
     assert "N/A를 허용하지 않는다" in added and "평가 항목은 총 12개" in added
 
 
-def test_user_prompt_defaults_to_eight_criteria():
-    prompt = build_judge_user_prompt(summary={"a": 1}, report_content=CONTENT, evidence_scores=[], **LEGACY)
-    assert "정의된 8개 평가 항목" in prompt
+def test_user_prompt_defaults_to_v5_with_twelve_criteria():
+    args = dict(summary={"a": 1}, report_content=CONTENT, evidence_scores=[], **LEGACY)
+    default = build_judge_user_prompt(**args)
+    assert "정의된 12개 평가 항목" in default and default == build_judge_user_prompt(**args, judge_version=5)
+
+
+@pytest.mark.parametrize("version,count", [(1, 8), (2, 8), (3, 8), (4, 12), (5, 12)])
+def test_user_prompt_criteria_count_by_explicit_version(version, count):
+    prompt = build_judge_user_prompt(summary={"a": 1}, report_content=CONTENT, evidence_scores=[],
+                                     judge_version=version, **LEGACY)
+    assert f"정의된 {count}개 평가 항목" in prompt
 
 
 def test_v4_uses_final_context_not_caller_data():

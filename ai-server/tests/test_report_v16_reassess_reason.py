@@ -213,7 +213,7 @@ def test_control_013_boundary_decides_which_explanation_is_used(left, right, lam
 
 @pytest.mark.parametrize("lam", [0, 0.5, 0.98, 0.99, 1, 1.01, 2.11])
 def test_reasons_match_rule_table_on_grid(lam):
-    """규칙표 조건을 직접 옮긴 판정과 비교한다. 연령 문장의 과잉 추가는 아래 test_defect_*에서 따로 본다."""
+    """규칙표 조건을 직접 옮긴 판정과 비교한다. 연령 문장은 CONTROL_014의 연령 외 조건을 충족할 때만 붙는다."""
     seen = set()
     for left in range(6):
         for right in (x / 2 for x in range(10)):
@@ -224,10 +224,7 @@ def test_reasons_match_rule_table_on_grid(lam):
             got = added(make_summary(left=left, right=right, lam=lam))
             explained = not (stop or support or rule_013)
             assert [x for x in got if x != AGE] == ([NOT_MET, ADJ_ES, R_ROLE, NO_RESTORE] if explained else [])
-            if explained and both and lam >= 1:
-                assert AGE in got
-            if not explained:
-                assert AGE not in got
+            assert (AGE in got) is (explained and both and lam >= 1)
             seen.add(explained)
     assert seen == {True, False}
 
@@ -276,6 +273,69 @@ def test_defect_age_reason_is_added_when_control_014_cannot_apply_at_any_age(sum
     got = added(summary)
     assert NO_RESTORE in got                                       # 이유 전달 분기를 실제로 지난다
     assert AGE not in got
+
+
+# ── 6-1. CONTROL_014 연령 외 조건의 경계 ───────────────────────
+
+def test_control_014_definition_splits_into_age_and_non_age_conditions():
+    """운영 코드는 최상위 or 묶음만 연령 조건으로 보고 뺀다. 지식 JSON의 구조가 그 가정과 맞는지 고정한다."""
+    [rule] = [r for r in engine.load_control_knowledge_v2()["rules"] if r["rule_id"] == "CONTROL_014"]
+    assert rule["requires_age"] is True and rule["automatic_application"] is False
+    assert rule["conditions"]["operator"] == "and"
+    age = [c for c in rule["conditions"]["items"] if c["operator"] == "or"]
+    rest = [c for c in rule["conditions"]["items"] if c["operator"] != "or"]
+    assert len(age) == 1 and all("normative.age_group" in dumps(branch) for branch in age[0]["items"])
+    assert rest == [
+        {"operator": "and", "items": [{"path": "core.EB.left", "operator": "gt", "value": 0},
+                                      {"path": "core.EB.right", "operator": "gt", "value": 0}]},
+        {"path": "core.L", "operator": "ge", "value": 1.0}]
+
+
+@pytest.mark.parametrize("left,right,lam,expected", [
+    (3, 3, 1, True), (3, 3, 1.0, True), (3, 3, "1.0", True), (3, 3, "1.00", True), (3, 3, 1.01, True),
+    (5, 0.5, 1, True), (1, 3, 1, True), (3, 1, 1, True), (3, 3, 2.11, True)])
+def test_age_reason_is_added_from_the_exact_boundary(left, right, lam, expected):
+    assert (AGE in added(like_c2(left=left, right=right, lam=lam))) is expected
+
+
+@pytest.mark.parametrize("left,right,lam", [
+    (2, 1.5, 0.99), (2, 1.5, "0.99"), (2, 1.5, 0.999), (0, 3.5, 0.5), (3, 0, 0.5), (0, 0, 0.5), (0, 3, 0)])
+def test_age_reason_is_not_added_below_the_boundary(left, right, lam):
+    got = added(make_summary(left=left, right=right, lam=lam))
+    assert NO_RESTORE in got and AGE not in got
+
+
+@pytest.mark.parametrize("path", ["core.EB.left", "core.EB.right", "core.L"])
+@pytest.mark.parametrize("value", [None, "", "-", "N/A", -1, True, "NaN"], ids=repr)
+def test_age_reason_is_not_added_when_a_precondition_is_unusable(path, value):
+    """선행 조건을 판정할 수 없으면(결측·잘못된 값) 연령만이 이유라고 말할 수 없다."""
+    got = added(set_path(like_c2(), path, value))
+    assert NO_RESTORE in got and AGE not in got
+
+
+@pytest.mark.parametrize("missing", ["core.EB.left", "core.EB.right", "core.L"])
+def test_age_reason_is_not_added_when_the_key_is_absent(missing):
+    summary = copy.deepcopy(like_c2())
+    *parents, last = missing.split(".")
+    node = summary
+    for key in parents:
+        node = node[key]
+    del node[last]
+    got = added(summary)
+    assert NO_RESTORE in got and AGE not in got
+
+
+@pytest.mark.parametrize("normative", [
+    {"age_group": "adult"}, {"age_group": "child", "EA_status": "below_average"},
+    {"age_group": "child", "EA_status": "average"}], ids=["adult", "child_below", "child_average"])
+def test_age_norms_are_never_applied_automatically(normative):
+    """요약표에 연령 규준 값이 섞여 들어와도 CONTROL_014를 적용하지 않고 결과가 달라지지 않는다."""
+    summary = {**like_c2(), "normative": normative}
+    [rule] = [e for e in engine.interpret_control_v2(summary)["evaluations"] if e["rule_id"] == "CONTROL_014"]
+    assert (rule["matched"], rule["status"], rule["reason"]) == (None, "skipped", "age_dependent_rule")
+    context = prepare_v16(build(summary), summary)
+    assert context == prepare_v16(build(like_c2()), like_c2())
+    assert "CONTROL_014" not in dumps(context) and INTERPRETATION["CONTROL_014"] not in dumps(context)
 
 
 # ── 7. 보고서와 Judge의 컨텍스트 일치 ──────────────────────────
@@ -333,9 +393,9 @@ def test_c1_to_c5_and_d1_to_d3_decisions(summary, status, findings, independent,
 
 # ── 10. 이전 버전 ─────────────────────────────────────────
 
-def test_default_version_stays_v14():
-    assert (REPORT_PROMPT_VERSION, PROMPT_VERSION) == (14, "v14")
-    assert load_report_prompt(ROOT / "prompts").version == 14
+def test_default_version_is_v16():
+    assert (REPORT_PROMPT_VERSION, PROMPT_VERSION) == (16, "v16")
+    assert load_report_prompt(ROOT / "prompts").version == 16
 
 
 @pytest.mark.parametrize("version", [12, 13, 14, 15])

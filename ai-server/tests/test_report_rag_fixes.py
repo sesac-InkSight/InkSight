@@ -112,7 +112,7 @@ def test_supported_versions_one_to_seven_still_build():
     sj, aj = '{"R": 18}', '{"R": 18}'
     rag = {"rule_results": "[]", "context_results": "[]"}
     built = {v: build_user_prompt(sj, aj, version=v, **(rag if v == 7 else {})) for v in range(1, 8)}
-    assert REPORT_PROMPT_VERSION == 12
+    assert REPORT_PROMPT_VERSION == 16
     # v1~v4는 같은 기존 메시지
     assert built[1] == built[2] == built[3] == built[4]
     assert "[해석 기준 제공 상태]" not in built[4] and ALLOWED_MARK not in built[4]

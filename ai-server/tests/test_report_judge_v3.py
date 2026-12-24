@@ -344,8 +344,10 @@ LEGACY = dict(allowed_evidence={"core.EA": "6.5"}, rule_results=[{"rule_id": "CO
 
 
 @pytest.mark.parametrize("report_version", ["v11", "v7", None])
-def test_other_reports_still_use_v2_with_caller_data(report_version):
-    result, client = judge(verdict(), version=report_version, **LEGACY)
+@pytest.mark.parametrize("prompt", [None, load_judge_prompt(version=2)], ids=["auto", "v2"])
+def test_other_reports_still_use_v2_with_caller_data(report_version, prompt):
+    """v1~v11·버전 미지정 보고서는 Judge 기본 버전과 관계없이 자동 선택(auto)과 직접 지정 모두 v2를 쓴다."""
+    result, client = judge(verdict(), version=report_version, prompt=prompt, **LEGACY)
     assert result["metadata"]["judge_prompt_version"] == "v2"
     data = sent_data(client)
     assert data["summary"] == SUPPORTED and data["rule_results"] == LEGACY["rule_results"]

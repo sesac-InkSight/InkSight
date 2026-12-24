@@ -36,7 +36,7 @@ from tests.test_report import BACKEND_REQUEST, BACKEND_SUMMARY, DRAFT_URL
 PROMPTS = ROOT / "prompts"
 FINGERPRINTS = {1: "219b7afc451f", 2: "2d14e8800af7", 3: "48659303843e",
                 4: "4d98f9c908b7", 5: "7477b93c0e48", 6: "4d6565816faa",
-                7: "304defc195d5", 12: "fbdc9a8bfd68"}
+                7: "304defc195d5", 12: "fbdc9a8bfd68", 16: "18e89d85fd94"}
 
 # Git 333c039(cd78dc9와 동일)의 build_user_prompt 원문. v1~v4 시절 사용자 메시지.
 GIT_V1_4_TEMPLATE = """
@@ -123,7 +123,7 @@ def test_str_and_path_load_same_prompt(version):
 def test_str_and_path_default_version_and_trailing_sep():
     for d in (PROMPTS, str(PROMPTS), str(PROMPTS) + "/", str(PROMPTS).replace("/", "\\")):
         p = load_report_prompt(d)
-        assert (p.version, p.fingerprint) == (12, FINGERPRINTS[12])
+        assert (p.version, p.fingerprint) == (16, FINGERPRINTS[16])
 
 
 def test_str_missing_dir_is_file_not_found(tmp_path):
@@ -136,7 +136,7 @@ def test_settings_with_str_prompts_dir_serves_http(profile):
     fake = CapturingClient([profile.output()])
     r = TestClient(create_app(s, fake)).post(DRAFT_URL, json={"examId": 34, "summary": profile.summary})
     assert r.status_code == 200, r.text
-    assert r.json()["promptVersion"] == {"v7": "v7", "default": "v12"}[profile.name]
+    assert r.json()["promptVersion"] == {"v7": "v7", "default": "v16"}[profile.name]
     assert fake.systems == [profile_prompt(profile).text]
 
 
@@ -187,10 +187,10 @@ def test_single_argument_call_is_v5_message():
     assert build_user_prompt(sj) == V5_TEMPLATE.format(summary=sj)
 
 
-def test_two_argument_call_stays_v6_while_default_is_v12():
-    # 호환성 정책: 한 인자 호출 = v5, 두 인자 호출 = v6. 기본 버전(v12)이 바뀌어도 두 인자 호출은 v6
+def test_two_argument_call_stays_v6_while_default_is_v16():
+    # 호환성 정책: 한 인자 호출 = v5, 두 인자 호출 = v6. 기본 버전(v16)이 바뀌어도 두 인자 호출은 v6
     sj, aj = dumps(BACKEND_SUMMARY), dumps(flatten_summary(BACKEND_SUMMARY))
-    assert REPORT_PROMPT_VERSION == 12
+    assert REPORT_PROMPT_VERSION == 16
     assert build_user_prompt(sj, aj) == build_user_prompt(sj, aj, version=6)
     assert build_user_prompt(summary=sj, allowed_evidence=aj) == build_user_prompt(sj, aj, version=6)
     assert "[해석 규칙 판단 결과]" not in build_user_prompt(sj, aj)
@@ -376,7 +376,7 @@ def test_invalid_summary_shape_matches_pydantic_invalid_summary(http):
 def test_retry_still_works_after_fix(profile):
     fake = CapturingClient([RetryableLLMError("일시 오류"), profile.output()])
     d = run(ReportDraftRequest(examId=34, summary=profile.summary), fake, profile_prompt(profile))
-    assert fake.calls == 2 and d.promptVersion == {"v7": "v7", "default": "v12"}[profile.name]
+    assert fake.calls == 2 and d.promptVersion == {"v7": "v7", "default": "v16"}[profile.name]
     assert fake.users[0] == fake.users[1] and fake.systems[0] == fake.systems[1]
 
 

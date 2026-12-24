@@ -9,7 +9,7 @@ from typing import Any
 
 
 # 1. Judge 프롬프트 기본 설정
-JUDGE_PROMPT_VERSION = 2
+JUDGE_PROMPT_VERSION = 5
 
 MAX_JUDGE_PROMPT_VERSION = 5
 
@@ -101,7 +101,7 @@ def build_judge_user_prompt(
     required_result: dict[str, Any],
     report_content: str,
     evidence_scores: list[dict[str, Any]],
-    judge_version: int = 2,
+    judge_version: int = JUDGE_PROMPT_VERSION,
 ) -> str:
     """보고서 평가에 필요한 사용자 프롬프트를 구성한다."""
 

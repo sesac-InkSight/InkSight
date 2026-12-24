@@ -3,6 +3,7 @@ from pathlib import Path
 
 from app.interpretation_rules_v2 import (
     evaluate_rule_v2,
+    evaluate_condition_v2,
     collect_rule_evidence,
     get_indicator_value,
     to_number,
@@ -733,9 +734,30 @@ def explain_reassessment_v16(context, summary):
             "확정되지 않아 초기 가설의 판단을 유보한다."
         )
 
+    age_rule_definition = next(
+        rule
+        for rule in load_control_knowledge_v2()["rules"]
+        if rule["rule_id"] == "CONTROL_014"
+    )
+
+    age_independent_conditions = [
+        condition
+        for condition in age_rule_definition["conditions"]["items"]
+        if condition.get("operator") != "or"
+    ]
+
+    age_independent_match = evaluate_condition_v2(
+        {
+            "operator": "and",
+            "items": age_independent_conditions,
+        },
+        summary,
+    )
+
     if (
         age_rule.get("status") == "skipped"
         and age_rule.get("reason") == "age_dependent_rule"
+        and age_independent_match is True
     ):
         limitations.append(
             "연령 정보가 없어 연령 의존적 재평가 규칙을 "

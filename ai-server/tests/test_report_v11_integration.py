@@ -59,6 +59,10 @@ PROMPT_FINGERPRINTS = {
     10: "7e130741fa6c",
     11: "42bb8bd62da7",
     12: "fbdc9a8bfd68",
+    13: "8019a4156aff",
+    14: "6ce5ccfefa51",
+    15: "c2d1a785209f",
+    16: "18e89d85fd94",
 }
 
 CONTROL_PATHS = ["core.EA", "core.Adj D", "core.EB.left", "core.EB.right", "core.L", "core.R"]
@@ -267,15 +271,15 @@ def test_A_prompt_loads_with_pinned_fingerprint(version):
 
 def test_A_v11_fingerprint_matches_instruction():
     assert load_report_prompt(PROMPTS, 11).fingerprint == "42bb8bd62da7"
-    assert MAX_REPORT_PROMPT_VERSION == 12
+    assert MAX_REPORT_PROMPT_VERSION == 16
     assert set(PROMPT_FINGERPRINTS) == set(range(1, MAX_REPORT_PROMPT_VERSION + 1))
 
 
-def test_A_default_version_is_v12():
-    assert REPORT_PROMPT_VERSION == 12
-    assert PROMPT_VERSION == "v12"
-    assert load_report_prompt(PROMPTS).version == 12
-    assert load_report_prompt(PROMPTS).fingerprint == PROMPT_FINGERPRINTS[12]
+def test_A_default_version_is_v16():
+    assert REPORT_PROMPT_VERSION == 16
+    assert PROMPT_VERSION == "v16"
+    assert load_report_prompt(PROMPTS).version == 16
+    assert load_report_prompt(PROMPTS).fingerprint == PROMPT_FINGERPRINTS[16]
 
 
 def test_A_auto_version_policy_unchanged():
@@ -347,7 +351,7 @@ def test_A_v11_rejects_omitted_keyword(field):
         build_user_prompt(version=11, **kwargs)
 
 
-@pytest.mark.parametrize("version", [True, 11.0, "11", 0, 13])
+@pytest.mark.parametrize("version", [True, 11.0, "11", 0, 17])
 def test_A_version_type_must_be_int(version):
     with pytest.raises(ValueError, match="지원하지 않는 보고서 프롬프트 버전입니다"):
         build_user_prompt(version=version, **V11_ARGS)

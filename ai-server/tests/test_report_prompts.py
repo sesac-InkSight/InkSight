@@ -19,7 +19,8 @@ def test_prompt_version():
     # v7: 해석 규칙 판단 결과와 전문 지식 검색 결과(RAG)를 사용자 메시지에 넣었다
     # v8~v11: 서술·필수 근거·해석 계획을 차례로 보강했다(기본값으로 쓰지는 않았다)
     # v12: 서버가 단계별로 판정한 최종 해석 결과와 필수 근거만 넘긴다. 기본값을 v7에서 v12로 바꿨다
-    assert PROMPT_VERSION == "v12"
+    # v13~v16: 본문 수치·재평가 이유·대체 소견 구분을 보강했다. 기본값을 v16으로 바꿨다
+    assert PROMPT_VERSION == "v16"
 
 
 def test_current_prompt_is_loaded_by_default():

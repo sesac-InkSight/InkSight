@@ -88,7 +88,7 @@ def test_draft_returns_ai_fields_and_values(client, fake):
     body = response.json()
 
     assert set(body.keys()) == {"content", "evidenceScores", "model", "promptVersion"}
-    assert body["content"] == "테스트용 AI 보고서입니다."
+    assert body["content"] == fake.profile.body("테스트용 AI 보고서입니다.")
     assert body["evidenceScores"] == [
         {
             "section": "정동",
@@ -100,7 +100,7 @@ def test_draft_returns_ai_fields_and_values(client, fake):
     ]
     assert (body["model"], body["promptVersion"]) == {
         "v7": ("gpt-4.1-mini", "v7"),
-        "default": ("gpt-6.1-terra", "v12"),
+        "default": ("gpt-6.1-terra", "v16"),
     }[fake.profile.name]
 
 

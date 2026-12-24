@@ -1,6 +1,7 @@
-"""운영 기본값(보고서 v12 + gpt-6.1-terra)을 고정하지 않은 앱에서 확인한다. 실제 LLM 호출 없음.
+"""운영 기본값(보고서 v16 + gpt-6.1-terra)을 고정하지 않은 앱에서 확인한다. 실제 LLM 호출 없음.
 
 버전 고정(report_prompt_pin)을 쓰지 않는다. 기본값이 바뀌면 이 파일이 먼저 실패해야 한다.
+파일 이름의 v12는 처음 만들 때의 기본값이다(2026-12-23 기본값이 v16으로 바뀜).
 """
 import json
 import logging
@@ -36,14 +37,14 @@ def post(http, summary, exam_id=77):
     return http.post(URL, json={"examId": exam_id, "summary": summary})
 
 
-def test_default_app_uses_v12_prompt_and_terra(profile):
+def test_default_app_uses_v16_prompt_and_terra(profile):
     http, fake = app_with(profile, profile.output())
     r = post(http, profile.summary)
     assert r.status_code == 200, r.text
-    assert (r.json()["promptVersion"], r.json()["model"]) == ("v12", "gpt-6.1-terra")
+    assert (r.json()["promptVersion"], r.json()["model"]) == ("v16", "gpt-6.1-terra")
     assert fake.calls == 1
     assert section_json(fake.last_user, "[사용 가능한 근거 지표]") == DEFAULT_EVIDENCE
-    # v12는 해석 결과만 보낸다: 요약표 원문과 v7 RAG 구간은 없다
+    # v12 이상은 해석 결과만 보낸다: 요약표 원문과 v7 RAG 구간은 없다
     for absent in (MARK, "[구조적 요약표]", "[해석 규칙 판단 결과]", "[전문 지식 검색 결과]"):
         assert absent not in fake.last_user
 
@@ -52,7 +53,7 @@ def test_default_app_with_builtin_fake_provider(profile):
     s = report_settings(provider="fake", backoff=0.0)
     r = post(TestClient(create_app(s, FakeReportClient(s))), profile.summary)
     assert r.status_code == 200, r.text
-    assert (r.json()["promptVersion"], r.json()["model"]) == ("v12", "fake-report")
+    assert (r.json()["promptVersion"], r.json()["model"]) == ("v16", "fake-report")
     assert {x["name"]: x["value"] for x in r.json()["evidenceScores"][0]["scores"]} == DEFAULT_EVIDENCE
 
 

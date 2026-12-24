@@ -59,9 +59,9 @@ def team_http(request, monkeypatch):
 def test_report_works_inside_team_app(team_http):
     r = team_http.post(DRAFT_URL, json=team_http.valid_request)
     assert r.status_code == 200, r.text
-    assert r.json()["content"] == "팀 서버에서 만든 보고서"
+    assert r.json()["content"] == team_http.profile.body("팀 서버에서 만든 보고서")
     assert (r.json()["model"], r.json()["promptVersion"]) == {
-        "v7": ("gpt-4.1-mini", "v7"), "default": ("gpt-6.1-terra", "v12")}[team_http.profile.name]
+        "v7": ("gpt-4.1-mini", "v7"), "default": ("gpt-6.1-terra", "v16")}[team_http.profile.name]
     assert r.json()["evidenceScores"] == [
         {"section": "핵심", "scores": [{"name": k, "value": v} for k, v in team_http.profile.evidence.items()]}
     ]

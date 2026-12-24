@@ -7,7 +7,11 @@ test_defect_*는 2026-12-23 운영 코드의 결함을 재현한다. 운영 코�
 """
 import asyncio
 import copy
+import inspect
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -21,7 +25,7 @@ from app.report_interpretation_v2 import (
     prepare_report_context_v16 as prepare_v16,
 )
 from app.report_judge import calculate_judge_v4_score, build_review_status_v4
-from app.report_judge_prompts import load_judge_prompt
+from app.report_judge_prompts import JUDGE_PROMPT_VERSION, build_judge_user_prompt, load_judge_prompt
 from app.report_judge_runner import JudgeExecutionError, run_report_judge
 from app.report_judge_schemas import CRITERION_IDS_V4, JUDGE_OUTPUT_SCHEMA, JUDGE_OUTPUT_SCHEMA_V4, LLMJudgeOutputV4
 from app.report_prompts import PROMPT_VERSION, REPORT_PROMPT_VERSION, build_user_prompt, load_report_prompt
@@ -126,9 +130,44 @@ def keys_in(node):
 
 # ── 1. 버전 연결 ──────────────────────────────────────────
 
-def test_default_report_version_stays_v14():
-    assert (REPORT_PROMPT_VERSION, PROMPT_VERSION) == (14, "v14")
-    assert load_report_prompt(ROOT / "prompts").version == 14
+def test_default_report_version_is_v16():
+    assert (REPORT_PROMPT_VERSION, PROMPT_VERSION) == (16, "v16")
+    prompt = load_report_prompt(ROOT / "prompts")
+    assert (prompt.version, prompt.fingerprint) == (16, "18e89d85fd94")
+
+
+def test_default_judge_version_is_v5_everywhere():
+    prompt = load_judge_prompt()
+    assert JUDGE_PROMPT_VERSION == 5
+    assert (prompt.version, prompt.label, prompt.fingerprint) == (5, "v5", "575a79729872")
+    assert inspect.signature(build_judge_user_prompt).parameters["judge_version"].default == 5
+
+
+@pytest.mark.parametrize("module", ["app.main", "app.report_main"])
+def test_service_app_never_loads_judge(module):
+    """서비스 앱을 만들고 보고서까지 생성해도 Judge 모듈이 올라오지 않는다 = 자동 호출 경로가 없다."""
+    code = f"""
+import json, sys
+from pathlib import Path
+from fastapi.testclient import TestClient
+from app.config import load_settings
+from app.report import FakeReportClient, report_settings
+from {module} import create_app
+cfg = report_settings(provider="fake", backoff=0.0)
+if {module!r} == "app.main":
+    app = create_app(settings=load_settings(provider="fake", backoff=0.0, prompt_version=1), token="",
+                     report_config=cfg, report_client=FakeReportClient(cfg))
+else:
+    app = create_app(cfg, FakeReportClient(cfg))
+row = json.loads(Path("tests/data/backend_v12_summaries.json").read_text(encoding="utf-8"))[0]
+r = TestClient(app).post("/internal/reports/draft", json=dict(examId=1, summary=row["summary"]))
+assert r.status_code == 200 and r.json()["promptVersion"] == "v16", r.text
+assert [m for m in sys.modules if "judge" in m and m.startswith("app.")] == []
+"""
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("AI_", "OPENAI_", "ANTHROPIC_"))}
+    done = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env={**env, "PYTHONUTF8": "1"},
+                          capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert done.returncode == 0, done.stderr[-2000:]
 
 
 @each_summary
@@ -465,12 +504,12 @@ def test_c1_to_c5_engine_decisions(name, summary, status, active, findings, inde
 
 
 # v16 도입 전에 실제 실행·회귀 기록에 남은 지문
-@pytest.mark.parametrize("version,fingerprint", [(12, "fbdc9a8bfd68"), (14, "6ce5ccfefa51"), (15, "c2d1a785209f")])
+@pytest.mark.parametrize("version,fingerprint", [(12, "fbdc9a8bfd68"), (13, "8019a4156aff"), (14, "6ce5ccfefa51"), (15, "c2d1a785209f")])
 def test_older_report_prompts_are_unchanged(version, fingerprint):
     assert load_report_prompt(ROOT / "prompts", version).fingerprint == fingerprint
 
 
-@pytest.mark.parametrize("version,fingerprint", [(3, "0a2c9f4f5856"), (4, "d705844a7ee9")])
+@pytest.mark.parametrize("version,fingerprint", [(1, "49e393c14ab0"), (2, "91bd316a9cc9"), (3, "0a2c9f4f5856"), (4, "d705844a7ee9")])
 def test_older_judge_prompts_are_unchanged(version, fingerprint):
     assert load_judge_prompt(version=version).fingerprint == fingerprint
 
