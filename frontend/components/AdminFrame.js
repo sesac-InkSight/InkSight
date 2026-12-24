@@ -21,6 +21,7 @@ export default function AdminFrame({ children, centered = false }) {
   const path = usePathname();
   const toast = useToast();
   const [me, setMe] = useState(null);
+  const [reloading, setReloading] = useState(false);
 
   useEffect(() => {
     api
@@ -38,6 +39,20 @@ export default function AdminFrame({ children, centered = false }) {
     }
   };
 
+  const reload = async () => {
+    setReloading(true);
+    try {
+      const status = await api.reloadReference();
+      const missing = Object.keys(status).filter((k) => !status[k]);
+      if (missing.length) toast(`참고 자료를 다시 읽었지만 없는 파일이 있습니다: ${missing.join(", ")}`, "error");
+      else toast("참고 자료를 다시 읽었습니다.");
+    } catch (e) {
+      toast(e.message, "error");
+    } finally {
+      setReloading(false);
+    }
+  };
+
   if (!me) return <TopBar />;
   return (
     <>
@@ -45,6 +60,9 @@ export default function AdminFrame({ children, centered = false }) {
         <span className="ex">
           관리자 <b>{me.loginId}</b>
         </span>
+        <button className="btn sm" onClick={reload} disabled={reloading}>
+          {reloading ? "읽는 중…" : "자료 다시 읽기"}
+        </button>
         <Link href="/admin/password" className="btn sm">
           비밀번호 변경
         </Link>
@@ -52,10 +70,15 @@ export default function AdminFrame({ children, centered = false }) {
           로그아웃
         </button>
       </TopBar>
-      <main className="wrap">
-        <nav className={styles.nav} style={centered ? { justifyContent: "center" } : undefined}>
+      <main id="main" className="wrap">
+        <nav className={styles.nav} aria-label="관리자 메뉴" style={centered ? { justifyContent: "center" } : undefined}>
           {MENU.map((m) => (
-            <Link key={m.href} href={m.href} className={`btn sm ${path === m.href ? styles.on : ""}`}>
+            <Link
+              key={m.href}
+              href={m.href}
+              className={`btn sm ${path === m.href ? styles.on : ""}`}
+              aria-current={path === m.href ? "page" : undefined}
+            >
               {m.label}
             </Link>
           ))}

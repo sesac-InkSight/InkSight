@@ -31,7 +31,7 @@ export default function OcrUnavailableModal({ reason, onClose, closeLabel = "확
   const t = TEXT[reason] || TEXT.UNKNOWN;
 
   return (
-    <ModalShell className={styles.backdrop} role="alertdialog" label={t.title} onClose={onClose}>
+    <ModalShell role="alertdialog" label={t.title} onClose={onClose}>
       <div className={styles.modal}>
         <h2>{t.title}</h2>
         <p>{t.body}</p>

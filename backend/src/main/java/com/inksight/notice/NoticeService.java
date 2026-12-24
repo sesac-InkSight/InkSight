@@ -35,7 +35,7 @@ public class NoticeService {
 
     public PageResult<NoticeItem> list(int page, int size) {
         Page<Notice> p = notices.findAllByOrderByPriorityAscCreatedAtDesc(
-                PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), 50)));
+                PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 50)));
         return new PageResult<>(p.getContent().stream().map(NoticeService::toItem).toList(), p.getNumber(),
                 p.getSize(), p.getTotalElements(), p.getTotalPages());
     }

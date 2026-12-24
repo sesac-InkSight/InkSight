@@ -95,4 +95,24 @@ public class AiFeedback {
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now().withNano(0);
+
+    /** 통계 조회용(AiFeedbackRepository.latestSlim): 가린 원문·규칙 불일치 내용은 채우지 않는다 */
+    public AiFeedback(Long id, Long examId, Long codingId, Long userId, int cardNo, int responseNo, String code,
+                      String aiCode, int ruleIssues, String aiModel, Integer promptVersion, Double confidence,
+                      boolean modified, LocalDateTime createdAt) {
+        this.id = id;
+        this.examId = examId;
+        this.codingId = codingId;
+        this.userId = userId;
+        this.cardNo = cardNo;
+        this.responseNo = responseNo;
+        this.code = code;
+        this.aiCode = aiCode;
+        this.ruleIssues = ruleIssues;
+        this.aiModel = aiModel;
+        this.promptVersion = promptVersion;
+        this.confidence = confidence;
+        this.modified = modified;
+        this.createdAt = createdAt;
+    }
 }

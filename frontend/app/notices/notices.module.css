@@ -1,6 +1,6 @@
 /* 공지사항: 위쪽은 가운데 정렬 큰 제목(흰 바탕, 넓은 여백), 아래는 공지 목록 */
 .hero {
-  background: #fff;
+  background: var(--card);
   border-bottom: 1px solid var(--line);
   padding: 72px 16px 56px;
   text-align: center;
@@ -68,7 +68,7 @@
 }
 
 .list {
-  background: #fff;
+  background: var(--card);
   border: 1px solid var(--line);
   border-radius: 14px;
   overflow: hidden;
@@ -184,27 +184,6 @@
   padding: 48px 16px;
   text-align: center;
   color: var(--muted);
-}
-
-/* 중요도별 색: 1 긴급, 2 중요, 3 일반, 4 참고 (처음 화면 공지 띠와 같다) */
-.p1 {
-  --tone: var(--red);
-  --tone-bg: var(--red-bg);
-}
-
-.p2 {
-  --tone: var(--warn);
-  --tone-bg: var(--warn-bg);
-}
-
-.p3 {
-  --tone: var(--accent);
-  --tone-bg: var(--accent-bg);
-}
-
-.p4 {
-  --tone: var(--muted);
-  --tone-bg: #eef0f3;
 }
 
 @media (max-width: 640px) {

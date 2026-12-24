@@ -47,6 +47,17 @@ class AdminServiceFailuresTest {
     }
 
     @Test
+    void caseAndSpaceVariantsShareOneLockCounter() {
+        userKim();
+        String[] variants = {"kim", "KIM", "Kim", " kim", "kim "};
+        for (String v : variants) {
+            wrong(v, "6.6.6.6");
+        }
+
+        assertLocked("kim", "right-pass", "6.6.6.6");
+    }
+
+    @Test
     void oneIpTryingManyIdsIsBlocked() {
         userKim();
         for (int i = 0; i < 20; i++) {

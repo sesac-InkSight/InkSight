@@ -4,7 +4,7 @@
   align-items: center;
   gap: 16px;
   padding: 12px 24px;
-  background: #fff;
+  background: var(--card);
   border-bottom: 1px solid var(--line);
   position: sticky;
   top: 0;

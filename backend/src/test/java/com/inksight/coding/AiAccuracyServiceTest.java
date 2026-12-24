@@ -32,13 +32,12 @@ class AiAccuracyServiceTest {
     }
 
     @Test
-    void countsLastRowPerResponse() {
+    void countsRowsAsGiven() {
         AiFeedbackRepository repo = mock(AiFeedbackRepository.class);
-        when(repo.findByCreatedAtBetweenOrderByCreatedAtAscIdAsc(any(), any())).thenReturn(List.of(
+        when(repo.latestSlim(any(), any())).thenReturn(List.of(
                 row(1, 11, 1, 2, "Do Fo A", "Do FCo A", 0.9, 0),
                 row(2, 12, 1, 3, "D+ Mao (2) H P", "D+ Mao (2) H P", 0.8, 1),
-                row(3, 21, 2, 2, "Do Fo A", "Do FCo A", 0.6, 2),
-                row(4, 21, 2, 2, "Do Fo A", "Do Fo A", 0.6, 3),   // 다시 고쳐서 수락으로 바뀜(마지막 줄)
+                row(4, 21, 2, 2, "Do Fo A", "Do Fo A", 0.6, 3),   // 다시 고쳐서 수락으로 바뀐 마지막 줄
                 row(5, 22, 2, 5, null, "Wo Fo A P", 0.0, 4)));       // AI 제안 없음
 
         AiAccuracyService.Stats s = new AiAccuracyService(repo).stats(null, null, null, null);
@@ -56,6 +55,18 @@ class AiAccuracyServiceTest {
     }
 
     @Test
+    void modelFilterAppliesAfterPickingLastRow() {
+        AiFeedbackRepository repo = mock(AiFeedbackRepository.class);
+        AiFeedback again = row(2, 11, 1, 2, "Do Fo A", "Do Fo A", 0.9, 1);
+        again.setAiModel("other-model");
+        when(repo.latest(any(), any())).thenReturn(List.of(again));
+
+        // 마지막 줄이 다른 모델이므로 옛 모델로 거르면 한 건도 남지 않는다(옛 줄은 DB가 이미 뺀 상태)
+        assertThat(new AiAccuracyService(repo).latest(null, null, "claude-sonnet-5-5", null)).isEmpty();
+        assertThat(new AiAccuracyService(repo).latest(null, null, "other-model", null)).hasSize(1);
+    }
+
+    @Test
     void cellAccuracyCountsUntouchedFieldsOutOfTen() {
         AiFeedbackRepository repo = mock(AiFeedbackRepository.class);
         AiFeedback day2 = row(3, 13, 1, 4, "Do Fo A", "Do F- Ad", 0.5, 0);   // 형태질·반응내용 2칸 고침
@@ -63,7 +74,7 @@ class AiAccuracyServiceTest {
         AiFeedback v2 = row(4, 14, 1, 1, "Wo Fo A P 1.0", "Wo Fo A P 1.0", 0.9, 0);
         v2.setPromptVersion(2);
         v2.setCreatedAt(LocalDateTime.of(2027, 1, 3, 9, 1));
-        when(repo.findByCreatedAtBetweenOrderByCreatedAtAscIdAsc(any(), any())).thenReturn(List.of(
+        when(repo.latestSlim(any(), any())).thenReturn(List.of(
                 row(1, 11, 1, 2, "Do Fo A", "Do FCo A", 0.9, 0),              // 결정인 1칸 고침
                 row(2, 12, 1, 3, "D+ Mao (2) H P", "D+ Mao (2) H P", 0.8, 1), // 그대로
                 day2, v2,

@@ -7,9 +7,12 @@ import CardCanvas from "@/components/CardCanvas";
 import ExamSteps from "@/components/ExamSteps";
 import ModalShell, { modalOpen } from "@/components/ModalShell";
 import OcrUnavailableModal from "@/components/OcrUnavailableModal";
+import ReplaceWordsModal from "@/components/ReplaceWordsModal";
 import TopBar from "@/components/TopBar";
 import { useToast } from "@/components/Toast";
 import { api, CARDS, cardImage } from "@/lib/api";
+import { useAutosave } from "@/lib/useAutosave";
+import { useLeaveWarning } from "@/lib/useLeaveWarning";
 import styles from "./record.module.css";
 
 const newId = () =>
@@ -47,10 +50,9 @@ const SAVE_LABEL = {
   dirty: { text: "저장 대기", cls: "p-gray" },
   saving: { text: "저장 중…", cls: "p-gray" },
   error: { text: "저장 실패 · 다시 시도 중", cls: "p-red" },
+  halted: { text: "저장 중단 · 저장할 수 없음", cls: "p-red" },
   conflict: { text: "저장 중단 · 다른 탭에서 바뀜", cls: "p-red" },
 };
-
-const AUTOSAVE_MS = 5000;
 
 export default function RecordPage() {
   const { id } = useParams();
@@ -75,25 +77,21 @@ export default function RecordPage() {
   const [doc, setDoc] = useState(null);
   const [responses, setResponses] = useState([]);
   const [card, setCard] = useState("I");
-  const [save, setSave] = useState("saved");
   const [error, setError] = useState("");
   const [fresh, setFresh] = useState(null);
   const [askWords, setAskWords] = useState(false); // 저장 안내 다음에 뜨는 '대체할 단어 입력' 창
-  const [words, setWords] = useState([{ from: "", to: "" }]);
-  const [sendingWords, setSendingWords] = useState(false);
   const [savedTo, setSavedTo] = useState(null); // Word 저장 안내 창이 열려 있으면 확인 뒤에 갈 주소
   const latest = useRef(responses);
-  const timer = useRef(null);
-  const saving = useRef(Promise.resolve());
-  const version = useRef(0); // 마지막으로 받은 기록 번호. 저장할 때 보내 두 탭의 덮어쓰기를 막는다
-  const conflict = useRef(false); // 다른 탭이 먼저 저장해 이 화면의 저장을 멈춘 상태
-  const [conflicted, setConflicted] = useState(false);
-  const [loggedOut, setLoggedOut] = useState(false); // 저장하다 로그인이 풀렸음을 알게 된 상태. 다시 로그인하면 저장이 이어진다
-  const failedNotified = useRef(false); // 자동 저장이 연달아 실패하는 동안 알림은 처음 한 번만 띄운다(그다음은 상태 알약이 알려 준다)
+  // 자동 저장 규칙(5초 뒤 저장, 재시도, 충돌·중단)은 lib/autosave.js에 있다
+  const [autosave, { status: save, conflict: conflicted, halted, haltedMessage: haltedMsg, loggedOut }] = useAutosave({
+    save: (items, version) => api.autoSave(id, items.filter((r) => !isBlank(r)), version), // 빈 칸은 저장하지 않는다. 번호는 서버가 다시 붙인다
+    getItems: () => latest.current,
+    onFailure: (e) => toast(`${e.message} 4초마다 다시 시도합니다.`, "error"),
+  });
   // 서버에서 받은 검사로 화면을 채운다. 고칠 수 있는 단계면 반응이 없는 카드에 빈 칸을 만든다.
   const applyDoc = useCallback((d, keepCard) => {
     setDoc(d);
-    version.current = d.recordVersion ?? 0;
+    autosave.setVersion(d.recordVersion);
     const saved = d.responses || [];
     const canEdit = d.state === "WRITING" || d.state === "EXAMINATION";
     const list = ordered(canEdit ? withBlankCards(saved) : saved);
@@ -101,7 +99,7 @@ export default function RecordPage() {
     latest.current = list;
     const last = saved.length ? ordered(saved)[saved.length - 1] : null;
     if (last && !keepCard) setCard(last.card);
-  }, []);
+  }, [autosave]);
 
   useEffect(() => {
     api
@@ -126,71 +124,19 @@ export default function RecordPage() {
 
   const editable = doc && (doc.state === "WRITING" || doc.state === "EXAMINATION");
 
-  // 다른 탭이 먼저 저장했다는 답을 받았을 때: 저장을 멈추고 어느 쪽을 쓸지 묻는다
-  const stopOnConflict = useCallback(() => {
-    conflict.current = true;
-    setConflicted(true);
-    clearTimeout(timer.current);
-    timer.current = null;
-    setSave("conflict");
-  }, []);
-
-  const flush = useCallback(() => {
-    clearTimeout(timer.current);
-    timer.current = null;
-    saving.current = saving.current.then(async () => {
-      if (conflict.current) return false; // 어느 쪽을 쓸지 정하기 전에는 보내지 않는다
-      setSave("saving");
-      try {
-        // 빈 칸은 저장하지 않는다. 번호는 서버가 다시 붙인다.
-        const res = await api.autoSave(id, latest.current.filter((r) => !isBlank(r)), version.current);
-        version.current = res.recordVersion ?? version.current;
-        failedNotified.current = false;
-        setLoggedOut(false);
-        setSave("saved");
-        return true;
-      } catch (e) {
-        if (e.code === "RECORD_CONFLICT") {
-          stopOnConflict();
-          return false;
-        }
-        setSave("error");
-        setLoggedOut(e.status === 401);
-        if (e.status === 401) {
-          // 안내 띠가 알려 주므로 알림은 띄우지 않는다. 글은 화면에 남고 4초마다 다시 보낸다
-          failedNotified.current = true;
-        } else if (!failedNotified.current) {
-          failedNotified.current = true;
-          toast(`${e.message} 4초마다 다시 시도합니다.`, "error");
-        }
-        timer.current = setTimeout(flush, 4000);
-        return false;
-      }
-    });
-    return saving.current;
-  }, [id, toast, stopOnConflict]);
-
+  // 5초마다 한 번, 그때까지 바뀐 반응 전체를 보내 서버의 기록을 덮어쓴다(계속 쓰는 중에도 미뤄지지 않는다)
   const update = (next) => {
     const list = ordered(next);
     latest.current = list;
     setResponses(list);
-    if (conflict.current) return; // 저장이 멈춘 동안은 화면에서만 고치고, 어느 쪽을 쓸지 정한 뒤에 보낸다
-    setSave("dirty");
-    // 5초마다 한 번, 그때까지 바뀐 반응 전체를 보내 서버의 기록을 덮어쓴다(계속 쓰는 중에도 미뤄지지 않는다)
-    if (!timer.current) timer.current = setTimeout(flush, AUTOSAVE_MS);
+    autosave.touch(); // 저장이 멈춘 동안은 화면에서만 고치고, 어느 쪽을 쓸지 정한 뒤에 보낸다
   };
 
-  // 화면을 떠날 때 저장하지 않은 내용이 있으면 알려 준다
-  useEffect(() => {
-    const warn = (e) => {
-      if (save !== "saved") {
-        e.preventDefault();
-        e.returnValue = "";
-      }
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [save]);
+  // 검사 기록 중에 화면을 떠나려 하면 경고한다. 결과지 분석으로 가는 링크는 saveWordThenGo가 저장하고 옮기므로 제외한다
+  const guarding = editable || (!!doc && save !== "saved");
+  const leaveMessage =
+    save === "saved" ? "검사 기록 화면을 벗어날까요?" : "아직 저장되지 않은 내용이 있습니다. 검사 기록 화면을 벗어날까요?";
+  useLeaveWarning(guarding, leaveMessage, `/exams/${id}/analysis`, true);
 
   const cardResponses = useMemo(() => responses.filter((r) => r.card === card), [responses, card]);
   // 이 카드의 마지막 반응이 비어 있으면 빈 반응을 또 만들지 못하게 한다
@@ -260,40 +206,22 @@ export default function RecordPage() {
 
   // 반응 전체를 한 번에 보낸다(저장 + JSON 기록 + 기록 중이면 검사 완료). 보내지 못하면 false
   const submit = async () => {
-    clearTimeout(timer.current);
-    timer.current = null;
-    await saving.current; // 이미 나간 자동 저장이 끝난 뒤에 보낸다
-    if (conflict.current) {
-      toast("다른 탭에서 기록이 바뀌었습니다. 위 안내에서 어느 쪽을 쓸지 먼저 골라 주세요.", "error");
-      return false;
-    }
-    setSave("saving");
-    try {
-      const d = await api.submitRecord(id, latest.current.filter((r) => !isBlank(r)), version.current);
-      setDoc(d);
-      version.current = d.recordVersion ?? version.current;
-      failedNotified.current = false;
-      setSave("saved");
-      return true;
-    } catch (e) {
-      if (e.code === "RECORD_CONFLICT") {
-        stopOnConflict();
-        return false;
-      }
-      setSave("error");
-      toast(e.message, "error");
-      return false;
-    }
+    const r = await autosave.submit((items, version) =>
+      api.submitRecord(id, items.filter((x) => !isBlank(x)), version),
+    );
+    if (r.blocked) toast("다른 탭에서 기록이 바뀌었습니다. 위 안내에서 어느 쪽을 쓸지 먼저 골라 주세요.", "error");
+    else if (!r.ok) {
+      if (r.error.code !== "RECORD_CONFLICT") toast(r.error.message, "error");
+    } else setDoc(r.result);
+    return r.ok;
   };
 
   // 충돌 해결 ①: 다른 탭에서 저장한 최신 기록을 불러온다(이 화면에서 고친 내용은 버린다)
   const loadLatest = async () => {
     try {
       const d = await api.getRecord(id);
-      conflict.current = false;
-      setConflicted(false);
       applyDoc(d, true);
-      setSave("saved");
+      autosave.reset(d.recordVersion);
       toast("최신 기록을 불러왔습니다.");
     } catch (e) {
       toast(e.message, "error");
@@ -305,11 +233,7 @@ export default function RecordPage() {
     if (!window.confirm("다른 탭에서 저장한 내용이 사라지고, 이 화면의 내용으로 바뀝니다. 계속할까요?")) return;
     try {
       const d = await api.getRecord(id);
-      version.current = d.recordVersion ?? 0;
-      conflict.current = false;
-      setConflicted(false);
-      setSave("dirty");
-      flush();
+      autosave.overwrite(d.recordVersion);
     } catch (e) {
       toast(e.message, "error");
     }
@@ -374,28 +298,11 @@ export default function RecordPage() {
     leaving.current = false;
   };
 
-  // 입력한 대체 단어를 서버로 보낸 뒤 화면을 옮긴다. 보내지 못하면 입력을 남겨 두고 창에 머문다
-  const sendWords = async () => {
-    const list = words.map((w) => ({ from: w.from.trim(), to: w.to.trim() })).filter((w) => w.from);
-    if (list.length > 0) {
-      setSendingWords(true);
-      try {
-        await api.saveReplaceWords(id, list);
-      } catch (err) {
-        toast(err.message, "error");
-        setSendingWords(false);
-        return;
-      }
-      setSendingWords(false);
-    }
-    router.push(savedTo);
-  };
-
   if (error) {
     return (
       <>
         <TopBar />
-        <main className="wrap">
+        <main id="main" className="wrap">
           <div className="error" role="alert">{error}</div>
         </main>
       </>
@@ -408,9 +315,9 @@ export default function RecordPage() {
 
   return (
     <>
-      <TopBar client={doc.clientCode}>{editable && <span className={`pill ${status.cls}`}>{status.text}</span>}</TopBar>
+      <TopBar client={doc.clientCode} logoutWarning={guarding ? leaveMessage : undefined}>{editable && <span className={`pill ${status.cls}`}>{status.text}</span>}</TopBar>
       {savedTo && !askWords && (
-        <ModalShell className={styles.backdrop} label="검사지 파일 저장 안내" onClose={cancelMove}>
+        <ModalShell label="검사지 파일 저장 안내" onClose={cancelMove}>
           <div className={styles.modal}>
             <p>검사지 원본 파일이 다운로드되었습니다. 확인하신 다음, 검사지에서 대체할 단어를 입력해주세요.</p>
             <button className="btn pri" autoFocus onClick={() => setAskWords(true)}>
@@ -420,47 +327,11 @@ export default function RecordPage() {
         </ModalShell>
       )}
       {savedTo && askWords && (
-        <ModalShell className={styles.backdrop} label="대체할 단어 입력" onClose={sendingWords ? undefined : cancelMove}>
-          <div className={styles.modal}>
-            <h2>대체할 단어 입력</h2>
-            <ul className={styles.words}>
-              {words.map((w, i) => (
-                <li key={i}>
-                  <input
-                    className="input"
-                    value={w.from}
-                    onChange={(e) => setWords(words.map((x, j) => (j === i ? { ...x, from: e.target.value } : x)))}
-                  />
-                  <span>을(를)</span>
-                  <input
-                    className="input"
-                    value={w.to}
-                    onChange={(e) => setWords(words.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)))}
-                  />
-                  <span>(으)로 바꿔주세요.</span>
-                  <button
-                    className="btn sm"
-                    aria-label="이 줄 지우기"
-                    disabled={words.length === 1}
-                    onClick={() => setWords(words.filter((_, j) => j !== i))}
-                  >
-                    ✕
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <button className="btn sm" onClick={() => setWords([...words, { from: "", to: "" }])}>
-              + 추가
-            </button>
-            <button className="btn pri" disabled={sendingWords} onClick={sendWords}>
-              확인
-            </button>
-          </div>
-        </ModalShell>
+        <ReplaceWordsModal examId={id} allowEmpty onClose={cancelMove} onDone={() => router.push(savedTo)} />
       )}
       {ocrBlocked && <OcrUnavailableModal reason={ocrBlocked} onClose={() => setOcrBlocked(null)} />}
       <ExamSteps id={id} state={doc.state} current="record" beforeGo={saveWordThenGo} />
-      <main className="wrap" style={editable ? { paddingBottom: 80 } : undefined}>
+      <main id="main" className="wrap" style={editable ? { paddingBottom: 80 } : undefined}>
         {loggedOut && (
           <div className={styles.notice} role="alert">
             <span>
@@ -484,6 +355,18 @@ export default function RecordPage() {
             </button>
             <button className="btn sm danger" onClick={keepMine}>
               이 화면 내용으로 덮어쓰기
+            </button>
+          </div>
+        )}
+
+        {halted && (
+          <div className={styles.notice} role="alert">
+            <span>
+              <b>저장을 멈췄습니다.</b> {haltedMsg} 이 화면에서 고친 내용은 저장되지 않았습니다.
+            </span>
+            <span className="sp" />
+            <button className="btn sm pri" onClick={loadLatest}>
+              최신 기록 불러오기 (이 화면의 변경은 버림)
             </button>
           </div>
         )}
@@ -560,7 +443,7 @@ export default function RecordPage() {
                 alt={`카드 ${card}`}
                 width={480}
                 editable={editable}
-                marks={r.marks.map((m, i) => ({ ...m, label: i + 1 }))}
+                marks={r.marks}
                 wholeLabel={r.wholeW ? `W : ${r.no}` : null}
                 onDraw={(shape) => draw(r, shape)}
               />

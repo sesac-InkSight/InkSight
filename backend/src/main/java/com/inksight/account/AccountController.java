@@ -14,6 +14,7 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -119,6 +120,23 @@ public class AccountController {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다.");
         }
         return toMe(accounts.updateWork(auth.getName(), body.work()));
+    }
+
+    @DeleteMapping("/withdraw")
+    public AccountDtos.Me withdraw(@Valid @RequestBody AccountDtos.WithdrawRequest body, Authentication auth, HttpServletRequest req) {
+        if (!isUser(auth)) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다.");
+        }
+
+        accounts.withdraw(auth.getName(), body.password());
+
+        SecurityContextHolder.clearContext();
+        HttpSession session = req.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+
+        return AccountDtos.Me.out();
     }
 
     private static boolean isUser(Authentication auth) {
