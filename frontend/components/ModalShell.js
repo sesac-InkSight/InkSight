@@ -54,12 +54,12 @@ export function useModalBehavior(ref, onClose) {
   }, [ref]);
 }
 
-// 모달 바깥 틀(어두운 배경). className은 화면마다 다른 배경 스타일을 받는다.
-export default function ModalShell({ className, role = "dialog", label, onClose, children }) {
+// 모달 바깥 틀(어두운 배경). className은 화면마다 다른 배경 스타일을 받고, 나머지 속성(예: 배경을 눌러 닫는 onMouseDown)은 그대로 넘긴다.
+export default function ModalShell({ className, role = "dialog", label, onClose, children, ...rest }) {
   const ref = useRef(null);
   useModalBehavior(ref, onClose);
   return (
-    <div ref={ref} tabIndex={-1} style={{ outline: "none" }} className={className} role={role} aria-modal="true" aria-label={label}>
+    <div ref={ref} tabIndex={-1} style={{ outline: "none" }} className={className} role={role} aria-modal="true" aria-label={label} {...rest}>
       {children}
     </div>
   );

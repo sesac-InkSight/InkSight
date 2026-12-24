@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import AdminFrame from "@/components/AdminFrame";
+import ModalShell from "@/components/ModalShell";
 import Pager from "@/components/Pager";
 import { useToast } from "@/components/Toast";
 import { api, INQUIRY_STATES } from "@/lib/api";
@@ -145,25 +146,14 @@ export default function AdminInquiriesPage() {
   );
 }
 
-// 문의 상세보기. 긴 글도 끝까지 읽을 수 있게 따로 띄운다. Esc나 바깥을 누르면 닫힌다.
+// 문의 상세보기. 긴 글도 끝까지 읽을 수 있게 따로 띄운다. Esc(ModalShell)나 바깥을 누르면 닫힌다.
 function InquiryDetail({ item, onClose, onChange }) {
-  useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
   const st = INQUIRY_STATES.find((s) => s.key === item.state);
   return (
-    <div className={styles.backdrop} onClick={onClose}>
-      <div
-        className={styles.dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="inquiry-detail-title"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <ModalShell className={styles.backdrop} label={`${item.id}번 문의`} onClose={onClose} onClick={onClose}>
+      <div className={styles.dialog} onClick={(e) => e.stopPropagation()}>
         <div className={styles.dialogHead}>
-          <h2 id="inquiry-detail-title">{item.id}번 문의</h2>
+          <h2>{item.id}번 문의</h2>
           <span className="sp" />
           <button className="btn sm" onClick={onClose} aria-label="닫기">
             닫기
@@ -196,6 +186,6 @@ function InquiryDetail({ item, onClose, onChange }) {
         </dl>
         <div className={styles.fullText}>{item.text}</div>
       </div>
-    </div>
+    </ModalShell>
   );
 }
