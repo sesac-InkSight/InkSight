@@ -19,7 +19,7 @@ import org.hibernate.annotations.OnDeleteAction;
 
 /**
  * 검사지/부호화(테이블 정의서의 EXAM_CODING). 반응 하나가 한 행이다.
- * 지금은 기록 화면 자동 저장에 필요한 칸만 두었다(부호·AI 제안 칸은 부호화 단계를 옮길 때 추가).
+ * 위쪽은 검사 기록, 아래쪽은 부호화 결과다. confirmed가 null이면 아직 분석하지 않은 반응이다.
  */
 @Entity
 @Table(name = "exam_coding")
@@ -65,4 +65,68 @@ public class ExamCoding {
     /** 카드 방향: null(바로 봄), "<", ">", "v"(거꾸로) */
     @Column(length = 2)
     private String rotation;
+
+    // ───── 부호화 결과 ─────
+
+    /** 현재 부호(임상심리사가 고친 값 포함) */
+    @Column(length = 255)
+    private String code;
+
+    /** AI가 제안한 부호(고치기 전 그대로) */
+    @Column(name = "ai_code", length = 255)
+    private String aiCode;
+
+    private Double confidence;
+
+    @Convert(converter = CryptoConverter.class)
+    @Column(columnDefinition = "TEXT")
+    private String evidence;
+
+    /** 임상심리사가 확정했는지. null = 아직 분석하지 않음 */
+    private Boolean confirmed;
+
+    @Column(length = 20)
+    private String status;
+
+    /** 규칙 불일치 내용 JSON 배열. 반응 글이 섞일 수 있어 암호화한다 */
+    @Convert(converter = CryptoConverter.class)
+    @Column(name = "rule_issue_list", columnDefinition = "TEXT")
+    private String ruleIssueList;
+
+    /** AI가 확인이 필요하다고 본 칸 이름 JSON 배열 */
+    @Column(name = "uncertain_fields", columnDefinition = "TEXT")
+    private String uncertainFields;
+
+    /** 확인 필요 칸의 대안 값 JSON 배열 */
+    @Column(columnDefinition = "TEXT")
+    private String alternatives;
+
+    /** 프로그램이 판정한 반응영역 */
+    @Column(length = 10)
+    private String location;
+
+    /** 영역 번호 JSON 배열 */
+    @Column(name = "area_codes", columnDefinition = "TEXT")
+    private String areaCodes;
+
+    @Column(name = "space_candidate")
+    private Boolean spaceCandidate;
+
+    @Column(name = "location_uncertain")
+    private Boolean locationUncertain;
+
+    @Column(name = "ai_model", length = 60)
+    private String aiModel;
+
+    @Column(name = "prompt_version", length = 45)
+    private String promptVersion;
+
+    /** 실명 등을 가린 반응·질문 단계 */
+    @Convert(converter = CryptoConverter.class)
+    @Column(name = "response_masked", columnDefinition = "TEXT")
+    private String responseMasked;
+
+    @Convert(converter = CryptoConverter.class)
+    @Column(name = "reason_masked", columnDefinition = "TEXT")
+    private String reasonMasked;
 }
