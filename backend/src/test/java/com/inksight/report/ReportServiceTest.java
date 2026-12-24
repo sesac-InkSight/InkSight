@@ -244,6 +244,52 @@ class ReportServiceTest {
         }
 
         @Test
+        @DisplayName("초안을 쓰는 동안 부호 검토로 돌아갔으면 409, 저장하지 않는다")
+        void rejectedWhenReopenedWhileDrafting() {
+            when(exams.get(ID)).thenReturn(exam(ExamState.SUMMARY), exam(ExamState.SUMMARY), exam(ExamState.ENCODING));
+            when(ai.draft(eq(ID), anyMap())).thenReturn(draft());
+
+            assertThatThrownBy(() -> service.confirmSummary(ID)).satisfies(ReportServiceTest::assertConflict);
+            verify(exams, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("초안을 쓰는 동안 점수가 바뀌었으면 409, 저장하지 않는다")
+        void rejectedWhenScoresChangedWhileDrafting() {
+            java.util.concurrent.atomic.AtomicInteger r = new java.util.concurrent.atomic.AtomicInteger(17);
+            summaries = ReportSummaryTestSupport.repositoryOf(id -> {
+                ExamSummaryDto s = exam(ExamState.SUMMARY).getSummary();
+                s.getCore().put("R", r.get());
+                return s;
+            });
+            service = new ReportService(exams, ai, summaries);
+            given(exam(ExamState.SUMMARY));
+            when(ai.draft(eq(ID), anyMap())).thenAnswer(inv -> {
+                r.set(18);
+                return draft();
+            });
+
+            assertThatThrownBy(() -> service.confirmSummary(ID)).satisfies(ReportServiceTest::assertConflict);
+            verify(exams, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("초안을 쓰는 동안 고친 부호는 점수가 같아도 옛 값으로 덮어쓰지 않는다")
+        void keepsCodesEditedWhileDrafting() {
+            ExamDocument newer = exam(ExamState.SUMMARY);
+            newer.getResponses().getFirst().getCoding().setCode("Wo Fo Ad 1.0");
+            when(exams.get(ID)).thenReturn(exam(ExamState.SUMMARY), exam(ExamState.SUMMARY), newer);
+            when(ai.draft(eq(ID), anyMap())).thenReturn(draft());
+
+            service.confirmSummary(ID);
+
+            ArgumentCaptor<ExamDocument> saved = ArgumentCaptor.forClass(ExamDocument.class);
+            verify(exams).save(saved.capture());
+            assertThat(saved.getValue().getResponses().getFirst().getCoding().getCode()).isEqualTo("Wo Fo Ad 1.0");
+            assertThat(saved.getValue().getState()).isEqualTo(ExamState.REPORT);
+        }
+
+        @Test
         @DisplayName("AI 실패: 409로 막고 SUMMARY 유지, 요약표 미확정, 보고서를 만들지 않고 저장도 하지 않는다")
         void aiFailureKeepsSummaryAndSavesNothing() {
             ExamDocument doc = exam(ExamState.SUMMARY);

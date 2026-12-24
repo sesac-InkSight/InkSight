@@ -168,9 +168,9 @@ class ReportPr31ReviewTest {
             assertThat(first.get(5, TimeUnit.SECONDS).getState()).isEqualTo(ExamState.REPORT);
             assertThat(aiCalls.get()).isEqualTo(1);
             verify(exams, times(1)).save(doc);
-            // PR #31 추가 수정: 잠금 전 조회 1번(모든 요청) + 잠금 후 재조회 1번(첫 요청만)
-            //  → 첫 요청 2번 + 중복 요청 n개 × 1번. 중복 요청은 잠금 뒤 재조회까지 가지 않는다.
-            verify(exams, times(2 + n)).get(ID);
+            // PR #31 추가 수정: 잠금 전 조회 1번(모든 요청) + 잠금 후 재조회 1번 + AI 응답 뒤 재조회 1번(첫 요청만)
+            //  → 첫 요청 3번 + 중복 요청 n개 × 1번. 중복 요청은 잠금 뒤 재조회까지 가지 않는다.
+            verify(exams, times(3 + n)).get(ID);
         }
 
         @Test
@@ -277,7 +277,7 @@ class ReportPr31ReviewTest {
         @Test
         @DisplayName("검사 없음(404)·상태 충돌(409) 뒤에도 잠금이 풀린다")
         void lockReleasedOnEarlyErrors() {
-            // PR #31 추가 수정: 요청마다 잠금 전 조회 + 잠금 후 재조회(404는 잠금 전에서 끝)
+            // PR #31 추가 수정: 요청마다 잠금 전 조회 + 잠금 후 재조회(404는 잠금 전에서 끝), 성공한 요청은 AI 뒤에 한 번 더
             when(exams.get(ID)).thenThrow(ApiException.notFound("검사를 찾을 수 없습니다."))
                     .thenReturn(exam(ID, ExamState.ENCODING), exam(ID, ExamState.ENCODING))
                     .thenReturn(exam(ID, ExamState.SUMMARY), exam(ID, ExamState.SUMMARY));
@@ -288,7 +288,7 @@ class ReportPr31ReviewTest {
             assertThat(status(c)).isEqualTo(HttpStatus.CONFLICT);
             assertThat(c.getMessage()).isEqualTo("구조적 요약 단계가 아닙니다.");
             assertThat(service.confirmSummary(ID).getState()).isEqualTo(ExamState.REPORT);
-            verify(exams, times(5)).get(ID);
+            verify(exams, times(6)).get(ID);
             verify(ai, times(1)).draft(eq(ID), anyMap());
         }
 
@@ -736,7 +736,8 @@ class ReportPr31ReviewTest {
 
             ExamDocument out = service.confirmSummary(ID);
 
-            assertThat(events).containsExactly("get#1", "lock.add(42)=true", "get#2", "summary.find", "ai.draft", "lock.remove(42)");
+            assertThat(events).containsExactly("get#1", "lock.add(42)=true", "get#2", "summary.find", "ai.draft",
+                    "get#3", "summary.find", "lock.remove(42)");
             assertThat((Map<String, Object>)sent.get().get("core")).containsEntry("R", 99).containsEntry("L", 0.7);
             assertThat(out).isSameAs(fresh);
             verify(exams, times(1)).save(fresh);
