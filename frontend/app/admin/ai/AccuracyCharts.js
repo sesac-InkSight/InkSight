@@ -173,7 +173,7 @@ export function FieldChart({ rows }) {
     <Box
       title="항목별 칸 정확도"
       note="그 칸을 고치지 않고 확정한 반응의 비율입니다. 낮은 칸부터 개선합니다. 반응영역은 프로그램이 정한 값입니다."
-      empty={!rows || rows.length === 0}
+      empty={!rows?.some((r) => r.total)} // 기록이 없어도 서버는 10개 항목을 값 없이 보낸다
     >
       <RateBars rows={rows} unitLabel="고치지 않은 반응" labelWidth={72} />
     </Box>
