@@ -160,7 +160,6 @@ export default function AdminAiPage() {
               countLabel="수락률"
               note="확신도가 높을수록 수락률도 높아야 확신도를 믿을 수 있습니다."
             />
-            <RateTable title="항목별 수정률" rows={stats.fields} countLabel="고친 비율" />
             <RateTable title="카드별 수정률" rows={stats.cards} countLabel="고친 비율" />
           </div>
 
