@@ -122,16 +122,6 @@
 }
 .preview:hover { color: var(--accent); text-decoration: underline; }
 
-.backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-modal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: rgba(17, 24, 39, 0.45);
-}
 .dialog {
   width: min(640px, 100%);
   max-height: calc(100vh - 48px);
