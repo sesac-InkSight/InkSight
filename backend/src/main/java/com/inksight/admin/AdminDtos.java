@@ -7,7 +7,8 @@ import jakarta.validation.constraints.Size;
 public final class AdminDtos {
     private AdminDtos() {}
 
-    public record LoginRequest(@NotBlank String loginId, @NotBlank String password) {}
+    /** 틀린 아이디는 잠금을 위해 메모리에 기억하므로 길이를 막는다 */
+    public record LoginRequest(@NotBlank @Size(max = 255) String loginId, @NotBlank @Size(max = 255) String password) {}
 
     /** 아이디는 영문·숫자·._- 4~45자, 비밀번호는 8~72자(bcrypt 한도) */
     public record SignupRequest(

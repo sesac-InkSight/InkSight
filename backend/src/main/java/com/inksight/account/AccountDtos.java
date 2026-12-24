@@ -22,8 +22,8 @@ public final class AccountDtos {
             @Size(max = 100, message = "소속 병원은 100자 이하로 입력해 주세요.") String work) {}
 
     public record LoginRequest(
-            @NotBlank(message = EMAIL_MESSAGE) String email,
-            @NotBlank(message = "비밀번호를 입력해 주세요.") String password) {}
+            @NotBlank(message = EMAIL_MESSAGE) @Size(max = 255) String email,
+            @NotBlank(message = "비밀번호를 입력해 주세요.") @Size(max = 255) String password) {}
 
     public record ResetRequest(
             @NotBlank(message = EMAIL_MESSAGE) @Email(message = EMAIL_MESSAGE) String email) {}

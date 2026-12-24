@@ -58,6 +58,23 @@ class AdminAccessTest {
     }
 
     @Test
+    void tooLongLoginInputIsRejected() throws Exception {
+        String big = "a".repeat(256);
+        for (String body : new String[] {
+                "{\"loginId\":\"" + big + "\",\"password\":\"x\"}",
+                "{\"loginId\":\"a\",\"password\":\"" + big + "\"}"}) {
+            mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        for (String body : new String[] {
+                "{\"email\":\"" + big + "\",\"password\":\"x\"}",
+                "{\"email\":\"a@b.com\",\"password\":\"" + big + "\"}"}) {
+            mvc.perform(post("/api/account/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
     void addingAdminWithoutLoginIsRejected() throws Exception {
         mvc.perform(post("/api/admin/users").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(NEW_ADMIN))
                 .andExpect(status().isUnauthorized());
