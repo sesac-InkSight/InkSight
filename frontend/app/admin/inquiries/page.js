@@ -60,6 +60,7 @@ export default function AdminInquiriesPage() {
         <select
           className="input"
           style={{ width: 150 }}
+          aria-label="문의 종류로 거르기"
           value={category}
           onChange={(e) => {
             setPage(0);

@@ -140,7 +140,7 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
     run(async () => setDoc(await api.reopenSummary(doc.id)));
   };
 
-  const cell = (category, k) => {
+  const cell = (category, k, group) => {
     const original = summary[category]?.[k];
     const overridden = edits[category]?.[k] !== undefined;
     if (editing && full && (!(original instanceof Object) || "left" in original)) {
@@ -148,6 +148,7 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
       return (
         <input
           className={`${styles.vInput} ${overridden ? styles.edited : ""}`}
+          aria-label={`${group} ${k}`}
           value={shown}
           placeholder={fmt(original)}
           onChange={(e) => {
@@ -216,7 +217,7 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
                   {keys.map((k) => (
                     <div key={k} className={styles.kv}>
                       <span>{k}</span>
-                      {cell(category, k)}
+                      {cell(category, k, title)}
                     </div>
                   ))}
                 </div>
@@ -240,7 +241,7 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
                     {keys.map((k) => (
                       <div key={k} className={styles.p}>
                         <span>{k}</span>
-                        {cell(category, k)}
+                        {cell(category, k, title)}
                       </div>
                     ))}
                   </div>

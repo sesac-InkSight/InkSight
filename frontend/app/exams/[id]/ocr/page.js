@@ -612,6 +612,7 @@ export default function OcrPage() {
                       <input
                         className={styles.input}
                         placeholder="반응"
+                        aria-label={`${i + 1}번 반응`}
                         value={r.responseText}
                         disabled={!editable || r.locked}
                         onChange={(e) => editRow(r.itemId, r.key, { responseText: e.target.value })}
@@ -619,6 +620,7 @@ export default function OcrPage() {
                       <input
                         className={styles.input}
                         placeholder="질문 단계"
+                        aria-label={`${i + 1}번 질문 단계`}
                         value={r.inquiryText}
                         disabled={!editable || r.locked}
                         onChange={(e) => editRow(r.itemId, r.key, { inquiryText: e.target.value })}

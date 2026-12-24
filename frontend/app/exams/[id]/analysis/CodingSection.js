@@ -316,6 +316,7 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                             <div className={styles.sug}>
                               <input
                                 className={`input code ${styles.codeInput}`}
+                                aria-label={`반응 ${r.no} 부호`}
                                 value={drafts[r.id] ?? ""}
                                 placeholder="예: W+ Mpo (H) Cg 1.0 GHR"
                                 onChange={(e) => setDrafts({ ...drafts, [r.id]: e.target.value.replace(HANGUL, "") })}
