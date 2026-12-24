@@ -210,6 +210,6 @@
   gap: 4px;
   margin-left: auto;
 }
-.rotation .btn {
+.rotation :global(.btn) {
   min-width: 30px;
 }
