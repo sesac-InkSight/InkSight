@@ -58,7 +58,9 @@ export default function AdminNoticesPage() {
     try {
       await api.deleteNotice(n.id);
       toast("공지를 지웠습니다.");
-      load();
+      // 이 쪽의 마지막 공지였으면 앞 쪽으로 가야 빈 쪽이 보이지 않는다(setPage가 load를 다시 부른다)
+      if (data.items.length === 1 && page > 0) setPage(page - 1);
+      else load();
     } catch (err) {
       toast(err.message, "error");
     }

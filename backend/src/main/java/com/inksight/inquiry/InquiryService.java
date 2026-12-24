@@ -7,11 +7,17 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.data.domain.Page;
+import org.springframework.http.HttpStatus;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +31,12 @@ public class InquiryService {
     public static final List<String> TARGET_FUNCS = List.of("검사 기록", "내담자 리스트", "부호 검토", "구조적 요약",
             "보고서 작성", "Word 내려받기", "공지·문의", "기타");
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    /** 로그인 없이 쓰는 API라 한 IP가 한 시간에 보낼 수 있는 문의 수를 막아 둔다 */
+    static final int MAX_PER_HOUR = 10;
+    private static final Duration WINDOW = Duration.ofHours(1);
+    /** shortcut: 기록할 IP 수 상한을 넘으면 지난 기록만 지운다. 한 시간에 1만 곳이 넘는 IP가 오면 그 사이엔 더 늘 수 있다 */
+    private static final int MAX_TRACKED_IPS = 10_000;
+    private final Map<String, Deque<Instant>> recent = new HashMap<>();
     private final InquiryRepository inquiries;
     private final CurrentUser currentUser;
 
@@ -41,6 +53,23 @@ public class InquiryService {
 
     public Options options() {
         return new Options(CATEGORIES, TARGET_FUNCS);
+    }
+
+    /** 같은 IP에서 한 시간에 MAX_PER_HOUR건을 넘으면 429. 서버를 다시 켜면 기록이 비워진다 */
+    public synchronized void checkRate(String ip) {
+        Instant now = Instant.now();
+        Instant cutoff = now.minus(WINDOW);
+        if (recent.size() >= MAX_TRACKED_IPS) {
+            recent.values().removeIf(d -> d.peekLast().isBefore(cutoff));
+        }
+        Deque<Instant> d = recent.computeIfAbsent(ip == null ? "unknown" : ip, k -> new ArrayDeque<>());
+        while (!d.isEmpty() && d.peekFirst().isBefore(cutoff)) {
+            d.pollFirst();
+        }
+        if (d.size() >= MAX_PER_HOUR) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "문의를 너무 많이 보냈습니다. 잠시 뒤에 다시 시도해 주세요.");
+        }
+        d.addLast(now);
     }
 
     @Transactional
