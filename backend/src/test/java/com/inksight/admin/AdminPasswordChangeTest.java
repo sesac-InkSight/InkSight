@@ -1,5 +1,6 @@
 package com.inksight.admin;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -45,7 +46,10 @@ class AdminPasswordChangeTest {
         change(here, "wrongpass1", "NewPassw0rd1").andExpect(status().isBadRequest());
         change(here, "Passw0rdA", "short").andExpect(status().isBadRequest());
         change(here, "Passw0rdA", "Passw0rdA").andExpect(status().isBadRequest());
+        String before = here.getId();
         change(here, "Passw0rdA", "NewPassw0rd1").andExpect(status().isOk());
+
+        assertThat(here.getId()).isNotEqualTo(before); // 바꾸기 전 세션 번호는 버린다
 
         assertAdmin(here, true);
         assertAdmin(other, false);
