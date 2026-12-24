@@ -14,8 +14,8 @@ export default function AdminAccountFields({ form, setForm }) {
   return (
     <>
       <label className={styles.field}>
-        <span>아이디 (영문·숫자 4~45자)</span>
-        <input className="input" required autoComplete="off" value={form.loginId} onChange={set("loginId")} />
+        <span>아이디 (영문·숫자·. _ - 4~45자)</span>
+        <input className="input" required autoComplete="username" value={form.loginId} onChange={set("loginId")} />
       </label>
       <label className={styles.field}>
         <span>비밀번호 ({PASSWORD_HINT})</span>
