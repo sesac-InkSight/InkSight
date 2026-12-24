@@ -51,9 +51,15 @@ function lowerBound(values) {
   return Number.isFinite(min) ? Math.max(0, Math.floor(min * 10 - 1) / 10) : 0;
 }
 
+// 가로축 글자: 월-일. 기간이 두 해에 걸치면 같은 날짜가 헷갈리지 않게 연-월-일로 쓴다
+export function withAxisLabels(points = []) {
+  const manyYears = new Set(points.map((p) => p.date.slice(0, 4))).size > 1;
+  return points.map((p) => ({ ...p, label: p.date.slice(manyYears ? 2 : 5) }));
+}
+
 /** 칸 정확도 날짜별 추세 (선 하나, y축 하나). 반응 수는 툴팁에 */
 export function TrendChart({ points, unit, overall }) {
-  const data = (points || []).map((p) => ({ ...p, label: p.date.slice(5) }));
+  const data = withAxisLabels(points ?? []);
   const unitName = unit === "week" ? "주" : "일";
   return (
     <Box
