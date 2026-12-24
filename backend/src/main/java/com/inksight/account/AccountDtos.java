@@ -42,6 +42,8 @@ public final class AccountDtos {
     /** 마이페이지에서 소속 병원을 바꾼다. 비우면 소속 없음 */
     public record WorkRequest(@Size(max = 100, message = "소속 병원은 100자 이하로 입력해 주세요.") String work) {}
 
+    public record WithdrawRequest(@NotBlank(message = "확인용 비밀번호를 입력해 주세요.") String password) {}
+
     public record Me(boolean loggedIn, String email, String work) {
         static Me out() {
             return new Me(false, null, null);
