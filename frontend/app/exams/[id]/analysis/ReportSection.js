@@ -281,7 +281,7 @@ function ReportEditor({ doc, setDoc, busy, run }) {
     return "unknown";
   };
 
-  // 미저장 수정 내용이 있으면 먼저 저장하고, 성공한 경우에만 확정한다.
+  // 화면의 글을 먼저 저장하고, 성공한 경우에만 확정한다.
   const confirm = () => {
     if (!editing || !canConfirm) return;
 
@@ -310,19 +310,18 @@ function ReportEditor({ doc, setDoc, busy, run }) {
 
       setConfirmFailed(false);
 
-      if (dirty) {
-        const result = await persist(text);
+      // 고친 것이 없어도 저장한다. 서버의 글이 다른 탭에서 바뀌었으면 화면에 없는 글이 확정되기 때문이다.
+      const saved = await persist(text);
 
-        if (!active.current) return;
+      if (!active.current) return;
 
-        if (!result.success) {
-          throw new Error(
-            withErrorReason(
-              "보고서를 저장하지 못해 확정하지 않았습니다. 다시 시도해 주세요.",
-              result.error,
-            ),
-          );
-        }
+      if (!saved.success) {
+        throw new Error(
+          withErrorReason(
+            "보고서를 저장하지 못해 확정하지 않았습니다. 다시 시도해 주세요.",
+            saved.error,
+          ),
+        );
       }
 
       if (!active.current) return;
