@@ -492,13 +492,3 @@
     transition: none;
   }
 }
-
-/* 화면에는 안 보이고 스크린 리더만 읽는 글 */
-.sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}

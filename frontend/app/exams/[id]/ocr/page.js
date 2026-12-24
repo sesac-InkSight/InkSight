@@ -397,7 +397,7 @@ export default function OcrPage() {
       {quotaNotice && <OcrLimitModal limit={quota.limit} used={quota.used} onClose={() => setQuotaNotice(false)} />}
       <main id="main" className="wrap">
         {/* 내용이 바뀌기 전부터 화면에 있어야 읽힌다 */}
-        <div className={styles.sr} role="status">
+        <div className="sr-only" role="status">
           {announce}
         </div>
         <div className={styles.head}>
@@ -586,6 +586,7 @@ export default function OcrPage() {
                     >
                       {label}
                       {count(n) > 0 && <span className={styles.cnt}>{count(n)}</span>}
+                      {needsCheck(n) && <span className="sr-only">, 확인 필요</span>}
                     </button>
                   ))}
                 </div>
