@@ -21,7 +21,8 @@ const sfMono = localFont({
 });
 
 export const metadata = {
-  title: "InkSight · 로르샤흐 검사 결과지 작성",
+  // 화면마다 title을 주면 "화면 이름 · InkSight"가 된다. 처음 화면은 default를 쓴다
+  title: { default: "InkSight · 로르샤흐 검사 결과지 작성", template: "%s · InkSight" },
   description: "로르샤흐 검사 기록, 부호화 검토, 구조적 요약, 보고서 초안 작성",
 };
 
