@@ -36,7 +36,6 @@
 .cnt { display: inline-block; margin-left: 6px; line-height: 1.4; font-size: 11px; background: #e0e7ff; color: #3730a3; border-radius: 99px; padding: 1px 6px; }
 .tab.on .cnt { background: rgba(255,255,255,.3); color: #fff; }
 .tab.unknown:not(.on) { border-color: #f59e0b; color: #92400e; }
-.move { padding: 4px 6px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 12px; }
 .memo { color: #6b7280; font-size: 12px; }
 .photos { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .photos li { display: grid; gap: 6px; }

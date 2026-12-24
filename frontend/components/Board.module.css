@@ -9,10 +9,6 @@
   margin: 0;
   font-size: 18px;
 }
-.narrow {
-  max-width: 760px;
-  margin: 0 auto;
-}
 .form {
   display: grid;
   gap: 14px;

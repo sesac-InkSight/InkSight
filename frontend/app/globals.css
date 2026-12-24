@@ -167,11 +167,6 @@ th {
   font-size: 13px;
 }
 
-.arrow {
-  color: #c0c4cc;
-  font-size: 12px;
-}
-
 /* 공지 중요도별 색: 1 긴급(빨강), 2 중요(주황), 3 일반(보라), 4 참고(회색). 공지 목록과 처음 화면 띠가 함께 쓴다 */
 .tone-1 { --tone: var(--red); --tone-bg: var(--red-bg); }
 .tone-2 { --tone: var(--warn); --tone-bg: var(--warn-bg); }
