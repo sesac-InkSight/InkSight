@@ -66,7 +66,9 @@ export default function AdminAiPage() {
         const res = await api.aiAccuracy(f);
         if (fresh()) setStats(res);
       } catch (e) {
-        if (fresh()) setError(e.message);
+        if (!fresh()) return;
+        setStats(null);
+        setError(e.message);
       }
     },
     [] // eslint-disable-line react-hooks/exhaustive-deps
