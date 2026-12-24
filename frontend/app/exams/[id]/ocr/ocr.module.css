@@ -223,11 +223,11 @@
   padding: 1px 6px;
 }
 .tab.on .cnt {
-  background: rgba(255, 255, 255, 0.3);
+  background: rgba(0, 0, 0, 0.2);
   color: #fff;
 }
 .tab.unknown:not(.on) {
-  border-color: #f59e0b;
+  border-color: #b45309;
   color: #92400e;
 }
 .move {
@@ -351,7 +351,7 @@
 
 .tab.tabOk {
   background: #ecfdf5;
-  border-color: #10b981;
+  border-color: #047857;
   color: #047857;
 }
 .tab.tabOk:hover {
@@ -359,7 +359,7 @@
 }
 .tab.tabWarn {
   background: #fffbeb;
-  border-color: #f59e0b;
+  border-color: #b45309;
   color: #92400e;
 }
 .tab.tabWarn:hover {
@@ -374,18 +374,18 @@
   color: #78350f;
 }
 .tab.tabOk.on {
-  background: #059669;
-  border-color: #059669;
+  background: #047857;
+  border-color: #047857;
   color: #fff;
 }
 .tab.tabWarn.on {
-  background: #d97706;
-  border-color: #d97706;
+  background: #b45309;
+  border-color: #b45309;
   color: #fff;
 }
 .tab.tabOk.on .cnt,
 .tab.tabWarn.on .cnt {
-  background: rgba(255, 255, 255, 0.3);
+  background: rgba(0, 0, 0, 0.2);
   color: #fff;
 }
 .legend {
@@ -404,10 +404,10 @@
   display: inline-block;
 }
 .dotOk {
-  background: #10b981;
+  background: #047857;
 }
 .dotWarn {
-  background: #f59e0b;
+  background: #b45309;
   margin-left: 8px;
 }
 
