@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import AdminFrame from "@/components/AdminFrame";
 import { useToast } from "@/components/Toast";
 import { useLatest } from "@/lib/useLatest";
@@ -56,6 +56,7 @@ export default function AdminAiPage() {
   const [filter, setFilter] = useState({ from: "", to: "", model: "", promptVersion: "" });
   const [stats, setStats] = useState(null);
   const [error, setError] = useState("");
+  const form = useRef(null);
 
   const next = useLatest();
   const load = useCallback(
@@ -84,6 +85,8 @@ export default function AdminAiPage() {
     load(filter);
   };
   const download = async () => {
+    // 내려받기 버튼은 폼 밖이라 날짜 검사를 직접 부른다
+    if (!form.current.reportValidity()) return;
     try {
       await api.downloadAiFeedback(filter);
     } catch (e) {
@@ -101,12 +104,12 @@ export default function AdminAiPage() {
         </button>
       </div>
 
-      <form className={ai.filter} onSubmit={search}>
+      <form ref={form} className={ai.filter} onSubmit={search}>
         <label>
-          시작일 <input type="date" value={filter.from} onChange={set("from")} />
+          시작일 <input type="date" value={filter.from} max={filter.to} onChange={set("from")} />
         </label>
         <label>
-          종료일 <input type="date" value={filter.to} onChange={set("to")} />
+          종료일 <input type="date" value={filter.to} min={filter.from} onChange={set("to")} />
         </label>
         <label>
           모델 <input value={filter.model} onChange={set("model")} placeholder="전체" />
