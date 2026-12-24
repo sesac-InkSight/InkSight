@@ -56,27 +56,31 @@ public class AiAccuracyService {
 
     private static final int TREND_DAY_LIMIT = 60;
 
-    /** 기간 안의 기록에서 반응마다 마지막 줄 */
+    /** 기간 안의 기록에서 반응마다 마지막 줄(가린 원문 포함). 내려받기용 */
     @Transactional(readOnly = true)
     public List<AiFeedback> latest(LocalDate from, LocalDate to, String model, Integer promptVersion) {
-        LocalDateTime start = (from == null ? LocalDate.of(2000, 1, 1) : from).atStartOfDay();
-        LocalDateTime end = (to == null ? LocalDate.now() : to).plusDays(1).atStartOfDay();
-        Map<String, AiFeedback> last = new LinkedHashMap<>();
-        for (AiFeedback f : repo.findByCreatedAtBetweenOrderByCreatedAtAscIdAsc(start, end)) {
-            String key = f.getCodingId() != null ? "c" + f.getCodingId() : f.getExamId() + "-" + f.getResponseNo();
-            last.remove(key);
-            last.put(key, f);
-        }
-        // 마지막 줄을 먼저 고른 뒤에 거른다. 먼저 거르면 다시 확정한 반응의 옛 줄이 마지막 줄처럼 남는다
-        return last.values().stream()
+        return filter(repo.latest(start(from), end(to)), model, promptVersion);
+    }
+
+    private static LocalDateTime start(LocalDate from) {
+        return (from == null ? LocalDate.of(2000, 1, 1) : from).atStartOfDay();
+    }
+
+    private static LocalDateTime end(LocalDate to) {
+        return (to == null ? LocalDate.now() : to).plusDays(1).atStartOfDay();
+    }
+
+    /** 마지막 줄을 먼저 고른 뒤에 거른다. 먼저 거르면 다시 확정한 반응의 옛 줄이 마지막 줄처럼 남는다 */
+    private static List<AiFeedback> filter(List<AiFeedback> rows, String model, Integer promptVersion) {
+        return rows.stream()
                 .filter(f -> model == null || model.isBlank() || model.equals(f.getAiModel()))
                 .filter(f -> promptVersion == null || promptVersion.equals(f.getPromptVersion()))
-                .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+                .toList();
     }
 
     @Transactional(readOnly = true)
     public Stats stats(LocalDate from, LocalDate to, String model, Integer promptVersion) {
-        List<AiFeedback> all = latest(from, to, model, promptVersion);
+        List<AiFeedback> all = filter(repo.latestSlim(start(from), end(to)), model, promptVersion);
         List<AiFeedback> rows = all.stream().filter(f -> f.getAiCode() != null).toList();
         long n = rows.size();
 
