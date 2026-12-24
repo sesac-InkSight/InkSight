@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import AdminFrame from "@/components/AdminFrame";
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
@@ -15,6 +15,12 @@ export default function AdminPasswordPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const [loginId, setLoginId] = useState("");
+
+  useEffect(() => {
+    // 비밀번호 관리 도구에 알려 줄 아이디. 못 받아도 비밀번호는 바꿀 수 있고, 로그인 확인은 AdminFrame이 한다
+    api.me().then((m) => setLoginId(m.loginId || "")).catch(() => {});
+  }, []);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -52,6 +58,8 @@ export default function AdminPasswordPage() {
             {error}
           </div>
         )}
+        {/* 화면에는 안 보인다. 비밀번호 관리 도구가 어느 계정의 비밀번호인지 알게 한다 */}
+        <input type="text" name="username" autoComplete="username" value={loginId} readOnly hidden />
         <label className={styles.field}>
           <span>지금 비밀번호</span>
           <input className="input" type="password" autoComplete="current-password" autoFocus value={form.currentPassword} onChange={set("currentPassword")} />
