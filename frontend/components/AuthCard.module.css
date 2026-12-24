@@ -7,14 +7,14 @@
   padding: 48px 16px;
   background:
     radial-gradient(circle at 15% 10%, var(--accent-bg) 0, transparent 40%),
-    radial-gradient(circle at 85% 90%, #f1eafe 0, transparent 40%),
+    radial-gradient(circle at 85% 90%, var(--ai-bg) 0, transparent 40%),
     var(--bg);
 }
 
 .card {
   width: 100%;
   max-width: 400px;
-  background: #fff;
+  background: var(--card);
   border: 1px solid var(--line);
   border-radius: 16px;
   padding: 36px 32px 32px;
@@ -68,7 +68,7 @@
   padding: 0 14px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #fff;
+  background: var(--card);
   outline: none;
   transition: border-color 0.15s, box-shadow 0.15s;
 }

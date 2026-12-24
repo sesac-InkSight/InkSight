@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "node --experimental-test-module-mocks --test lib/autosave.test.mjs lib/useAutosave.test.mjs"
   },
   "dependencies": {
     "next": "15.5.29",

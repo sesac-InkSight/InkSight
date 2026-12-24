@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import TopBar from "@/components/TopBar";
 import Pager from "@/components/Pager";
+import { useLatest } from "@/lib/useLatest";
 import { api, priorityOf } from "@/lib/api";
 import styles from "./notices.module.css";
 
@@ -13,7 +14,7 @@ function NoticeRow({ n, open, onToggle }) {
   return (
     <article id={`notice-${n.id}`} className={`${styles.item} ${open ? styles.open : ""}`}>
       <button className={styles.itemHead} onClick={onToggle} aria-expanded={open}>
-        <span className={`${styles.badge} ${styles[`p${n.priority}`] || ""}`}>{p.label}</span>
+        <span className={`${styles.badge} tone-${n.priority}`}>{p.label}</span>
         <span className={styles.title}>{n.title}</span>
         <span className={styles.date}>{n.createdAt.slice(0, 10)}</span>
         <span className={styles.chev} aria-hidden="true">
@@ -45,14 +46,18 @@ export default function NoticesPage() {
   const [pinned, setPinned] = useState(null);
   const [error, setError] = useState("");
 
+  const next = useLatest();
   const load = useCallback(async () => {
+    const fresh = next();
     try {
-      setData(await api.listNotices(page));
+      const res = await api.listNotices(page);
+      if (!fresh()) return;
+      setData(res);
       setError("");
     } catch (e) {
-      setError(e.message);
+      if (fresh()) setError(e.message);
     }
-  }, [page]);
+  }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     load();
@@ -92,7 +97,7 @@ export default function NoticesPage() {
         <ul className={styles.legend} aria-label="중요도 구분">
           {[1, 2, 3, 4].map((v) => (
             <li key={v}>
-              <span className={`${styles.dot} ${styles[`p${v}`]}`} />
+              <span className={`${styles.dot} tone-${v}`} />
               {priorityOf(v).label}
             </li>
           ))}
