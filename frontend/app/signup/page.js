@@ -50,7 +50,7 @@ export default function SignupPage() {
       : email.length > 255
         ? "이메일은 255자 이하로 입력해 주세요."
         : "",
-    password: PASSWORD_RULE.test(form.password) ? "" : `비밀번호는 ${PASSWORD_HINT}로 입력해 주세요.`,
+    password: PASSWORD_RULE.test(form.password) ? "" : `비밀번호는 ${PASSWORD_HINT}으로 입력해 주세요.`,
     confirm: form.confirm === form.password ? "" : "비밀번호가 서로 다릅니다.",
   };
   const valid = !problems.email && !problems.password && !problems.confirm;

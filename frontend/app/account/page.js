@@ -39,7 +39,7 @@ export default function MyPage() {
 
   const problems = {
     currentPassword: form.currentPassword ? "" : "지금 비밀번호를 입력해 주세요.",
-    newPassword: PASSWORD_RULE.test(form.newPassword) ? "" : `새 비밀번호는 ${PASSWORD_HINT}로 입력해 주세요.`,
+    newPassword: PASSWORD_RULE.test(form.newPassword) ? "" : `새 비밀번호는 ${PASSWORD_HINT}으로 입력해 주세요.`,
     confirm: form.confirm === form.newPassword ? "" : "새 비밀번호가 서로 다릅니다.",
   };
   const show = (k) => (touched[k] ? problems[k] : "");
