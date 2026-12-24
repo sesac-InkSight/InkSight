@@ -219,6 +219,7 @@ public class CodingService {
         if (!exams.claimRecordVersion(examId, doc.getRecordVersion())) {
             throw ApiException.conflict("분석하는 동안 검사 기록이 바뀌어 결과를 버렸습니다. 다시 분석해 주세요.");
         }
+        doc.setRecordVersion(doc.getRecordVersion() + 1); // 위에서 올린 번호와 맞춘다. 안 맞추면 save()가 기록이 바뀐 것으로 보고 막는다
         for (int i = 0; i < responses.size(); i++) {
             responses.get(i).setCoding(results.get(i));
         }
