@@ -1,3 +1,7 @@
+.backdrop {
+  position: fixed; inset: 0; z-index: var(--z-modal); background: rgba(0, 0, 0, 0.35);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
 .box {
   width: 100%; max-width: 420px; background: var(--card); border-radius: 12px;
   padding: 24px; display: grid; gap: 12px;
@@ -8,3 +12,8 @@
 .row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 13px; }
 .percent { font-size: 20px; color: var(--ai); }
 .note { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.6; }
+.queue { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.queue > div { background: var(--ai-bg); border-radius: 8px; padding: 12px; }
+.queue dt { font-size: 12px; color: var(--muted); }
+.queue dd { margin: 4px 0 0; }
+.queue dt + dd { font-size: 20px; font-weight: 700; color: var(--ai); }

@@ -11,6 +11,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -19,8 +21,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -30,6 +34,8 @@ public class ExamService {
 
     /** 새 검사의 내담자 코드가 같은 계정에 이미 있을 때의 오류 코드 */
     public static final String DUPLICATE_CLIENT_CODE = "DUPLICATE_CLIENT_CODE";
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ExamService.class);
 
     private final ExamFileRepository repository;
     private final ExamStorage storage;
@@ -90,9 +96,7 @@ public class ExamService {
         int from = (int) Math.min((long) pageNo * pageSize, existing.size());
         List<ExamListItem> items = new ArrayList<>();
         for (ExamFile f : existing.subList(from, Math.min(from + pageSize, existing.size()))) {
-            int count = f.getState().atLeast(ExamState.ENCODING)
-                    ? storage.read(f.getFileName()).getResponses().size()
-                    : (int) codings.countByExamId(f.getId());
+            int count = (int) codings.countByExamId(f.getId());
             items.add(new ExamListItem(f.getId(), f.getClientCode(), f.getClientName(), f.getExamDate().toString(),
                     f.getState(), f.getState().getLabel(), count,
                     f.getUpdatedAt() == null ? null : f.getUpdatedAt().withNano(0).toString()));
@@ -129,10 +133,9 @@ public class ExamService {
         ExamDocument doc = storage.read(f.getFileName());
         doc.setState(f.getState()); // 상태는 DB가 기준이다(JSON 파일은 늦게 갱신될 수 있다)
         doc.setRecordVersion(f.getRecordVersion());
-        if (!f.getState().atLeast(ExamState.ENCODING)) {
-            // 부호화 전에는 자동 저장한 반응이 DB(EXAM_CODING)에 있다. 부호화가 시작되면 JSON 파일이 기준이 된다.
-            doc.setResponses(codings.findByExamIdOrderByCardNoAscResponseNoAsc(id).stream().map(this::toResponse).toList());
-        }
+        // 반응과 부호는 DB(EXAM_CODING)가 기준이다. JSON 파일에는 요약표와 보고서만 있다
+        doc.setResponses(new ArrayList<>(
+                codings.findByExamIdOrderByCardNoAscResponseNoAsc(id).stream().map(this::toResponse).toList()));
         return doc;
     }
 
@@ -148,7 +151,64 @@ public class ExamService {
         r.setMarks(c.getArea() == null ? new ArrayList<>()
                 : mapper.readValue(c.getArea(), new TypeReference<>() {
         }));
+        r.setCoding(toCoding(c));
         return r;
+    }
+
+    /** 행에 저장된 부호. 아직 분석하지 않은 반응이면 null */
+    private ExamDocument.Coding toCoding(ExamCoding row) {
+        if (row.getConfirmed() == null) {
+            return null;
+        }
+        ExamDocument.Coding c = new ExamDocument.Coding();
+        c.setCode(row.getCode());
+        c.setAiCode(row.getAiCode());
+        c.readConfidence(row.getConfidence());
+        c.setEvidence(row.getEvidence());
+        c.setConfirmed(row.getConfirmed());
+        c.setStatus(row.getStatus());
+        c.setRuleIssues(fromJson(row.getRuleIssueList(), new TypeReference<>() {}));
+        c.setUncertainFields(fromJson(row.getUncertainFields(), new TypeReference<>() {}));
+        c.setAlternatives(fromJson(row.getAlternatives(), new TypeReference<>() {}));
+        c.setLocation(row.getLocation());
+        c.setAreaCodes(fromJson(row.getAreaCodes(), new TypeReference<>() {}));
+        c.setSpaceCandidate(Boolean.TRUE.equals(row.getSpaceCandidate()));
+        c.setLocationUncertain(Boolean.TRUE.equals(row.getLocationUncertain()));
+        c.setAiModel(row.getAiModel());
+        c.setPromptVersion(row.getPromptVersion());
+        c.setResponseMasked(row.getResponseMasked());
+        c.setReasonMasked(row.getReasonMasked());
+        return c;
+    }
+
+    /** 부호를 행에 옮긴다. null이면 부호 칸을 모두 비운다(검사 기록으로 돌아갈 때) */
+    private void putCoding(ExamCoding row, ExamDocument.Coding coding) {
+        ExamDocument.Coding c = coding == null ? new ExamDocument.Coding() : coding;
+        row.setConfirmed(coding == null ? null : c.isConfirmed());
+        row.setCode(c.getCode());
+        row.setAiCode(c.getAiCode());
+        row.setConfidence(c.getConfidence());
+        row.setEvidence(c.getEvidence());
+        row.setStatus(c.getStatus());
+        row.setRuleIssueList(coding == null ? null : toJson(c.getRuleIssues()));
+        row.setUncertainFields(coding == null ? null : toJson(c.getUncertainFields()));
+        row.setAlternatives(coding == null ? null : toJson(c.getAlternatives()));
+        row.setLocation(c.getLocation());
+        row.setAreaCodes(coding == null ? null : toJson(c.getAreaCodes()));
+        row.setSpaceCandidate(coding == null ? null : c.isSpaceCandidate());
+        row.setLocationUncertain(coding == null ? null : c.isLocationUncertain());
+        row.setAiModel(c.getAiModel());
+        row.setPromptVersion(c.getPromptVersion());
+        row.setResponseMasked(c.getResponseMasked());
+        row.setReasonMasked(c.getReasonMasked());
+    }
+
+    private String toJson(Object v) {
+        return v == null ? null : mapper.writeValueAsString(v);
+    }
+
+    private <T> List<T> fromJson(String json, TypeReference<List<T>> type) {
+        return json == null ? null : mapper.readValue(json, type);
     }
 
     private ExamCoding toEntity(ExamFile exam, ExamDocument.Response r) {
@@ -212,7 +272,7 @@ public class ExamService {
         for (int i = 0; i < sorted.size(); i++) {
             sorted.get(i).setNo(i + 1);
         }
-        // 반응 전체를 DB에 통째로 덮어쓴다. JSON 파일에는 검사 완료·부호화 단계로 넘어갈 때 함께 기록한다.
+        // 반응 전체를 DB에 통째로 덮어쓴다. 예전 부호도 함께 지워진다.
         ExamFile f = file(id);
         codings.deleteByExamId(id);
         List<ExamCoding> rows = sorted.stream().map(r -> toEntity(f, r)).toList();
@@ -301,7 +361,6 @@ public class ExamService {
 
     /**
      * 반응 전체를 한 번에 받아 DB에 저장하고, 기록 중이면 검사 완료로 넘긴다.
-     * JSON 파일에는 쓰지 않는다(부호화를 시작할 때 JSON 파일이 만들어진다).
      */
     @Transactional
     public ExamDocument submitRecord(long id, List<ExamDocument.Response> responses) {
@@ -357,8 +416,20 @@ public class ExamService {
     @Transactional
     public void delete(long id) {
         ExamFile f = file(id);
-        storage.delete(f.getFileName());
         repository.delete(f);
+        // 파일은 DB 삭제가 커밋된 뒤에 지운다. 커밋이 실패(롤백)했는데 원본 파일만 없어지는 일을 막기 위해서다.
+        String fileName = f.getFileName();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try {
+                    storage.delete(fileName);
+                } catch (RuntimeException e) {
+                    // 검사는 이미 지워졌다. 남은 파일은 암호화되어 있고 목록에 나오지 않는다
+                    log.warn("검사 {}의 기록 파일을 지우지 못했습니다", id);
+                }
+            }
+        });
     }
 
     /**
@@ -388,15 +459,43 @@ public class ExamService {
     }
 
     /**
-     * 문서와 DB 상태를 함께 저장한다.
+     * 부호와 상태는 DB에, 요약표와 보고서는 JSON 파일에 저장한다. 반응 글은 여기서 바꾸지 않는다(saveResponses가 한다).
+     * 문서를 읽은 뒤 검사 기록이 바뀌었으면(예: AI 분석이 도는 동안 반응을 고침) 다른 반응에 부호가 붙지 않도록 409로 막는다.
      */
     @Transactional
     public void save(ExamDocument doc) {
         ExamFile f = file(doc.getId());
+        saveCodings(f, doc);
         f.setState(doc.getState());
         f.setUpdatedAt(LocalDateTime.now());
         repository.save(f);
-        storage.write(f.getFileName(), doc);
+        List<ExamDocument.Response> responses = doc.getResponses();
+        doc.setResponses(new ArrayList<>()); // 반응과 부호는 파일에 남기지 않는다
+        try {
+            storage.write(f.getFileName(), doc);
+        } finally {
+            doc.setResponses(responses);
+        }
+    }
+
+    private void saveCodings(ExamFile f, ExamDocument doc) {
+        Map<String, ExamCoding> rows = new HashMap<>();
+        codings.findByExamIdOrderByCardNoAscResponseNoAsc(f.getId()).forEach(c -> rows.put(String.valueOf(c.getId()), c));
+        if (doc.getRecordVersion() != f.getRecordVersion()
+                || !doc.getResponses().stream().allMatch(r -> rows.containsKey(r.getId()))) {
+            throw ApiException.conflict("그사이 검사 기록이 바뀌어 저장하지 않았습니다. 새로 고친 뒤 다시 시도해 주세요.");
+        }
+        doc.getResponses().forEach(r -> putCoding(rows.get(r.getId()), r.getCoding()));
+    }
+
+    /**
+     * 기록을 읽어 가서 오래 걸리는 일(결과지 분석)을 끝낸 뒤, 그사이 기록이 바뀌지 않았을 때만 기록 번호를 올린다.
+     * 바뀌었다면 false: 읽어 간 옛 반응으로 덮어쓰면 그사이 고친 기록이 사라지므로 결과를 버려야 한다.
+     * 번호 확인과 올리기가 한 번의 UPDATE라 확인한 뒤에 들어온 자동 저장은 옛 번호로 와서 막힌다.
+     */
+    @Transactional
+    public boolean claimRecordVersion(long id, long base) {
+        return repository.bumpRecordVersionIf(id, base) == 1;
     }
 
     /**

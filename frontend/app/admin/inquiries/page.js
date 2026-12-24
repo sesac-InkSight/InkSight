@@ -5,6 +5,7 @@ import AdminFrame from "@/components/AdminFrame";
 import ModalShell from "@/components/ModalShell";
 import Pager from "@/components/Pager";
 import { useToast } from "@/components/Toast";
+import { useLatest } from "@/lib/useLatest";
 import { api, INQUIRY_STATES } from "@/lib/api";
 import styles from "@/components/Board.module.css";
 
@@ -21,16 +22,19 @@ export default function AdminInquiriesPage() {
   const [error, setError] = useState("");
   const [detail, setDetail] = useState(null);
 
+  const next = useLatest();
   const load = useCallback(async () => {
+    const fresh = next();
     try {
       const [list, c] = await Promise.all([api.adminInquiries({ state, category, page }), api.inquiryCounts()]);
+      if (!fresh()) return;
       setData(list);
       setCounts(c);
       setError("");
     } catch (e) {
-      setError(e.message);
+      if (fresh()) setError(e.message);
     }
-  }, [state, category, page]);
+  }, [state, category, page]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     load();

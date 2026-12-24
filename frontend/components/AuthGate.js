@@ -16,9 +16,13 @@ export default function AuthGate({ children }) {
   const [allowed, setAllowed] = useState(false);
 
   useEffect(() => {
-    if (open) return;
+    // 공개 화면에 있는 동안은 허용을 거둬, 다시 보호된 화면으로 들어올 때 로그인부터 확인하게 한다.
+    // 보호된 화면끼리 옮길 때는 화면을 그대로 두고 뒤에서 확인한다(숨겼다 다시 만들면 화면이 깜빡이고 입력한 상태가 사라진다)
+    if (open) {
+      setAllowed(false);
+      return;
+    }
     let alive = true;
-    setAllowed(false);
     Promise.allSettled([api.accountMe(), api.me()]).then((r) => {
       if (!alive) return;
       const known = r.filter((x) => x.status === "fulfilled");
