@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import AdminFrame from "@/components/AdminFrame";
 import Pager from "@/components/Pager";
 import { useToast } from "@/components/Toast";
+import { useLatest } from "@/lib/useLatest";
 import { api, PRIORITIES, priorityOf } from "@/lib/api";
 import styles from "@/components/Board.module.css";
 
@@ -18,14 +19,18 @@ export default function AdminNoticesPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
+  const next = useLatest();
   const load = useCallback(async () => {
+    const fresh = next();
     try {
-      setData(await api.listNotices(page));
+      const res = await api.listNotices(page);
+      if (!fresh()) return;
+      setData(res);
       setError("");
     } catch (e) {
-      setError(e.message);
+      if (fresh()) setError(e.message);
     }
-  }, [page]);
+  }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     load();

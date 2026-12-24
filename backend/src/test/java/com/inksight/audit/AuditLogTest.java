@@ -101,12 +101,15 @@ class AuditLogTest {
 
     @Test
     void pollingAndAutosaveDoNotFloodTheLog() throws Exception {
+        MockHttpSession here = signUp("kim2@hospital.com");
+        TestSecurityContextHolder.setAuthentication(new TestingAuthenticationToken("kim2@hospital.com", null, "ROLE_USER"));
+
         long id = exams.create(new CreateExamRequest("AV-" + System.nanoTime(), null, "2026-12-17")).getId();
         String body = "{\"examId\":" + id + ",\"responses\":[{\"card\":\"I\",\"response\":\"나비\"}]}";
 
         for (int i = 0; i < 3; i++) {
-            mvc.perform(get("/api/exams/" + id + "/analysis/status"));
-            mvc.perform(post("/api/record").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body));
+            mvc.perform(get("/api/exams/" + id + "/analysis/status").session(here));
+            mvc.perform(post("/api/record").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON).content(body));
         }
 
         List<String> mine = forExam(id);

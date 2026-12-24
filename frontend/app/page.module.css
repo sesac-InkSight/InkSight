@@ -24,7 +24,7 @@
   padding: 6px 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fff;
+  background: var(--card);
   cursor: default;
 }
 .progDone {
@@ -116,7 +116,7 @@
   padding: 1px 7px;
   border: 1px solid var(--line);
   border-radius: 6px;
-  background: #fff;
+  background: var(--card);
   color: var(--muted);
   font-size: 11px;
   cursor: pointer;

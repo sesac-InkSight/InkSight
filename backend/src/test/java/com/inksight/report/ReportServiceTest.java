@@ -582,6 +582,32 @@ class ReportServiceTest {
             verify(exams, never()).save(any());
         }
 
+        @ParameterizedTest(name = "U+{0}")
+        @ValueSource(strings = {"200B", "2060", "FEFF", "115F", "1160", "3164", "FFA0", "2800", "00A0", "3000", "034F", "FE0F"})
+        @DisplayName("보이지 않는 글자만 있어도 400, 저장하지 않는다(화면 검사와 같은 기준)")
+        void invisibleOnlyTextRejected(String hex) {
+            ExamDocument doc = withReport(ExamState.REPORT, false);
+            doc.getReport().setText(" " + new String(Character.toChars(Integer.parseInt(hex, 16))) + "\n");
+            given(doc);
+
+            assertThatThrownBy(() -> service.confirm(ID)).satisfies(e ->
+                    assertThat(((ApiException) e).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
+            assertThat(doc.getState()).isEqualTo(ExamState.REPORT);
+            verify(exams, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("보이지 않는 글자가 섞여 있어도 보이는 글이 있으면 확정한다")
+        void visibleTextWithInvisibleAccepted() {
+            ExamDocument doc = withReport(ExamState.REPORT, false);
+            doc.getReport().setText("\u200B가\u3164");
+            given(doc);
+
+            service.confirm(ID);
+
+            assertThat(doc.getState()).isEqualTo(ExamState.COMPLETE);
+        }
+
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ExamState.class, names = "REPORT", mode = EnumSource.Mode.EXCLUDE)
         @DisplayName("REPORT가 아니면(이미 COMPLETE 포함) 409")
