@@ -80,12 +80,12 @@ public class PasswordMailer {
         return """
                 InkSight 비밀번호 재설정을 요청하셨습니다.
 
-                아래 링크에서 새 비밀번호를 정해 주세요. 링크는 30분 동안만 쓸 수 있고, 한 번 쓰면 못 씁니다.
+                아래 링크에서 새 비밀번호를 정해 주세요. 링크는 %d분 동안만 쓸 수 있고, 한 번 쓰면 못 씁니다.
                 %s
 
                 직접 요청하지 않았다면 이 메일을 무시하세요. 링크를 누르기 전에는 비밀번호가 바뀌지 않습니다.
                 이 메일은 발신 전용이라 답장을 받지 않습니다.
-                """.formatted(link);
+                """.formatted(ResetToken.TTL.toMinutes(), link);
     }
 
     /** 표와 인라인 스타일만 쓴다. 메일 앱은 외부 CSS와 스크립트를 무시한다 */
@@ -99,9 +99,9 @@ public class PasswordMailer {
                 <tr><td style="font-size:20px;font-weight:bold;padding-bottom:16px;">Ink<span style="color:#4f46e5;">Sight</span></td></tr>
                 <tr><td style="font-size:15px;line-height:1.6;padding-bottom:8px;">비밀번호 재설정을 요청하셨습니다.<br>아래 버튼을 눌러 새 비밀번호를 정해 주세요.</td></tr>
                 <tr><td align="center" style="padding:24px 0 8px;"><a href="%s" style="display:inline-block;padding:12px 28px;background:#4f46e5;color:#ffffff;text-decoration:none;border-radius:6px;font-size:15px;">비밀번호 재설정</a></td></tr>
-                <tr><td style="font-size:13px;line-height:1.6;color:#667085;padding-top:16px;">링크는 30분 동안만 쓸 수 있고, 한 번 쓰면 못 씁니다.<br>버튼이 눌리지 않으면 아래 주소를 브라우저에 붙여 넣어 주세요.<br><span style="word-break:break-all;">%s</span></td></tr>
+                <tr><td style="font-size:13px;line-height:1.6;color:#667085;padding-top:16px;">링크는 %d분 동안만 쓸 수 있고, 한 번 쓰면 못 씁니다.<br>버튼이 눌리지 않으면 아래 주소를 브라우저에 붙여 넣어 주세요.<br><span style="word-break:break-all;">%s</span></td></tr>
                 <tr><td style="font-size:12px;line-height:1.6;color:#667085;padding-top:24px;">직접 요청하지 않았다면 이 메일을 무시하세요. 링크를 누르기 전에는 비밀번호가 바뀌지 않습니다.<br>이 메일은 발신 전용이라 답장을 받지 않습니다.</td></tr>
                 </table></td></tr></table></body></html>
-                """.formatted(url, url);
+                """.formatted(url, ResetToken.TTL.toMinutes(), url);
     }
 }
