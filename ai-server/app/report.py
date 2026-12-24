@@ -6,7 +6,7 @@
 - 재요청: SDK 자동 재시도는 끄고 이 모듈에서 한 곳에서 한다.
 
 보고서만의 값:
-- 모델 gpt-4.1-mini, reasoning effort 없음
+- 기본 모델 gpt-6.1-terra(REPORT_MODEL), reasoning effort 없음
 - 처음 포함 최대 2번 요청
 - 출력 형식이나 근거 점수가 올바르지 않으면 재요청하지 않고 실패
 - 오류 응답 형식 {"error": {"code", "message"}} 유지

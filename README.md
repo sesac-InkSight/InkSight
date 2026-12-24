@@ -1,12 +1,13 @@
 # 로르샤흐 검사 결과지 작성 서비스 — 개발
 
 검사 기록 → 내담자 리스트 → AI 부호 제안·검토 → 구조적 요약 → 보고서 초안·Word 내려받기까지의 핵심 흐름을 구현했다.
-관리자 로그인, 공지, 문의, 한글(.hwp) 출력, 실제 AI 연결은 다음 단계에서 한다.
+회원·관리자 로그인, 공지, 문의, 검사지 사진 읽기(OCR), 한글(.hwpx) 내려받기, Python AI 서버 연동, AI 보고서 품질 평가(API)도 구현돼 있다. AI는 기본값이 모두 가짜 응답(`dummy`)이라 켜야 실제로 부른다.
 
 | 폴더            | 내용                                                                                                 |
 | --------------- | ---------------------------------------------------------------------------------------------------- |
 | `backend/`      | Spring Boot 4.2, Java 21, Gradle. 포트 8080                                                          |
 | `frontend/`     | Next.js 15.5, JavaScript, CSS Modules. 포트 3000                                                     |
+| `ai-server/`    | Python 3.12, FastAPI. 부호 제안, 사진 읽기, 보고서 초안·평가, HWPX 생성. 포트 8000                    |
 | `private-data/` | 워크북에서 옮긴 표(저작권 자료). 저장소가 비공개라 함께 올린다. **저장소를 공개로 바꾸면 빼야 한다** |
 
 ## 팀원 설치 안내 (처음 받았을 때)
@@ -32,7 +33,7 @@ git clone <저장소 주소> && cd InkSight
 | 파일                  | 언제 필요한가                                                | 주요 값                                                                      |
 | --------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------- |
 | `frontend/.env.local` | 항상(없으면 `dev.sh`/`run.bat`이 만든다)                     | `NEXT_PUBLIC_API_BASE_URL`(백엔드 주소, 기본 `http://localhost:8080`)        |
-| `ai-server/.env`      | AI 서버를 실제 모델로 쓸 때. 없으면 `fake`(가짜 응답)        | `AI_PROVIDER`, `AI_API_KEY_ANTHROPIC`/`AI_API_KEY_OPENAI`, `AI_OCR_PROVIDER` |
+| `ai-server/.env`      | AI 서버를 실제 모델로 쓸 때. 없으면 부호 제안·사진 읽기는 `fake`. **보고서·평가는 `openai`가 기본**이라 `AI_REPORT_PROVIDER=fake`를 넣어야 가짜 응답 | `AI_PROVIDER`, `AI_API_KEY_ANTHROPIC`/`AI_API_KEY_OPENAI`, `AI_OCR_PROVIDER` |
 | `.env`(저장소 맨 위)  | MySQL을 쓰거나 암호화 키·메일을 바꿀 때. `./dev.sh`만 읽는다 | `DB_USERNAME`, `DB_PASSWORD`, `INKSIGHT_CRYPTO_KEY` 등                       |
 
 - **API 키는 `ai-server/.env`에만** 넣는다. 백엔드(Spring)는 키를 모르고 AI 서버를 부를 뿐이다. 키를 채팅·문서·커밋에 적지 않는다.
@@ -44,7 +45,7 @@ git clone <저장소 주소> && cd InkSight
 ### 4. 데이터와 암호화
 
 - 내담자 기록(`backend/data/`)은 git에 올라가지 않는다. 받으면 빈 상태에서 시작하고, 더미 데이터는 서버가 만든다.
-- 검사 반응과 부호화 근거(DB `exam_coding`), `data/exams/*.json`(요약표·보고서), OCR 사진은 AES-256으로 암호화해 저장한다. 개발용 프로필은 코드에 든 공개 키로 돌므로 **개발 데이터만** 안전하다. 실제 내담자 데이터는 직접 만든 키(`openssl rand -base64 32`)를 `INKSIGHT_CRYPTO_KEY`로 넣어야 하고, 키를 잃으면 데이터를 읽을 수 없다.
+- 검사 반응과 부호화 근거(DB `exam_coding`), 보고서와 평가 이력(DB `exam_report`, `exam_report_judge`), `data/exams/*.json`(요약표), OCR 사진과 읽은 결과는 AES-256-GCM으로 암호화해 저장한다. 내담자 이름·코드(`exam`), 요약표의 DB 사본(`exam_summary`), 검사 JSON의 파일 이름(내담자 이름이 들어간다)은 **암호화하지 않는다.** 개발용 프로필은 코드에 든 공개 키로 돌므로 **개발 데이터만** 안전하다. 실제 내담자 데이터는 직접 만든 키(`openssl rand -base64 32`)를 `INKSIGHT_CRYPTO_KEY`로 넣어야 하고, 키를 잃으면 데이터를 읽을 수 없다.
 - 다른 사람이 만든 암호화 데이터를 읽으려면 (1) 암호화된 파일·DB를 안전한 경로로 받고 (2) **같은 `INKSIGHT_CRYPTO_KEY`**를 별도 경로(비밀번호 관리자 등)로 받아야 한다. 키는 git에 올리지 않는다.
 - 예전에 `backend/data`가 git에 올라가 있었다. 이를 끊은 커밋을 받으면 로컬의 `backend/data` 파일이 지워질 수 있으니, **받기 전에 폴더를 복사해 둔다.**
 
@@ -76,31 +77,43 @@ git clone <저장소 주소> && cd InkSight
 ### 1. 백엔드
 
 ```powershell
-cd 4_개발/backend
+cd backend
 ./gradlew bootRun
 ```
 
-- 기본 DB는 H2 파일 DB(`backend/data/db`)다. 설치할 것이 없다. 반응과 부호는 DB(`exam_coding`)에, 보고서가 든 검사 JSON은 `backend/data/exams/`에 저장된다. **검사를 열려면 둘 다 있어야 한다.**
+- 기본 DB는 H2 파일 DB(`backend/data/db`)다. 설치할 것이 없다. 반응과 부호(`exam_coding`), 보고서(`exam_report`), 평가 이력(`exam_report_judge`)은 DB에, 요약표가 든 검사 JSON은 `backend/data/exams/`에 저장된다. **검사를 열려면 둘 다 있어야 한다.**
 - MySQL을 쓸 때: 환경 변수 `DB_USERNAME`, `DB_PASSWORD`를 설정하고 `./gradlew bootRun --args='--spring.profiles.active=mysql'`
   - MySQL에 빈 데이터베이스 `inksight`를 미리 만들어 둔다(utf8mb4, 시간대 Asia/Seoul 권장). 표는 Flyway가 만든다.
   - 서버(AWS 등)에서는 `SPRING_DATASOURCE_URL` 환경 변수로 접속 주소를 바꾼다.
+  - H2 주소를 이 변수로 직접 바꿔 쓸 때는 `;MODE=MySQL;WRITE_DELAY=0`을 함께 넣는다. `WRITE_DELAY=0`이 없으면 강제 종료 때 이미 커밋한 내용이 사라질 수 있다.
 - 인증서 오류(PKIX)로 Gradle 내려받기가 실패하면 `JAVA_TOOL_OPTIONS=-Djavax.net.ssl.trustStoreType=Windows-ROOT`를 설정한다.
 
 #### DB 스키마 관리(Flyway)
 
 테이블 구조는 Flyway가 `backend/src/main/resources/db/migration/`의 SQL 파일로 만든다. 서버가 시작될 때 아직 적용하지 않은 파일을 번호 순서대로 실행한다.
 
-- 처음 만든 구조는 `V1__init_schema.sql` 하나다. H2와 MySQL에서 같은 문장으로 돌아간다. 표·칸 이름은 소문자로 쓴다(RDS는 대소문자를 구분한다).
+- 파일은 여섯 개다. H2와 MySQL에서 같은 문장으로 돌아간다. 표·칸 이름은 소문자로 쓴다(RDS는 대소문자를 구분한다).
+
+  | 파일 | 내용 |
+  | --- | --- |
+  | `V1__init_schema.sql` | 처음 구조(표 8개) |
+  | `V8__drop_temp_password.sql` | 임시 비밀번호 칸 삭제 |
+  | `V9__exam_coding_codes.sql` | 부호화 결과를 `exam_coding`에 저장 |
+  | `V10__alter_fk.sql` | 회원 탈퇴를 위한 외래 키 삭제 규칙 |
+  | `V11__exam_report.sql` | 보고서(`exam_report`) |
+  | `V12__exam_report_judge.sql` | 보고서 평가 이력(`exam_report_judge`) |
+
 - **구조를 바꿀 때는 이미 있는 파일을 고치지 말고** 다음 번호로 새 파일을 추가한다(적용된 파일을 고치면 서버가 시작되지 않는다). 엔티티(`@Entity`)도 같이 고친다. 팀 레포와 번호가 겹치지 않게 미리 맞춘다.
 - `ddl-auto`는 `validate`다. 엔티티와 DB 구조가 다르면 어느 컬럼인지 알려 주며 서버가 멈춘다. TEXT 칸에는 `@Lob`을 붙이지 않는다(H2에서 타입이 달라 멈춘다).
 - 12-22에 V1~V7을 새 V1 하나로 합쳤다. 그 전에 만든 DB로는 서버가 시작되지 않으니 지우고 새로 만든다. H2는 `backend/data/db/` 폴더, MySQL은 `inksight` 데이터베이스를 지운다. 검사 JSON(`backend/data/exams/`, `backend/data/local/`)도 같이 지운다(파일 이름에 검사 번호가 들어가 새 검사와 섞일 수 있다).
 - 12-23에 부호화 결과를 검사 JSON에서 DB(`exam_coding`, V9)로 옮겼다. 그 전에 분석한 검사는 부호가 옮겨지지 않아 비어 보인다. 위와 같이 DB와 검사 JSON을 지우고 새로 시작한다.
+- MySQL로 옮길 때는 빈 데이터베이스를 만들고 `SPRING_PROFILES_ACTIVE=mysql`로 시작하면 V1부터 자동으로 만들어진다. H2의 기존 데이터는 따로 옮겨야 한다.
 - 자동 시험(`./gradlew test`)은 메모리 H2에 같은 SQL을 적용해 돌린다(`test` 프로필). 개발용 H2 파일 DB는 건드리지 않는다.
 
 ### 2. 프런트엔드
 
 ```powershell
-cd 4_개발/frontend
+cd frontend
 copy .env.example .env.local
 npm install
 npm run dev
@@ -111,22 +124,12 @@ npm run dev
 ### 3. 테스트
 
 ```powershell
-cd 4_개발/backend
+cd backend
 ./gradlew test
 ```
 
+- 기본은 메모리 H2만 쓴다. MySQL 시험은 시험용 서버의 포트를 `INKSIGHT_TEST_MYSQL_PORT`에 넣었을 때만 돈다(3306은 거부한다).
 - 구조적 요약 계산을 손으로 채점한 표본 2개(프로젝트 표본, 워크북 예시)와 비교한다. `score-tables.json`이 없으면 이 시험은 건너뛴다.
-
-## DB 스키마 관리(Flyway)
-
-테이블 구조는 Flyway가 `backend/src/main/resources/db/migration/`의 SQL 파일로 만든다. 서버가 시작될 때 아직 적용하지 않은 파일을 번호 순서대로 실행한다.
-
-- 처음 만든 구조는 `V1__init_schema.sql`이다. H2와 MySQL에서 같은 문장으로 돌아간다.
-- **구조를 바꿀 때는 이미 있는 파일을 고치지 말고** `V2__설명.sql`처럼 새 파일을 추가한다(적용된 파일을 고치면 서버가 시작되지 않는다). 엔티티(`@Entity`)도 같이 고친다.
-- `ddl-auto`는 `validate`다. 엔티티와 DB 구조가 다르면 어느 컬럼인지 알려 주며 서버가 멈춘다.
-- 12-22에 V1~V7을 새 V1 하나로 합쳤다. 그 전에 만든 DB로는 서버가 시작되지 않으니 지우고 새로 만든다. H2는 `backend/data/db/` 폴더, MySQL은 `inksight` 데이터베이스를 지운다. 검사 JSON(`backend/data/exams/`, `backend/data/local/`)도 같이 지운다(파일 이름에 검사 번호가 들어가 새 검사와 섞일 수 있다).
-- 12-23에 부호화 결과를 검사 JSON에서 DB(`exam_coding`, V9)로 옮겼다. 그 전에 분석한 검사는 부호가 옮겨지지 않아 비어 보인다. 위와 같이 DB와 검사 JSON을 지우고 새로 시작한다.
-- MySQL로 옮길 때는 빈 데이터베이스를 만들고 `SPRING_PROFILES_ACTIVE=mysql`로 시작하면 V1부터 자동으로 만들어진다. H2의 기존 데이터는 따로 옮겨야 한다.
 
 ## 검사지 사진 읽기(OCR, 1~2단계)
 
@@ -137,14 +140,14 @@ cd 4_개발/backend
 - 사진은 `data/ocr/`에 파일로 저장(긴 변 2576px 이하 JPEG로 줄임), DB `ocr_job`에는 경로와 AI 원본 결과(암호화)를 둔다.
 - 기본은 `inksight.ai.ocr-provider=dummy`(고정된 예시 초안). 실제로 읽으려면 AI 서버(`ai-server/`)를 켜고 `INKSIGHT_AI_OCR_PROVIDER=server`로 켠다. AI API 키와 모델(`AI_OCR_PROVIDER`, `AI_OCR_MODEL_*`)은 `ai-server/.env`에만 둔다. Spring은 키를 모른다.
 - `INKSIGHT_AI_OCR_PROVIDER=server`가 아니면(`GET /api/ocr/status`가 알려 준다) "검사지 사진으로 입력"을 눌러도 안내 창만 뜨고 화면으로 넘어가지 않는다. 사진 화면 주소로 직접 들어가도 같다.
-- 주의: 사진이 외부 AI 서비스로 전송된다. 개발·시연에서는 가짜 데이터만 쓴다. 사진 파일 자체는 아직 암호화하지 않는다.
+- 주의: 사진이 외부 AI 서비스로 전송된다. 개발·시연에서는 가짜 데이터만 쓴다. 저장한 사진 파일과 AI 원본 결과는 암호화한다.
 
 ## 흐름과 역할 나누기
 
 | 단계                       | 누가 정하나                                                    | 화면        |
 | -------------------------- | -------------------------------------------------------------- | ----------- |
 | 반응영역(W/D/Dd)           | 프로그램: 그린 타원과 영역 다각형이 겹치는 정도(IoU)           | 검사 기록   |
-| DQ, 결정인, 내용, 특수점수 | AI 제안(지금은 더미) → 임상심리사가 반응마다 확정              | 부호 검토   |
+| DQ, 결정인, 내용, 특수점수 | AI 제안(기본은 더미) → 임상심리사가 반응마다 확정              | 부호 검토   |
 | 형태질, P, Z               | 프로그램이 표로 다시 확인. AI와 다르면 "규칙 불일치"           | 부호 검토   |
 | 구조적 요약                | 프로그램만 계산(AI 사용 안 함). 임상심리사가 값을 고칠 수 있음 | 구조적 요약 |
 | 보고서                     | AI 초안(가설 형태, 진단명 없음) → 임상심리사가 고쳐서 확정     | 보고서 작성 |
@@ -155,28 +158,28 @@ cd 4_개발/backend
 - 사진 읽기(OCR) 횟수 제한: 사진 읽기는 로그인한 계정만 쓸 수 있고(상태 확인 `/api/ocr/status`만 열려 있다), 관리자 계정은 횟수 제한이 없다. 개발·시험 중 AI 토큰을 아끼려고 임상심리사 계정은 계정당 사진 10장까지만 읽는다. 한 장 올릴 때마다 1회이고 지워도 돌아오지 않는다. 사진 읽기 화면에 들어올 때 창으로 알리고, 횟수를 다 쓰면 429(`OCR_LIMIT_REACHED`)로 거절한다. `INKSIGHT_OCR_LIMIT_PER_ACCOUNT`로 바꾸고 0이면 제한이 없다. 횟수는 서버 메모리에 있어 다시 켜면 0으로 돌아간다.
 - 감사 기록: 누가 어떤 내담자 검사를 열람·수정·삭제·내려받았는지 `backend/data/audit/audit-날짜.jsonl`에 한 줄씩 남긴다(시각, 로그인 계정 또는 `anonymous`, IP, 동작, 주소, 검사 번호, 결과 코드). 이름·반응 같은 내용은 적지 않는다. 화면이 계속 부르는 상태 확인은 남기지 않고, 자동 저장은 같은 검사에 5분에 한 번만 남긴다. 보존 기간은 기본 730일(2년)이고(`INKSIGHT_AUDIT_RETENTION_DAYS`로 변경, 0이면 지우지 않음), 지난 날짜의 파일은 하루에 한 번 자동으로 지운다. 접속기록 보관 기준(1~2년 이상)은 기관 상황에 맞게 확인한다.
 
-## 실제 AI 연결(다음 단계)
-
-- 부호 제안과 사진 읽기는 Python AI 서버(`ai-server/`)가 맡는다. 백엔드는 `inksight.ai.provider`·`ocr-provider`가 `server`일 때 그 서버를 부르고, `dummy`이면 가짜 응답을 쓴다.
-- API 키는 `ai-server/.env`의 `AI_API_KEY_OPENAI`·`AI_API_KEY_ANTHROPIC`(회사별)로만 넣는다. 파일이나 채팅에 적지 않는다. 자세한 설정은 위 "팀원 설치 안내"와 `ai-server/README.md`.
-
 ## 주요 API
 
 | 메서드     | 경로                                                             | 설명                                                                                                              |
 | ---------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | GET        | `/api/exams?q=&state=&page=&size=`                               | 내담자 리스트                                                                                                     |
 | POST       | `/api/exams`                                                     | 새 검사                                                                                                           |
+| GET        | `/api/exams/suggest?q=&limit=`                                   | 내담자 코드·이름 추천어 |
+| PATCH      | `/api/exams/{id}/client-name`                                    | 내담자 이름 고치기 |
 | DELETE     | `/api/exams/{id}`                                                | 검사 지우기                                                                                                       |
 | GET        | `/api/record?examId=`                                            | 검사 기록 화면용 검사 읽기                                                                                        |
 | GET        | `/api/analysis?examId=`                                          | 결과지 분석 화면용 검사 읽기                                                                                      |
 | POST       | `/api/record`                                                    | 반응 전체 자동 저장(5초마다)                                                                                      |
 | POST       | `/api/record/submit`                                             | 반응 전체 최종 저장(+ 기록 중이면 검사 완료)                                                                      |
 | PATCH      | `/api/record/words`                                              | 대체 단어로 반응·질문 답변 바꾸기                                                                                 |
+| POST       | `/api/exams/{id}/record/reopen`                                  | 검사 기록으로 돌아가기(부호·요약표·보고서를 지운다) |
+| GET        | `/api/exams/{id}/analysis/status`                                | AI 부호 제안 진행 상황 |
 | POST       | `/api/exams/{id}/analysis?force=`                                | AI 부호 제안 받기                                                                                                 |
 | PUT / POST | `/api/exams/{id}/responses/{rid}/code`, `/accept`, `/unconfirm`  | 부호 고치기·확정·확정 취소                                                                                        |
 | POST       | `/api/exams/{id}/coding/confirm`, `/coding/reopen`               | 부호 확정(요약 계산) / 다시 고치기                                                                                |
 | PUT / POST | `/api/exams/{id}/summary`, `/summary/confirm`, `/summary/reopen` | 요약 값 고치기 / 점수 확정(보고서 초안) / 다시 고치기                                                             |
 | PUT / POST | `/api/exams/{id}/report`, `/report/confirm`, `/report/reopen`    | 보고서 저장 / 확정 / 다시 고치기                                                                                  |
+| POST / GET | `/api/exams/{id}/report/judge`                                   | AI 초안 품질 평가(실제 AI면 유료) / 평가 이력. 아래 "보고서 평가" 참고 |
 | GET        | `/api/exams/{id}/report.docx`                                    | Word 내려받기(어느 단계든. 아직 없는 부분은 "아직 작성되지 않음". [검사 완료]를 누르면 자동으로 저장)             |
 | GET        | `/api/exams/{id}/report.hwpx`                                    | 한글(.hwpx) 내려받기. docx와 같은 구조. 파일은 AI 서버(`POST /report/hwpx`)가 만들어서 AI 서버가 켜져 있어야 한다 |
 
@@ -192,191 +195,172 @@ cd 4_개발/backend
 | POST                | `/api/account/password/reset/confirm`      | -          | 메일 링크의 token과 새 비밀번호로 비밀번호를 바꾼다                                                                                                                                 |
 | POST                | `/api/account/password`                    | 임상심리사 | 비밀번호 변경(지금 비밀번호 확인)                                                                                                                                                   |
 | PUT                 | `/api/account/work`                        | 임상심리사 | 소속 병원 변경(마이페이지). 비우면 소속 없음, 100자 이하. 다른 기기의 로그인은 끊지 않는다                                                                                          |
+| DELETE              | `/api/account/withdraw`                    | 임상심리사 | 회원 탈퇴(비밀번호 확인). 검사와 검사 파일도 지운다 |
 | GET                 | `/api/inquiries/options`                   | 누구나     | 문의 종류·관련 기능 목록                                                                                                                                                            |
 | GET                 | `/api/hospitals?q=&limit=`                 | 누구나     | 소속 병원 찾기(지금은 임시 병원 100곳, `hospital/HospitalDirectory`를 외부 API로 바꿀 자리)                                                                                         |
 | POST                | `/api/inquiries`                           | 누구나     | 문의 쓰기. 병원을 비우면 "익명"                                                                                                                                                     |
 | GET                 | `/api/auth/csrf`, `/me`, `/signup-open`    | 누구나     | CSRF 토큰 / 로그인 상태 / 첫 관리자 만들기가 열려 있는지                                                                                                                            |
 | POST                | `/api/auth/signup`, `/login`, `/logout`    | -          | 첫 관리자 만들기(관리자가 없을 때만) / 로그인 / 로그아웃                                                                                                                            |
-| GET / PATCH         | `/api/admin/inquiries`, `/counts`, `/{id}` | 관리자     | 문의 목록 / 상태별 개수 / 상태 바꾸기(대기·처리 중·해결)                                                                                                                            |
+| GET / PATCH         | `/api/admin/inquiries`, `/counts`          | 관리자     | 문의 목록 / 상태별 개수 / 상태 바꾸기(대기·처리 중·해결, 번호는 본문의 `id`)                                                                                                                            |
 | POST / PUT / DELETE | `/api/admin/notices[/{id}]`                | 관리자     | 공지 쓰기·고치기·지우기                                                                                                                                                             |
+| GET                 | `/api/admin/ai/accuracy`, `/feedback/export` | 관리자   | AI 정확도 통계 / 사용 기록 내려받기 |
+| POST                | `/api/admin/users/password`                | 관리자     | 관리자 비밀번호 변경 |
 | GET / POST          | `/api/admin/users`                         | 관리자     | 관리자 목록 / 관리자 추가                                                                                                                                                           |
 
 - 관리자 화면은 `http://localhost:3000/admin`. 관리자가 한 명도 없으면 로그인 화면에 [첫 관리자 만들기]가 보인다. 그 뒤로는 로그인한 관리자만 다른 관리자를 추가한다.
 - 로그인은 서버 세션(쿠키) 방식. 비밀번호는 bcrypt로 저장하고, 5번 틀리면 5분 동안 막는다.
-- `/api/auth/**`, `/api/account/**`, `/api/admin/**`의 POST·PUT·PATCH·DELETE는 `X-CSRF-TOKEN` 헤더가 필요하다(프런트 `lib/api.js`가 알아서 붙인다).
-- 임상심리사 계정은 관리자와 같은 `users` 표에 role `USER`로 들어간다(테이블 정의서의 USER/ADMIN). PR #39부터 검사 기능을 사용하려면 임상심리사 또는 관리자 로그인이 필요하다. "본인 검사만 보기"는 다음 작업이다.
+- `/api/**`의 POST·PUT·PATCH·DELETE는 모두 CSRF 토큰이 필요하다. `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보낸다(프런트 `lib/api.js`가 알아서 붙인다). 없으면 403이다.
 - 비밀번호 찾기 메일은 SMTP로 보낸다. 메일 서버는 환경 변수로만 넣는다: `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`(Gmail이면 앱 비밀번호), `SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH=true`, `SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true`, 보내는 사람을 따로 쓰려면 `MAIL_FROM`. 메일은 HTML과 일반 텍스트를 함께 보내고 보내는 이름은 `InkSight`다.
 - 메일 서버 설정이 없으면: 개발용(local)은 재설정 링크를 서버 로그에만 남기고, 서버(mysql)에서는 "지금은 메일을 보낼 수 없습니다"로 알린다. 재설정 링크는 `INKSIGHT_FRONTEND_URL`(없으면 `cors-origins`의 첫 주소) 기준으로 만든다. 메일이 안 가도 기존 비밀번호는 그대로다.
-- 임상심리사 계정은 관리자와 같은 `user` 표에 role `USER`로 들어간다(테이블 정의서의 USER/ADMIN). PR #39부터 검사 기능을 사용하려면 임상심리사 또는 관리자 로그인이 필요하다. "본인 검사만 보기"는 다음 작업이다.
+- 임상심리사 계정은 관리자와 같은 `user` 표에 role `USER`로 들어간다(테이블 정의서의 USER/ADMIN). 검사 기능은 로그인해야 쓸 수 있고, **본인이 만든 검사만** 볼 수 있다(관리자도 같다). 남의 검사는 403, 없는 검사는 404, 숫자가 아닌 검사 번호는 400이다.
 
 ## 실제 AI 연결
 
-- 부호화 AI는 `coding/CodingAi` 인터페이스와 `inksight.ai.provider` 설정을 사용한다.
-- API 키는 환경 변수 `AI_API_KEY_OPENAI`·`AI_API_KEY_ANTHROPIC`(회사별)로만 넣는다. 파일이나 채팅에 적지 않는다.
+- 부호 제안, 사진 읽기, 보고서는 Python AI 서버(`ai-server/`)가 맡고 서로 따로 켠다. 백엔드 값이 `dummy`이면 AI 서버를 부르지 않고 가짜 응답을 쓴다.
 
-### 보고서 AI 초안 생성
+| 기능 | 백엔드 환경 변수(기본 `dummy`) | AI 서버 환경 변수 |
+| --- | --- | --- |
+| 부호 제안 | `INKSIGHT_AI_PROVIDER` | `AI_PROVIDER` |
+| 사진 읽기 | `INKSIGHT_AI_OCR_PROVIDER` | `AI_OCR_PROVIDER` |
+| 보고서 초안 | `INKSIGHT_AI_REPORT_PROVIDER` | `AI_REPORT_PROVIDER` |
+| 보고서 평가 | 없음. 요청하면 항상 AI 서버를 부른다 | `AI_JUDGE_PROVIDER` |
 
-보고서 AI는 공통 AI 서버(`ai-server/`, FastAPI)에 통합되어 있으며, 부호화 및 OCR AI와 독립적으로 설정할 수 있다.
+- API 키는 `ai-server/.env`의 `AI_API_KEY_OPENAI`·`AI_API_KEY_ANTHROPIC`·`AI_API_KEY_GEMINI`(회사별)로만 넣는다. 파일이나 채팅에 적지 않는다.
 
-#### 주요 기능
+### 보고서 초안
 
-- 구조적 요약표 기반 보고서 초안 및 근거 점수 생성
-- 임상심리사가 수정한 요약 점수 우선 적용
-- AI 응답의 JSON 형식, 지표명, 값 및 자료형 검증
-- 보고서 생성 모델명 및 프롬프트 버전 저장
-- 보고서 수정, 수동 저장, 확정 및 재생성
-- 미저장 변경 사항 및 저장·확정 처리 상태 표시
-- 저장 및 확정 요청의 중복 실행 방지
-- 저장 실패 시 보고서 확정 차단
-- 확정 응답 불일치 또는 유실 시 서버 상태 재조회
-- 미저장 내용이 있는 경우 일반 링크 이동 및 새로고침 경고
-- 토큰 사용량, 예상 API 비용 및 응답 시간 기록
-- 동일 검사에 대한 중복 보고서 생성 요청 차단
-- 허용 근거 지표 목록 기반 출력 정확성 강화
-- RAG 기반 전문 지식 검색 및 관련 근거 지표 추출
-- 조건 기반 해석 규칙과 의미 검색 결과 결합
-- 사전 생성 벡터를 활용한 임베딩 API 호출 없는 검색
-- v7부터 적용한 null 근거 지표 제외 및 원본 값 검증
-- AI 생성 실패 시 SUMMARY 상태 유지
+임상심리사가 점수를 확정하면 AI 서버가 구조적 요약표로 보고서 초안을 만든다. 현재 기본값은 보고서 프롬프트 **v16**, 모델 **`gpt-6.1-terra`**다.
 
-#### 실행 설정
+```
+확정한 요약표 → 해석 규칙을 5단계로 판정 → 최종 해석과 필수 근거 확정
+  → LLM이 글로 작성 → 근거 값·본문 수치 검사 → 저장
+```
 
-`ai-server/.env.example`을 참고하여 `ai-server/.env`를 설정한다.
+- **해석은 프로그램이 정하고 LLM은 글만 쓴다.** 지식은 `ai-server/report_knowledge/control_v2.json`에서 읽는다. v16은 벡터 검색을 쓰지 않는다(v7~v11에서만 쓴다).
+- 해석하는 영역은 **통제와 스트레스 내성** 하나다. 나머지 영역은 초안에 나오지 않는다.
+- 응답의 근거가 요약표와 값이나 자료형이 다르거나, 필수 근거가 빠졌거나, 본문 수치가 다르면 저장하지 않는다.
+- LLM에는 필수 근거와 해석 결과만 보낸다. 내담자 이름과 반응 원문은 보내지 않는다.
+- 초안은 임상심리사의 검토를 돕는 글이며 진단이 아니다.
 
-- 비용 없는 기능 시험: `AI_REPORT_PROVIDER=fake`
-- 실제 OpenAI 사용: `AI_REPORT_PROVIDER=openai`
-- 기본 OpenAI 모델: `gpt-6.1-terra`
-- 현재 보고서 프롬프트: v16
-- 최대 출력 토큰: 4,096
-- 최대 호출 횟수: 최초 호출 포함 2회
+### 보고서 평가(LLM Judge v5)
 
-AI 서버를 실행한다.
+`POST /api/exams/{id}/report/judge`를 부를 때만 **AI 원본 초안**을 평가해 이력으로 남긴다. 초안을 만들거나 고칠 때 자동으로 부르지 않으며, 아직 화면은 없다.
 
-```bash
+- v16 초안이 있는 `REPORT`·`COMPLETE` 검사만 평가할 수 있다.
+- 평가가 실패해도 이력이 남으면 **HTTP 200에 `succeeded: false`**다. 200만 보고 성공으로 처리하면 안 된다. 200이 아니면 이력이 없다.
+- 임상 점수와 문장 품질 점수는 따로 두고 합치지 않는다. 개발용 참고값이며 임상적 타당성을 뜻하지 않는다.
+- 평가하는 동안 보고서나 요약표가 바뀌면 결과를 버리고 409를 돌려준다. 버린 평가의 토큰과 예상 비용은 서버 로그에만 남는다.
+
+요청·응답 형식과 오류 코드는 [AI 서버 문서](ai-server/README.md)의 "API 명세"에 있다.
+
+### 비용 없이 실행하기(fake)
+
+AI 서버와 백엔드를 각각 다른 터미널에서 켠다(PowerShell). 여기서 넣은 값이 `ai-server/.env`보다 우선한다.
+
+```powershell
 cd ai-server
-python -m pip install -r requirements.txt
+$env:AI_PROVIDER="fake"; $env:AI_OCR_PROVIDER="fake"
+$env:AI_REPORT_PROVIDER="fake"; $env:AI_REPORT_MODEL="fake-report"; $env:AI_JUDGE_PROVIDER="fake"
 uvicorn app.main:app --port 8000
 ```
 
-Spring 백엔드 실행 전 다음 환경 변수를 설정한다(PowerShell 기준).
-
 ```powershell
+cd backend
 $env:INKSIGHT_AI_REPORT_PROVIDER="server"
 $env:AI_SERVER_URL="http://localhost:8000"
+./gradlew bootRun
 ```
 
-Spring의 기본 보고서 AI 제공 방식은 `dummy`이다.
+- AI 서버 시작 로그에서 `보고서 API 준비: provider=fake`와 `보고서 평가 API 준비: provider=fake`를 확인한다.
+- **`AI_REPORT_PROVIDER`와 `AI_JUDGE_PROVIDER`를 모두 비우면 OpenAI를 부른다(유료).** `AI_PROVIDER=fake`는 보고서와 평가에 영향을 주지 않는다.
+- `INKSIGHT_AI_REPORT_PROVIDER=dummy`로는 평가를 시험할 수 없다. 더미 초안은 v16이 아니라서 409가 나온다.
 
-#### 보고서 상태 관리
+### 검사 상태
 
-| 동작                       | 상태 변화                      |
-| -------------------------- | ------------------------------ |
-| AI 보고서 초안 생성 성공   | SUMMARY → REPORT               |
-| AI 보고서 초안 생성 실패   | SUMMARY 유지                   |
-| 보고서 수정 및 저장        | REPORT 유지                    |
-| 보고서 확정                | REPORT → COMPLETE              |
-| 확정된 보고서 다시 수정    | COMPLETE → REPORT              |
-| 구조적 요약 점수 다시 수정 | REPORT 또는 COMPLETE → SUMMARY |
+| 동작 | 상태 변화 | 보고서 |
+| --- | --- | --- |
+| 검사 완료(반응 1개 이상) | WRITING → EXAMINATION | - |
+| AI 부호 제안 | EXAMINATION → ENCODING | - |
+| AI 부호 제안 다시 받기(`force=true`) | ENCODING 이후 → ENCODING | 지운다 |
+| 부호 확정(모든 반응을 확정해야 함) | ENCODING → SUMMARY | 남아 있으면 지운다 |
+| 점수 확정, 초안 생성 성공 | SUMMARY → REPORT | 새로 만든다 |
+| 점수 확정, 초안 생성 실패 | SUMMARY 그대로 | 만들지 않는다 |
+| 보고서 저장 | REPORT 그대로 | 글만 바꾼다 |
+| 보고서 확정 | REPORT → COMPLETE | 확정 표시 |
+| 보고서 다시 고치기 | COMPLETE → REPORT | 확정 취소 |
+| 점수 다시 고치기 | REPORT·COMPLETE → SUMMARY | 지운다 |
+| 부호 다시 고치기 | SUMMARY 이후 → ENCODING | 확정만 취소하고, 부호를 다시 확정할 때 지운다 |
+| 검사 기록으로 돌아가기 | ENCODING 이후 → EXAMINATION | 지운다 |
+| 보고서 평가 | 바뀌지 않음 | 바꾸지 않는다 |
 
-구조적 요약 단계로 돌아가면 기존 보고서를 삭제한다. 점수를 다시 확정하면 변경된 요약표를 기반으로 새로운 보고서를 생성한다.
+보고서를 지우면 그 보고서의 평가 이력도 함께 지워진다.
 
-AI 보고서는 임상심리사의 검토를 보조하는 초안이며 자동 진단 결과가 아니다.
+### 보고서 저장과 암호화
 
-#### 상세 기술 문서
+- 보고서는 검사당 한 행으로 `exam_report`에, 평가는 할 때마다 새 행으로 `exam_report_judge`에 저장한다. 검사를 지우거나 회원이 탈퇴하면 함께 지워진다.
+- AI 초안, 고친 글, 근거 값, 평가한 글, 평가 상세 결과, 오류 문구는 암호화한다. 점수, 상태, 모델, 버전, 토큰, 비용, 평가한 글의 SHA-256은 평문이다.
+- 요약표 수정 중에는 DB `exam_summary`를, 보고서를 만든 뒤에는 그때 확정한 검사 JSON의 요약표를 쓴다.
 
-- [AI 서버 및 보고서 AI 상세 문서](ai-server/README.md)
+### 예전 JSON 보고서 옮기기
+
+예전에 검사 JSON에 저장한 보고서는 서버가 켜질 때 **포트를 열기 전에** DB로 옮긴다. 따로 실행할 것은 없다.
+
+1. 처음 켤 때 DB로 옮기고, JSON 원본은 지우지 않고 옮겼다는 표시(해시)만 남긴다.
+2. 다음에 켤 때 DB에 보고서가 있으면 JSON 원본을 지운다. 없으면 원본에서 다시 옮긴다.
+3. 그사이 보고서를 고치면 원본도 마지막 저장본으로 바뀌고, 지우면 원본도 지워진다.
+
+- 한 검사를 옮기지 못해도 서버는 켜진다. 그 검사의 파일은 그대로 두고, 보고서를 잃을 수 있는 저장은 409로 막는다. 서버 로그의 `Legacy report`에 검사 번호가 남는다.
+- DB와 JSON의 내용이 다르면 둘 다 남기고 저장을 막는다. 어느 쪽이 맞는지 사람이 정해야 한다.
+- 올리기 전에 `backend/data`를 복사해 둔다. 예전 JSON을 나중에 손으로 다시 넣으면 지운 보고서도 다시 옮겨진다.
+
+### 보고서 화면의 저장 정책
+
+- 보고서는 자동 저장하지 않는다. 저장 버튼을 눌러야 서버에 반영되고, 저장하지 않은 채 확정하면 먼저 저장한다.
+- 400, 401, 403, 404, 405, 409, 415는 저장되지 않은 것으로 본다. 그 밖의 오류는 저장됐는지 알 수 없는 상태로 두고 서버 상태를 확인한다.
+- AI 초안 복원은 화면의 글만 바꾸므로 따로 저장해야 한다.
+- 보고서 화면에서 로그인이 만료되면 로그인 화면으로 넘기지 않고 오류를 보여 준다.
+- 초안은 DB의 최신 요약표로 만든다. DB에 요약표가 없으면 AI를 부르지 않고 404를 돌려준다.
+
+### 검증 결과(2026-12-24, develop `2a273f9` 병합본)
+
+| 대상 | 결과 |
+| --- | --- |
+| Spring 백엔드 전체(H2 + MySQL 8.0) | 880개 통과 |
+| Python AI 서버 전체 | 4,614개 통과 |
+| 실제 프로세스 E2E(LLM은 로컬 모의 서버) | H2 32개, MySQL 31개, fake 5개 통과 |
+
+위 검증에서는 유료 API를 부르지 않았다. 프런트엔드는 이번 변경에 포함되지 않아 다시 시험하지 않았다. 과거 결과는 아래 검증 이력 문서에 있다.
+
+실제 `gpt-6.1-terra` 호출은 2026-12-23에 합성 사례 4개로 확인했다. 비용은 코드의 단가로 계산한 추정값이다.
+
+| 호출 | 횟수 | 1회 비용(USD) |
+| --- | ---: | --- |
+| 보고서 v16 | 4 | 0.0011 ~ 0.0035 |
+| Judge v5 | 5 | 0.0137 ~ 0.0271 |
+
+### 알려진 제한
+
+**보고서와 평가**
+- 지식의 임상 검토가 끝나지 않았다. 해석 영역도 하나뿐이다.
+- 연령을 입력받지 않아 해석 규칙 26개 중 연령 규준이 필요한 10개는 적용하지 않는다.
+- 필수 해석을 글에서 빠뜨렸는지는 프로그램이 잡지 못한다. 수치와 근거만 검사한다.
+- 시간 초과나 호출 오류로 끝난 평가는 비용이 비어 있다. 실제로는 청구됐을 수 있으니 OpenAI 콘솔에서 확인한다.
+
+**저장**
+- 보고서 생성·평가의 중복 차단과 검사 파일 잠금은 서버가 한 대일 때만 맞다.
+- 같은 보고서를 두 탭에서 고치면 나중에 저장한 글이 남는다.
+- 커밋 직전에 강제 종료되면 검사 JSON의 요약표가 DB보다 앞설 수 있다. 같은 작업을 다시 하면 맞춰진다.
+- 회원 탈퇴는 DB 커밋 전에 검사 파일을 지운다. 커밋이 실패하면 계정은 남고 파일은 없어진다.
+
+**화면**
+- 화면 안 이동, 로그아웃, 강제 종료 때는 저장하지 않은 글을 완전히 보호하지 못한다.
+- 저장 요청에 응답이 없으면 편집 잠금이 풀리지 않는다.
+- Firefox와 Safari에서는 확인하지 않았다.
+
+### 상세 문서
+
+- [AI 서버와 보고서 AI](ai-server/README.md)
 - [프롬프트 변경 이력](ai-server/prompts/CHANGELOG.md)
-
-상세 문서에는 환경 설정, 내부 API 명세, 출력 검증, 프롬프트 버전 관리, 테스트 결과 및 트러블슈팅을 기록한다.
-
-#### 현재 보고서 처리 정책
-
-- 보고서 편집은 자동 저장하지 않으며 저장 버튼으로 서버에 반영한다.
-- 미저장 내용이 있는 상태에서 확정하면 저장 성공 이후 확정 요청을 보낸다.
-- 저장 응답이 요청 내용과 일치하지 않으면 저장 완료로 처리하지 않는다.
-- 저장 전 요청 거절로 분류하는 HTTP 상태는 400, 401, 403, 404, 405, 409, 415이다.
-- 저장 결과가 불확실하면 정상 저장이 확인될 때까지 불확실성을 유지한다.
-- 확정 결과가 불확실하면 서버 상태 확인을 우선한다.
-- AI 초안 복원은 편집 내용만 변경하며 별도 저장이 필요하다.
-- 보고서 화면에서 인증 만료 오류가 발생하면 자동 로그인 화면 이동 대신 오류를 표시한다.
-- AI 보고서 생성에는 DB의 최신 구조적 요약표를 사용한다.
-- DB 요약표가 없으면 AI를 호출하지 않고 404를 반환한다.
-- SUMMARY 단계의 Word 다운로드에는 최신 DB 요약표를 사용한다.
-- DB 요약표가 없는 경우 기존 검사 문서의 요약표로 Word 다운로드를 제공하고 경고 로그를 남긴다.
-- REPORT 및 COMPLETE 단계에서는 보고서 생성 당시의 요약표를 사용한다.
-
-#### 이전 검증 현황 (2026-12-18, PR #51)
-
-| 검증 항목                      | 전체 | 정상 통과 | 예상 실패 | 미해결 실패 |
-| ------------------------------ | ---: | --------: | --------: | ----------: |
-| Spring 보고서 관련 회귀 테스트 |  339 |       337 |         0 |           2 |
-| 프런트엔드 단위 테스트         |  392 |       391 |         1 |           0 |
-| 요약표 연동 실서버 E2E         |   31 |        31 |         0 |           0 |
-| 합계                           |  762 |       759 |         1 |           2 |
-
-위 집계는 최초 실행 결과에 통합 테스트 6건의 재검증 결과를 대체 반영한 것이다.
-최신 전체 테스트를 한 번에 재실행한 결과는 아니다.
-
-PR #51 리뷰어의 별도 백엔드 전체 실행 결과는 475개 중 473개 통과, 2개 실패이다.
-실패 항목은 ReportSummaryLinkIntegrationTest의 note 보존 단언 2건이다.
-
-프런트엔드 예상 실패 1건은 저장 요청 무응답 시 편집 잠금이 해제되지 않는 기존 결함이다.
-it.fails로 관리하며 기능이 정상 동작한다는 의미는 아니다.
-
-실서버 E2E는 H2와 로컬 모의 AI를 사용하였다.
-이번 회귀 검증에서는 실제 유료 AI API를 호출하지 않았다.
-
-#### 최신 회귀 검증 (2026-12-20, 이슈 #54)
-
-기준 develop 커밋: `e51f8f5`
-
-| 검증 항목      | 전체 | 정상 통과 | 예상 실패 | 미해결 실패 |
-| -------------- | ---: | --------: | --------: | ----------: |
-| Python AI 서버 | 1195 |      1195 |         0 |           0 |
-| Spring 백엔드  |  478 |       478 |         0 |           0 |
-| 프런트엔드     |  392 |       391 |         1 |           0 |
-| 합계           | 2065 |      2064 |         1 |           0 |
-
-- 격리 환경에서 전체 회귀 테스트 수행.
-- 프런트엔드 예상 실패 1건은 기존 it.fails 테스트이다.
-- ESLint 및 Next.js 프로덕션 빌드 성공.
-- 이번 회귀 검증 중 실제 유료 API 호출 0회.
-- PR #52 요약표 수정 사항을 포함하여 검증하였다.
-- 실제 v7 보고서 품질 및 배포 환경 E2E는 추가 검증이 필요하다.
-
-#### 실제 AI API 검증
-
-- v6 단일 가상 요약표 검증: HTTP 200
-- 근거 지표 경로, 값 및 자료형 일치: 38/38
-- LLM 호출 시간: 14.58초
-- 예상 API 비용: $0.0033448
-
-단일 사례의 출력 정확성 검증이며 임상적 해석 정확도를 의미하지 않는다.
-
-#### 알려진 한계 및 후속 개선
-
-- 요약표 수정 과정에서 기존 note가 유실되는 결함이 확인되었다.
-- PR #51 리뷰에서 confirmed 보존 문제도 지적되었다.
-- 요약표 담당 코드 수정 반영 후 note 및 confirmed 보존과 후속 단언을 재검증해야 한다.
-- 저장 요청 타임아웃 및 안전한 재시도 정책이 필요하다.
-- 일반 링크 이동 및 새로고침 경고는 제공하지만 SPA 이동, 로그아웃, 강제 종료 등에 대한 미저장 내용 보호는 완전하지 않다.
-- 미저장 편집 내용을 브라우저 저장소에 별도로 보관하지 않는다.
-- 여러 탭에서 동일 검사를 수정하는 경우의 충돌 방지는 공통 저장 영역의 후속 개선 사항이다.
-- 프런트엔드와 백엔드의 공백 및 채움 문자 검증 기준을 통일해야 한다.
-- 기존 검사 문서 요약표를 사용하는 Word 호환 정책은 최신 DB 점수와의 일치를 보장하지 않는다.
-- 요약표 내부 Map 객체의 얕은 복사 관련 개선 사항이 남아 있다.
-- 실제 MySQL, Firefox 및 Safari 환경의 최종 검증은 수행하지 않았다.
-- 통제와 스트레스 내성 영역의 RAG 연동을 구현하였다.
-- 전문 지식의 임상적 검토와 나머지 해석 영역 확장이 필요하다.
-- LLM Judge(기본 v5)는 개발용 평가 도구로 구현하였으며 서비스에서 자동으로 호출하지 않는다.
-- 실제 v16 보고서 품질의 추가 평가와 평가 데이터셋 구축은 후속 작업으로 진행한다.
-- PR #52 요약표 수정 반영 이후 전체 회귀 테스트를 다시 실행하였다.
-
-#### 테스트 실행 및 검증 이력
-
-- [보고서 프런트엔드 회귀 테스트](tests/report-frontend/README.md)
+- [보고서 검증 이력](tests/report-verification-history.md)
+- [보고서 프런트엔드 회귀 테스트](tests/report-frontend/README.md)와 [검증 이력](tests/report-frontend/VERIFICATION_HISTORY.md)
 - [요약표 연동 E2E 테스트](tests/report-summary-e2e/README.md)
-- [보고서 상세 검증 이력](tests/report-verification-history.md)
-- [프런트엔드 상세 검증 이력](tests/report-frontend/VERIFICATION_HISTORY.md)
-
-과거 PR별 테스트 결과, 변이 시험, 실제 API 검증 및 상세 트러블슈팅은 검증 이력 문서에 보존한다.
