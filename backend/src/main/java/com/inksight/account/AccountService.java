@@ -3,16 +3,7 @@ package com.inksight.account;
 import com.inksight.admin.AdminService;
 import com.inksight.admin.AdminUser;
 import com.inksight.admin.AdminUserRepository;
-import com.inksight.admin.CurrentUser;
 import com.inksight.common.ApiException;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-
-import com.inksight.exam.ExamFile;
 import com.inksight.exam.ExamFileRepository;
 import com.inksight.exam.ExamStorage;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,6 +11,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** 임상심리사 계정: 가입, 로그인, 비밀번호 찾기(재설정 링크 메일), 비밀번호 변경 */
 @Service
@@ -148,14 +146,16 @@ public class AccountService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "지금 비밀번호가 맞지 않습니다.");
         }
 
-        // 로컬 파일 삭제
-        List<ExamFile> examFileList = exams.findByUserId(u.getId());
-        for(ExamFile file : examFileList) {
-            storage.delete(file.getFileName());
-        }
+        // 로컬 파일 리스트
+        List<String> fileNameList = exams.findByUserId(u.getId()).stream().map(f -> f.getFileName());
 
         // 유저 삭제
         users.delete(u);
         sessions.revokeAll(u.getEmail()); // 다른 기기에서 열려 있는 로그인을 끊는다.
+
+        // 실제 로컬 파일 삭제
+        for(String f : fileNameList) {
+            storage.delete(f);
+        }
     }
 }
