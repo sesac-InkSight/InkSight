@@ -19,13 +19,20 @@ vi.mock("@/components/TopBar", async () => {
 });
 vi.mock("@/lib/shrinkImage", () => ({ shrinkImage: async (f) => f }));
 vi.mock("@/lib/notify", () => ({ askNotifyPermission: () => {}, notify: () => {} }));
+// 서버 상태. quotaOut이면 사진 읽기 AI 사용량이 바닥난 것이고, 그때 올린 사진은 읽지 못한다
+const server = vi.hoisted(() => ({ quotaOut: false, jobs: 0 }));
 vi.mock("@/lib/api", () => ({
   CARDS: ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"],
   api: {
-    getOcrStatus: async () => ({ available: true, limit: 0, used: 0 }),
+    getOcrStatus: async () =>
+      server.quotaOut ? { available: false, reason: "AI_QUOTA_EXHAUSTED", limit: 0, used: 0 } : { available: true, limit: 0, used: 0 },
     discardOpenOcr: async () => {},
-    uploadOcr: async () => ({ id: 7, status: "PENDING" }),
-    getOcr: async () => ({ id: 7, status: "DONE", result: { cards: [{ cardNo: 1, responses: [{ responseText: "나비" }] }] } }),
+    deleteOcr: async () => {},
+    uploadOcr: async () => ({ id: ++server.jobs, status: "PENDING" }),
+    getOcr: async (id) =>
+      server.quotaOut
+        ? { id, status: "FAILED", error: "AI 사용량을 모두 썼습니다" }
+        : { id, status: "DONE", result: { cards: [{ cardNo: 1, responses: [{ responseText: "나비" }] }] } },
   },
 }));
 
@@ -53,14 +60,19 @@ const readPhoto = async () => {
 const logoutWarning = () => host.querySelector("#top").dataset.logout;
 const leaveByLink = () => click(host.querySelector('a[href="/notices"]'));
 
+const open = async () => {
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  await act(async () => root.render(createElement(OcrPage)));
+};
+
 beforeEach(async () => {
+  server.quotaOut = false;
   URL.createObjectURL = () => "blob:x";
   URL.revokeObjectURL = () => {};
   window.history.replaceState({}, "", "/exams/1/ocr");
   confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-  host = document.body.appendChild(document.createElement("div"));
-  root = createRoot(host);
-  await act(async () => root.render(createElement(OcrPage)));
+  await open();
 });
 
 afterEach(() => {
@@ -98,5 +110,34 @@ describe("사진 판독 화면을 떠날 때", () => {
     await click(host.querySelector('a[href="/exams/1/record"]'));
     expect(confirm).not.toHaveBeenCalled();
     expect(host.textContent).toContain("읽은 결과가 사라집니다");
+  });
+});
+
+describe("AI 사용량이 바닥날 때", () => {
+  const answer = () => host.querySelector('input[aria-label="1번 반응"]');
+
+  it("읽어 둔 결과는 그대로 두고, 더 읽는 것만 막는다", async () => {
+    await readPhoto();
+    server.quotaOut = true;
+    await readPhoto(); // 두 번째 사진은 읽지 못한다
+
+    expect(answer()?.value).toBe("나비");
+    expect(host.querySelector('[role="alert"]').textContent).toContain("더는 사진을 읽을 수 없습니다");
+    expect(host.querySelector('input[type="file"]').disabled).toBe(true);
+    expect(button("다시 읽기").disabled).toBe(true);
+
+    // 읽지 못한 사진을 지우면 읽은 결과를 기록에 추가할 수 있다
+    const second = [...host.querySelectorAll("li")].find((li) => li.textContent.startsWith("2번 사진"));
+    await click(second.querySelector("button.danger"));
+    expect(button("기록에 추가").disabled).toBe(false);
+  });
+
+  it("들어올 때부터 바닥이면 안내 창만 띄운다", async () => {
+    act(() => root.unmount());
+    host.remove();
+    server.quotaOut = true;
+    await open();
+    expect(host.textContent).toContain("AI 사용량을 모두 써서 사진을 읽을 수 없습니다");
+    expect(host.querySelector('input[type="file"]')).toBeNull();
   });
 });

@@ -48,7 +48,7 @@ const busyOf = (it) => !!it.job && (it.job.status === "PENDING" || it.job.status
 export default function OcrPage() {
   const { id } = useParams();
   const router = useRouter();
-  const [blocked, setBlocked] = useState(null); // 사진 읽기를 쓸 수 없을 때 그 이유. 값이 있으면 이 화면을 쓸 수 없다
+  const [blocked, setBlocked] = useState(null); // 사진 읽기를 쓸 수 없을 때 그 이유. 값이 있으면 사진을 더 읽을 수 없다
   const [checked, setChecked] = useState(false);
   const [quota, setQuota] = useState({ limit: 0, used: 0 }); // 계정당 사진 읽기 한도(0이면 제한 없음)와 쓴 횟수
   const [quotaNotice, setQuotaNotice] = useState(false); // 들어올 때 한도를 알리는 창
@@ -124,7 +124,7 @@ export default function OcrPage() {
   const handleDrop = (e) => {
     e.preventDefault();
     setIsDragging(false);
-    if (items.length < MAX_PHOTOS) addFiles(e.dataTransfer.files);
+    if (!blocked && items.length < MAX_PHOTOS) addFiles(e.dataTransfer.files);
   };
 
   // 고른 사진을 바로 줄여서, 목록에 줄어든 용량을 보여 준다(올릴 때도 같은 파일을 쓴다)
@@ -367,7 +367,8 @@ export default function OcrPage() {
   const editable = reviewing && !confirmedAll;
 
   if (!checked) return <TopBar />;
-  if (blocked) {
+  // 올린 사진이 있으면 화면을 남긴다. 도중에 AI 사용량이 바닥나도 읽어 둔 결과는 기록에 추가할 수 있어야 한다
+  if (blocked && items.length === 0) {
     return (
       <>
         <TopBar />
@@ -410,7 +411,7 @@ export default function OcrPage() {
 
         <div className={styles.row}>
           <label
-            className={`${styles.pick} ${isDragging ? styles.dragging : ""} ${items.length >= MAX_PHOTOS ? styles.pickOff : ""}`}
+            className={`${styles.pick} ${isDragging ? styles.dragging : ""} ${blocked || items.length >= MAX_PHOTOS ? styles.pickOff : ""}`}
             onDragOver={(e) => {
               e.preventDefault();
               setIsDragging(true);
@@ -429,11 +430,11 @@ export default function OcrPage() {
               multiple
               accept="image/jpeg,image/png"
               onChange={(e) => addFiles(e.target.files)}
-              disabled={items.length >= MAX_PHOTOS}
+              disabled={!!blocked || items.length >= MAX_PHOTOS}
               className={styles.fileInput}
             />
           </label>
-          <button className="btn pri" disabled={!notStarted || anyBusy || isShrinking} onClick={readAll}>
+          <button className="btn pri" disabled={!!blocked || !notStarted || anyBusy || isShrinking} onClick={readAll}>
             {anyBusy ? "분석 중…" : `이미지 분석${items.length ? ` (${items.filter((it) => !it.job && !it.error).length}장)` : ""}`}
           </button>
         </div>
@@ -458,6 +459,11 @@ export default function OcrPage() {
           JPEG·PNG, 한 장 10MB 이하, 최대 {MAX_PHOTOS}장. 검사지가 여러 장이면 모두 골라 올리세요. 사진 순서대로 합쳐지니 순서를 확인해 주세요.
           로고·바닥글만 있는 쪽이 섞여 있어도 됩니다(읽을 반응이 없다고 나옵니다).
         </p>
+        {blocked && (
+          <div className={styles.err} role="alert">
+            AI 사용량(토큰)을 모두 써서 더는 사진을 읽을 수 없습니다. 이미 읽은 결과는 읽지 못한 사진을 삭제한 뒤 기록에 추가할 수 있습니다.
+          </div>
+        )}
         {error && <div className={styles.err}>{error}</div>}
         {dummy && (
           <div className={styles.err}>
@@ -517,8 +523,13 @@ export default function OcrPage() {
                         </button>
                       </>
                     )}
+                    {/* 이미 올린 작업의 상태 확인은 AI를 부르지 않으므로 막지 않는다 */}
                     {(it.job?.status === "FAILED" || it.error) && (
-                      <button className="btn sm" onClick={() => readOne(it)}>
+                      <button
+                        className="btn sm"
+                        disabled={!!blocked && !(it.job && it.job.status !== "FAILED")}
+                        onClick={() => readOne(it)}
+                      >
                         {it.job && it.job.status !== "FAILED" ? "상태 다시 확인" : "다시 읽기"}
                       </button>
                     )}
@@ -551,7 +562,7 @@ export default function OcrPage() {
             <h2>AI가 읽은 초안 {confirmedAll && <span className={`${styles.badge} ${styles.CONFIRMED}`}>기록에 추가함</span>}</h2>
             {items.length === 0 && <p className={styles.hint}>아직 읽은 결과가 없습니다.</p>}
             {anyBusy && <p className={styles.hint}>사진을 읽는 중입니다. 잠시 기다려 주세요…</p>}
-            {anyFailed && <div className={styles.err}>읽지 못한 사진이 있습니다. 다시 읽거나 삭제해야 기록에 추가할 수 있습니다.</div>}
+            {anyFailed && <div className={styles.err}>읽지 못한 사진이 있습니다. {blocked ? "삭제해야" : "다시 읽거나 삭제해야"} 기록에 추가할 수 있습니다.</div>}
             {everyRowBlank && <div className={styles.err}>사진에서 글을 읽지 못했습니다. 더 밝고 선명하게 다시 찍어 올려 주세요.</div>}
             {reviewing && !anyBusy && rows.length === 0 && <p className={styles.hint}>읽은 반응이 없습니다.</p>}
 
