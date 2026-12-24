@@ -5,49 +5,7 @@ import { api } from "@/lib/api";
 
 // 병원 이름 입력칸. 글자를 치면 병원 목록에서 추천이 뜬다(외부 병원 API로 바꿔도 이 화면은 그대로).
 // 추천에 없는 이름도 그대로 쓸 수 있다. value/onChange는 문자열이고 나머지 props는 input에 넘긴다.
-export default function HospitalInput({ value, onChange, ...props }) {
-  const [hospitals, setHospitals] = useState([]);
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(-1);
-
-  // 병원 이름을 칠 때마다 목록을 다시 찾는다(외부 병원 API로 바꿔도 이 화면은 그대로)
-  useEffect(() => {
-    let stale = false; // 그사이 글자가 바뀌었으면 늦게 온 답은 버린다
-    const t = setTimeout(() => {
-      api
-        .searchHospitals(value.trim(), 30)
-        .then((r) => !stale && setHospitals(r))
-        .catch(() => !stale && setHospitals([]));
-    }, 200);
-    return () => {
-      stale = true;
-      clearTimeout(t);
-    };
-  }, [value]);
-
-  const showList = open && value.trim() && hospitals.length > 0;
-
-  const pick = (h) => {
-    onChange(h.name);
-    setOpen(false);
-  };
-
-  const onKeyDown = (e) => {
-    // 한글 조합 중 방향키는 키 이벤트가 두 번 와서 한 칸을 건너뛰므로, 조합 중 이벤트는 무시한다
-    if (!showList || e.nativeEvent.isComposing || e.keyCode === 229) return;
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      const d = e.key === "ArrowDown" ? 1 : -1;
-      setActive((i) => (i + d + hospitals.length) % hospitals.length);
-    } else if (e.key === "Enter" && active >= 0) {
-      e.preventDefault(); // 고른 항목이 있을 때만 폼 전송을 막는다
-      pick(hospitals[active]);
-    } else if (e.key === "Escape") {
-      e.stopPropagation(); // 추천만 닫고 문의 창은 그대로 둔다
-      setOpen(false);
-    }
-  };
-
+export default function HospitalInput(props) {
   return (
     <SuggestInput
       {...props}

@@ -133,13 +133,10 @@ export default function RecordPage() {
   };
 
   // 검사 기록 중에 화면을 떠나려 하면 경고한다. 결과지 분석으로 가는 링크는 saveWordThenGo가 저장하고 옮기므로 제외한다
-  useLeaveWarning(
-    editable || (!!doc && save !== "saved"),
-    save === "saved"
-      ? "검사 기록 화면을 벗어날까요?"
-      : "아직 저장되지 않은 내용이 있습니다. 검사 기록 화면을 벗어날까요?",
-    `/exams/${id}/analysis`,
-  );
+  const guarding = editable || (!!doc && save !== "saved");
+  const leaveMessage =
+    save === "saved" ? "검사 기록 화면을 벗어날까요?" : "아직 저장되지 않은 내용이 있습니다. 검사 기록 화면을 벗어날까요?";
+  useLeaveWarning(guarding, leaveMessage, `/exams/${id}/analysis`, true);
 
   const cardResponses = useMemo(() => responses.filter((r) => r.card === card), [responses, card]);
   // 이 카드의 마지막 반응이 비어 있으면 빈 반응을 또 만들지 못하게 한다
@@ -318,7 +315,7 @@ export default function RecordPage() {
 
   return (
     <>
-      <TopBar client={doc.clientCode}>{editable && <span className={`pill ${status.cls}`}>{status.text}</span>}</TopBar>
+      <TopBar client={doc.clientCode} logoutWarning={guarding ? leaveMessage : undefined}>{editable && <span className={`pill ${status.cls}`}>{status.text}</span>}</TopBar>
       {savedTo && !askWords && (
         <ModalShell label="검사지 파일 저장 안내" onClose={cancelMove}>
           <div className={styles.modal}>
