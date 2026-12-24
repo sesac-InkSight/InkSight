@@ -85,6 +85,17 @@ class PasswordMailerTest {
         assertThat(html).contains("a=1&amp;b=&lt;2&gt;").doesNotContain("<2>");
     }
 
+    @SuppressWarnings("unchecked")
+    @Test
+    void withoutMailServerOnlyLogFallbackIsAvailable() {
+        ObjectProvider<JavaMailSender> none = mock(ObjectProvider.class);
+
+        assertThatThrownBy(() -> new PasswordMailer(none, "", "", false).checkAvailable())
+                .isInstanceOf(ApiException.class).hasMessageContaining("지금은 메일을 보낼 수 없습니다");
+        new PasswordMailer(none, "", "", true).checkAvailable();
+        mailer(false).checkAvailable(); // 메일 서버가 있으면 통과
+    }
+
     @Test
     void sendFailureBecomesApiException() {
         PasswordMailer mailer = mailer(false);

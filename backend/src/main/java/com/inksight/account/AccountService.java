@@ -88,6 +88,7 @@ public class AccountService {
      * 가입하지 않은 이메일이어도 같은 응답을 돌려줘서, 어떤 이메일이 가입했는지 알 수 없게 한다.
      */
     public void resetPassword(String email) {
+        mailer.checkAvailable(); // 사용자를 찾기 전에 확인해야 모든 이메일이 같은 답을 받는다
         String id = normalize(email);
         Instant now = Instant.now();
         Instant last = lastReset.get(id);

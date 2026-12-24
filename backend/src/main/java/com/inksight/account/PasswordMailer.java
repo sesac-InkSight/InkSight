@@ -38,6 +38,13 @@ public class PasswordMailer {
         this.logFallback = logFallback;
     }
 
+    /** 메일을 보낼 수 없는 설정이면 실패를 알린다. 뒤에서 도는 sendResetLink의 예외는 요청한 사람에게 가지 않아서 따로 확인한다 */
+    public void checkAvailable() {
+        if (!logFallback && sender.getIfAvailable() == null) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "지금은 메일을 보낼 수 없습니다.");
+        }
+    }
+
     /**
      * 뒤에서 보낸다. 요청 안에서 보내면 가입한 이메일만 응답이 느려져서, 응답 시간으로 가입 여부를 알 수 있다.
      * 그래서 보내지 못해도 요청한 사람에게는 알리지 못한다. 실패는 서버 로그에 남는다(메일 서버 설정을 확인한다).
