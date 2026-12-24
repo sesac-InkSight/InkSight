@@ -30,7 +30,7 @@ export default function AiProgress({ title, done, total, elapsedMs = 0, expected
   if (started) timeText = remainingSec > 0 ? `약 ${remainingSec}초 남음` : "거의 끝났습니다. 조금만 기다려 주세요.";
 
   return (
-    <ModalShell className={styles.backdrop} label={title}>
+    <ModalShell label={title}>
       <div className={styles.box}>
         <h2>{title}</h2>
         <div

@@ -7,7 +7,7 @@ import styles from "./OcrUnavailableModal.module.css";
 export default function OcrLimitModal({ limit, used, onClose }) {
   const title = "개발·시험 중에는 사진 읽기 횟수가 제한됩니다";
   return (
-    <ModalShell className={styles.backdrop} role="alertdialog" label={title} onClose={onClose}>
+    <ModalShell role="alertdialog" label={title} onClose={onClose}>
       <div className={styles.modal}>
         <h2>{title}</h2>
         <p>

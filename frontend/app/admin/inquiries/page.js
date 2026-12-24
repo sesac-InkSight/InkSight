@@ -150,7 +150,7 @@ export default function AdminInquiriesPage() {
 function InquiryDetail({ item, onClose, onChange }) {
   const st = INQUIRY_STATES.find((s) => s.key === item.state);
   return (
-    <ModalShell className={styles.backdrop} label={`${item.id}번 문의`} onClose={onClose} onClick={onClose}>
+    <ModalShell label={`${item.id}번 문의`} onClose={onClose} onClick={onClose}>
       <div className={styles.dialog} onClick={(e) => e.stopPropagation()}>
         <div className={styles.dialogHead}>
           <h2>{item.id}번 문의</h2>

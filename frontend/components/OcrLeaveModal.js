@@ -7,7 +7,7 @@ import styles from "./OcrUnavailableModal.module.css";
 export default function OcrLeaveModal({ onLeave, onCancel }) {
   const title = "읽은 결과가 사라집니다";
   return (
-    <ModalShell className={styles.backdrop} role="alertdialog" label={title} onClose={onCancel}>
+    <ModalShell role="alertdialog" label={title} onClose={onCancel}>
       <div className={styles.modal}>
         <h2>{title}</h2>
         <p>

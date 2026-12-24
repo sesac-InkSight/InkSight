@@ -27,7 +27,7 @@ function open(onClose) {
   const modal = () =>
     createElement(
       ModalShell,
-      { className: "backdrop", label: "시험", onClose },
+      { label: "시험", onClose },
       createElement("button", { id: "a" }, "a"),
       createElement("button", { id: "b" }, "b"),
     );

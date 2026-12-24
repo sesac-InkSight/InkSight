@@ -392,7 +392,7 @@ export default function RecordPage() {
     <>
       <TopBar client={doc.clientCode}>{editable && <span className={`pill ${status.cls}`}>{status.text}</span>}</TopBar>
       {savedTo && !askWords && (
-        <ModalShell className={styles.backdrop} label="검사지 파일 저장 안내" onClose={cancelMove}>
+        <ModalShell label="검사지 파일 저장 안내" onClose={cancelMove}>
           <div className={styles.modal}>
             <p>검사지 원본 파일이 다운로드되었습니다. 확인하신 다음, 검사지에서 대체할 단어를 입력해주세요.</p>
             <button className="btn pri" autoFocus onClick={() => setAskWords(true)}>

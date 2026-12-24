@@ -34,7 +34,7 @@ export default function ReplaceWordsModal({ examId, onClose, onDone, allowEmpty 
   };
 
   return (
-    <ModalShell className={styles.backdrop} label="대체할 단어 입력" onClose={sending ? undefined : onClose}>
+    <ModalShell label="대체할 단어 입력" onClose={sending ? undefined : onClose}>
       <div className={styles.modal}>
         <h2>대체할 단어 입력</h2>
         <p>검사 기록의 반응과 질문 단계 답변에서 해당 단어를 모두 찾아 바꿉니다.</p>

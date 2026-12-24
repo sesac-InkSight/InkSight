@@ -59,7 +59,6 @@ export default function InquiryWidget() {
       </button>
       {show && (
         <ModalShell
-          className={styles.backdrop}
           label="문의하기"
           onClose={() => setShow(false)}
           onMouseDown={(e) => e.target === e.currentTarget && setShow(false)}
