@@ -9,7 +9,7 @@
   border-radius: 10px;
   font-size: 13px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-  z-index: 50;
+  z-index: 80; /* 모달 배경(최대 70)보다 위에 떠야 모달 안에서 낸 알림이 가려지지 않는다 */
   max-width: 90vw;
 }
 
