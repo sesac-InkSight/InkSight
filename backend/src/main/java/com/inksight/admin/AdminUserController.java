@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -40,15 +41,15 @@ public class AdminUserController {
     }
 
     @GetMapping
-    public List<AdminDtos.AdminItem> list() {
-        return admins.list();
+    public List<AdminDtos.AdminItem> list(@RequestParam(name = "role", defaultValue = AdminUser.ROLE_ADMIN) String role) {
+        return admins.list(role);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public List<AdminDtos.AdminItem> add(@Valid @RequestBody AdminDtos.SignupRequest body) {
         admins.add(body.loginId(), body.password());
-        return admins.list();
+        return admins.list(AdminUser.ROLE_ADMIN);
     }
 
     /** API 호출자를 제외한 사용자 전부 강제 로그아웃 */

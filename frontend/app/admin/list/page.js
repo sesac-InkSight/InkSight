@@ -17,7 +17,7 @@ export default function AdminForceLogoutPage() {
 
   const load = useCallback(async () => {
     try {
-      setUsers(await api.adminUsers());
+      setUsers(await api.adminUsers("USER"));
       setError("");
     } catch (e) {
       setError(e.message);
@@ -60,7 +60,7 @@ export default function AdminForceLogoutPage() {
   return (
     <AdminFrame>
       <div className={styles.head}>
-        <h1>강제 로그아웃</h1>
+        <h1>사용자 리스트</h1>
         <span className="sp" />
         <button type="button" className="btn pri sm" disabled={busy !== null} onClick={logoutAll}>
           {busy === ALL ? "처리 중…" : "전체 강제 로그아웃"}

@@ -251,7 +251,7 @@ export const api = {
   changeAdminPassword: (body) => request("POST", "/api/admin/users/password", body),
   // 비공개 참고 자료 파일을 다시 읽는다. 파일별로 준비되었는지({이름: true/false})를 돌려준다
   reloadReference: () => request("POST", "/api/admin/reference/reload"),
-  adminUsers: () => request("GET", "/api/admin/users"),
+  adminUsers: (role) => request("GET", `/api/admin/users?${qs({ role })}`),
   addAdmin: (body) => request("POST", "/api/admin/users", body),
   forceLogout: (loginId) => request("POST", "/api/admin/users/logout/" + encodeURIComponent(loginId) + "/force"),
   forceLogoutAll: () => request("POST", "/api/admin/users/logout/force/all"),
