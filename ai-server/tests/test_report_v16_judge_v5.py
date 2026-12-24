@@ -144,8 +144,8 @@ def test_default_judge_version_is_v5_everywhere():
 
 
 @pytest.mark.parametrize("module", ["app.main", "app.report_main"])
-def test_service_app_never_loads_judge(module):
-    """서비스 앱을 만들고 보고서까지 생성해도 Judge 모듈이 올라오지 않는다 = 자동 호출 경로가 없다."""
+def test_service_app_never_calls_judge_automatically(module):
+    """평가 API는 있지만(#97) 보고서를 생성해도 Judge 클라이언트를 만들거나 평가를 실행하지 않는다."""
     code = f"""
 import json, sys
 from pathlib import Path
@@ -153,6 +153,9 @@ from fastapi.testclient import TestClient
 from app.config import load_settings
 from app.report import FakeReportClient, report_settings
 from {module} import create_app
+import app.report_judge_api as judge_api
+called = []
+judge_api.make_judge_client = judge_api.run_report_judge = lambda *a, **k: called.append(1)
 cfg = report_settings(provider="fake", backoff=0.0)
 if {module!r} == "app.main":
     app = create_app(settings=load_settings(provider="fake", backoff=0.0, prompt_version=1), token="",
@@ -162,7 +165,7 @@ else:
 row = json.loads(Path("tests/data/backend_v12_summaries.json").read_text(encoding="utf-8"))[0]
 r = TestClient(app).post("/internal/reports/draft", json=dict(examId=1, summary=row["summary"]))
 assert r.status_code == 200 and r.json()["promptVersion"] == "v16", r.text
-assert [m for m in sys.modules if "judge" in m and m.startswith("app.")] == []
+assert called == []
 """
     env = {k: v for k, v in os.environ.items() if not k.startswith(("AI_", "OPENAI_", "ANTHROPIC_"))}
     done = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env={**env, "PYTHONUTF8": "1"},

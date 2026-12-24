@@ -1,5 +1,7 @@
 """로르샤흐 보고서 LLM Judge 실행 및 평가 결과 구성."""
 
+import json
+import os
 import time
 
 from typing import Any
@@ -12,7 +14,9 @@ from app.config import (
 )
 
 from app.llm import (
+    FakeClient,
     LLMClient,
+    LLMResult,
     FatalLLMError,
     RetryableLLMError,
     QuotaExceededError,
@@ -29,6 +33,8 @@ from app.report_evidence import (
 )
 
 from app.report_judge_schemas import (
+    CRITERION_IDS_V4,
+    QUALITY_CRITERION_IDS,
     JUDGE_OUTPUT_SCHEMA,
     JUDGE_OUTPUT_SCHEMA_V4,
     LLMJudgeOutputV4,
@@ -43,6 +49,7 @@ from app.report_judge_prompts import (
 
 from app.report_judge import (
     JudgeValidationError,
+    determine_applicable_criteria,
     validate_judge_output,
     validate_judge_v3_consistency,
     calculate_judge_score,
@@ -58,6 +65,8 @@ from app.report_judge import (
 JUDGE_PROVIDER = "openai"
 
 JUDGE_MODEL = "gpt-6.1-terra"
+
+FAKE_JUDGE_MODEL = "fake-judge"
 
 JUDGE_MAX_TOKENS = 8192
 
@@ -84,14 +93,35 @@ class JudgeExecutionError(Exception):
 
 
 # 3. Judge 전용 설정 구성
+def judge_provider(
+    report_provider: str | None = None,
+) -> str:
+    """AI_JUDGE_PROVIDER(openai | fake). 비어 있으면 보고서 생성이 fake일 때 Judge도 fake다.
+
+    보고서를 비용 없이 시험하는 환경에서 평가 요청 한 번이 유료 호출이 되지 않게 한다.
+    """
+    explicit = (os.getenv("AI_JUDGE_PROVIDER") or "").strip().lower()
+
+    if explicit:
+        return explicit
+
+    report = report_provider or os.getenv("AI_REPORT_PROVIDER") or ""
+
+    return "fake" if report.strip().lower() == "fake" else JUDGE_PROVIDER
+
+
 def judge_settings(
+    *,
+    report_provider: str | None = None,
     **override,
 ) -> Settings:
-    """팀 공통 설정을 사용하여 Judge 설정을 구성한다."""
+    """팀 공통 설정을 사용하여 Judge 설정을 구성한다. 모델은 환경 변수로 바꾸지 않는다."""
+
+    provider = override.pop("provider", None) or judge_provider(report_provider)
 
     values = {
-        "provider": JUDGE_PROVIDER,
-        "model": JUDGE_MODEL,
+        "provider": provider,
+        "model": FAKE_JUDGE_MODEL if provider == "fake" else JUDGE_MODEL,
         "effort": "",
         "max_tokens": JUDGE_MAX_TOKENS,
         "max_attempts": JUDGE_MAX_ATTEMPTS,
@@ -100,9 +130,10 @@ def judge_settings(
 
     values.update(override)
 
-    if values["provider"] != "openai":
+    if values["provider"] not in ("openai", "fake"):
         raise ValueError(
-            "현재 Judge는 OpenAI만 지원합니다."
+            "AI_JUDGE_PROVIDER는 openai, fake 중 하나여야 합니다: "
+            f"{values['provider']}"
         )
 
     if (
@@ -128,10 +159,76 @@ def judge_settings(
 
 
 # 4. Judge 클라이언트 생성
+class FakeJudgeClient(FakeClient):
+    """API 키와 비용 없이 평가 흐름을 시험한다. 내용을 평가하지 않는다.
+
+    실제 평가로 오해하지 않도록 모든 점수를 0으로 하고, 사용량은 모름(null)으로 둔다.
+    """
+
+    async def complete(
+        self,
+        system: str,
+        user: str,
+        schema: dict = JUDGE_OUTPUT_SCHEMA_V4,
+    ) -> LLMResult:
+
+        if self.script:
+            return await super().complete(system, user, schema)
+
+        self.calls += 1
+        self.last_user = user
+
+        data = json.loads(
+            user.split("[평가 데이터 JSON]\n", 1)[1]
+        )
+
+        applicable = determine_applicable_criteria(
+            rule_results=data["rule_results"],
+            context_results=data["context_results"],
+            evidence_policy=data["evidence_policy"],
+            required_result=data["required_result"],
+        ) | set(QUALITY_CRITERION_IDS)
+
+        note = "가짜 평가(fake). 실제로 평가하지 않았습니다."
+
+        finding = {
+            "finding_type": "omission",
+            "report_excerpt": None,
+            "knowledge_ids": [],
+            "rule_ids": [],
+            "indicator_paths": [],
+            "description": note,
+        }
+
+        return LLMResult(
+            json.dumps(
+                {
+                    "criteria": [
+                        {
+                            "criterion_id": name,
+                            "applicable": name in applicable,
+                            "score": 0 if name in applicable else None,
+                            "reason": note,
+                            "findings": [finding] if name in applicable else [],
+                        }
+                        for name in CRITERION_IDS_V4
+                    ],
+                    "critical_issues": [],
+                    "strengths": [],
+                    "improvements": [note],
+                },
+                ensure_ascii=False,
+            )
+        )
+
+
 def make_judge_client(
     settings: Settings,
 ) -> LLMClient:
     """팀 공통 LLM 클라이언트를 생성한다."""
+
+    if settings.provider == "fake":
+        return FakeJudgeClient(settings)
 
     if settings.provider != "openai":
         raise ValueError(

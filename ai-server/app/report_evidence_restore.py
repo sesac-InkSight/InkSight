@@ -2,6 +2,7 @@
 
 백엔드는 근거 값을 String.valueOf로 바꿔 문자열로 저장한다(ServerReportAi). 이 모듈은 저장된 문자열이
 요약표 원본 값을 같은 방식으로 바꾼 문자열과 정확히 같을 때만 원본 자료형으로 되돌린다.
+null은 "null"로 저장되므로 요약표의 값도 null일 때만 null로 되돌린다.
 값이 다르거나 요약표에 없는 경로는 고치지 않고 unresolved로 알린다. 필수 근거 검증기는 완화하지 않는다.
 """
 import math
@@ -70,8 +71,12 @@ def restore_evidence_types(
             name, value = score["name"], score["value"]
             original = originals.get(name)
 
-            if type(value) is type(original) and value == original:
+            if name in originals and type(value) is type(original) and value == original:
                 pass
+
+            elif name in originals and original is None and value == "null":
+                value = None
+                restored.append(name)
 
             elif (
                 name in originals
