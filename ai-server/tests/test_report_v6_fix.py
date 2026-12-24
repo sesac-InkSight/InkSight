@@ -13,6 +13,7 @@ import dataclasses
 import json
 import logging
 import math
+import os
 from pathlib import Path
 
 import pytest
@@ -101,7 +102,10 @@ def test_str_and_path_load_same_prompt(version):
 
 
 def test_str_and_path_default_version_and_trailing_sep():
-    for d in (PROMPTS, str(PROMPTS), str(PROMPTS) + "/", str(PROMPTS).replace("/", "\\")):
+    dirs = [PROMPTS, str(PROMPTS), str(PROMPTS) + "/"]
+    if os.name == "nt":  # "\\"는 Windows에서만 경로 구분자다
+        dirs.append(str(PROMPTS).replace("/", "\\"))
+    for d in dirs:
         p = load_report_prompt(d)
         assert (p.version, p.fingerprint) == (7, FINGERPRINTS[7])
 
