@@ -84,6 +84,21 @@ class PasswordResetTest {
         assertThat(accounts.login("reset-c@example.com", "Passw0rdA", "10.0.0.1")).isNotNull();
     }
 
+    @Test
+    void resettingThePasswordLiftsTheLoginLock() {
+        AdminUser u = accounts.signup("locked-a@example.com", "Passw0rdA", null);
+        for (int i = 0; i < 5; i++) {
+            assertThatThrownBy(() -> accounts.login("locked-a@example.com", "wrong1234", "10.0.1.1"))
+                    .isInstanceOf(ApiException.class);
+        }
+        assertThatThrownBy(() -> accounts.login("locked-a@example.com", "Passw0rdA", "10.0.1.1"))
+                .hasMessageContaining("5분 뒤");
+
+        accounts.confirmReset(tokens.issue(u), "NewPassw0rd1");
+
+        assertThat(accounts.login("locked-a@example.com", "NewPassw0rd1", "10.0.1.1")).isNotNull();
+    }
+
     @Autowired MockMvc mvc;
 
     private MockHttpSession login(String email, String password) throws Exception {

@@ -114,6 +114,7 @@ public class AccountService {
         u.setPassword(encoder.encode(newPassword));
         users.save(u);
         sessions.revokeAll(u.getEmail()); // 비밀번호를 잃어버린 상황이므로 이미 열려 있는 로그인은 모두 끊는다
+        logins.unlock(u.getEmail(), AdminUser.ROLE_USER); // 틀려서 잠겼던 사람이 새 비밀번호로 바로 들어올 수 있게 한다
     }
 
     /** 소속 병원을 바꾼다. 비어 있으면 소속 없음으로 둔다. 다른 기기의 로그인은 그대로 둔다 */
