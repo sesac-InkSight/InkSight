@@ -295,6 +295,7 @@ export default function ClientListPage() {
                           <button
                             className={styles.nameEdit}
                             title="이름 고치기"
+                            aria-label={`수정, ${item.clientCode} 이름`}
                             onClick={() => setEditing({ id: item.id, value: item.clientName || "" })}
                           >
                             수정
@@ -304,7 +305,7 @@ export default function ClientListPage() {
                     </td>
                     <td>{item.examDate}</td>
                     <td>
-                      <Link href={act.href} className={`btn sm ${act.primary ? "pri" : ""}`}>
+                      <Link href={act.href} className={`btn sm ${act.primary ? "pri" : ""}`} aria-label={`${act.label}, ${item.clientCode}`}>
                         {act.label}
                       </Link>
                     </td>
@@ -313,6 +314,7 @@ export default function ClientListPage() {
                         <button
                           type="button"
                           onClick={() => downloadWord(item)}
+                          aria-label={`Word (.docx), ${item.clientCode}`}
                           className="btn sm"
                           title={
                             item.state === "COMPLETE"
@@ -325,6 +327,7 @@ export default function ClientListPage() {
                         <button
                           type="button"
                           onClick={() => downloadWord(item, true)}
+                          aria-label={`한글 (.hwpx), ${item.clientCode}`}
                           className="btn sm"
                           title="지금까지 작성한 내용을 한글(.hwpx)로 내려받습니다."
                         >
@@ -334,7 +337,7 @@ export default function ClientListPage() {
                       </div>
                     </td>
                     <td>
-                      <button className="btn sm danger" onClick={() => remove(item)} title="검사 기록 지우기">
+                      <button className="btn sm danger" onClick={() => remove(item)} title="검사 기록 지우기" aria-label={`삭제, ${item.clientCode}`}>
                         삭제
                       </button>
                     </td>
