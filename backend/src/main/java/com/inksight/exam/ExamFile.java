@@ -21,7 +21,7 @@ import org.hibernate.annotations.OnDeleteAction;
 import org.hibernate.type.SqlTypes;
 
 /**
- * 검사 파일 메타데이터(테이블 정의서의 EXAM). 검사 내용은 로컬 JSON 파일에 있고,
+ * 검사 파일 메타데이터(테이블 정의서의 EXAM). 반응과 부호는 exam_coding에, 보고서는 검사 JSON 파일에 있고,
  * 여기에는 목록 조회와 상태 관리에 필요한 값만 둔다.
  */
 @Entity

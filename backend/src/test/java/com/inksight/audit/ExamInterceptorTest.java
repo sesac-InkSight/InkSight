@@ -1,10 +1,10 @@
 package com.inksight.audit;
 
 import com.inksight.coding.CodingService;
+import com.inksight.exam.CodedExams;
 import com.inksight.exam.ExamDocument;
 import com.inksight.exam.ExamDtos;
 import com.inksight.exam.ExamService;
-import com.inksight.exam.ExamState;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -92,8 +92,7 @@ public class ExamInterceptorTest {
     /** 검사표 완료된 검사 생성 */
     private long summaryExam(String code) throws Exception {
         long id = examService.create(new ExamDtos.CreateExamRequest(code, null, "2026-12-17")).getId();
-        ExamDocument doc = examService.get(id);
-        doc.setResponses(new ArrayList<>(List.of(
+        CodedExams.save(examService, id, new ArrayList<>(List.of(
             response(1, "I", "Wo Fo A P 1.0"),
             response(2, "II", "D+ Mpo (2) A P 3.0 FABCOM1"),
             response(3, "III", "D+ FC- Hd,Cg 3.0 PHR"),
@@ -104,8 +103,6 @@ public class ExamInterceptorTest {
             response(8, "VIII", "Do FCo Bt"),
             response(9, "IX", "Ddo Fu (2) Ad"),
             response(10, "X", "Do Mpu (2) Hd GHR"))));
-        doc.setState(ExamState.ENCODING);
-        examService.save(doc);
         return id;
     }
 

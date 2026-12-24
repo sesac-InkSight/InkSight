@@ -11,7 +11,7 @@ import java.util.Map;
 import com.inksight.score.ExamSummaryDto;
 import lombok.Data;
 
-/** 로컬 JSON 파일에 저장하는 검사 1건의 전체 내용 */
+/** 검사 1건의 전체 내용. 반응과 부호는 DB(exam_coding)에, 요약표와 보고서는 검사 JSON 파일에 저장한다 */
 @Data
 public class ExamDocument {
     private Long id;
