@@ -2,10 +2,12 @@ package com.inksight.account;
 
 import com.inksight.admin.AdminUser;
 import com.inksight.common.ApiException;
+import com.inksight.common.RateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Duration;
 import java.util.List;
 
 /**
@@ -36,9 +39,13 @@ public class AccountController {
     private final AccountService accounts;
     private final SecurityContextRepository contextRepository;
     private final SessionRevoker sessions;
+    // 계정을 계속 만들어 계정별 AI 사용 한도를 피하지 못하게 한다. 한 병원이 같은 IP를 쓸 수 있어 설정으로 늘릴 수 있다
+    private final RateLimiter signupsPerIp;
 
     public AccountController(AccountService accounts, SecurityContextRepository contextRepository,
-                             SessionRevoker sessions) {
+                             SessionRevoker sessions,
+                             @Value("${inksight.signup-limit-per-ip:10}") int signupLimit) {
+        this.signupsPerIp = new RateLimiter(signupLimit, Duration.ofHours(1));
         this.accounts = accounts;
         this.sessions = sessions;
         this.contextRepository = contextRepository;
@@ -66,6 +73,9 @@ public class AccountController {
     @PostMapping("/signup")
     public AccountDtos.Me signup(@Valid @RequestBody AccountDtos.SignupRequest body, HttpServletRequest req,
                                  HttpServletResponse res) {
+        if (!signupsPerIp.allow(req.getRemoteAddr())) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "가입 요청이 너무 많습니다. 1시간 뒤에 다시 시도해 주세요.");
+        }
         AdminUser u = accounts.signup(body.email(), body.password(), body.work());
         return logIn(u, req, res);
     }
