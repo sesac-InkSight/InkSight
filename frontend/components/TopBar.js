@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 import styles from "./TopBar.module.css";
 
 // 상단 막대. 왼쪽에 InkSight 로고, 오른쪽에 임상심리사 로그인 상태.
-export default function TopBar({ client, children, showListLink = true }) {
+export default function TopBar({ client, children, showListLink = true, logoutWarning }) {
   const toast = useToast();
   const [me, setMe] = useState(null);
   const pathname = usePathname();
@@ -28,6 +28,7 @@ export default function TopBar({ client, children, showListLink = true }) {
   }, []);
 
   const logout = async () => {
+    if (logoutWarning && !window.confirm(logoutWarning)) return;
     try {
       await api.accountLogout();
       setMe({ loggedIn: false });
@@ -39,6 +40,7 @@ export default function TopBar({ client, children, showListLink = true }) {
   };
 
   const adminLogout = async () => {
+    if (logoutWarning && !window.confirm(logoutWarning)) return;
     try {
       await api.logout();
       setAdmin(null);
