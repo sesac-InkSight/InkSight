@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import AiProgress from "@/components/AiProgress";
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
+import { buildPayload } from "@/lib/summaryEdits";
+import { useLeaveWarning } from "@/lib/useLeaveWarning";
 import styles from "./analysis.module.css";
 
 const KEY_BOXES = [
@@ -67,12 +69,6 @@ const fmtKey = (v) =>
     ? v["score"] != null ? `${v["score"]}${v["positive"] ? " (해당)" : ""}` : v["positive"] ? "해당" : "해당 없음"
     : fmt(v);
 
-// 원래 숫자였던 칸에 숫자를 넣었으면 숫자로 바꾼다
-const toType = (raw, original) => {
-  const n = Number(raw);
-  return typeof original === "number" && raw.trim() !== "" && !Number.isNaN(n) ? n : raw;
-};
-
 // ② 구조적 요약. 프로그램이 계산한 값이며, 임상심리사가 값을 직접 고칠 수 있다.
 export default function SummarySection({ doc, setDoc, busy, run }) {
   const toast = useToast();
@@ -88,28 +84,9 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
   }, [summary]);
 
   const dirty = Object.keys(edits).length > 0;
+  useLeaveWarning(editing && dirty, "저장하지 않은 고친 값이 있습니다. 저장하지 않고 이동할까요?");
 
-  // 저장할 값: 원래 숫자였던 칸에 숫자를 넣었으면 숫자로 바꿔서 보낸다
-   const payload = () => {
-    const out = {};
-    for (const [category, values] of Object.entries(edits)) {
-      out[category] = {};
-      for (const [k, v] of Object.entries(values)) {
-        const o = summary[category]?.[k];
-        if (o instanceof Object && "left" in o) {
-          // "1:0" → { left: 1, right: 0 } (한쪽을 비우면 그쪽은 지금 값 유지)
-          const [l = "", r = ""] = v.split(":").map((x) => x.trim());
-          out[category][k] = {
-            left: l === "" ? o["left"] : toType(l, o["left"]),
-            right: r === "" ? o["right"] : toType(r, o["right"]),
-          };
-        } else {
-          out[category][k] = toType(v, o);
-        }
-      }
-    }
-    return out;
-  };
+  const payload = () => buildPayload(edits, summary);
 
   const saveEdits = () =>
     run(async () => {
@@ -149,7 +126,9 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
         <input
           className={`${styles.vInput} ${overridden ? styles.edited : ""}`}
           value={shown}
+          aria-label={k} // 항목 이름은 옆 글자에만 있어 입력칸 이름이 비므로 붙인다
           placeholder={fmt(original)}
+          disabled={busy} // 저장·확정 중 넣은 값은 응답이 오면 지워지므로 막는다
           onChange={(e) => {
             const next = { ...edits, [category]: { ...edits[category] } };
             if (e.target.value === "") delete next[category][k];
@@ -322,7 +301,6 @@ function UpperTables({ upper }) {
   return (
     <div className={styles.upper}>
       <Pairs title="반응영역" map={upper["location"]} />
-      {/* <Pairs title="발달질 (DQ)" map={upper["발달질"]} /> */}
       <div className={styles.sb}>
         <h6>형태질</h6>
         <table className={styles.ftab}>

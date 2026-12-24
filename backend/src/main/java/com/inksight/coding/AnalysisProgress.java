@@ -1,5 +1,7 @@
 package com.inksight.coding;
 
+import java.util.List;
+import java.util.PriorityQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -49,5 +51,20 @@ final class AnalysisProgress {
         long per = averageMs() < 0 ? fallbackMs : averageMs();
         int rounds = (total + concurrency - 1) / concurrency;
         return rounds * per;
+    }
+
+    /**
+     * 새 분석이 시작되기까지 기다릴 시간. 동시에 slots건까지 돌고, 자리가 나는 대로 앞에서부터 들어간다고 본다.
+     * runningMs는 지금 도는 분석들의 남은 시간, aheadMs는 앞에서 기다리는 분석들의 예상 시간(차례 순서)
+     */
+    static long waitMs(int slots, List<Long> runningMs, List<Long> aheadMs) {
+        PriorityQueue<Long> freeAt = new PriorityQueue<>(runningMs); // 자리마다 비는 시각
+        while (freeAt.size() < slots) {
+            freeAt.add(0L);
+        }
+        for (long ms : aheadMs) {
+            freeAt.add(freeAt.remove() + ms);
+        }
+        return freeAt.remove();
     }
 }

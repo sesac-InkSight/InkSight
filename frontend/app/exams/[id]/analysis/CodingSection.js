@@ -1,55 +1,15 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AiProgress from "@/components/AiProgress";
-import CardCanvas from "@/components/CardCanvas";
+import CodingRow from "./CodingRow";
 import { useToast } from "@/components/Toast";
-import { api, cardImage } from "@/lib/api";
+import { api } from "@/lib/api";
+import { pollAnalysis as runPoll } from "@/lib/pollAnalysis";
 import styles from "./analysis.module.css";
 
-// 반응별 상태 코드(서버가 계산해서 보낸다) → 알약 색과 화면에 보일 한국어
-const STATUS_CLASS = {
-  CONFIRMED: "p-ok",
-  PENDING: "p-blue",
-  LOW_CONFIDENCE: "p-warn",
-  RULE_MISMATCH: "p-warn",
-  NEEDS_CHECK: "p-warn",
-  NO_AI_SUGGESTION: "p-red",
-};
-const STATUS_LABEL = {
-  CONFIRMED: "확정",
-  PENDING: "확정 대기",
-  LOW_CONFIDENCE: "확신 낮음",
-  RULE_MISMATCH: "규칙 불일치",
-  NEEDS_CHECK: "확인 필요",
-  NO_AI_SUGGESTION: "AI 제안 없음",
-};
-// 확신도 3단계. 0.5는 서버의 "확신 낮음" 기준값(application.yml low-confidence)과 같다(v7 정답 세트로 정함, 12-21)
-const confidenceLevel = (v) => (v == null ? null : v < 0.5 ? "낮음" : v < 0.7 ? "보통" : "높음");
-// AI가 확인이 필요하다고 본 칸 이름(AI 서버 uncertain_fields) → 화면 이름
-const FIELD_LABEL = {
-  dq: "발달질",
-  det: "결정인",
-  fq: "형태질",
-  pair: "쌍반응",
-  cont: "반응내용",
-  p: "평범반응",
-  z: "조직화(Z)",
-  sp: "특수점수",
-  s: "흰 공간",
-};
-const altText = (v) => (v === "true" ? "있음" : v === "false" ? "없음" : v);
 // v7 정답 세트(130문항)에서 틀린 칸의 약 82%가 이 네 칸이었다(12-21)
 const OFTEN_WRONG = "결정인 · 반응내용 · 특수점수 · 형태질";
-// 상태 코드를 영어로 바꾸기 전에 저장된 검사 파일은 한국어 상태가 들어 있다
-const LEGACY_STATUS = Object.fromEntries(Object.entries(STATUS_LABEL).map(([code, ko]) => [ko, code]));
-const statusOf = (c) => (c.status ? LEGACY_STATUS[c.status] || c.status : "");
-
-// 부호는 영문·숫자·기호로만 쓴다. 한글은 입력하거나 붙여 넣어도 지운다
-const HANGUL = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/g;
-const POLL_LIMIT_MS = 10 * 60 * 1000; // 상태 확인을 이어 가는 최대 시간
-const POLL_MISSES = 5; // 연달아 이만큼 실패하면 알린다
-
 // ① 부호 검토. AI가 제안한 부호를 반응마다 확인하고 확정한다(한꺼번에 수락하는 버튼은 두지 않는다).
 export default function CodingSection({ doc, setDoc, busy, run }) {
   const toast = useToast();
@@ -77,8 +37,8 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
     serverCodes.current = now;
     setDrafts((cur) => {
       const next = {};
-      for (const id of Object.keys(now)) {
-        next[id] = id in cur && before[id] === now[id] ? cur[id] : now[id];
+      for (const rid of Object.keys(now)) {
+        next[rid] = rid in cur && before[rid] === now[rid] ? cur[rid] : now[rid];
       }
       return next;
     });
@@ -107,30 +67,14 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
     }
   };
   const pollAnalysis = async (force) => {
-    await api.analyze(id, force);
-    const giveUp = Date.now() + POLL_LIMIT_MS;
-    let misses = 0; // 상태 확인이 연달아 실패한 횟수. 서버는 분석을 계속하므로 잠깐의 실패로 멈추지 않는다
-    while (alive.current) {
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      if (Date.now() > giveUp) throw new Error("분석이 너무 오래 걸립니다. 잠시 후 화면을 새로 고쳐 확인해 주세요.");
-      let s;
-      try {
-        s = await api.analysisStatus(id);
-        misses = 0;
-      } catch (e) {
-        // 연결 끊김(0)과 서버 오류(5xx)만 다시 시도한다. 로그인 풀림·없는 검사 같은 오류는 바로 알린다
-        if ((e.status === 0 || e.status >= 500) && ++misses < POLL_MISSES) continue;
-        throw e;
-      }
-      if (s.status === "FAILED") throw new Error(s.error || "분석하지 못했습니다. 잠시 후 다시 시도해 주세요.");
-      if (s.status === "NONE") throw new Error("분석이 중단되었습니다. 다시 시도해 주세요.");
-      if (s.status === "DONE") {
-        setDoc(await api.getAnalysis(id));
-        return;
-      }
-      // 진행 중: 끝난 반응 수와 예상 시간을 진행 창에 넘긴다(차례를 기다리는 중이면 값이 없다)
-      if (s.total != null) setProgress({ ...s, receivedAt: Date.now() });
-    }
+    const done = await runPoll({
+      start: () => api.analyze(id, force),
+      status: () => api.analysisStatus(id),
+      fetchResult: () => api.getAnalysis(id),
+      onProgress: (s) => setProgress({ ...s, receivedAt: Date.now() }),
+      alive: () => alive.current,
+    });
+    if (done) setDoc(done);
   };
 
   const analyze = (force) =>
@@ -192,6 +136,9 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
         elapsedMs={progress.elapsedMs}
         expectedMs={progress.expectedMs}
         receivedAt={progress.receivedAt}
+        ahead={progress.ahead}
+        waiting={progress.waiting}
+        waitMs={progress.waitMs}
       />
     )}
     <section id="coding" className={`sec ${styles.anchor} ${passed ? styles.done : ""}`}>
@@ -295,7 +242,7 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                               alt=""
                               width={78}
                               compact
-                              marks={r.marks.map((m, i) => ({ ...m, label: i + 1 }))}
+                              marks={r.marks}
                               wholeLabel={r.wholeW ? "W" : null}
                             />
                           </button>
@@ -354,7 +301,7 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                                 src={cardImage(r.card)}
                                 alt={`카드 ${r.card}`}
                                 width={280}
-                                marks={r.marks.map((m, i) => ({ ...m, label: i + 1 }))}
+                                marks={r.marks}
                                 wholeLabel={r.wholeW ? `W : ${r.no}` : null}
                               />
                               <div className={styles.expText}>
@@ -402,6 +349,20 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                     </Fragment>
                   );
                 })}
+                {doc.responses.map((r) => (
+                  <CodingRow
+                    key={r.id}
+                    r={r}
+                    isOpen={open.has(r.id)}
+                    draft={drafts[r.id] ?? ""}
+                    editing={editing}
+                    busy={busy}
+                    onToggle={() => toggle(r.id)}
+                    onDraft={(value) => setDrafts({ ...drafts, [r.id]: value })}
+                    onAccept={() => accept(r)}
+                    onUnconfirm={() => unconfirm(r)}
+                  />
+                ))}
               </tbody>
             </table>
           </div>

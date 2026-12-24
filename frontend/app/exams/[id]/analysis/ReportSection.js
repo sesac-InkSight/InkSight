@@ -397,7 +397,7 @@ function ReportEditor({ doc, setDoc, busy, run }) {
 
   // 초안 복원은 화면의 편집 내용만 변경한다.
   const restoreDraft = () => {
-    if (blocked || actionLock.current || confirmUncertain) return;
+    if (blocked || confirmUncertain) return; // 버튼이 막힌 때와 같다. onChange가 진행 중 잠금을 다시 확인한다
 
     if (!window.confirm("고친 내용을 버리고 AI 초안으로 되돌릴까요?")) {
       return;
@@ -410,29 +410,23 @@ function ReportEditor({ doc, setDoc, busy, run }) {
     report && (doc.state === "REPORT" || doc.state === "COMPLETE");
 
   const statusText =
-    operation === "confirming"
-      ? "확정 처리 중"
-        : confirmUncertain
-          ? "확정 결과 확인 필요"
-          : saveFailed
-            ? "저장 실패"
-            : saveUncertain
-              ? "저장 결과 확인 필요 · 다시 저장"
-              : confirmFailed
-                ? "저장 완료 · 확정 실패"
-                : dirty
-                  ? "미저장 변경 사항"
-                  : "✓ 저장 완료";
+    operation === "confirming" ? "확정 처리 중"
+    : confirmUncertain ? "확정 결과 확인 필요"
+    : saveFailed ? "저장 실패"
+    : saveUncertain ? "저장 결과 확인 필요 · 다시 저장"
+    : confirmFailed ? "저장 완료 · 확정 실패"
+    : dirty ? "미저장 변경 사항"
+    : "✓ 저장 완료";
 
+  // 실패와 확인이 필요한 상태는 빨간색, 진행 중이거나 저장 전이면 회색, 저장됐으면 초록색
   const statusClass =
-    operation ||
-    saveFailed ||
-    saveUncertain ||
-    confirmFailed ||
-    confirmUncertain ||
-    dirty
-      ? "p-gray"
-      : "p-ok";
+    operation
+      ? "p-gray" // 처리 중 문구("확정 처리 중")가 먼저 보이므로 색도 맞춘다
+      : saveFailed || confirmUncertain
+        ? "p-red"
+        : saveUncertain || confirmFailed || dirty
+          ? "p-gray"
+          : "p-ok";
 
   return (
     <section

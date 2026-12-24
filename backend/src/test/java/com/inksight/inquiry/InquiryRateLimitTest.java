@@ -1,25 +1,44 @@
 package com.inksight.inquiry;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mock;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.inksight.admin.CurrentUser;
-import com.inksight.common.ApiException;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
 
+/** 문의 작성은 IP당 시간당 30번까지만 받는다 */
+@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:inquiryratelimit;MODE=MySQL")
+@AutoConfigureMockMvc
 class InquiryRateLimitTest {
-    private final InquiryService s = new InquiryService(mock(InquiryRepository.class), mock(CurrentUser.class));
+    @Autowired MockMvc mvc;
+
+    private org.springframework.test.web.servlet.ResultActions send(String ip) throws Exception {
+        return mvc.perform(post("/api/inquiries").with(csrf()).with(r -> {
+            r.setRemoteAddr(ip);
+            return r;
+        }).contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"문의\"}"));
+    }
 
     @Test
-    void eleventhInquiryFromOneIpIsRejectedButOtherIpsAreNot() {
-        for (int i = 0; i < InquiryService.MAX_PER_HOUR; i++) {
-            s.checkRate("6.6.6.6");
+    void thirtyOneFromOneIpIsRefusedButAnotherIpIsFine() throws Exception {
+        for (int i = 0; i < 30; i++) {
+            send("203.0.113.9").andExpect(status().isCreated());
         }
+        send("203.0.113.9").andExpect(status().isTooManyRequests());
+        send("203.0.113.10").andExpect(status().isCreated());
+    }
 
-        assertThatThrownBy(() -> s.checkRate("6.6.6.6")).isInstanceOf(ApiException.class)
-                .satisfies(e -> assertThat(((ApiException) e).getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS));
-        s.checkRate("1.1.1.1");
+    @Test
+    @org.springframework.security.test.context.support.WithMockUser(username = "writer@hospital.com", roles = "USER")
+    void loggedInAccountIsLimitedToTenEvenFromManyIps() throws Exception {
+        for (int i = 0; i < 10; i++) {
+            send("198.51.100." + i).andExpect(status().isCreated());
+        }
+        send("198.51.100.99").andExpect(status().isTooManyRequests());
     }
 }
