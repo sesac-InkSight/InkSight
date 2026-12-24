@@ -125,7 +125,7 @@ AI_REPORT_MODEL=
 
 ```dotenv
 AI_REPORT_PROVIDER=openai
-AI_REPORT_MODEL=gpt-4.1-mini
+AI_REPORT_MODEL=gpt-6.1-terra
 AI_API_KEY_OPENAI=
 ```
 
@@ -134,7 +134,7 @@ API 키는 실제 `.env`에만 입력하며 GitHub에 올리지 않는다.
 | 설정 | 설명 |
 |---|---|
 | `AI_REPORT_PROVIDER` | 보고서 AI 제공 회사. 미설정 시 openai |
-| `AI_REPORT_MODEL` | 보고서 생성 모델. OpenAI 기본값 gpt-4.1-mini |
+| `AI_REPORT_MODEL` | 보고서 생성 모델. OpenAI 기본값 gpt-6.1-terra |
 | `AI_API_KEY_OPENAI` | OpenAI API 키 |
 | `AI_LLM_TIMEOUT_SECONDS` | 공통 LLM 호출 시간 제한 |
 | `AI_RETRY_BACKOFF_SECONDS` | 재시도 전 초기 대기 시간 |
@@ -174,7 +174,7 @@ Spring의 기본 보고서 제공 방식은 `dummy`이다. 실제 AI 서버와 �
 | `report_knowledge/control_query_vector.json` | 사전 생성 검색 질의 벡터 |
 | `app/config.py` | 팀 공통 환경 설정 |
 | `app/llm.py` | 팀 공통 LLM 호출 모듈 |
-| `prompts/report-v1.md` ~ `report-v7.md` | 버전별 보고서 프롬프트 |
+| `prompts/report-v1.md` ~ `report-v16.md` | 버전별 보고서 프롬프트 |
 | `prompts/CHANGELOG.md` | 프롬프트 변경 이력 |
 
 ### 4. 내부 API
@@ -232,7 +232,7 @@ LLM의 응답을 그대로 저장하지 않고 다음 검증을 수행한다.
 JSON 숫자는 정수와 실수의 값이 같으면 일치하는 것으로 판단한다. 문자열과 불리언은 자료형까지 일치해야 한다.
 
 v1~v6의 기존 null 검증 정책은 유지한다.
-v7에서는 null을 허용 근거 지표 및 최종 근거 점수에서 제외한다.
+v7부터는 null을 허용 근거 지표 및 최종 근거 점수에서 제외한다.
 원본 요약표의 null은 유지하며 누락된 값은 추측하지 않는다.
 
 예를 들어 숫자 `3`과 문자열 `"3"`은 서로 다른 값으로 처리한다.
@@ -287,7 +287,7 @@ Spring은 AI 서버 인증 실패와 사용 한도 초과를 HTTP 503으로 처�
 
 보고서 프롬프트는 부호화 프롬프트와 독립적으로 관리한다.
 
-- 현재 적용 버전: v7
+- 현재 적용 버전: v16
 - 버전 설정: `app/report_prompts.py`의 `REPORT_PROMPT_VERSION`
 - 파일명: `prompts/report-v{N}.md`
 - 프롬프트 지문: SHA-256 해시 앞 12자리
@@ -533,6 +533,16 @@ npm run build
 
 #### 처리 흐름
 
+현재(v16):
+
+구조적 요약표 → 해석 규칙 판단(`report_knowledge/control_v2.json`)
+→ 단계별 해석 결과 및 필수 근거 확정 → v16 프롬프트 구성
+→ LLM 보고서 생성 → 근거 점수 및 본문 수치 검증
+
+v16은 의미 검색과 사전 생성 벡터를 사용하지 않는다.
+
+v7 도입 당시:
+
 구조적 요약표 → 허용 근거 지표 추출 → 조건 기반 규칙 판단
 → 필수 전문 지식 검색 → 의미 검색 → 결과 병합
 → 근거 지표 검증 → v7 프롬프트 구성
@@ -547,11 +557,11 @@ npm run build
 - 검색 질의에는 실제 내담자 정보 및 검사 점수를 포함하지 않는다.
 - 전문 지식 변경 시 해당 벡터를 다시 생성해야 한다.
 - 고정 검색 질의 변경 시 질의 벡터를 다시 생성해야 한다.
-- v7에서는 null 근거 지표를 제외하고 원본 요약표의 null은 유지한다.
+- v7부터는 null 근거 지표를 제외하고 원본 요약표의 null은 유지한다.
 - 0, 0.0, False는 유효한 근거 값으로 처리한다.
 - 최종 보고서에 사용할 근거 지표는 LLM이 선택한다.
 - 출처 확인은 임상적 타당성 검증 완료를 의미하지 않는다.
 - 검색 유사도는 임상적 정확도나 신뢰도가 아니다.
-- 실제 v7 보고서 품질과 핵심 근거 선택의 적절성은 추가 평가가 필요하다.
+- 실제 v16 보고서 품질과 핵심 근거 선택의 적절성은 추가 평가가 필요하다.
 - Docker 전문 지식 파일 포함 여부 및 Spring 오류 처리는 추가 확인이 필요하다.
 - 기존 v1~v6 프롬프트와 내부 API 응답 계약을 유지한다.
