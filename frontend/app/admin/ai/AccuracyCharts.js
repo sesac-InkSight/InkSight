@@ -142,7 +142,9 @@ function RateBars({ rows, unitLabel, labelWidth }) {
             content={({ active, payload }) => {
               if (!active || !payload?.length) return null;
               const r = payload[0].payload;
-              return <TipBox title={r.label} lines={[`칸 정확도 ${pctText(r.rate)}`, `${unitLabel} ${r.count} / ${r.total}`]} />;
+              const lines = [`칸 정확도 ${pctText(r.rate)}`, `${unitLabel} ${r.count} / ${r.total}`];
+              if (r.responses != null) lines.splice(1, 0, `확정한 반응 ${r.responses}개`);
+              return <TipBox title={r.label} lines={lines} />;
             }}
           />
           <Bar dataKey="pct" fill={ACCENT} radius={[0, 4, 4, 0]} maxBarSize={20} isAnimationActive={false}>
@@ -162,7 +164,8 @@ export function VersionChart({ rows }) {
       note="버전마다 들어온 검사가 다르므로, 반응 수가 적은 버전끼리의 작은 차이는 차이로 보지 않습니다. 개선 판단은 정답 세트 평가와 함께 봅니다."
       empty={!rows || rows.length === 0}
     >
-      <RateBars rows={rows} unitLabel="고치지 않은 칸" labelWidth={200} />
+      {/* 버전별 값은 칸 수로 오고 반응 하나가 10칸이다 */}
+      <RateBars rows={rows?.map((r) => ({ ...r, responses: r.total / 10 }))} unitLabel="고치지 않은 칸" labelWidth={200} />
     </Box>
   );
 }
