@@ -7,6 +7,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -15,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** 관리자 계정: 첫 관리자 가입, 로그인 확인, 관리자 추가 */
 @Service
 public class AdminService {
+    private static final Logger log = LoggerFactory.getLogger(AdminService.class);
     /** 같은 아이디를 같은 IP에서 이만큼 틀리면 그 조합을 잠근다. 남이 다른 IP에서 틀려도 본인은 잠기지 않는다 */
     private static final int MAX_PER_ACCOUNT_AND_IP = 5;
     /** 한 IP가 여러 아이디를 돌려 가며 시도하는 것을 막는다 */
@@ -54,7 +57,9 @@ public class AdminService {
         if (!signupOpen()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "이미 관리자가 있습니다. 기존 관리자에게 계정 추가를 요청해 주세요.");
         }
-        return create(loginId, password);
+        AdminUser u = create(loginId, password);
+        log.info("첫 관리자를 만들었습니다. user_id={}", u.getId());
+        return u;
     }
 
     /** 로그인한 관리자가 새 관리자를 추가한다 */
@@ -94,16 +99,18 @@ public class AdminService {
         }
         AdminUser u = users.findByEmail(loginId).filter(x -> role.equals(x.getRole())).orElse(null);
         boolean ok = encoder.matches(password, u == null ? dummyHash : u.getPassword());
+        // 로그에는 입력한 아이디를 적지 않는다. 임상심리사는 이메일이고, 아이디 칸에 비밀번호를 잘못 넣기도 한다
+        Long userId = u == null ? null : u.getId();
         if (u == null || !ok) {
-            pairs.failed(pair);
-            ips.failed(addr);
-            accounts.failed(account);
+            boolean locked = pairs.failed(pair) | ips.failed(addr) | accounts.failed(account);
+            log.warn("로그인 실패{} role={} user_id={} ip={}", locked ? "(5분 잠금)" : "", role, userId, addr);
             throw new ApiException(HttpStatus.UNAUTHORIZED,
                     AdminUser.ROLE_USER.equals(role) ? "이메일 또는 비밀번호가 맞지 않습니다." : "아이디 또는 비밀번호가 맞지 않습니다.");
         }
         pairs.clear(pair);
         accounts.clear(account);
         ips.release(addr); // IP의 지난 실패는 남기고 이번 시도만 뺀다
+        log.info("로그인 성공 role={} user_id={} ip={}", role, userId, addr);
         return u;
     }
 
@@ -176,12 +183,13 @@ public class AdminService {
             return acquired[0];
         }
 
-        /** 실패로 끝난 시도. 실패 횟수를 기억하는 기간은 마지막 실패부터 잰다 */
-        void failed(String key) {
-            map.computeIfPresent(key, (k, f) -> {
+        /** 실패로 끝난 시도. 실패 횟수를 기억하는 기간은 마지막 실패부터 잰다. 잠겨 있으면 true */
+        boolean failed(String key) {
+            Failures n = map.computeIfPresent(key, (k, f) -> {
                 f.lastAt = Instant.now();
                 return f;
             });
+            return n != null && n.lockedUntil != null;
         }
 
         /** 실패가 아니었던 시도를 뺀다 */

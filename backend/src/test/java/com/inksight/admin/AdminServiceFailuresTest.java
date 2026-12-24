@@ -12,9 +12,13 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
+@ExtendWith(OutputCaptureExtension.class)
 class AdminServiceFailuresTest {
     private static final String LOCKED = "여러 번 실패";
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(4); // 시험이 느려지지 않게 빠른 해시
@@ -81,6 +85,16 @@ class AdminServiceFailuresTest {
         }
 
         assertLocked("kim", "right-pass", "1.1.1.1");
+    }
+
+    @Test
+    void failedLoginsAreLoggedWithoutWhatWasTyped(CapturedOutput output) {
+        for (int i = 0; i < 5; i++) {
+            wrong("typed-secret", "6.6.6.6");
+        }
+
+        assertThat(output).contains("로그인 실패 role=ADMIN user_id=null ip=6.6.6.6", "로그인 실패(5분 잠금)")
+                .doesNotContain("typed-secret", "wrong");
     }
 
     @Test
