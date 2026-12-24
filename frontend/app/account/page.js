@@ -180,11 +180,10 @@ export default function MyPage() {
             </button>
           </form>
         </section>
-                <section className="sec" style={{ padding: 20, marginTop: 16 }}>
+        <section className="sec" style={{ padding: 20, marginTop: 16, display: "grid" }}>
           <h2 style={{ fontSize: 16, margin: "0 0 4px" }}>회원탈퇴</h2>
           <p className="ex" style={{ margin: "0 0 12px" }}>탈퇴하면 계정을 되돌릴 수 없습니다.</p>
           <button
-            type="button"
             className={s.submit}
             style={{ background: "#d92d20", borderColor: "#d92d20", color: "#fff" }}
             disabled={!me}
