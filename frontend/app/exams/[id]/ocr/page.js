@@ -10,6 +10,7 @@ import TopBar from "@/components/TopBar";
 import { api, CARDS } from "@/lib/api";
 import { askNotifyPermission, notify } from "@/lib/notify";
 import { shrinkImage } from "@/lib/shrinkImage";
+import { useLeaveWarning } from "@/lib/useLeaveWarning";
 import styles from "./ocr.module.css";
 
 const STATUS_LABEL = { PENDING: "대기 중", RUNNING: "읽는 중", DONE: "읽기 완료", FAILED: "실패", CONFIRMED: "기록에 추가함" };
@@ -18,6 +19,7 @@ const MAX_PHOTOS = 10;
 const POLL_MS = 1500;
 const POLL_RETRY_MS = [1500, 3000, 6000, 8000, 8000]; // 상태 확인이 실패하면 이만큼씩 쉬었다가 다시 확인한다(모두 실패해야 멈춘다)
 const ACCEPTED_TYPES = ["image/jpeg", "image/png"];
+const LEAVE_MESSAGE = "읽은 결과를 아직 기록에 추가하지 않았습니다. 이 화면을 벗어나면 고친 내용이 사라집니다. 벗어날까요?";
 
 const validCard = (n) => Number.isInteger(Number(n)) && Number(n) >= 1 && Number(n) <= 10;
 
@@ -274,17 +276,9 @@ export default function OcrPage() {
   const anyFailed = items.some((it) => it.job?.status === "FAILED" || it.error);
   const notStarted = items.some((it) => !it.job && !it.error);
 
-  // 읽은 결과를 기록에 추가하기 전에 새로고침하거나 탭·창을 닫으면 브라우저 기본 경고를 띄운다.
-  // 문구는 브라우저가 정한다(바꿀 수 없다). 화면 안의 이동(링크, 뒤로 가기)은 이 경고가 막지 못한다.
-  useEffect(() => {
-    if (!reviewing) return;
-    const warn = (e) => {
-      e.preventDefault();
-      e.returnValue = ""; // 일부 브라우저는 이 값이 있어야 경고를 띄운다
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [reviewing]);
+  // 읽은 결과를 기록에 추가하기 전에 화면을 떠나려 하면 경고한다.
+  // 기록 화면 링크는 아래의 안내 창(OcrLeaveModal)이 묻으므로 제외한다
+  useLeaveWarning(reviewing, LEAVE_MESSAGE, `/exams/${id}/record`, true);
 
   // 진행률: 서버는 중간 진행도를 알려 주지 않으므로, 끝난 사진은 100%, 읽는 중인 사진은 걸린 시간으로 어림한 값(최대 90%)을 쓴다.
   const [now, setNow] = useState(() => Date.now());
@@ -384,7 +378,7 @@ export default function OcrPage() {
 
   return (
     <>
-      <TopBar />
+      <TopBar logoutWarning={reviewing ? LEAVE_MESSAGE : undefined} />
       {leaveAsk && <OcrLeaveModal onCancel={() => setLeaveAsk(false)} onLeave={() => router.push(`/exams/${id}/record`)} />}
       {quotaNotice && <OcrLimitModal limit={quota.limit} used={quota.used} onClose={() => setQuotaNotice(false)} />}
       <main id="main" className="wrap">
