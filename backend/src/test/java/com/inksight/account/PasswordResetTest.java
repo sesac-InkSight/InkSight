@@ -96,6 +96,17 @@ class PasswordResetTest {
         assertThat(accounts.login("change-refused@example.com", "Passw0rdA", "10.0.0.9")).isNotNull();
     }
 
+    @Test
+    void logoutEndsTheSession() throws Exception {
+        accounts.signup("logout-a@example.com", "Passw0rdA", null);
+        MockHttpSession here = login("logout-a@example.com", "Passw0rdA");
+
+        mvc.perform(post("/api/account/logout").with(csrf()).session(here))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.loggedIn").value(false));
+
+        assertThat(here.isInvalid()).isTrue();
+    }
+
     @Autowired MockMvc mvc;
 
     private MockHttpSession login(String email, String password) throws Exception {

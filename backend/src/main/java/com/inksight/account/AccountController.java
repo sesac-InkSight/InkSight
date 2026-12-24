@@ -5,7 +5,6 @@ import com.inksight.common.ApiException;
 import com.inksight.common.RateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -14,6 +13,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -39,6 +39,7 @@ public class AccountController {
     private final AccountService accounts;
     private final SecurityContextRepository contextRepository;
     private final SessionRevoker sessions;
+    private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
     // 계정을 계속 만들어 계정별 AI 사용 한도를 피하지 못하게 한다. 한 병원이 같은 IP를 쓸 수 있어 설정으로 늘릴 수 있다
     private final RateLimiter signupsPerIp;
     // 한 곳에서 여러 계정으로 재설정 메일을 보내 메일 발송 한도를 써 버리지 못하게 한다
@@ -90,12 +91,8 @@ public class AccountController {
     }
 
     @PostMapping("/logout")
-    public AccountDtos.Me logout(HttpServletRequest req) {
-        SecurityContextHolder.clearContext();
-        HttpSession session = req.getSession(false);
-        if (session != null) {
-            session.invalidate();
-        }
+    public AccountDtos.Me logout(Authentication auth, HttpServletRequest req, HttpServletResponse res) {
+        logoutHandler.logout(req, res, auth);
         return AccountDtos.Me.out();
     }
 
@@ -120,10 +117,7 @@ public class AccountController {
     @PostMapping("/password")
     public AccountDtos.Me changePassword(@Valid @RequestBody AccountDtos.ChangePasswordRequest body,
                                          Authentication auth, HttpServletRequest req) {
-        if (!isUser(auth)) {
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다.");
-        }
-        AdminUser u = accounts.changePassword(auth.getName(), body.currentPassword(), body.newPassword());
+        AdminUser u = accounts.changePassword(requireUser(auth), body.currentPassword(), body.newPassword());
         sessions.markLogin(req.getSession(true)); // 비밀번호를 바꾼 이 기기의 로그인은 이어 간다
         return toMe(u);
     }
@@ -131,32 +125,28 @@ public class AccountController {
     /** 로그인한 임상심리사의 소속 병원 변경 */
     @PutMapping("/work")
     public AccountDtos.Me updateWork(@Valid @RequestBody AccountDtos.WorkRequest body, Authentication auth) {
-        if (!isUser(auth)) {
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다.");
-        }
-        return toMe(accounts.updateWork(auth.getName(), body.work()));
+        return toMe(accounts.updateWork(requireUser(auth), body.work()));
     }
 
     @DeleteMapping("/withdraw")
-    public AccountDtos.Me withdraw(@Valid @RequestBody AccountDtos.WithdrawRequest body, Authentication auth, HttpServletRequest req) {
-        if (!isUser(auth)) {
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다.");
-        }
-
-        accounts.withdraw(auth.getName(), body.password());
-
-        SecurityContextHolder.clearContext();
-        HttpSession session = req.getSession(false);
-        if (session != null) {
-            session.invalidate();
-        }
-
+    public AccountDtos.Me withdraw(@Valid @RequestBody AccountDtos.WithdrawRequest body, Authentication auth, HttpServletRequest req,
+                                   HttpServletResponse res) {
+        accounts.withdraw(requireUser(auth), body.password());
+        logoutHandler.logout(req, res, auth);
         return AccountDtos.Me.out();
     }
 
     private static boolean isUser(Authentication auth) {
         return auth != null && auth.isAuthenticated()
                 && auth.getAuthorities().stream().anyMatch(a -> ROLE.equals(a.getAuthority()));
+    }
+
+    /** 로그인한 임상심리사의 이메일. 아니면 401 */
+    private static String requireUser(Authentication auth) {
+        if (!isUser(auth)) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다.");
+        }
+        return auth.getName();
     }
 
     private static AccountDtos.Me toMe(AdminUser u) {
