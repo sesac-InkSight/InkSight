@@ -14,6 +14,7 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -36,12 +37,14 @@ public class AccountController {
     private final AccountService accounts;
     private final SecurityContextRepository contextRepository;
     private final SessionRevoker sessions;
+    private final CsrfTokenRepository csrfTokenRepository;
 
     public AccountController(AccountService accounts, SecurityContextRepository contextRepository,
-                             SessionRevoker sessions) {
+                             SessionRevoker sessions, CsrfTokenRepository csrfTokenRepository) {
         this.accounts = accounts;
         this.sessions = sessions;
         this.contextRepository = contextRepository;
+        this.csrfTokenRepository = csrfTokenRepository;
     }
 
     /** 처음 csrf 통과를 위한 쿠키 발급 */
@@ -158,6 +161,7 @@ public class AccountController {
         sessions.markLogin(req.getSession(true));
         req.changeSessionId();
         contextRepository.saveContext(ctx, req, res);
+        csrfTokenRepository.saveToken(csrfTokenRepository.generateToken(req), req, res);
         return toMe(u);
     }
 }

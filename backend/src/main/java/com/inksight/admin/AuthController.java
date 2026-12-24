@@ -14,6 +14,7 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -28,11 +29,13 @@ public class AuthController {
     private final SecurityContextRepository contextRepository;
 
     private final SessionRevoker sessions;
+    private final CsrfTokenRepository csrfTokenRepository;
 
-    public AuthController(AdminService admins, SecurityContextRepository contextRepository, SessionRevoker sessions) {
+    public AuthController(AdminService admins, SecurityContextRepository contextRepository, SessionRevoker sessions, CsrfTokenRepository csrfTokenRepository) {
         this.admins = admins;
         this.sessions = sessions;
         this.contextRepository = contextRepository;
+        this.csrfTokenRepository = csrfTokenRepository;
     }
 
     /** 로그인·관리자 요청에 담을 CSRF 토큰 */
@@ -88,6 +91,7 @@ public class AuthController {
         sessions.markLogin(req.getSession(true)); // 비밀번호를 바꾼 뒤 다른 기기의 로그인을 끊을 때 기준이 되는 시각
         req.changeSessionId();
         contextRepository.saveContext(ctx, req, res);
+        csrfTokenRepository.saveToken(csrfTokenRepository.generateToken(req), req, res);
         return new AdminDtos.Me(true, u.getEmail());
     }
 }

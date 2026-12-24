@@ -18,6 +18,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -63,6 +65,7 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults())
                 .csrf(c -> {
                         c.spa();
+                        c.csrfTokenRepository(csrfTokenRepository());
                         // TODO : 개발에서만 예외 되도록 프로퍼티에 @Value("${spring.h2.console.enabled:false}") 같은 걸 추가해서 boolean 으로 받아 확인
                         c.ignoringRequestMatchers("/h2-console/**");
                     }
@@ -118,5 +121,10 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", c);
         return source;
+    }
+
+    @Bean
+    CsrfTokenRepository csrfTokenRepository() {
+        return CookieCsrfTokenRepository.withHttpOnlyFalse();
     }
 }
