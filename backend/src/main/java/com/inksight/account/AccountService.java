@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** 임상심리사 계정: 가입, 로그인, 비밀번호 찾기(재설정 링크 메일), 비밀번호 변경 */
@@ -78,8 +79,13 @@ public class AccountService {
     }
 
     public AdminUser find(String email) {
-        return users.findByEmail(normalize(email)).filter(u -> AdminUser.ROLE_USER.equals(u.getRole()))
+        return findUser(email)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."));
+    }
+
+    /** 이메일로 임상심리사 계정만 찾는다(관리자 계정은 없는 것으로 본다) */
+    private Optional<AdminUser> findUser(String email) {
+        return users.findByEmail(normalize(email)).filter(u -> AdminUser.ROLE_USER.equals(u.getRole()));
     }
 
     /**
@@ -98,7 +104,7 @@ public class AccountService {
             lastReset.values().removeIf(t -> now.isAfter(t.plus(RESET_GAP))); // 기록이 계속 쌓이지 않게 지난 것은 지운다
         }
         lastReset.put(id, now);
-        AdminUser u = users.findByEmail(id).filter(x -> AdminUser.ROLE_USER.equals(x.getRole())).orElse(null);
+        AdminUser u = findUser(id).orElse(null);
         if (u == null) {
             return;
         }
@@ -108,7 +114,7 @@ public class AccountService {
     /** 메일로 받은 링크의 토큰이 맞으면 새 비밀번호로 바꾸고 기존 로그인 세션을 끊는다. 같은 링크는 한 번만 쓸 수 있다. */
     @Transactional
     public void confirmReset(String token, String newPassword) {
-        AdminUser u = users.findByEmail(tokens.emailOf(token)).filter(x -> AdminUser.ROLE_USER.equals(x.getRole()))
+        AdminUser u = findUser(tokens.emailOf(token))
                 .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "재설정 링크가 만료되었거나 올바르지 않습니다. 비밀번호 찾기를 다시 해 주세요."));
         tokens.verify(token, u);
         u.setPassword(encoder.encode(newPassword));
