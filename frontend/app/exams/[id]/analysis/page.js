@@ -89,7 +89,7 @@ export default function AnalysisPage() {
     return (
       <>
         <TopBar />
-        <main className="wrap">
+        <main id="main" className="wrap">
           <div className="error" role="alert">{error}</div>
         </main>
       </>
@@ -112,7 +112,7 @@ export default function AnalysisPage() {
           }}
         />
       )}
-      <main className="wrap">
+      <main id="main" className="wrap">
         {doc.state === "WRITING" ? (
           <div className={styles.locked}>
             아직 검사 기록 중입니다. 기록을 마치고 [검사 완료]를 누르면 결과지 분석을 시작할 수 있습니다.

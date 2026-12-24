@@ -387,7 +387,7 @@ export default function OcrPage() {
       <TopBar />
       {leaveAsk && <OcrLeaveModal onCancel={() => setLeaveAsk(false)} onLeave={() => router.push(`/exams/${id}/record`)} />}
       {quotaNotice && <OcrLimitModal limit={quota.limit} used={quota.used} onClose={() => setQuotaNotice(false)} />}
-      <main className="wrap">
+      <main id="main" className="wrap">
         <div className={styles.head}>
           <h1>검사지 사진으로 입력</h1>
           {quota.limit > 0 && (

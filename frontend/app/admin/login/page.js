@@ -42,7 +42,7 @@ export default function AdminLoginPage() {
   return (
     <>
       <TopBar />
-      <main className={`wrap ${styles.auth}`}>
+      <main id="main" className={`wrap ${styles.auth}`}>
         <form className={`sec ${styles.form}`} onSubmit={submit}>
           <h1>관리자 로그인</h1>
           {signupOpen && (

@@ -30,6 +30,9 @@ export default function RootLayout({ children }) {
   return (
     <html lang="ko" className={`${pretendard.variable} ${sfMono.variable}`}>
       <body>
+        <a href="#main" className="skip">
+          본문으로 건너뛰기
+        </a>
         <ToastProvider>
           <AuthGate>{children}</AuthGate>
           <InquiryWidget />

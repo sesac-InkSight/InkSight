@@ -141,7 +141,7 @@ export default function ClientListPage() {
     <>
       <TopBar showListLink={false} />
       <NoticeBanner />
-      <main className="wrap">
+      <main id="main" className="wrap">
         <div className={styles.filters}>
           <form
             className={styles.search}

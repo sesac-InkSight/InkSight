@@ -43,7 +43,7 @@ export default function AdminSignupPage() {
   return (
     <>
       <TopBar />
-      <main className={`wrap ${styles.auth}`}>
+      <main id="main" className={`wrap ${styles.auth}`}>
         <form className={`sec ${styles.form}`} onSubmit={submit}>
           <h1>첫 관리자 만들기</h1>
           {open === false ? (

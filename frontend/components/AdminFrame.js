@@ -52,10 +52,15 @@ export default function AdminFrame({ children, centered = false }) {
           로그아웃
         </button>
       </TopBar>
-      <main className="wrap">
-        <nav className={styles.nav} style={centered ? { justifyContent: "center" } : undefined}>
+      <main id="main" className="wrap">
+        <nav className={styles.nav} aria-label="관리자 메뉴" style={centered ? { justifyContent: "center" } : undefined}>
           {MENU.map((m) => (
-            <Link key={m.href} href={m.href} className={`btn sm ${path === m.href ? styles.on : ""}`}>
+            <Link
+              key={m.href}
+              href={m.href}
+              className={`btn sm ${path === m.href ? styles.on : ""}`}
+              aria-current={path === m.href ? "page" : undefined}
+            >
               {m.label}
             </Link>
           ))}

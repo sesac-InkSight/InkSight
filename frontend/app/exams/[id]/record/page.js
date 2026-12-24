@@ -395,7 +395,7 @@ export default function RecordPage() {
     return (
       <>
         <TopBar />
-        <main className="wrap">
+        <main id="main" className="wrap">
           <div className="error" role="alert">{error}</div>
         </main>
       </>
@@ -460,7 +460,7 @@ export default function RecordPage() {
       )}
       {ocrBlocked && <OcrUnavailableModal reason={ocrBlocked} onClose={() => setOcrBlocked(null)} />}
       <ExamSteps id={id} state={doc.state} current="record" beforeGo={saveWordThenGo} />
-      <main className="wrap" style={editable ? { paddingBottom: 80 } : undefined}>
+      <main id="main" className="wrap" style={editable ? { paddingBottom: 80 } : undefined}>
         {loggedOut && (
           <div className={styles.notice} role="alert">
             <span>

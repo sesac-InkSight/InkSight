@@ -63,6 +63,22 @@ select {
   flex: 1;
 }
 
+/* 키보드 사용자가 Tab을 처음 눌렀을 때만 나타나는 "본문으로 건너뛰기". 평소에는 화면 밖에 둔다 */
+.skip {
+  position: absolute;
+  left: 8px;
+  top: -48px;
+  z-index: 100;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+.skip:focus {
+  top: 8px;
+}
+
 .ex {
   font-size: 12px;
   color: var(--muted);
