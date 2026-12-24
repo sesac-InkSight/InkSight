@@ -57,7 +57,7 @@ public class AccountService {
         return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
     }
 
-    @Transactional
+    // @Transactional을 붙이면 잠금이 풀린 뒤에 commit되어 동시 가입이 둘 다 중복 확인을 통과한다. save()가 잠금 안에서 commit한다.
     public synchronized AdminUser signup(String email, String password, String work) {
         String id = normalize(email);
         if (users.existsByEmail(id)) {
