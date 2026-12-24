@@ -58,3 +58,31 @@ it("토큰 받기에 실패하면 서버의 사유를 알리고 저장하지 않
 
   expect(s.header()).toBe("later");
 });
+
+it("다시 보내도 403이면 더 보내지 않고 오류를 알린다", async () => {
+  const s = server(token("old"), json({}, 403), token("new"), json({ message: "거부" }, 403));
+
+  await expect(api.resetPassword("a@b.com")).rejects.toMatchObject({ status: 403, message: "거부" });
+  expect(s.paths()).toHaveLength(4);
+});
+
+// 지금 pathname 화면에서 path 요청이 401을 받았을 때 옮겨 간 주소들
+async function movedTo(pathname, call) {
+  const assign = vi.fn();
+  vi.stubGlobal("window", { location: { pathname, assign } });
+  server(json({}, 401), json({}, 401));
+  await expect(call()).rejects.toMatchObject({ status: 401 });
+  return assign.mock.calls.map(([url]) => url);
+}
+
+it("로그인이 풀리면 요청에 맞는 로그인 화면으로 보낸다", async () => {
+  expect(await movedTo("/account", () => api.accountMe().then(() => api.listExams()))).toEqual([]); // me의 401은 정상 답
+  expect(await movedTo("/", () => api.listExams())).toEqual(["/login"]);
+  expect(await movedTo("/admin/inquiries", () => api.inquiryCounts())).toEqual(["/admin/login"]);
+});
+
+it("입력 중인 검사 기록·분석 화면과 로그인 화면에서는 옮기지 않는다", async () => {
+  for (const page of ["/exams/3/record", "/exams/3/analysis", "/login", "/admin/login", "/reset-password"]) {
+    expect(await movedTo(page, () => api.listExams()), page).toEqual([]);
+  }
+});
