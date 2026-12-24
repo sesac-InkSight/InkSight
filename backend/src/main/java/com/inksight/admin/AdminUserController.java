@@ -2,16 +2,20 @@ package com.inksight.admin;
 
 import com.inksight.account.SessionRevoker;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
-import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /** 관리자 계정 목록과 추가(로그인한 관리자만) */
 @RestController
@@ -45,5 +49,19 @@ public class AdminUserController {
     public List<AdminDtos.AdminItem> add(@Valid @RequestBody AdminDtos.SignupRequest body) {
         admins.add(body.loginId(), body.password());
         return admins.list();
+    }
+
+    /** API 호출자를 제외한 사용자 전부 강제 로그아웃 */
+    @PostMapping("/logout/force/all")
+    public ResponseEntity<Void> forceLogout(HttpSession session) {
+        sessions.revokeAllUser();
+        sessions.markLogin(session);
+        return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/logout/{loginId}/force")
+    public ResponseEntity<Void> forceLogout(@PathVariable String loginId) {
+        sessions.revokeAll(loginId);
+        return ResponseEntity.ok().build();
     }
 }
