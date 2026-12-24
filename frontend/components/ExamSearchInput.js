@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { api } from "@/lib/api";
 import styles from "./HospitalInput.module.css";
 
@@ -11,6 +11,7 @@ export default function ExamSearchInput({ value, onChange, onPick, ...props }) {
   const [items, setItems] = useState([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const listId = useId(); // 입력칸이 어느 목록·항목을 가리키는지 스크린 리더에 알려 주는 번호
 
   useEffect(() => {
     const q = value.trim();
@@ -68,13 +69,21 @@ export default function ExamSearchInput({ value, onChange, onPick, ...props }) {
         }}
         onKeyDown={onKeyDown}
         onBlur={() => setOpen(false)}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={!!showList}
+        aria-controls={showList ? listId : undefined}
+        aria-activedescendant={showList && active >= 0 ? `${listId}-${active}` : undefined}
       />
       {showList && (
-        <ul className={styles.suggest}>
+        <ul id={listId} role="listbox" className={styles.suggest}>
           {items.map((s, i) => (
             <li
               key={s.kind + s.text}
               ref={(el) => i === active && el?.scrollIntoView({ block: "nearest" })}
+              id={`${listId}-${i}`}
+              role="option"
+              aria-selected={i === active}
               className={i === active ? styles.sel : ""}
               onMouseDown={(e) => {
                 e.preventDefault();

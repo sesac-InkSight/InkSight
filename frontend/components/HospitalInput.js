@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { api } from "@/lib/api";
 import styles from "./HospitalInput.module.css";
 
@@ -10,6 +10,7 @@ export default function HospitalInput({ value, onChange, ...props }) {
   const [hospitals, setHospitals] = useState([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const listId = useId(); // 입력칸이 어느 목록·항목을 가리키는지 스크린 리더에 알려 주는 번호
 
   // 병원 이름을 칠 때마다 목록을 다시 찾는다(외부 병원 API로 바꿔도 이 화면은 그대로)
   useEffect(() => {
@@ -58,14 +59,22 @@ export default function HospitalInput({ value, onChange, ...props }) {
         }}
         onKeyDown={onKeyDown}
         onBlur={() => setOpen(false)}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={!!showList}
+        aria-controls={showList ? listId : undefined}
+        aria-activedescendant={showList && active >= 0 ? `${listId}-${active}` : undefined}
       />
       {/* 글자를 친 뒤에만 추천을 보여 준다(클릭만으로는 안 뜸) */}
       {showList && (
-        <ul className={styles.suggest}>
+        <ul id={listId} role="listbox" className={styles.suggest}>
           {hospitals.map((h, i) => (
             <li
               key={h.name + h.region}
               ref={(el) => i === active && el?.scrollIntoView({ block: "nearest" })}
+              id={`${listId}-${i}`}
+              role="option"
+              aria-selected={i === active}
               className={i === active ? styles.sel : ""}
               onMouseDown={(e) => {
                 e.preventDefault();
