@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { AuthField, authStyles as s } from "@/components/AuthCard";
 import HospitalInput from "@/components/HospitalInput";
 import TopBar from "@/components/TopBar";
@@ -20,6 +20,10 @@ export default function MyPage() {
   const [touched, setTouched] = useState({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const withdrawDialog = useRef(null);
+  const [withdrawPassword, setWithdrawPassword] = useState("");
+  const [withdrawError, setWithdrawError] = useState("");
+  const [withdrawBusy, setWithdrawBusy] = useState(false);
 
   useEffect(() => {
     api
@@ -72,6 +76,31 @@ export default function MyPage() {
     } catch (err) {
       setError(err.message);
       setBusy(false);
+    }
+  };
+
+    // 취소 버튼이나 ESC로 닫히면 입력하던 내용을 지운다
+  const resetWithdraw = () => {
+    setWithdrawPassword("");
+    setWithdrawError("");
+  };
+
+  const withdraw = async (e) => {
+    e.preventDefault();
+    if (withdrawBusy) return;
+    if (!withdrawPassword) {
+      setWithdrawError("비밀번호를 입력해 주세요.");
+      return;
+    }
+    setWithdrawError("");
+    setWithdrawBusy(true);
+    try {
+      await api.accountWithdraw({ password: withdrawPassword });
+      toast("회원탈퇴가 완료되었습니다.");
+      router.replace("/notices");
+    } catch (err) {
+      setWithdrawError(err.message);
+      setWithdrawBusy(false);
     }
   };
 
@@ -151,6 +180,74 @@ export default function MyPage() {
             </button>
           </form>
         </section>
+        <section className="sec" style={{ padding: 20, marginTop: 16, display: "grid" }}>
+          <h2 style={{ fontSize: 16, margin: "0 0 4px" }}>회원탈퇴</h2>
+          <p className="ex" style={{ margin: "0 0 12px" }}>탈퇴하면 계정을 되돌릴 수 없습니다.</p>
+          <button
+            className={s.submit}
+            style={{ background: "#d92d20", borderColor: "#d92d20", color: "#fff" }}
+            disabled={!me}
+            onClick={() => withdrawDialog.current?.showModal()}
+          >
+            회원탈퇴
+          </button>
+        </section>
+
+        <dialog
+          ref={withdrawDialog}
+          aria-labelledby="withdraw-title"
+          onClose={resetWithdraw}
+          onCancel={(e) => withdrawBusy && e.preventDefault()}
+          style={{
+            width: "calc(100% - 32px)",
+            maxWidth: 400,
+            margin: "auto",
+            padding: 20,
+            border: "none",
+            borderRadius: 12,
+            boxShadow: "0 0 0 100vmax rgba(0, 0, 0, 0.45)",
+          }}
+        >
+          <h2 id="withdraw-title" style={{ fontSize: 16, margin: "0 0 4px" }}>정말 탈퇴하시겠어요?</h2>
+          <p className="ex" style={{ margin: 0 }}>
+            탈퇴하면 계정을 되돌릴 수 없습니다. 계속하려면 비밀번호를 입력해 주세요.
+          </p>
+          <form className={s.form} style={{ marginTop: 12 }} onSubmit={withdraw} noValidate>
+            {withdrawError && (
+              <div className={s.error} role="alert">
+                {withdrawError}
+              </div>
+            )}
+            <AuthField label="비밀번호">
+              <input
+                className={s.input}
+                type="password"
+                autoComplete="current-password"
+                aria-invalid={!!withdrawError}
+                value={withdrawPassword}
+                onChange={(e) => setWithdrawPassword(e.target.value)}
+              />
+            </AuthField>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                type="button"
+                className={s.submit}
+                style={{ flex: 1, background: "#e5e7eb", borderColor: "#e5e7eb", color: "#374151" }}
+                disabled={withdrawBusy}
+                onClick={() => withdrawDialog.current?.close()}
+              >
+                취소
+              </button>
+              <button
+                className={s.submit}
+                style={{ flex: 1, background: "#d92d20", borderColor: "#d92d20", color: "#fff" }}
+                disabled={withdrawBusy}
+              >
+                {withdrawBusy ? "탈퇴하는 중…" : "탈퇴하기"}
+              </button>
+            </div>
+          </form>
+        </dialog>
       </main>
     </>
   );

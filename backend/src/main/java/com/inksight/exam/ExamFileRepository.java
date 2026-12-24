@@ -48,4 +48,6 @@ public interface ExamFileRepository extends JpaRepository<ExamFile, Long> {
     Page<ExamFile> search(@Param("userId") Long userId, @Param("q") String q, @Param("state") ExamState state, Pageable pageable);
 
     ExamFile findByIdAndUserId(Long id, Long userId);
+
+    List<ExamFile> findByUserId(Long id);
 }

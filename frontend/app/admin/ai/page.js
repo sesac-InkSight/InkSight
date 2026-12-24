@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import AdminFrame from "@/components/AdminFrame";
 import { useToast } from "@/components/Toast";
+import { useLatest } from "@/lib/useLatest";
 import { api } from "@/lib/api";
 import styles from "@/components/Board.module.css";
 import ai from "./ai.module.css";
@@ -56,16 +57,19 @@ export default function AdminAiPage() {
   const [stats, setStats] = useState(null);
   const [error, setError] = useState("");
 
+  const next = useLatest();
   const load = useCallback(
     async (f) => {
+      const fresh = next();
       try {
         setError("");
-        setStats(await api.aiAccuracy(f));
+        const res = await api.aiAccuracy(f);
+        if (fresh()) setStats(res);
       } catch (e) {
-        setError(e.message);
+        if (fresh()) setError(e.message);
       }
     },
-    []
+    [] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   useEffect(() => {
