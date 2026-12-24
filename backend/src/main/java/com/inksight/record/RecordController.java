@@ -38,6 +38,7 @@ public class RecordController {
     /** 검사 기록 화면을 채울 검사 한 건(자동 저장한 반응 포함) */
     @GetMapping("/api/record")
     public ExamDocument get(@RequestParam long examId) {
+        exams.requireOwned(examId);
         return exams.get(examId);
     }
 
