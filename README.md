@@ -200,6 +200,7 @@ cd 4_개발/backend
 | GET / PATCH         | `/api/admin/inquiries`, `/counts`, `/{id}` | 관리자     | 문의 목록 / 상태별 개수 / 상태 바꾸기(대기·처리 중·해결)                                                                                                                            |
 | POST / PUT / DELETE | `/api/admin/notices[/{id}]`                | 관리자     | 공지 쓰기·고치기·지우기                                                                                                                                                             |
 | GET / POST          | `/api/admin/users`                         | 관리자     | 관리자 목록 / 관리자 추가                                                                                                                                                           |
+| DELETE              | `/api/admin/users/{id}`                    | 관리자     | 다른 관리자 삭제(자기 계정과 검사가 있는 계정은 안 됨)                                                                                                                              |
 
 - 관리자 화면은 `http://localhost:3000/admin`. 관리자가 한 명도 없으면 로그인 화면에 [첫 관리자 만들기]가 보인다. 그 뒤로는 로그인한 관리자만 다른 관리자를 추가한다.
 - 로그인은 서버 세션(쿠키) 방식. 비밀번호는 bcrypt로 저장하고, 5번 틀리면 5분 동안 막는다.

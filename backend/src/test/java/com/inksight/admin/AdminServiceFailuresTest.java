@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.inksight.common.ApiException;
+import com.inksight.exam.ExamFileRepository;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -23,7 +24,7 @@ class AdminServiceFailuresTest {
     private static final String LOCKED = "여러 번 실패";
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(4); // 시험이 느려지지 않게 빠른 해시
     private final AdminUserRepository repo = mock(AdminUserRepository.class);
-    private final AdminService s = new AdminService(repo, encoder);
+    private final AdminService s = new AdminService(repo, encoder, mock(ExamFileRepository.class));
     private final ExecutorService pool = Executors.newFixedThreadPool(32);
 
     private void userKim() {

@@ -1,6 +1,7 @@
 package com.inksight.admin;
 
 import com.inksight.common.ApiException;
+import com.inksight.exam.ExamFileRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
@@ -39,9 +40,11 @@ public class AdminService {
     int maxTracked = 10_000;
     /** 아이디가 없을 때도 비밀번호 비교 시간을 비슷하게 맞추려는 값 */
     private final String dummyHash;
+    private final ExamFileRepository exams;
 
-    public AdminService(AdminUserRepository users, PasswordEncoder encoder) {
+    public AdminService(AdminUserRepository users, PasswordEncoder encoder, ExamFileRepository exams) {
         this.users = users;
+        this.exams = exams;
         this.encoder = encoder;
         this.dummyHash = encoder.encode("timing-equalizer");
     }
@@ -65,6 +68,26 @@ public class AdminService {
     /** 로그인한 관리자가 새 관리자를 추가한다 */
     public synchronized AdminUser add(String loginId, String password) {
         return create(loginId, password);
+    }
+
+    /**
+     * 다른 관리자를 지운다. 자기 자신은 지울 수 없으므로 관리자는 늘 한 명 이상 남는다.
+     * synchronized + 요청자 확인: 두 관리자가 동시에 서로를 지워도 한 명만 지워진다.
+     */
+    public synchronized AdminUser delete(String actorId, Long targetId) {
+        AdminUser actor = users.findByEmail(actorId).filter(x -> AdminUser.ROLE_ADMIN.equals(x.getRole()))
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "관리자 로그인이 필요합니다."));
+        AdminUser target = users.findById(targetId).filter(x -> AdminUser.ROLE_ADMIN.equals(x.getRole()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "관리자를 찾을 수 없습니다."));
+        if (target.getId().equals(actor.getId())) {
+            throw ApiException.badRequest("자기 계정은 지울 수 없습니다.");
+        }
+        // 계정을 지우면 그 사람의 검사도 DB에서 함께 지워진다(fk_exam_user on delete cascade)
+        if (exams.existsByUserId(target.getId())) {
+            throw ApiException.conflict("이 계정으로 만든 검사가 있어 지울 수 없습니다. 그 계정으로 로그인해 검사를 먼저 지워 주세요.");
+        }
+        users.delete(target);
+        return target;
     }
 
     private AdminUser create(String loginId, String password) {
