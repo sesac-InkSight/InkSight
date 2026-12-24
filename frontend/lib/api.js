@@ -19,8 +19,6 @@ async function csrfToken() {
     const res = await fetch(API_BASE + "/api/account/csrf", { credentials: "include" });
     csrf = await res.json();
   }
-  const row = document.cookie.split("; ").find(c => c.startsWith("XSRF-TOKEN="));
-  csrf.cookie = row ? row.split("XSRF-TOKEN=")[1] : null;
 }
 
 export const resetCsrf = () => {
@@ -36,7 +34,7 @@ async function send(method, path, body) {
     await csrfToken();
   }
   if (needsCsrf(method, path)) {
-    headers[csrf.headerName] = csrf.cookie;
+    headers[csrf.headerName] = csrf.token; // 쿠키는 다른 도메인이면 읽을 수 없어서 응답 본문의 토큰을 쓴다
   }
   return fetch(API_BASE + path, {
     method,
