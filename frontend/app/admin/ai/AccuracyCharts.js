@@ -15,11 +15,11 @@ import {
 } from "recharts";
 import ai from "./ai.module.css";
 
-// 그래프 색: 한 계열만 그리므로 강조색 하나. 글자는 글자색(계열 색을 쓰지 않음)
-const ACCENT = "#4f46e5";
-const GRID = "#e3e5ea";
-const MUTED = "#6b7280";
-const TEXT = "#1f2329";
+// 그래프 색은 globals.css를 따른다. 한 계열만 그리므로 강조색 하나. 글자는 글자색(계열 색을 쓰지 않음)
+const ACCENT = "var(--accent)";
+const GRID = "var(--line)";
+const MUTED = "var(--muted)";
+const TEXT = "var(--text)";
 
 const pctText = (v) => (v == null ? "-" : `${Math.round(v * 1000) / 10}%`);
 const axisTick = { fill: MUTED, fontSize: 12 };
@@ -106,8 +106,8 @@ export function TrendChart({ points, unit, overall }) {
               dataKey="rate"
               stroke={ACCENT}
               strokeWidth={2}
-              dot={{ r: 4, fill: ACCENT, stroke: "#fff", strokeWidth: 2 }}
-              activeDot={{ r: 6, fill: ACCENT, stroke: "#fff", strokeWidth: 2 }}
+              dot={{ r: 4, fill: ACCENT, stroke: "var(--card)", strokeWidth: 2 }}
+              activeDot={{ r: 6, fill: ACCENT, stroke: "var(--card)", strokeWidth: 2 }}
               isAnimationActive={false}
             />
           </LineChart>
@@ -144,7 +144,7 @@ function RateBars({ rows, unitLabel, labelWidth }) {
             axisLine={false}
           />
           <Tooltip
-            cursor={{ fill: "rgba(79,70,229,0.06)" }}
+            cursor={{ fill: ACCENT, fillOpacity: 0.06 }}
             content={({ active, payload }) => {
               if (!active || !payload?.length) return null;
               const r = payload[0].payload;
