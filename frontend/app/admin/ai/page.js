@@ -83,7 +83,7 @@ export default function AdminAiPage() {
   };
   const download = async () => {
     try {
-      await api.downloadAiFeedback({ from: filter.from, to: filter.to });
+      await api.downloadAiFeedback(filter);
     } catch (e) {
       toast(e.message, "error");
     }
