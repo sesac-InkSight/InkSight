@@ -55,9 +55,10 @@ public class PasswordMailer {
         if (mail == null) {
             if (logFallback) {
                 log.warn("[개발용] 메일 서버 설정이 없어 메일을 보내지 않았습니다. {} 의 비밀번호 재설정 링크: {}", to, link);
-                return;
+            } else {
+                log.warn("메일 서버가 설정되지 않아 비밀번호 재설정 메일을 보내지 못했습니다."); // 링크는 로그에 남기지 않는다
             }
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "메일 서버가 설정되지 않아 재설정 링크를 보낼 수 없습니다.");
+            return;
         }
         try {
             MimeMessage m = mail.createMimeMessage();
@@ -71,7 +72,6 @@ public class PasswordMailer {
             mail.send(m);
         } catch (MailException | MessagingException | UnsupportedEncodingException e) {
             log.warn("비밀번호 재설정 메일 발송 실패: {}", e.getMessage()); // 링크는 로그에 남기지 않는다
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.");
         }
     }
 

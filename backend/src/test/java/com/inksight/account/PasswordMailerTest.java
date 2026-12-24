@@ -106,9 +106,8 @@ class PasswordMailerTest {
     void withoutMailServerTheLinkIsLoggedOnlyForDevelopment(CapturedOutput output) {
         ObjectProvider<JavaMailSender> none = mock(ObjectProvider.class);
 
-        assertThatThrownBy(() -> new PasswordMailer(none, "", "", false)
-                .sendResetLink("user@example.com", "https://x.test/?token=prod-secret"))
-                .isInstanceOf(ApiException.class);
+        new PasswordMailer(none, "", "", false).sendResetLink("user@example.com", "https://x.test/?token=prod-secret");
+        assertThat(output).contains("메일 서버가 설정되지 않아");
         assertThat(output).doesNotContain("prod-secret");
 
         new PasswordMailer(none, "", "", true).sendResetLink("user@example.com", "https://x.test/?token=dev-link");
@@ -116,11 +115,12 @@ class PasswordMailerTest {
     }
 
     @Test
-    void sendFailureBecomesApiException() {
+    void sendFailureIsLoggedWithoutTheLink(CapturedOutput output) {
         PasswordMailer mailer = mailer(false);
         doThrow(new MailSendException("boom")).when(mail).send(any(MimeMessage.class));
 
-        assertThatThrownBy(() -> mailer.sendResetLink("user@example.com", "https://app.example.com/reset-password?token=abc.def"))
-                .isInstanceOf(ApiException.class).hasMessageContaining("메일을 보내지 못했습니다");
+        mailer.sendResetLink("user@example.com", "https://app.example.com/reset-password?token=abc.def");
+
+        assertThat(output).contains("메일 발송 실패: boom").doesNotContain("abc.def");
     }
 }
