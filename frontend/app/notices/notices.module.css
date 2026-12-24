@@ -1,6 +1,6 @@
 /* 공지사항: 위쪽은 가운데 정렬 큰 제목(흰 바탕, 넓은 여백), 아래는 공지 목록 */
 .hero {
-  background: #fff;
+  background: var(--card);
   border-bottom: 1px solid var(--line);
   padding: 72px 16px 56px;
   text-align: center;
@@ -68,7 +68,7 @@
 }
 
 .list {
-  background: #fff;
+  background: var(--card);
   border: 1px solid var(--line);
   border-radius: 14px;
   overflow: hidden;
