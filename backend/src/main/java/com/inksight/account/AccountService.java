@@ -7,11 +7,15 @@ import com.inksight.common.ApiException;
 import com.inksight.exam.ExamFile;
 import com.inksight.exam.ExamFileRepository;
 import com.inksight.exam.ExamStorage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -23,6 +27,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /** 임상심리사 계정: 가입, 로그인, 비밀번호 찾기(재설정 링크 메일), 비밀번호 변경 */
 @Service
 public class AccountService {
+    private static final Logger log = LoggerFactory.getLogger(AccountService.class);
     /** 같은 이메일로 비밀번호 찾기를 다시 하려면 1분 기다린다 */
     private static final Duration RESET_GAP = Duration.ofMinutes(1);
     /** 이 수를 넘으면 1분이 지난 기록을 지운다. 기록은 1분만 의미가 있어 개수는 1분 동안 들어온 요청 수를 넘지 않는다 */
@@ -154,9 +159,19 @@ public class AccountService {
         users.delete(u);
         sessions.revokeAll(u.getEmail()); // 다른 기기에서 열려 있는 로그인을 끊는다.
 
-        // 실제 로컬 파일 삭제
-        for(String f : fileNameList) {
-            storage.delete(f);
-        }
+        // 파일은 DB 삭제가 커밋된 뒤에 지운다. 롤백됐는데 원본 파일만 없어지는 일을 막기 위해서다
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                for (String f : fileNameList) {
+                    try {
+                        storage.delete(f);
+                    } catch (RuntimeException e) {
+                        // 계정은 이미 지워졌다. 남은 파일은 암호화되어 있고 목록에 나오지 않는다
+                        log.warn("탈퇴한 계정 {}의 기록 파일을 지우지 못했습니다", u.getId(), e);
+                    }
+                }
+            }
+        });
     }
 }
