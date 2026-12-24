@@ -20,6 +20,9 @@
   --prog-bg: #e0f3f3;
   --red: #d43f3a;
   --red-bg: #fdecec;
+  /* 색 띠·배지가 쓰는 기본 색. 아래 .tone-N이 바꾸고, 중요도를 모르면 기본(accent)이 남는다 */
+  --tone: var(--accent);
+  --tone-bg: var(--accent-bg);
   /* 상단 막대 높이. 그 아래에 붙는 단계 막대가 같은 값으로 달라붙어, 둘 사이에 틈이 생기지 않는다 */
   --topbar-h: 57px;
 }
@@ -168,3 +171,9 @@ th {
   color: #c0c4cc;
   font-size: 12px;
 }
+
+/* 공지 중요도별 색: 1 긴급(빨강), 2 중요(주황), 3 일반(보라), 4 참고(회색). 공지 목록과 처음 화면 띠가 함께 쓴다 */
+.tone-1 { --tone: var(--red); --tone-bg: var(--red-bg); }
+.tone-2 { --tone: var(--warn); --tone-bg: var(--warn-bg); }
+.tone-3 { --tone: var(--accent); --tone-bg: var(--accent-bg); }
+.tone-4 { --tone: var(--muted); --tone-bg: #eef0f3; }
