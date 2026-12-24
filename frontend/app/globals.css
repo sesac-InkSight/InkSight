@@ -7,7 +7,7 @@
   --card: #fff;
   --line: #e3e5ea;
   --text: #1f2329;
-  --muted: #6b7280;
+  --muted: #5f6673;
   --accent: #4f46e5;
   --accent-bg: #eef0ff;
   --ok: #0f7a55;
@@ -18,7 +18,7 @@
   --ai-bg: #f1eafe;
   --prog: #0e6f73;
   --prog-bg: #e0f3f3;
-  --red: #d43f3a;
+  --red: #c0332e;
   --red-bg: #fdecec;
   /* 상단 막대 높이. 그 아래에 붙는 단계 막대가 같은 값으로 달라붙어, 둘 사이에 틈이 생기지 않는다 */
   --topbar-h: 57px;
