@@ -24,6 +24,7 @@ export default function AdminNoticesPage() {
     opener.current = e.currentTarget;
     setForm(value);
   };
+  const newRef = useRef(null);
   const close = () => {
     flushSync(() => setForm(null));
     opener.current?.focus();
@@ -65,8 +66,12 @@ export default function AdminNoticesPage() {
 
   const remove = async (n) => {
     if (!window.confirm(`'${n.title}' 공지를 지울까요? 지운 공지는 되살릴 수 없습니다.`)) return;
+    const i = data.items.findIndex((x) => x.id === n.id);
+    const near = data.items[i + 1] ?? data.items[i - 1];
     try {
       await api.deleteNotice(n.id);
+      // 지운 줄이 없어지므로 옆 줄의 [고치기]로, 남은 줄이 없으면 [+ 새 공지]로 옮긴다
+      (near ? document.getElementById(`edit-${near.id}`) : newRef.current)?.focus();
       toast("공지를 지웠습니다.");
       // 이 쪽의 마지막 공지였으면 앞 쪽으로 가야 빈 쪽이 보이지 않는다(setPage가 load를 다시 부른다)
       if (data.items.length === 1 && page > 0) setPage(page - 1);
@@ -81,7 +86,7 @@ export default function AdminNoticesPage() {
       <div className={styles.head}>
         <h1>공지 관리</h1>
         <span className="sp" />
-        <button className="btn pri sm" onClick={(e) => open(e, EMPTY)}>
+        <button ref={newRef} className="btn pri sm" onClick={(e) => open(e, EMPTY)}>
           + 새 공지
         </button>
       </div>
@@ -164,7 +169,7 @@ export default function AdminNoticesPage() {
                   </td>
                   <td>
                     <div className={styles.buttons}>
-                      <button className="btn sm" onClick={(e) => open(e, { ...n })}>
+                      <button id={`edit-${n.id}`} className="btn sm" onClick={(e) => open(e, { ...n })}>
                         고치기
                       </button>
                       <button className="btn sm danger" onClick={() => remove(n)}>

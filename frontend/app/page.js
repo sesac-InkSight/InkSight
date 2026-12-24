@@ -135,8 +135,12 @@ export default function ClientListPage() {
 
   const remove = async (item) => {
     if (!window.confirm(`${item.clientCode} (${item.examDate}) 검사 기록을 지울까요? 지운 기록은 되살릴 수 없습니다.`)) return;
+    const i = data.items.findIndex((it) => it.id === item.id);
+    const near = data.items[i + 1] ?? data.items[i - 1];
     try {
       await api.deleteExam(item.id);
+      // 지운 줄이 없어지므로 옆 줄로 옮긴다. Enter가 이어져도 지워지지 않게 [삭제]가 아닌 작업 링크로 간다
+      (near ? document.getElementById(`open-${near.id}`) : newExamRef.current)?.focus();
       toast("검사 기록을 지웠습니다.");
       load();
     } catch (err) {
@@ -313,7 +317,7 @@ export default function ClientListPage() {
                     </td>
                     <td>{item.examDate}</td>
                     <td>
-                      <Link href={act.href} className={`btn sm ${act.primary ? "pri" : ""}`}>
+                      <Link id={`open-${item.id}`} href={act.href} className={`btn sm ${act.primary ? "pri" : ""}`}>
                         {act.label}
                       </Link>
                     </td>
