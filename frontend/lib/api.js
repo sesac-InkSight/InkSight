@@ -29,7 +29,9 @@ export const resetCsrf = () => {
 
 async function send(method, path, body) {
   const headers = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // 파일을 올릴 때(FormData)는 브라우저가 경계 문자열이 든 Content-Type을 직접 붙이므로 우리가 정하지 않는다
+  const upload = body instanceof FormData;
+  if (body !== undefined && !upload) headers["Content-Type"] = "application/json";
   if (!csrf) {
     await csrfToken();
   }
@@ -40,7 +42,7 @@ async function send(method, path, body) {
     method,
     credentials: "include",
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined || upload ? body : JSON.stringify(body),
   });
 }
 
@@ -69,7 +71,7 @@ function redirectToLogin(path) {
   window.location.assign(path.startsWith("/api/admin") ? "/admin/login" : "/login");
 }
 
-async function request(method, path, body) {
+async function request(method, path, body, fallback) {
   let res;
   try {
     res = await send(method, path, body);
@@ -83,7 +85,7 @@ async function request(method, path, body) {
   }
   if (!res.ok) {
     if (res.status === 401) redirectToLogin(path);
-    throw await failure(res);
+    throw await failure(res, fallback);
   }
   const type = res.headers.get("Content-Type") || "";
   return type.includes("json") ? res.json() : null;
@@ -97,29 +99,32 @@ const qs = (obj) => {
   return p.toString();
 };
 
-// 결과지 파일(Word 또는 한글)을 받아 바로 저장한다(화면을 옮기기 전에 끝까지 받아야 할 때)
-async function downloadReport(id, ext) {
-  const kind = ext === "hwpx" ? "한글" : "Word";
+// 파일을 받아 바로 저장한다(화면을 옮기기 전에 끝까지 받아야 할 때). 이름은 응답 헤더에서 읽고, 없으면 fallbackName
+async function saveFile(path, fallbackName, failMessage) {
   let res;
   try {
-    res = await fetch(`${API_BASE}/api/exams/${id}/report.${ext}`, { credentials: "include" });
+    res = await fetch(`${API_BASE}${path}`, { credentials: "include" });
   } catch {
     throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
   }
-  if (!res.ok) throw await failure(res, `${kind} 파일을 만들지 못했습니다.`);
+  if (!res.ok) throw await failure(res, failMessage);
   const blob = await res.blob();
   const cd = res.headers.get("Content-Disposition") || "";
-  const m = /filename\*=UTF-8''([^;]+)/i.exec(cd);
-  const name = m ? decodeURIComponent(m[1]) : `결과지_${id}.${ext}`;
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(cd);
+  const plain = /filename="([^"]+)"/i.exec(cd);
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = name;
+  a.download = star ? decodeURIComponent(star[1]) : plain ? plain[1] : fallbackName;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+// 결과지 파일(Word 또는 한글)
+const downloadReport = (id, ext) =>
+  saveFile(`/api/exams/${id}/report.${ext}`, `결과지_${id}.${ext}`, `${ext === "hwpx" ? "한글" : "Word"} 파일을 만들지 못했습니다.`);
 
 export const api = {
   listExams: ({ q = "", state = "", page = 0, size = 10 } = {}) => {
@@ -163,32 +168,11 @@ export const api = {
     request("POST", "/api/record/submit", { examId: Number(examId), responses, baseVersion }),
   // 검사지 사진 읽기(OCR). 올리면 작업이 만들어지고, 결과는 getOcr로 상태를 확인해 가져온다
   // 사진은 고르는 즉시 화면에서 줄여 두므로(lib/shrinkImage) 여기서는 받은 파일을 그대로 올린다
-  uploadOcr: async (examId, file) => {
+  uploadOcr: (examId, file) => {
     const form = new FormData();
     form.append("examId", examId);
     form.append("file", file);
-    let res;
-    try {
-      if (!csrf) await csrfToken();
-      res = await fetch(`${API_BASE}/api/ocr`, {
-        method: "POST",
-        credentials: "include",
-        headers: { [csrf.headerName]: csrf.cookie },
-        body: form,
-      });
-    } catch {
-      throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
-    }
-    if (!res.ok) {
-      let message = "사진을 올리지 못했습니다.";
-      try {
-        message = (await res.json()).message || message;
-      } catch {
-        // 본문이 JSON이 아니면 기본 문구를 쓴다
-      }
-      throw new ApiError(res.status, message);
-    }
-    return res.json();
+    return request("POST", "/api/ocr", form, "사진을 올리지 못했습니다.");
   },
   // 이 서버에서 실제 AI로 사진을 읽을 수 있는지(키·연결 설정)
   getOcrStatus: () => request("GET", "/api/ocr/status"),
@@ -198,7 +182,6 @@ export const api = {
   deleteOcr: (jobId) => request("DELETE", `/api/ocr/${jobId}`),
   getOcr: (jobId) => request("GET", `/api/ocr/${jobId}`),
   confirmOcr: (jobIds, cards) => request("POST", "/api/ocr/confirm", { jobIds, cards }),
-  ocrImageUrl: (jobId) => `${API_BASE}/api/ocr/${jobId}/image`,
   autoSave: (examId, responses, baseVersion) =>
     request("POST", "/api/record", { examId: Number(examId), responses, baseVersion }),
 
@@ -228,6 +211,10 @@ export const api = {
   },
   accountLogout: async () => {
     await request("POST", "/api/account/logout");
+    resetCsrf();
+  },
+  accountWithdraw: async (body) => {
+    await request("DELETE", "/api/account/withdraw", body);
     resetCsrf();
   },
   resetPassword: (email) => request("POST", "/api/account/password/reset", { email }),
@@ -262,31 +249,16 @@ export const api = {
   updateNotice: (id, body) => request("PUT", `/api/admin/notices/${id}`, body),
   deleteNotice: (id) => request("DELETE", `/api/admin/notices/${id}`),
   changeAdminPassword: (body) => request("POST", "/api/admin/users/password", body),
+  // 비공개 참고 자료 파일을 다시 읽는다. 파일별로 준비되었는지({이름: true/false})를 돌려준다
+  reloadReference: () => request("POST", "/api/admin/reference/reload"),
   adminUsers: () => request("GET", "/api/admin/users"),
   addAdmin: (body) => request("POST", "/api/admin/users", body),
   // AI 정확도: 수락률·항목별/카드별 수정률·확신도별·버전별
   aiAccuracy: ({ from, to, model, promptVersion } = {}) =>
     request("GET", `/api/admin/ai/accuracy?${qs({ from, to, model, promptVersion })}`),
   // 사용 기록(JSON Lines) 내려받기. ai-server/eval/feedback_report.py로 분석한다
-  downloadAiFeedback: async ({ from, to } = {}) => {
-    let res;
-    try {
-      res = await fetch(`${API_BASE}/api/admin/ai/feedback/export?${qs({ from, to })}`, { credentials: "include" });
-    } catch {
-      throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
-    }
-    if (!res.ok) throw await failure(res, "기록을 내려받지 못했습니다.");
-    const blob = await res.blob();
-    const m = /filename="([^"]+)"/i.exec(res.headers.get("Content-Disposition") || "");
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = m ? m[1] : "ai-feedback.jsonl";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  },
+  downloadAiFeedback: ({ from, to } = {}) =>
+    saveFile(`/api/admin/ai/feedback/export?${qs({ from, to })}`, "ai-feedback.jsonl", "기록을 내려받지 못했습니다."),
 };
 
 export const PRIORITIES = [

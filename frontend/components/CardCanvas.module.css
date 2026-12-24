@@ -2,18 +2,19 @@
   display: inline-block;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #fff;
+  background: var(--card);
   padding: 8px;
 }
 
 .stage {
   position: relative;
   user-select: none;
-  touch-action: none;
 }
 
+/* 그릴 수 있을 때만 터치 이동을 막는다. 읽기 전용 그림 위에서는 페이지가 그대로 스크롤된다 */
 .editable {
   cursor: crosshair;
+  touch-action: none;
 }
 
 .img {
@@ -48,7 +49,7 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--card);
   border: 2px solid var(--red);
   color: var(--red);
   font-size: 12px;
@@ -81,7 +82,7 @@
   position: absolute;
   top: 4px;
   right: 6px;
-  background: #fff;
+  background: var(--card);
   border: 2px solid var(--red);
   color: var(--red);
   border-radius: 8px;
