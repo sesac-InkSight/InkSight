@@ -78,7 +78,8 @@ class PasswordResetTest {
         String ok = tokens.issue(u);
         String tampered = ok.substring(0, ok.length() - 2) + (ok.endsWith("AA") ? "BB" : "AA");
 
-        for (String bad : new String[] {expired, tampered, "garbage", "a.b", ""}) {
+        String brokenSignature = ok.substring(0, ok.indexOf('.')) + ".!!!"; // 내용은 맞고 서명만 Base64가 아닌 링크
+        for (String bad : new String[] {expired, tampered, brokenSignature, "garbage", "a.b", ""}) {
             assertThatThrownBy(() -> accounts.confirmReset(bad, "NewPassw0rd1")).isInstanceOf(ApiException.class);
         }
         assertThat(accounts.login("reset-c@example.com", "Passw0rdA", "10.0.0.1")).isNotNull();
