@@ -2,6 +2,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import ModalShell, { modalOpen } from "./ModalShell";
+import SuggestInput from "./SuggestInput";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -100,6 +101,42 @@ describe("ModalShell", () => {
   it("onClose가 없으면 Esc를 건드리지 않는다", () => {
     open(undefined);
     expect(key("Escape").defaultPrevented).toBe(false);
+  });
+
+  it("추천 목록이 떠 있을 때 Esc는 목록만 닫고, 한 번 더 누르면 창을 닫는다", async () => {
+    vi.useFakeTimers();
+    const onClose = vi.fn();
+    host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    const modal = (value) =>
+      createElement(
+        ModalShell,
+        { label: "시험", onClose },
+        createElement(SuggestInput, {
+          value,
+          onChange: (v) => root.render(modal(v)),
+          search: async () => ["서울병원"],
+          toText: (h) => h,
+          toNote: () => "",
+          getKey: (h) => h,
+        }),
+      );
+    act(() => root.render(modal("")));
+    const input = host.querySelector("input");
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "서울");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(() => vi.advanceTimersByTimeAsync(200));
+    expect(input.getAttribute("aria-expanded")).toBe("true");
+
+    key("Escape");
+    expect(input.getAttribute("aria-expanded")).toBe("false");
+    expect(onClose).not.toHaveBeenCalled();
+
+    key("Escape");
+    expect(onClose).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 
   it("modalOpen은 창이 떠 있는 동안만 true다", () => {
