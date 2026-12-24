@@ -25,6 +25,7 @@ export default function AnalysisPage() {
   const [current, setCurrent] = useState("coding");
   const [askWords, setAskWords] = useState(false); // 대체할 단어 입력 창
   const jumping = useRef(0);
+  const [leaveWarning, setLeaveWarning] = useState(); // 저장하지 않은 보고서가 있을 때 로그아웃 전에 물을 말
 
   useEffect(() => {
     api.getAnalysis(id).then(setDoc).catch((e) => setError(e.message));
@@ -99,7 +100,7 @@ export default function AnalysisPage() {
 
   return (
     <>
-      <TopBar client={doc.clientCode} />
+      <TopBar client={doc.clientCode} logoutWarning={leaveWarning} />
       <ExamSteps id={id} state={doc.state} current={doc.state === "WRITING" ? "record" : current} onGo={goSection} />
       {askWords && (
         <ReplaceWordsModal
@@ -141,7 +142,7 @@ export default function AnalysisPage() {
             </p>
             <CodingSection doc={doc} setDoc={setDoc} busy={busy} run={run} />
             <SummarySection doc={doc} setDoc={setDoc} busy={busy} run={run} />
-            <ReportSection doc={doc} setDoc={setDoc} busy={busy} run={run} />
+            <ReportSection doc={doc} setDoc={setDoc} busy={busy} run={run} onLeaveWarning={setLeaveWarning} />
           </>
         )}
       </main>

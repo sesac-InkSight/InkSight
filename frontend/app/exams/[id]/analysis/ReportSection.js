@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useToast } from "@/components/Toast";
 import { api, ApiError } from "@/lib/api";
+import { useLeaveWarning } from "@/lib/useLeaveWarning";
 import styles from "./analysis.module.css";
 
 // 공백, 제어 문자, 채움 문자만 있는 보고서는 확정하지 않는다.
@@ -32,7 +33,7 @@ function withErrorReason(message, error) {
 }
 
 // ③ 보고서 작성. AI 초안을 임상심리사가 수정하고 수동 저장한 뒤 확정한다.
-export default function ReportSection({ doc, setDoc, busy, run }) {
+export default function ReportSection({ doc, setDoc, busy, run, onLeaveWarning }) {
   const report = doc.report;
 
   return (
@@ -42,11 +43,12 @@ export default function ReportSection({ doc, setDoc, busy, run }) {
       setDoc={setDoc}
       busy={busy}
       run={run}
+      onLeaveWarning={onLeaveWarning}
     />
   );
 }
 
-function ReportEditor({ doc, setDoc, busy, run }) {
+function ReportEditor({ doc, setDoc, busy, run, onLeaveWarning }) {
   const toast = useToast();
   const report = doc.report;
   const editing = doc.state === "REPORT";
@@ -75,96 +77,18 @@ function ReportEditor({ doc, setDoc, busy, run }) {
     };
   }, []);
 
-  // 미저장 내용 또는 확인되지 않은 요청 결과가 있으면 이동 전에 경고한다.
+  // 저장하지 않은 글이나 확인되지 않은 확정이 있으면 새로 고침, 링크 이동, 뒤로 가기 전에 묻는다.
+  // 로그아웃은 TopBar가 처리하므로 같은 문구를 위로 올려 보낸다.
+  const guarding = editing && needsProtection;
+  const leaveMessage =
+    operation ? "보고서 처리 중입니다. 이 화면에서 이동할까요?"
+    : confirmUncertain ? "보고서 확정 결과가 확인되지 않았습니다. 이 화면에서 이동할까요?"
+    : "저장하지 않은 보고서 수정 내용이 있습니다. 저장하지 않고 이동할까요?";
+  useLeaveWarning(guarding, leaveMessage, undefined, true);
   useEffect(() => {
-    if (!editing || !needsProtection) return;
-
-    const warn = (e) => {
-      e.preventDefault();
-      e.returnValue = "";
-    };
-
-    window.addEventListener("beforeunload", warn);
-
-    return () => {
-      window.removeEventListener("beforeunload", warn);
-    };
-  }, [editing, needsProtection]);
-
-  // 현재 탭에서 다른 페이지로 이동하는 링크를 보호한다.
-  // 새 탭 열기, 다운로드, 동일 페이지 내 이동은 차단하지 않는다.
-  useEffect(() => {
-    if (!editing || !needsProtection) return;
-
-    const warnNavigation = (e) => {
-      if (
-        e.defaultPrevented ||
-        e.button !== 0 ||
-        e.ctrlKey ||
-        e.metaKey ||
-        e.shiftKey ||
-        e.altKey
-      ) {
-        return;
-      }
-
-      const link =
-        e.target instanceof Element
-          ? e.target.closest("a[href]")
-          : null;
-
-      if (!link || link.hasAttribute("download")) return;
-
-      const target = link.getAttribute("target")?.toLowerCase();
-
-      if (
-        target &&
-        !["_self", "_top", "_parent"].includes(target)
-      ) {
-        return;
-      }
-
-      const destination = new URL(link.href, window.location.href);
-      const current = new URL(window.location.href);
-
-      if (!["http:", "https:"].includes(destination.protocol)) return;
-
-      if (
-        destination.origin === current.origin &&
-        destination.pathname === current.pathname &&
-        destination.search === current.search
-      ) {
-        return;
-      }
-
-      // 외부 사이트 이동은 beforeunload의 기본 경고에 맡긴다.
-      if (destination.origin !== current.origin) return;
-
-      if (actionLock.current) {
-        e.preventDefault();
-        e.stopPropagation();
-        toast("보고서 처리 중입니다. 잠시 후 이동해 주세요.", "error");
-        return;
-      }
-
-      const leave = window.confirm(
-        confirmUncertain
-          ? "보고서 확정 결과가 확인되지 않았습니다. 이 화면에서 이동할까요?"
-          : "저장하지 않은 보고서 수정 내용이 있습니다. 저장하지 않고 이동할까요?",
-      );
-
-      if (!leave) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    };
-
-    document.addEventListener("click", warnNavigation, true);
-
-    return () => {
-      document.removeEventListener("click", warnNavigation, true);
-    };
-  }, [editing, needsProtection, confirmUncertain, toast]);
+    onLeaveWarning?.(guarding ? leaveMessage : undefined);
+    return () => onLeaveWarning?.(undefined);
+  }, [guarding, leaveMessage, onLeaveWarning]);
 
   // 입력 내용만 변경한다. 자동 저장 요청은 보내지 않는다.
   // 저장 여부가 불확실한 상태는 입력을 변경해도 해제하지 않는다.

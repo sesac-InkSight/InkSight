@@ -31,3 +31,22 @@ it("서버의 글이 그사이 바뀌었어도 화면에 보이는 글이 확정
   expect(setDoc).toHaveBeenLastCalledWith(doc("COMPLETE", "초안"));
   act(() => root.unmount());
 });
+
+it("고친 글이 있으면 뒤로 가기에서 묻고, 로그아웃에 쓸 경고 문구를 올려 보낸다", async () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const onLeaveWarning = vi.fn();
+  window.confirm = vi.fn(() => false);
+  await act(async () => root.render(createElement(ReportSection, { doc: doc("REPORT", "초안"), setDoc() {}, busy: false, run() {}, onLeaveWarning })));
+  expect(onLeaveWarning).toHaveBeenLastCalledWith(undefined);
+
+  const box = host.querySelector("textarea");
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(box, "고친 글");
+  await act(async () => box.dispatchEvent(new Event("input", { bubbles: true })));
+  expect(onLeaveWarning).toHaveBeenLastCalledWith(expect.stringContaining("저장하지 않은"));
+
+  window.history.replaceState({}, ""); // 뒤로 가기로 경고용 방문 기록이 빠진 상태
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  expect(window.confirm).toHaveBeenCalledTimes(1);
+  act(() => root.unmount());
+});
