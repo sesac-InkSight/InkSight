@@ -127,7 +127,6 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
           className={`${styles.vInput} ${overridden ? styles.edited : ""}`}
           aria-label={`${group} ${k}`}
           value={shown}
-          aria-label={k} // 항목 이름은 옆 글자에만 있어 입력칸 이름이 비므로 붙인다
           placeholder={fmt(original)}
           disabled={busy} // 저장·확정 중 넣은 값은 응답이 오면 지워지므로 막는다
           onChange={(e) => {

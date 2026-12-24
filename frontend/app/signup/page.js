@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import AuthCard, { AuthField, authStyles as s } from "@/components/AuthCard";
 import HospitalInput from "@/components/HospitalInput";
+import { useToast } from "@/components/Toast";
 import { api, PASSWORD_HINT, PASSWORD_RULE } from "@/lib/api";
 
 const EMAIL_RULE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -12,6 +13,7 @@ const EMAIL_RULE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // 임상심리사 회원가입. 가입하면 바로 로그인되고 처음 화면으로 간다.
 export default function SignupPage() {
   const router = useRouter();
+  const toast = useToast();
   const [form, setForm] = useState({ email: "", password: "", confirm: "", work: "" });
   const [touched, setTouched] = useState({});
   const [error, setError] = useState("");
@@ -63,6 +65,7 @@ export default function SignupPage() {
     setBusy(true);
     try {
       await api.accountSignup({ email, password: form.password, work: form.work.trim() });
+      toast("회원가입에 성공했습니다.");
       router.replace("/");
     } catch (err) {
       setError(err.message);
