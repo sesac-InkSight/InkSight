@@ -82,7 +82,7 @@ it("로그인이 풀리면 요청에 맞는 로그인 화면으로 보낸다", a
 });
 
 it("입력 중인 검사 기록·분석 화면과 로그인 화면에서는 옮기지 않는다", async () => {
-  for (const page of ["/exams/3/record", "/exams/3/analysis", "/login", "/admin/login", "/reset-password"]) {
+  for (const page of ["/exams/3/record", "/exams/3/analysis", "/admin/notices", "/login", "/admin/login", "/reset-password"]) {
     expect(await movedTo(page, () => api.listExams()), page).toEqual([]);
   }
 });
