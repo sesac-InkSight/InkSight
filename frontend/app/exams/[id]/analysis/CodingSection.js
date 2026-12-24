@@ -47,7 +47,7 @@ const statusOf = (c) => (c.status ? LEGACY_STATUS[c.status] || c.status : "");
 
 // 부호는 영문·숫자·기호로만 쓴다. 한글은 입력하거나 붙여 넣어도 지운다
 const HANGUL = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/g;
-const POLL_LIMIT_MS = 10 * 60 * 1000; // 상태 확인을 이어 가는 최대 시간
+const POLL_LIMIT_MS = 10 * 60 * 1000; // 상태 확인을 이어 가는 최대 시간(차례를 기다린 시간은 빼고 센다)
 const POLL_MISSES = 5; // 연달아 이만큼 실패하면 알린다
 
 // ① 부호 검토. AI가 제안한 부호를 반응마다 확인하고 확정한다(한꺼번에 수락하는 버튼은 두지 않는다).
@@ -108,7 +108,7 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
   };
   const pollAnalysis = async (force) => {
     await api.analyze(id, force);
-    const giveUp = Date.now() + POLL_LIMIT_MS;
+    let giveUp = Date.now() + POLL_LIMIT_MS;
     let misses = 0; // 상태 확인이 연달아 실패한 횟수. 서버는 분석을 계속하므로 잠깐의 실패로 멈추지 않는다
     while (alive.current) {
       await new Promise((resolve) => setTimeout(resolve, 2000));
@@ -128,7 +128,8 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
         setDoc(await api.getAnalysis(id));
         return;
       }
-      // 진행 중: 끝난 반응 수와 예상 시간을 진행 창에 넘긴다(차례를 기다리는 중이면 값이 없다)
+      if (s.ahead != null) giveUp = Date.now() + POLL_LIMIT_MS;
+      // 진행 중: 끝난 반응 수와 예상 시간을, 차례를 기다리는 중이면 대기 순서와 예상 대기 시간을 진행 창에 넘긴다
       if (s.total != null) setProgress({ ...s, receivedAt: Date.now() });
     }
   };
@@ -192,6 +193,9 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
         elapsedMs={progress.elapsedMs}
         expectedMs={progress.expectedMs}
         receivedAt={progress.receivedAt}
+        ahead={progress.ahead}
+        waiting={progress.waiting}
+        waitMs={progress.waitMs}
       />
     )}
     <section id="coding" className={`sec ${styles.anchor} ${passed ? styles.done : ""}`}>
