@@ -133,7 +133,9 @@ export default function AdminNoticesPage() {
               <th style={{ width: 80 }}>중요도</th>
               <th>제목</th>
               <th style={{ width: 150 }}>올린 날</th>
-              <th style={{ width: 130 }} />
+              <th style={{ width: 130 }}>
+                <span className="sr-only">고치기·삭제</span>
+              </th>
             </tr>
           </thead>
           <tbody>

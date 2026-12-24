@@ -191,3 +191,13 @@ th {
 .tone-2 { --tone: var(--warn); --tone-bg: var(--warn-bg); }
 .tone-3 { --tone: var(--accent); --tone-bg: var(--accent-bg); }
 .tone-4 { --tone: var(--muted); --tone-bg: #eef0f3; }
+
+/* 화면에는 안 보이고 스크린 리더만 읽는 글 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

@@ -262,7 +262,9 @@ export default function ClientListPage() {
                 <th style={{ width: 110 }}>검사일</th>
                 <th style={{ width: 130 }}>작업</th>
                 <th style={{ textAlign: "right" }}>진행도</th>
-                <th style={{ width: 60 }} />
+                <th style={{ width: 60 }}>
+                  <span className="sr-only">삭제</span>
+                </th>
               </tr>
             </thead>
             <tbody>
