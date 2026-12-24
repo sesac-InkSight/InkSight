@@ -4,6 +4,7 @@ import com.inksight.admin.AdminService;
 import com.inksight.admin.AdminUser;
 import com.inksight.admin.AdminUserRepository;
 import com.inksight.common.ApiException;
+import com.inksight.exam.ExamFile;
 import com.inksight.exam.ExamFileRepository;
 import com.inksight.exam.ExamStorage;
 import org.springframework.beans.factory.annotation.Value;
@@ -147,7 +148,7 @@ public class AccountService {
         }
 
         // 로컬 파일 리스트
-        List<String> fileNameList = exams.findByUserId(u.getId()).stream().map(f -> f.getFileName()).toList();
+        List<String> fileNameList = exams.findByUserId(u.getId()).stream().map(ExamFile::getFileName).toList();
 
         // 유저 삭제
         users.delete(u);
