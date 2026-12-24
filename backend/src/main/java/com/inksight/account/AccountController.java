@@ -41,6 +41,8 @@ public class AccountController {
     private final SessionRevoker sessions;
     // 계정을 계속 만들어 계정별 AI 사용 한도를 피하지 못하게 한다. 한 병원이 같은 IP를 쓸 수 있어 설정으로 늘릴 수 있다
     private final RateLimiter signupsPerIp;
+    // 한 곳에서 여러 계정으로 재설정 메일을 보내 메일 발송 한도를 써 버리지 못하게 한다
+    private final RateLimiter resetsPerIp = new RateLimiter(10, Duration.ofHours(1));
 
     public AccountController(AccountService accounts, SecurityContextRepository contextRepository,
                              SessionRevoker sessions,
@@ -99,7 +101,10 @@ public class AccountController {
 
     /** 비밀번호 찾기: 가입 여부와 상관없이 같은 문구로 답한다 */
     @PostMapping("/password/reset")
-    public AccountDtos.Message reset(@Valid @RequestBody AccountDtos.ResetRequest body) {
+    public AccountDtos.Message reset(@Valid @RequestBody AccountDtos.ResetRequest body, HttpServletRequest req) {
+        if (!resetsPerIp.allow(req.getRemoteAddr())) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "메일 요청이 너무 잦습니다. 잠시 후 다시 시도해 주세요.");
+        }
         accounts.resetPassword(body.email());
         return new AccountDtos.Message("가입한 이메일이면 비밀번호 재설정 링크를 보냈습니다. 메일함(스팸함 포함)을 확인해 주세요.");
     }

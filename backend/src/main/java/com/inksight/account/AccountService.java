@@ -4,6 +4,7 @@ import com.inksight.admin.AdminService;
 import com.inksight.admin.AdminUser;
 import com.inksight.admin.AdminUserRepository;
 import com.inksight.common.ApiException;
+import com.inksight.common.RateLimiter;
 import com.inksight.exam.ExamFile;
 import com.inksight.exam.ExamFileRepository;
 import com.inksight.exam.ExamStorage;
@@ -18,21 +19,13 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /** 임상심리사 계정: 가입, 로그인, 비밀번호 찾기(재설정 링크 메일), 비밀번호 변경 */
 @Service
 public class AccountService {
     private static final Logger log = LoggerFactory.getLogger(AccountService.class);
-    /** 같은 이메일로 비밀번호 찾기를 다시 하려면 1분 기다린다 */
-    private static final Duration RESET_GAP = Duration.ofMinutes(1);
-    /** 이 수를 넘으면 1분이 지난 기록을 지운다. 기록은 1분만 의미가 있어 개수는 1분 동안 들어온 요청 수를 넘지 않는다 */
-    private static final int MAX_TRACKED = 1_000;
-
     private final AdminUserRepository users;
     private final AdminService logins;
     private final PasswordEncoder encoder;
@@ -42,7 +35,9 @@ public class AccountService {
     private final String frontendUrl;
     private final ExamFileRepository exams;
     private final ExamStorage storage;
-    private final Map<String, Instant> lastReset = new ConcurrentHashMap<>();
+    // 남의 메일함에 재설정 메일을 쏟아붓지 못하게, 같은 이메일은 1분에 한 번이고 1시간에 5번까지다
+    private final RateLimiter resetPerMinute = new RateLimiter(1, Duration.ofMinutes(1));
+    private final RateLimiter resetPerHour = new RateLimiter(5, Duration.ofHours(1));
 
     public AccountService(AdminUserRepository users, AdminService logins, PasswordEncoder encoder,
                           PasswordMailer mailer, ResetToken tokens, SessionRevoker sessions,
@@ -94,15 +89,9 @@ public class AccountService {
      */
     public void resetPassword(String email) {
         String id = normalize(email);
-        Instant now = Instant.now();
-        Instant last = lastReset.get(id);
-        if (last != null && now.isBefore(last.plus(RESET_GAP))) {
-            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "잠시 후 다시 시도해 주세요. 메일은 1분에 한 번 보낼 수 있습니다.");
+        if (!resetPerMinute.allow(id) || !resetPerHour.allow(id)) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "메일 요청이 너무 잦습니다. 잠시 후 다시 시도해 주세요.");
         }
-        if (lastReset.size() > MAX_TRACKED) {
-            lastReset.values().removeIf(t -> now.isAfter(t.plus(RESET_GAP))); // 기록이 계속 쌓이지 않게 지난 것은 지운다
-        }
-        lastReset.put(id, now);
         AdminUser u = users.findByEmail(id).filter(x -> AdminUser.ROLE_USER.equals(x.getRole())).orElse(null);
         if (u == null) {
             return;
