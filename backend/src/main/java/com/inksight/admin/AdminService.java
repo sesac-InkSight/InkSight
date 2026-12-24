@@ -88,21 +88,40 @@ public class AdminService {
         // MySQL은 대소문자·끝 공백을 무시하고 계정을 찾으므로, 잠금 키도 같게 맞춰야 표기를 바꿔 한도를 피하지 못한다
         String account = role + ":" + loginId.strip().toLowerCase(java.util.Locale.ROOT);
         String pair = account + "|" + addr;
-        if (pairs.locked(pair) || ips.locked(addr) || accounts.locked(account)) {
+        // 비교하기 전에 시도를 먼저 센다. 비교한 뒤에 세면 동시에 보낸 요청이 모두 한도를 통과한다
+        if (!reserve(pair, addr, account)) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "로그인을 여러 번 실패했습니다. 5분 뒤에 다시 시도해 주세요.");
         }
         AdminUser u = users.findByEmail(loginId).filter(x -> role.equals(x.getRole())).orElse(null);
         boolean ok = encoder.matches(password, u == null ? dummyHash : u.getPassword());
         if (u == null || !ok) {
-            pairs.fail(pair);
-            ips.fail(addr);
-            accounts.fail(account);
+            pairs.failed(pair);
+            ips.failed(addr);
+            accounts.failed(account);
             throw new ApiException(HttpStatus.UNAUTHORIZED,
                     AdminUser.ROLE_USER.equals(role) ? "이메일 또는 비밀번호가 맞지 않습니다." : "아이디 또는 비밀번호가 맞지 않습니다.");
         }
         pairs.clear(pair);
         accounts.clear(account);
+        ips.release(addr); // IP의 지난 실패는 남기고 이번 시도만 뺀다
         return u;
+    }
+
+    /** 세 기준 모두에 시도 하나를 잡는다. 하나라도 잠겨 있으면 잡은 것을 돌려놓고 false */
+    private boolean reserve(String pair, String addr, String account) {
+        if (!pairs.tryAcquire(pair)) {
+            return false;
+        }
+        if (!ips.tryAcquire(addr)) {
+            pairs.release(pair);
+            return false;
+        }
+        if (!accounts.tryAcquire(account)) {
+            pairs.release(pair);
+            ips.release(addr);
+            return false;
+        }
+        return true;
     }
 
     /** 로그인한 관리자가 자기 비밀번호를 바꾼다. 지금 비밀번호가 맞아야 한다. */
@@ -139,22 +158,39 @@ public class AdminService {
             this.max = max;
         }
 
-        boolean locked(String key) {
-            Failures f = map.get(key);
-            return f != null && f.lockedUntil != null && Instant.now().isBefore(f.lockedUntil);
-        }
-
-        void fail(String key) {
+        /** 시도 하나를 미리 센다. 잠겨 있으면 세지 않고 false. max번째 시도를 잡으면서 잠근다 */
+        boolean tryAcquire(String key) {
             prune();
+            boolean[] acquired = {false};
             map.compute(key, (k, old) -> {
                 Instant now = Instant.now();
                 Failures n = old == null || old.expired(now) ? new Failures() : old;
-                n.count++;
-                n.lastAt = now;
-                if (n.count >= max) {
-                    n.lockedUntil = now.plus(LOCK);
+                if (n.lockedUntil == null) {
+                    acquired[0] = true;
+                    if (++n.count >= max) {
+                        n.lockedUntil = now.plus(LOCK);
+                    }
                 }
                 return n;
+            });
+            return acquired[0];
+        }
+
+        /** 실패로 끝난 시도. 실패 횟수를 기억하는 기간은 마지막 실패부터 잰다 */
+        void failed(String key) {
+            map.computeIfPresent(key, (k, f) -> {
+                f.lastAt = Instant.now();
+                return f;
+            });
+        }
+
+        /** 실패가 아니었던 시도를 뺀다 */
+        void release(String key) {
+            map.computeIfPresent(key, (k, f) -> {
+                if (--f.count < max) {
+                    f.lockedUntil = null;
+                }
+                return f.count > 0 ? f : null;
             });
         }
 

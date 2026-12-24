@@ -7,6 +7,10 @@ import static org.mockito.Mockito.when;
 
 import com.inksight.common.ApiException;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -16,6 +20,7 @@ class AdminServiceFailuresTest {
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(4); // 시험이 느려지지 않게 빠른 해시
     private final AdminUserRepository repo = mock(AdminUserRepository.class);
     private final AdminService s = new AdminService(repo, encoder);
+    private final ExecutorService pool = Executors.newFixedThreadPool(32);
 
     private void userKim() {
         AdminUser u = new AdminUser();
@@ -76,6 +81,37 @@ class AdminServiceFailuresTest {
         }
 
         assertLocked("kim", "right-pass", "1.1.1.1");
+    }
+
+    @Test
+    void simultaneousGuessesDoNotSlipPastTheLimit() {
+        userKim();
+
+        long checked = IntStream.range(0, 100).mapToObj(i -> CompletableFuture.supplyAsync(() -> {
+                    try {
+                        s.authenticate("kim", "wrong", "6.6.6.6");
+                        return null;
+                    } catch (ApiException e) {
+                        return e.getStatus();
+                    }
+                }, pool)).toList().stream()
+                .filter(f -> f.join() == HttpStatus.UNAUTHORIZED).count(); // 401은 비밀번호를 실제로 비교한 시도
+
+        assertThat(checked).isEqualTo(5);
+    }
+
+    @Test
+    void successfulLoginsDoNotUseUpTheIpLimit() {
+        userKim();
+        for (int i = 0; i < 19; i++) {
+            wrong("ghost" + i, "7.7.7.7");
+        }
+        for (int i = 0; i < 3; i++) {
+            assertThat(s.authenticate("kim", "right-pass", "7.7.7.7")).isNotNull();
+        }
+
+        wrong("ghost19", "7.7.7.7"); // 20번째 실패부터 잠긴다
+        assertLocked("kim", "right-pass", "7.7.7.7");
     }
 
     @Test
