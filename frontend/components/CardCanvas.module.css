@@ -17,6 +17,29 @@
   touch-action: none;
 }
 
+/* 키보드로 들어왔을 때만 보이는 초점 표시(마우스로 눌러서는 포커스가 오지 않는다) */
+.stage:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 화면에서는 숨기고 스크린 리더만 읽는 글 */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.cursor {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+}
+
 .img {
   display: block;
   width: 100%;

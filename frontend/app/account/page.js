@@ -107,7 +107,7 @@ export default function MyPage() {
   return (
     <>
       <TopBar />
-      <main className="wrap" style={{ maxWidth: 520 }}>
+      <main id="main" className="wrap" style={{ maxWidth: 520 }}>
         <h1 style={{ fontSize: 20, margin: "4px 0 4px" }}>마이페이지</h1>
         <p className="ex" style={{ margin: "0 0 16px" }}>{me ? me.email : ""}</p>
         {/* .sec은 넘치는 것을 숨기므로, 병원 추천 목록이 카드 밖으로 나올 수 있게 푼다 */}

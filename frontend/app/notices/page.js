@@ -104,7 +104,7 @@ export default function NoticesPage() {
         </ul>
       </section>
 
-      <main className={styles.wrap}>
+      <main id="main" className={styles.wrap}>
         {error && <div className="error" role="alert">{error}</div>}
         {pinned && !pinnedInList && (
           <div className={styles.list}>

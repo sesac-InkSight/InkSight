@@ -146,7 +146,7 @@ export default function ClientListPage() {
     <>
       <TopBar showListLink={false} />
       <NoticeBanner />
-      <main className="wrap">
+      <main id="main" className="wrap">
         <div className={styles.filters}>
           <form
             className={styles.search}
@@ -158,6 +158,7 @@ export default function ClientListPage() {
           >
             <ExamSearchInput
               className="input"
+              aria-label="내담자 코드 또는 이름"
               placeholder="내담자 코드 또는 이름"
               value={q}
               onChange={setQ}
@@ -170,6 +171,7 @@ export default function ClientListPage() {
           </form>
           <select
             className={`input ${styles.select}`}
+            aria-label="검사 상태로 거르기"
             value={state}
             onChange={(e) => {
               setPage(0);

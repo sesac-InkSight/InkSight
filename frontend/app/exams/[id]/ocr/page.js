@@ -387,7 +387,7 @@ export default function OcrPage() {
       <TopBar />
       {leaveAsk && <OcrLeaveModal onCancel={() => setLeaveAsk(false)} onLeave={() => router.push(`/exams/${id}/record`)} />}
       {quotaNotice && <OcrLimitModal limit={quota.limit} used={quota.used} onClose={() => setQuotaNotice(false)} />}
-      <main className="wrap">
+      <main id="main" className="wrap">
         <div className={styles.head}>
           <h1>검사지 사진으로 입력</h1>
           {quota.limit > 0 && (
@@ -612,6 +612,7 @@ export default function OcrPage() {
                       <input
                         className={styles.input}
                         placeholder="반응"
+                        aria-label={`${i + 1}번 반응`}
                         value={r.responseText}
                         disabled={!editable || r.locked}
                         onChange={(e) => editRow(r.itemId, r.key, { responseText: e.target.value })}
@@ -619,6 +620,7 @@ export default function OcrPage() {
                       <input
                         className={styles.input}
                         placeholder="질문 단계"
+                        aria-label={`${i + 1}번 질문 단계`}
                         value={r.inquiryText}
                         disabled={!editable || r.locked}
                         onChange={(e) => editRow(r.itemId, r.key, { inquiryText: e.target.value })}

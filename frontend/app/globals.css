@@ -7,7 +7,7 @@
   --card: #fff;
   --line: #e3e5ea;
   --text: #1f2329;
-  --muted: #6b7280;
+  --muted: #5f6673;
   --accent: #4f46e5;
   --accent-bg: #eef0ff;
   --ok: #0f7a55;
@@ -18,7 +18,7 @@
   --ai-bg: #f1eafe;
   --prog: #0e6f73;
   --prog-bg: #e0f3f3;
-  --red: #d43f3a;
+  --red: #c0332e;
   --red-bg: #fdecec;
   /* 색 띠·배지가 쓰는 기본 색. 아래 .tone-N이 바꾸고, 중요도를 모르면 기본(accent)이 남는다 */
   --tone: var(--accent);
@@ -67,6 +67,22 @@ select {
 
 .sp {
   flex: 1;
+}
+
+/* 키보드 사용자가 Tab을 처음 눌렀을 때만 나타나는 "본문으로 건너뛰기". 평소에는 화면 밖에 둔다 */
+.skip {
+  position: absolute;
+  left: 8px;
+  top: -48px;
+  z-index: 100;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+.skip:focus {
+  top: 8px;
 }
 
 .ex {

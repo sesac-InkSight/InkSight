@@ -41,9 +41,9 @@ export default function ReplaceWordsModal({ examId, onClose, onDone, allowEmpty 
         <ul className={styles.words}>
           {words.map((w, i) => (
             <li key={i}>
-              <input className="input" autoFocus={i === 0} value={w.from} onChange={(e) => edit(i, { from: e.target.value })} />
+              <input className="input" aria-label={`바꿀 단어 ${i + 1}`} autoFocus={i === 0} value={w.from} onChange={(e) => edit(i, { from: e.target.value })} />
               <span>을(를)</span>
-              <input className="input" value={w.to} onChange={(e) => edit(i, { to: e.target.value })} />
+              <input className="input" aria-label={`바꾼 뒤 단어 ${i + 1}`} value={w.to} onChange={(e) => edit(i, { to: e.target.value })} />
               <span>(으)로 바꿔주세요.</span>
               <button
                 className="btn sm"

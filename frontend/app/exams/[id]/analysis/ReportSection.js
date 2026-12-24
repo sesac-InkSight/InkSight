@@ -470,6 +470,7 @@ function ReportEditor({ doc, setDoc, busy, run }) {
               {editing ? (
                 <textarea
                   className={`input ${styles.docText}`}
+                  aria-label="해석 보고서 본문"
                   value={text}
                   onChange={(e) => onChange(e.target.value)}
                   disabled={blocked || confirmUncertain}

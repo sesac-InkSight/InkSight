@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import SuggestInput from "@/components/SuggestInput";
 import { api } from "@/lib/api";
-import styles from "./HospitalInput.module.css";
 
-// 병원 이름 텍스트 필드. 글자를 치면 병원 목록에서 추천이 뜨고, 위아래 키 + Enter나 클릭으로 고른다.
+// 병원 이름 입력칸. 글자를 치면 병원 목록에서 추천이 뜬다(외부 병원 API로 바꿔도 이 화면은 그대로).
 // 추천에 없는 이름도 그대로 쓸 수 있다. value/onChange는 문자열이고 나머지 props는 input에 넘긴다.
 export default function HospitalInput({ value, onChange, ...props }) {
   const [hospitals, setHospitals] = useState([]);
@@ -50,37 +49,12 @@ export default function HospitalInput({ value, onChange, ...props }) {
   };
 
   return (
-    <div className={styles.combo}>
-      <input
-        autoComplete="off"
-        {...props}
-        value={value}
-        onChange={(e) => {
-          onChange(e.target.value);
-          setOpen(true);
-          setActive(-1);
-        }}
-        onKeyDown={onKeyDown}
-        onBlur={() => setOpen(false)}
-      />
-      {/* 글자를 친 뒤에만 추천을 보여 준다(클릭만으로는 안 뜸) */}
-      {showList && (
-        <ul className={styles.suggest}>
-          {hospitals.map((h, i) => (
-            <li
-              key={h.name + h.region}
-              ref={(el) => i === active && el?.scrollIntoView({ block: "nearest" })}
-              className={i === active ? styles.sel : ""}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                pick(h);
-              }}
-            >
-              {h.name} <span>{h.region}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <SuggestInput
+      {...props}
+      search={(q) => api.searchHospitals(q, 30)}
+      toText={(h) => h.name}
+      toNote={(h) => h.region}
+      getKey={(h) => h.name + h.region}
+    />
   );
 }
