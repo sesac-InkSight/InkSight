@@ -12,6 +12,7 @@ import TopBar from "@/components/TopBar";
 import { useToast } from "@/components/Toast";
 import { api, CARDS, cardImage } from "@/lib/api";
 import { useAutosave } from "@/lib/useAutosave";
+import { useLeaveWarning } from "@/lib/useLeaveWarning";
 import styles from "./record.module.css";
 
 const newId = () =>
@@ -131,17 +132,14 @@ export default function RecordPage() {
     autosave.touch(); // 저장이 멈춘 동안은 화면에서만 고치고, 어느 쪽을 쓸지 정한 뒤에 보낸다
   };
 
-  // 화면을 떠날 때 저장하지 않은 내용이 있으면 알려 준다
-  useEffect(() => {
-    const warn = (e) => {
-      if (save !== "saved") {
-        e.preventDefault();
-        e.returnValue = "";
-      }
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [save]);
+  // 검사 기록 중에 화면을 떠나려 하면 경고한다. 결과지 분석으로 가는 링크는 saveWordThenGo가 저장하고 옮기므로 제외한다
+  useLeaveWarning(
+    editable || (!!doc && save !== "saved"),
+    save === "saved"
+      ? "검사 기록 화면을 벗어날까요?"
+      : "아직 저장되지 않은 내용이 있습니다. 검사 기록 화면을 벗어날까요?",
+    `/exams/${id}/analysis`,
+  );
 
   const cardResponses = useMemo(() => responses.filter((r) => r.card === card), [responses, card]);
   // 이 카드의 마지막 반응이 비어 있으면 빈 반응을 또 만들지 못하게 한다
