@@ -344,7 +344,8 @@ public class ExamService {
                 response = response.replace(p[0], p[1]);
                 reason = reason == null ? null : reason.replace(p[0], p[1]);
             }
-            if (response.length() > 200) {
+            // 원래 긴 반응은 더 길어질 때만 거절한다. 그렇지 않으면 긴 반응 하나가 전체 대체를 막는다
+            if (response.length() > 200 && response.length() > c.getResponse().length()) {
                 throw ApiException.badRequest("바꾼 반응이 200자를 넘습니다.");
             }
             if (!response.equals(c.getResponse()) || !java.util.Objects.equals(reason, c.getReason())) {

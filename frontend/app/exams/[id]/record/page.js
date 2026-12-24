@@ -497,6 +497,7 @@ export default function RecordPage() {
                   className="input"
                   rows={2}
                   value={r.response || ""}
+                  maxLength={200}
                   readOnly={!editable}
                   onChange={(e) => change(r.id, { response: e.target.value })}
                   placeholder="내담자가 말한 그대로 적습니다"
