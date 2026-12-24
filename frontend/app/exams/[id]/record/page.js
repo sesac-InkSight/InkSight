@@ -7,6 +7,7 @@ import CardCanvas from "@/components/CardCanvas";
 import ExamSteps from "@/components/ExamSteps";
 import ModalShell, { modalOpen } from "@/components/ModalShell";
 import OcrUnavailableModal from "@/components/OcrUnavailableModal";
+import ReplaceWordsModal from "@/components/ReplaceWordsModal";
 import TopBar from "@/components/TopBar";
 import { useToast } from "@/components/Toast";
 import { api, CARDS, cardImage } from "@/lib/api";
@@ -79,8 +80,6 @@ export default function RecordPage() {
   const [error, setError] = useState("");
   const [fresh, setFresh] = useState(null);
   const [askWords, setAskWords] = useState(false); // 저장 안내 다음에 뜨는 '대체할 단어 입력' 창
-  const [words, setWords] = useState([{ from: "", to: "" }]);
-  const [sendingWords, setSendingWords] = useState(false);
   const [savedTo, setSavedTo] = useState(null); // Word 저장 안내 창이 열려 있으면 확인 뒤에 갈 주소
   const latest = useRef(responses);
   const timer = useRef(null);
@@ -374,23 +373,6 @@ export default function RecordPage() {
     leaving.current = false;
   };
 
-  // 입력한 대체 단어를 서버로 보낸 뒤 화면을 옮긴다. 보내지 못하면 입력을 남겨 두고 창에 머문다
-  const sendWords = async () => {
-    const list = words.map((w) => ({ from: w.from.trim(), to: w.to.trim() })).filter((w) => w.from);
-    if (list.length > 0) {
-      setSendingWords(true);
-      try {
-        await api.saveReplaceWords(id, list);
-      } catch (err) {
-        toast(err.message, "error");
-        setSendingWords(false);
-        return;
-      }
-      setSendingWords(false);
-    }
-    router.push(savedTo);
-  };
-
   if (error) {
     return (
       <>
@@ -420,43 +402,7 @@ export default function RecordPage() {
         </ModalShell>
       )}
       {savedTo && askWords && (
-        <ModalShell className={styles.backdrop} label="대체할 단어 입력" onClose={sendingWords ? undefined : cancelMove}>
-          <div className={styles.modal}>
-            <h2>대체할 단어 입력</h2>
-            <ul className={styles.words}>
-              {words.map((w, i) => (
-                <li key={i}>
-                  <input
-                    className="input"
-                    value={w.from}
-                    onChange={(e) => setWords(words.map((x, j) => (j === i ? { ...x, from: e.target.value } : x)))}
-                  />
-                  <span>을(를)</span>
-                  <input
-                    className="input"
-                    value={w.to}
-                    onChange={(e) => setWords(words.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)))}
-                  />
-                  <span>(으)로 바꿔주세요.</span>
-                  <button
-                    className="btn sm"
-                    aria-label="이 줄 지우기"
-                    disabled={words.length === 1}
-                    onClick={() => setWords(words.filter((_, j) => j !== i))}
-                  >
-                    ✕
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <button className="btn sm" onClick={() => setWords([...words, { from: "", to: "" }])}>
-              + 추가
-            </button>
-            <button className="btn pri" disabled={sendingWords} onClick={sendWords}>
-              확인
-            </button>
-          </div>
-        </ModalShell>
+        <ReplaceWordsModal examId={id} allowEmpty onClose={cancelMove} onDone={() => router.push(savedTo)} />
       )}
       {ocrBlocked && <OcrUnavailableModal reason={ocrBlocked} onClose={() => setOcrBlocked(null)} />}
       <ExamSteps id={id} state={doc.state} current="record" beforeGo={saveWordThenGo} />

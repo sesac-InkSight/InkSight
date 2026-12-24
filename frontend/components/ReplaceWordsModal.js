@@ -8,7 +8,8 @@ import styles from "./ReplaceWordsModal.module.css";
 
 // 검사 반응(response)과 질문 단계 답변(reason)에 든 단어를 한꺼번에 바꾸는 창.
 // 확인을 누르면 PATCH /api/record/words로 보내고, 끝나면 onDone(바뀐 반응 수)을 부른다.
-export default function ReplaceWordsModal({ examId, onClose, onDone }) {
+// allowEmpty: 단어를 하나도 안 넣고 확인해도 서버 호출 없이 onDone(0)을 부른다(Word 저장 뒤 화면을 옮기는 길목에서 쓴다).
+export default function ReplaceWordsModal({ examId, onClose, onDone, allowEmpty = false }) {
   const toast = useToast();
   const [words, setWords] = useState([{ from: "", to: "" }]);
   const [sending, setSending] = useState(false);
@@ -18,7 +19,8 @@ export default function ReplaceWordsModal({ examId, onClose, onDone }) {
   const send = async () => {
     const list = words.map((w) => ({ from: w.from.trim(), to: w.to.trim() })).filter((w) => w.from);
     if (list.length === 0) {
-      toast("바꿀 단어를 입력해 주세요.", "error");
+      if (allowEmpty) onDone(0);
+      else toast("바꿀 단어를 입력해 주세요.", "error");
       return;
     }
     setSending(true);
