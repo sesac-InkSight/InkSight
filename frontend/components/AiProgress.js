@@ -81,7 +81,7 @@ export default function AiProgress({
         </div>
         <div className={styles.row}>
           <strong className={styles.percent}>{percent}%</strong>
-          <span aria-live="polite">{timeText}</span>
+          <span>{timeText}</span>
         </div>
         {total ? (
           <p className={styles.note}>
