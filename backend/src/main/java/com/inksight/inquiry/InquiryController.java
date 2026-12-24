@@ -5,6 +5,7 @@ import com.inksight.inquiry.InquiryService.InquiryItem;
 import com.inksight.inquiry.InquiryService.InquiryRequest;
 import com.inksight.inquiry.InquiryService.Options;
 import com.inksight.inquiry.InquiryService.StateRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -34,7 +35,8 @@ public class InquiryController {
     /** 작성 결과로는 접수 번호만 돌려준다(다른 사람의 문의는 볼 수 없다) */
     @PostMapping("/api/inquiries")
     @ResponseStatus(HttpStatus.CREATED)
-    public Map<String, Long> create(@Valid @RequestBody InquiryRequest body) {
+    public Map<String, Long> create(@Valid @RequestBody InquiryRequest body, HttpServletRequest req) {
+        inquiries.checkRate(req.getRemoteAddr());
         return Map.of("id", inquiries.create(body).id());
     }
 
