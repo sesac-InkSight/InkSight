@@ -85,6 +85,17 @@ class PasswordResetTest {
         assertThat(accounts.login("reset-c@example.com", "Passw0rdA", "10.0.0.1")).isNotNull();
     }
 
+    @Test
+    void changePasswordRefusesAWrongOrUnchangedPasswordAndKeepsTheOldOne() {
+        accounts.signup("change-refused@example.com", "Passw0rdA", null);
+
+        assertThatThrownBy(() -> accounts.changePassword("change-refused@example.com", "wrong1234", "NewPassw0rd1"))
+                .hasMessage("지금 비밀번호가 맞지 않습니다.");
+        assertThatThrownBy(() -> accounts.changePassword("change-refused@example.com", "Passw0rdA", "Passw0rdA"))
+                .hasMessage("지금 비밀번호와 다른 비밀번호를 입력해 주세요.");
+        assertThat(accounts.login("change-refused@example.com", "Passw0rdA", "10.0.0.9")).isNotNull();
+    }
+
     @Autowired MockMvc mvc;
 
     private MockHttpSession login(String email, String password) throws Exception {
