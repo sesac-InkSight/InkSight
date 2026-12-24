@@ -7,9 +7,14 @@ import com.inksight.admin.CurrentUser;
 import com.inksight.common.ApiException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+
+import com.inksight.exam.ExamFile;
+import com.inksight.exam.ExamFileRepository;
+import com.inksight.exam.ExamStorage;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -31,11 +36,13 @@ public class AccountService {
     private final ResetToken tokens;
     private final SessionRevoker sessions;
     private final String frontendUrl;
+    private final ExamFileRepository exams;
+    private final ExamStorage storage;
     private final Map<String, Instant> lastReset = new ConcurrentHashMap<>();
 
     public AccountService(AdminUserRepository users, AdminService logins, PasswordEncoder encoder,
                           PasswordMailer mailer, ResetToken tokens, SessionRevoker sessions,
-                          @Value("${inksight.frontend-url:${inksight.cors-origins:http://localhost:3000}}") String frontend) {
+                          @Value("${inksight.frontend-url:${inksight.cors-origins:http://localhost:3000}}") String frontend, ExamFileRepository exams, ExamStorage storage) {
         this.users = users;
         this.logins = logins;
         this.encoder = encoder;
@@ -43,6 +50,8 @@ public class AccountService {
         this.tokens = tokens;
         this.sessions = sessions;
         this.frontendUrl = frontend.split(",")[0].trim().replaceAll("/+$", "");
+        this.exams = exams;
+        this.storage = storage;
     }
 
     static String normalize(String email) {
@@ -139,9 +148,14 @@ public class AccountService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "지금 비밀번호가 맞지 않습니다.");
         }
 
+        // 로컬 파일 삭제
+        List<ExamFile> examFileList = exams.findByUserId(u.getId());
+        for(ExamFile file : examFileList) {
+            storage.delete(file.getFileName());
+        }
+
+        // 유저 삭제
         users.delete(u);
         sessions.revokeAll(u.getEmail()); // 다른 기기에서 열려 있는 로그인을 끊는다.
-
-        // TODO : 로컬 파일 삭제
     }
 }
