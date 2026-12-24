@@ -110,6 +110,7 @@ public class AccountController {
         }
         AdminUser u = accounts.changePassword(auth.getName(), body.currentPassword(), body.newPassword());
         sessions.markLogin(req.getSession(true)); // 비밀번호를 바꾼 이 기기의 로그인은 이어 간다
+        req.changeSessionId(); // 세션 번호를 도난당했어도 비밀번호를 바꾸면 그 번호는 더 쓸 수 없다
         return toMe(u);
     }
 
