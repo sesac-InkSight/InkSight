@@ -57,6 +57,37 @@ export function withAxisLabels(points = []) {
   return points.map((p) => ({ ...p, label: p.date.slice(manyYears ? 2 : 5) }));
 }
 
+// 그래프의 값을 화면 읽기 프로그램과 키보드로도 읽을 수 있게 표로도 둔다(접어 둠)
+export function TrendTable({ points, unit }) {
+  return (
+    <details>
+      <summary>표로 보기</summary>
+      <table>
+        <thead>
+          <tr>
+            <th>{unit === "week" ? "주 시작일" : "날짜"}</th>
+            <th>칸 정확도</th>
+            <th>확정한 반응</th>
+            <th>고치지 않은 칸</th>
+          </tr>
+        </thead>
+        <tbody>
+          {points.map((p) => (
+            <tr key={p.date}>
+              <td>{p.date}</td>
+              <td>{pctText(p.rate)}</td>
+              <td>{p.responses}</td>
+              <td>
+                {p.kept} / {p.cells}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
+  );
+}
+
 /** 칸 정확도 날짜별 추세 (선 하나, y축 하나). 반응 수는 툴팁에 */
 export function TrendChart({ points, unit, overall }) {
   const data = withAxisLabels(points ?? []);
@@ -113,6 +144,7 @@ export function TrendChart({ points, unit, overall }) {
           </LineChart>
         </ResponsiveContainer>
       </div>
+      <TrendTable points={data} unit={unit} />
     </Box>
   );
 }
