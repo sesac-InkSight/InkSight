@@ -86,3 +86,9 @@ it("입력 중인 검사 기록·분석 화면과 로그인 화면에서는 옮�
     expect(await movedTo(page, () => api.listExams()), page).toEqual([]);
   }
 });
+
+it("파일 내려받기도 로그인이 풀리면 로그인 화면으로 보낸다", async () => {
+  expect(await movedTo("/", () => api.downloadDocx(1))).toEqual(["/login"]);
+  expect(await movedTo("/admin/ai", () => api.downloadAiFeedback())).toEqual(["/admin/login"]);
+  expect(await movedTo("/exams/3/record", () => api.downloadDocx(3))).toEqual([]);
+});

@@ -102,7 +102,10 @@ async function saveFile(path, fallbackName, failMessage) {
   } catch {
     throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
   }
-  if (!res.ok) throw await failure(res, failMessage);
+  if (!res.ok) {
+    if (res.status === 401) redirectToLogin(path);
+    throw await failure(res, failMessage);
+  }
   const blob = await res.blob();
   const cd = res.headers.get("Content-Disposition") || "";
   const star = /filename\*=UTF-8''([^;]+)/i.exec(cd);
