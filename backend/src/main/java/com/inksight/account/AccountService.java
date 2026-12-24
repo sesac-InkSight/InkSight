@@ -147,7 +147,7 @@ public class AccountService {
         }
 
         // 로컬 파일 리스트
-        List<String> fileNameList = exams.findByUserId(u.getId()).stream().map(f -> f.getFileName());
+        List<String> fileNameList = exams.findByUserId(u.getId()).stream().map(f -> f.getFileName()).toList();
 
         // 유저 삭제
         users.delete(u);
