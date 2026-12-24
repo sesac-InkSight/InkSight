@@ -421,15 +421,18 @@ public class ExamService {
     public void delete(long id) {
         ExamFile f = file(id);
         repository.delete(f);
-        // 파일은 DB 삭제가 커밋된 뒤에 지운다. 커밋이 실패(롤백)했는데 원본 파일만 없어지는 일을 막기 위해서다.
-        String fileName = f.getFileName();
+        deleteFileAfterCommit(id, f.getFileName());
+    }
+
+    /** 파일은 DB 변경이 커밋된 뒤에 지운다. 커밋이 실패(롤백)했는데 원본 파일만 없어지는 일을 막기 위해서다. */
+    private void deleteFileAfterCommit(long id, String fileName) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
                 try {
                     storage.delete(fileName);
                 } catch (RuntimeException e) {
-                    // 검사는 이미 지워졌다. 남은 파일은 암호화되어 있고 목록에 나오지 않는다
+                    // DB는 이미 바뀌었다. 남은 파일은 암호화되어 있고 목록에 나오지 않는다
                     log.warn("검사 {}의 기록 파일을 지우지 못했습니다", id);
                 }
             }
@@ -437,7 +440,7 @@ public class ExamService {
     }
 
     /**
-     * 내담자 이름을 고친다. 파일명에 이름이 들어 있으므로 새 이름의 파일을 먼저 쓰고, DB를 바꾼 뒤 옛 파일을 지운다.
+     * 내담자 이름을 고친다. 파일명에 이름이 들어 있으므로 새 이름의 파일을 먼저 쓰고, DB 변경이 커밋된 뒤 옛 파일을 지운다.
      */
     @Transactional
     public ExamDtos.ClientNameRequest rename(long id, String clientName) {
@@ -457,7 +460,7 @@ public class ExamService {
         f.setUpdatedAt(LocalDateTime.now());
         repository.save(f);
         if (!newFile.equals(oldFile)) {
-            storage.delete(oldFile);
+            deleteFileAfterCommit(id, oldFile);
         }
         return new ExamDtos.ClientNameRequest(name);
     }
