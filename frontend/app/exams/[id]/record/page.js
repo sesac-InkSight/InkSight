@@ -332,6 +332,7 @@ export default function RecordPage() {
       {ocrBlocked && <OcrUnavailableModal reason={ocrBlocked} onClose={() => setOcrBlocked(null)} />}
       <ExamSteps id={id} state={doc.state} current="record" beforeGo={saveWordThenGo} />
       <main id="main" className="wrap" style={editable ? { paddingBottom: 80 } : undefined}>
+        <h1 className="sr-only">검사 기록</h1>
         {loggedOut && (
           <div className={styles.notice} role="alert">
             <span>

@@ -147,6 +147,7 @@ export default function ClientListPage() {
       <TopBar showListLink={false} />
       <NoticeBanner />
       <main id="main" className="wrap">
+        <h1 className="sr-only">내담자 리스트</h1>
         <div className={styles.filters}>
           <form
             className={styles.search}
