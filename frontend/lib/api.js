@@ -17,24 +17,20 @@ const needsCsrf = (method, path) => !["GET", "HEAD", "OPTIONS"].includes(method)
 async function csrfToken() {
   if (!csrf) {
     const res = await fetch(API_BASE + "/api/account/csrf", { credentials: "include" });
+    if (!res.ok) throw await failure(res); // 실패한 응답은 토큰으로 저장하지 않는다
     csrf = await res.json();
   }
+  return csrf;
 }
-
-export const resetCsrf = () => {
-  csrf = null;
-};
 
 async function send(method, path, body) {
   const headers = {};
   // 파일을 올릴 때(FormData)는 브라우저가 경계 문자열이 든 Content-Type을 직접 붙이므로 우리가 정하지 않는다
   const upload = body instanceof FormData;
   if (body !== undefined && !upload) headers["Content-Type"] = "application/json";
-  if (!csrf) {
-    await csrfToken();
-  }
   if (needsCsrf(method, path)) {
-    headers[csrf.headerName] = csrf.token; // 쿠키는 다른 도메인이면 읽을 수 없어서 응답 본문의 토큰을 쓴다
+    const { headerName, token } = await csrfToken();
+    headers[headerName] = token; // 쿠키는 다른 도메인이면 읽을 수 없어서 응답 본문의 토큰을 쓴다
   }
   return fetch(API_BASE + path, {
     method,
@@ -75,10 +71,11 @@ async function request(method, path, body, fallback) {
     res = await send(method, path, body);
     // 세션이 바뀌어 토큰이 낡았으면 한 번만 새 토큰으로 다시 보낸다
     if (res.status === 403 && needsCsrf(method, path)) {
-      resetCsrf();
+      csrf = null;
       res = await send(method, path, body);
     }
-  } catch {
+  } catch (e) {
+    if (e instanceof ApiError) throw e; // 토큰을 받다가 서버가 알려 준 실패
     throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
   }
   if (!res.ok) {
@@ -197,24 +194,10 @@ export const api = {
 
   // 임상심리사 계정(이메일이 곧 아이디)
   accountMe: () => request("GET", "/api/account/me"),
-  accountSignup: async (body) => {
-    const r = await request("POST", "/api/account/signup", body);
-    resetCsrf();
-    return r;
-  },
-  accountLogin: async (body) => {
-    const r = await request("POST", "/api/account/login", body);
-    resetCsrf();
-    return r;
-  },
-  accountLogout: async () => {
-    await request("POST", "/api/account/logout");
-    resetCsrf();
-  },
-  accountWithdraw: async (body) => {
-    await request("DELETE", "/api/account/withdraw", body);
-    resetCsrf();
-  },
+  accountSignup: (body) => request("POST", "/api/account/signup", body),
+  accountLogin: (body) => request("POST", "/api/account/login", body),
+  accountLogout: () => request("POST", "/api/account/logout"),
+  accountWithdraw: (body) => request("DELETE", "/api/account/withdraw", body),
   resetPassword: (email) => request("POST", "/api/account/password/reset", { email }),
   confirmReset: (token, newPassword) => request("POST", "/api/account/password/reset/confirm", { token, newPassword }),
   changePassword: (body) => request("POST", "/api/account/password", body),
@@ -223,20 +206,9 @@ export const api = {
   // 관리자 로그인
   me: () => request("GET", "/api/auth/me"),
   signupOpen: () => request("GET", "/api/auth/signup-open"),
-  signup: async (body) => {
-    const r = await request("POST", "/api/auth/signup", body);
-    resetCsrf();
-    return r;
-  },
-  login: async (body) => {
-    const r = await request("POST", "/api/auth/login", body);
-    resetCsrf();
-    return r;
-  },
-  logout: async () => {
-    await request("POST", "/api/auth/logout");
-    resetCsrf();
-  },
+  signup: (body) => request("POST", "/api/auth/signup", body),
+  login: (body) => request("POST", "/api/auth/login", body),
+  logout: () => request("POST", "/api/auth/logout"),
 
   // 관리자 전용
   adminInquiries: ({ state, category, page = 0, size = 10 } = {}) =>
