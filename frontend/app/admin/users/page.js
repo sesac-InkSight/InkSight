@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import AdminFrame from "@/components/AdminFrame";
 import AdminAccountFields, { accountError } from "@/components/AdminAccountFields";
 import { useToast } from "@/components/Toast";
@@ -16,6 +17,11 @@ export default function AdminUsersPage() {
   const [form, setForm] = useState(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const addRef = useRef(null);
+  const close = () => {
+    flushSync(() => setForm(null));
+    addRef.current.focus();
+  };
 
   const load = useCallback(async () => {
     try {
@@ -40,7 +46,7 @@ export default function AdminUsersPage() {
     try {
       setUsers(await api.addAdmin({ loginId: form.loginId, password: form.password }));
       toast(`관리자 ${form.loginId}을(를) 추가했습니다.`);
-      setForm(null);
+      close();
     } catch (err) {
       toast(err.message, "error");
     } finally {
@@ -53,7 +59,7 @@ export default function AdminUsersPage() {
       <div className={styles.head}>
         <h1>관리자 계정</h1>
         <span className="sp" />
-        <button className="btn pri sm" onClick={() => setForm(EMPTY)}>
+        <button ref={addRef} className="btn pri sm" onClick={() => setForm(EMPTY)}>
           + 관리자 추가
         </button>
       </div>
@@ -61,7 +67,7 @@ export default function AdminUsersPage() {
         <form className={`sec ${styles.form}`} onSubmit={add} style={{ maxWidth: 420 }}>
           <AdminAccountFields form={form} setForm={setForm} />
           <div className={styles.buttons}>
-            <button type="button" className="btn" onClick={() => setForm(null)}>
+            <button type="button" className="btn" onClick={close}>
               취소
             </button>
             <button className="btn pri" disabled={saving}>

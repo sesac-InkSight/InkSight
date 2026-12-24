@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import AdminFrame from "@/components/AdminFrame";
 import Pager from "@/components/Pager";
 import { useToast } from "@/components/Toast";
@@ -18,6 +19,15 @@ export default function AdminNoticesPage() {
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const opener = useRef(null); // 글 쓰는 칸을 연 버튼
+  const open = (e, value) => {
+    opener.current = e.currentTarget;
+    setForm(value);
+  };
+  const close = () => {
+    flushSync(() => setForm(null));
+    opener.current?.focus();
+  };
 
   const next = useLatest();
   const load = useCallback(async () => {
@@ -44,7 +54,7 @@ export default function AdminNoticesPage() {
       if (form.id) await api.updateNotice(form.id, body);
       else await api.createNotice(body);
       toast(form.id ? "공지를 고쳤습니다." : "공지를 올렸습니다.");
-      setForm(null);
+      close();
       load();
     } catch (err) {
       toast(err.message, "error");
@@ -71,7 +81,7 @@ export default function AdminNoticesPage() {
       <div className={styles.head}>
         <h1>공지 관리</h1>
         <span className="sp" />
-        <button className="btn pri sm" onClick={() => setForm(EMPTY)}>
+        <button className="btn pri sm" onClick={(e) => open(e, EMPTY)}>
           + 새 공지
         </button>
       </div>
@@ -116,7 +126,7 @@ export default function AdminNoticesPage() {
             />
           </label>
           <div className={styles.buttons}>
-            <button type="button" className="btn" onClick={() => setForm(null)}>
+            <button type="button" className="btn" onClick={close}>
               취소
             </button>
             <button className="btn pri" disabled={saving}>
@@ -154,7 +164,7 @@ export default function AdminNoticesPage() {
                   </td>
                   <td>
                     <div className={styles.buttons}>
-                      <button className="btn sm" onClick={() => setForm({ ...n })}>
+                      <button className="btn sm" onClick={(e) => open(e, { ...n })}>
                         고치기
                       </button>
                       <button className="btn sm danger" onClick={() => remove(n)}>
