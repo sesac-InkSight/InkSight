@@ -136,6 +136,9 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
         elapsedMs={progress.elapsedMs}
         expectedMs={progress.expectedMs}
         receivedAt={progress.receivedAt}
+        ahead={progress.ahead}
+        waiting={progress.waiting}
+        waitMs={progress.waitMs}
       />
     )}
     <section id="coding" className={`sec ${styles.anchor} ${passed ? styles.done : ""}`}>

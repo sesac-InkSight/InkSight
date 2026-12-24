@@ -9,6 +9,7 @@ import com.inksight.exam.ExamService;
 import com.inksight.exam.ExamState;
 import com.inksight.score.ScoreService;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -86,15 +87,16 @@ public class CodingService {
     /**
      * 분석 진행 상태. status: RUNNING | DONE | FAILED | NONE(기록 없음, 서버를 다시 켠 경우 등)
      * RUNNING이고 분석이 시작됐으면 done(끝난 반응 수), total(전체 반응 수), elapsedMs(지난 시간), expectedMs(전체 예상 시간)도 준다.
-     * 아직 차례를 기다리는 중이면 이 값들은 null이다.
+     * 차례를 기다리는 중이면 elapsedMs와 expectedMs는 null이고, 대신 ahead(내 앞에서 기다리는 검사 수),
+     * waiting(나를 포함해 기다리는 전체 검사 수), waitMs(시작까지 예상 시간)를 준다.
      */
     public record AnalysisStatus(String status, String error, Integer done, Integer total, Long elapsedMs,
-                                 Long expectedMs) {
+                                 Long expectedMs, Integer ahead, Integer waiting, Long waitMs) {
         static final AnalysisStatus RUNNING = new AnalysisStatus("RUNNING", null);
         static final AnalysisStatus NONE = new AnalysisStatus("NONE", null);
 
         AnalysisStatus(String status, String error) {
-            this(status, error, null, null, null, null);
+            this(status, error, null, null, null, null, null, null, null);
         }
     }
 
@@ -111,9 +113,16 @@ public class CodingService {
     private final Map<Long, AnalysisProgress> progress = new ConcurrentHashMap<>();
     /** 가장 최근 분석의 반응당 평균 처리 시간. 다음 분석의 첫 예상 시간에 쓴다 */
     private volatile long msPerResponse = DEFAULT_MS_PER_RESPONSE;
-    /** 분석을 뒤에서 돌리는 일꾼. 한꺼번에 두 검사까지만 돌려 AI 호출이 한도를 넘지 않게 한다. 요청한 사람의 로그인 정보를 함께 넘긴다. */
+    /**
+     * 한꺼번에 분석하는 검사 수. 검사마다 반응 10개씩 동시에 요청하면 3건이 분당 약 90만 토큰(v7, 반응당 약 7,400토큰)이라
+     * OpenAI 한도(분당 100만)에 가깝다. 더 늘리려면 한도부터 확인한다.
+     */
+    static final int MAX_RUNNING = 3;
+    /** 차례를 기다리는 검사(요청한 순서)와 그 검사의 반응 수. 읽고 쓸 때 이 객체로 잠근다 */
+    private final Map<Long, Integer> waiting = new LinkedHashMap<>();
+    /** 분석을 뒤에서 돌리는 일꾼. 요청한 순서대로 MAX_RUNNING건까지만 돌린다. 요청한 사람의 로그인 정보를 함께 넘긴다. */
     private final ExecutorService background = new DelegatingSecurityContextExecutorService(
-            Executors.newFixedThreadPool(2, r -> {
+            Executors.newFixedThreadPool(MAX_RUNNING, r -> {
                 Thread t = new Thread(r, "analysis");
                 t.setDaemon(true);
                 return t;
@@ -124,7 +133,8 @@ public class CodingService {
      * 같은 검사의 분석이 이미 돌고 있으면 새로 시작하지 않고 돌고 있는 것을 알려 준다(버튼을 두 번 눌러도 한 번만 돈다).
      */
     public AnalysisStatus start(long examId, boolean force) {
-        check(exams.get(examId), force);
+        ExamDocument doc = exams.get(examId);
+        check(doc, force);
         boolean[] started = {false};
         jobs.compute(examId, (k, old) -> {
             if (old != null && "RUNNING".equals(old.status())) {
@@ -135,8 +145,14 @@ public class CodingService {
         });
         if (started[0]) {
             try {
-                background.execute(() -> runInBackground(examId, force));
+                synchronized (waiting) { // 대기 목록의 순서가 실제로 도는 순서와 같도록 함께 넣는다
+                    waiting.put(examId, doc.getResponses().size());
+                    background.execute(() -> runInBackground(examId, force));
+                }
             } catch (RejectedExecutionException e) {
+                synchronized (waiting) {
+                    waiting.remove(examId);
+                }
                 jobs.remove(examId);
                 throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, AI_DOWN);
             }
@@ -148,14 +164,45 @@ public class CodingService {
         exams.get(examId); // 없는 검사는 404
         AnalysisStatus s = jobs.getOrDefault(examId, AnalysisStatus.NONE);
         AnalysisProgress p = progress.get(examId);
-        if (!"RUNNING".equals(s.status()) || p == null) {
+        if (!"RUNNING".equals(s.status())) {
             return s;
         }
+        if (p == null) {
+            return waitingStatus(examId);
+        }
         return new AnalysisStatus("RUNNING", null, p.done(), p.total(), p.elapsedMs(System.currentTimeMillis()),
-                p.expectedMs(msPerResponse));
+                p.expectedMs(msPerResponse), null, null, null);
+    }
+
+    private AnalysisStatus waitingStatus(long examId) {
+        List<Integer> ahead = new ArrayList<>(); // 내 앞에서 기다리는 검사들의 반응 수
+        int total;
+        int all;
+        synchronized (waiting) {
+            if (!waiting.containsKey(examId)) {
+                return AnalysisStatus.RUNNING; // 막 시작했거나 막 끝난 순간
+            }
+            total = waiting.get(examId);
+            all = waiting.size();
+            for (Map.Entry<Long, Integer> e : waiting.entrySet()) {
+                if (e.getKey() == examId) {
+                    break;
+                }
+                ahead.add(e.getValue());
+            }
+        }
+        long now = System.currentTimeMillis();
+        long per = msPerResponse;
+        long waitMs = AnalysisProgress.waitMs(MAX_RUNNING,
+                progress.values().stream().map(p -> Math.max(0, p.expectedMs(per) - p.elapsedMs(now))).toList(),
+                ahead.stream().map(n -> new AnalysisProgress(n, aiProps.threads(), now).expectedMs(per)).toList());
+        return new AnalysisStatus("RUNNING", null, 0, total, null, null, ahead.size(), all, waitMs);
     }
 
     private void runInBackground(long examId, boolean force) {
+        synchronized (waiting) {
+            waiting.remove(examId);
+        }
         AnalysisStatus result;
         try {
             analyzeNow(examId, force);
