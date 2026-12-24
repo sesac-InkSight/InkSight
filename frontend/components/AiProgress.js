@@ -66,7 +66,7 @@ export default function AiProgress({
   }
 
   return (
-    <ModalShell className={styles.backdrop} label={title}>
+    <ModalShell label={title}>
       <div className={styles.box}>
         <h2>{title}</h2>
         <div

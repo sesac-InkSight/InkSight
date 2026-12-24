@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useToast } from "@/components/Toast";
 import HospitalInput from "@/components/HospitalInput";
+import ModalShell from "@/components/ModalShell";
 import { api } from "@/lib/api";
 import styles from "./InquiryWidget.module.css";
 import board from "./Board.module.css";
@@ -49,13 +50,6 @@ export default function InquiryWidget() {
     }
   };
 
-  useEffect(() => {
-    if (!show) return;
-    const onKey = (e) => e.key === "Escape" && setShow(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [show]);
-
   if (pathname.startsWith("/admin")) return null; // 관리자 화면에는 띄우지 않는다
 
   return (
@@ -64,8 +58,12 @@ export default function InquiryWidget() {
         문의하기
       </button>
       {show && (
-        <div className={styles.backdrop} onMouseDown={(e) => e.target === e.currentTarget && setShow(false)}>
-          <div className={styles.modal} role="dialog" aria-modal="true" aria-label="문의하기">
+        <ModalShell
+          label="문의하기"
+          onClose={() => setShow(false)}
+          onMouseDown={(e) => e.target === e.currentTarget && setShow(false)}
+        >
+          <div className={styles.modal}>
             <div className={board.head}>
               <h1>문의하기</h1>
               <span className="ex">불편한 점이나 바라는 기능을 알려 주세요.</span>
@@ -126,7 +124,7 @@ export default function InquiryWidget() {
             </div>
           </form>
           </div>
-        </div>
+        </ModalShell>
       )}
     </>
   );
