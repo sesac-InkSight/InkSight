@@ -197,6 +197,7 @@ export default function RecordPage() {
       const tag = e.target?.tagName;
       if (tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT" || e.target?.isContentEditable) return;
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.target?.closest?.(`.${styles.rblock}`)) return; // 방향 버튼 등 반응 칸 안에서는 카드를 넘기지 않는다
       if (e.key === "ArrowLeft") move(-1);
       if (e.key === "ArrowRight") move(1);
     };
