@@ -14,7 +14,7 @@ function NoticeRow({ n, open, onToggle }) {
   return (
     <article id={`notice-${n.id}`} className={`${styles.item} ${open ? styles.open : ""}`}>
       <button className={styles.itemHead} onClick={onToggle} aria-expanded={open}>
-        <span className={`${styles.badge} ${styles[`p${n.priority}`] || ""}`}>{p.label}</span>
+        <span className={`${styles.badge} tone-${n.priority}`}>{p.label}</span>
         <span className={styles.title}>{n.title}</span>
         <span className={styles.date}>{n.createdAt.slice(0, 10)}</span>
         <span className={styles.chev} aria-hidden="true">
@@ -97,7 +97,7 @@ export default function NoticesPage() {
         <ul className={styles.legend} aria-label="중요도 구분">
           {[1, 2, 3, 4].map((v) => (
             <li key={v}>
-              <span className={`${styles.dot} ${styles[`p${v}`]}`} />
+              <span className={`${styles.dot} tone-${v}`} />
               {priorityOf(v).label}
             </li>
           ))}
