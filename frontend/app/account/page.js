@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useRef } from "react";
-import { AuthField, authStyles as s } from "@/components/AuthCard";
+import { flushSync } from "react-dom";
+import { AuthField, authStyles as s, focusInvalid } from "@/components/AuthCard";
 import HospitalInput from "@/components/HospitalInput";
 import TopBar from "@/components/TopBar";
 import { useToast } from "@/components/Toast";
@@ -63,8 +64,9 @@ export default function MyPage() {
 
   const savePassword = async (e) => {
     e.preventDefault();
-    setTouched({ currentPassword: true, newPassword: true, confirm: true });
-    if (problems.currentPassword || problems.newPassword || problems.confirm) return;
+    // 오류 표시가 화면에 그려진 뒤에 초점을 옮긴다
+    flushSync(() => setTouched({ currentPassword: true, newPassword: true, confirm: true }));
+    if (problems.currentPassword || problems.newPassword || problems.confirm) return focusInvalid(e.target);
     setError("");
     setBusy(true);
     try {

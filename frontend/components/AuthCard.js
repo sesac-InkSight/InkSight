@@ -30,4 +30,12 @@ export function AuthField({ label, hint, error, children }) {
   );
 }
 
+// 제출이 막혔을 때 첫 번째 잘못된 칸으로 초점을 옮겨, 스크린 리더가 칸 이름과 오류를 읽게 한다.
+// 이미 그 칸에 있으면 다시 읽지 않으므로 한 번 뺐다가 넣는다
+export function focusInvalid(form) {
+  const input = form.querySelector('[aria-invalid="true"]');
+  input?.blur();
+  input?.focus();
+}
+
 export { styles as authStyles };
