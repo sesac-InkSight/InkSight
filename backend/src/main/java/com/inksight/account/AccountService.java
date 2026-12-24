@@ -115,7 +115,7 @@ public class AccountService {
     @Transactional
     public void confirmReset(String token, String newPassword) {
         AdminUser u = findUser(tokens.emailOf(token))
-                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "재설정 링크가 만료되었거나 올바르지 않습니다. 비밀번호 찾기를 다시 해 주세요."));
+                .orElseThrow(ResetToken::invalid);
         tokens.verify(token, u);
         u.setPassword(encoder.encode(newPassword));
         users.save(u);
