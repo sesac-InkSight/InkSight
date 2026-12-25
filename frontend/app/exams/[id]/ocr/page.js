@@ -598,12 +598,11 @@ export default function OcrPage() {
 
             {(reviewing || confirmedAll) && rows.length > 0 && (
               <>
-                <div className={styles.tabs} role="tablist" aria-label="카드 선택">
+                <div className={styles.tabs} role="group" aria-label="카드 선택">
                   {tabs.map(({ n, label }) => (
                     <button
                       key={n}
-                      role="tab"
-                      aria-selected={tab === n}
+                      aria-pressed={tab === n}
                       className={`${styles.tab} ${tab === n ? styles.on : ""} ${n === UNKNOWN ? styles.unknown : statusOf(n)}`}
                       onClick={() => setTab(n)}
                     >
