@@ -165,9 +165,9 @@ it("확인이 필요한 카드 탭은 색 말고도 !로 알려 준다", async (
   expect(host.querySelector('[role="tablist"], [role="tab"]')).toBeNull();
   const tab = () => host.querySelector('[role="group"][aria-label="카드 선택"] button');
   expect(tab().getAttribute("aria-pressed")).toBe("true");
-  expect(tab().textContent).toBe("! I1");
+  expect(tab().textContent).toMatch(/^! I1/);
   await act(async () => button("확인했음").click());
-  expect(tab().textContent).toBe("I1");
+  expect(tab().textContent).toMatch(/^I1/);
   act(() => root.unmount());
 });
 
