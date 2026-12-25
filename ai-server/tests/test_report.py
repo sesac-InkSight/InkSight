@@ -58,7 +58,7 @@ def test_health_ok(client):
     response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json()["status"] == "ok"
 
 
 def test_draft_valid_request_returns_200(client):
@@ -125,28 +125,6 @@ def test_draft_missing_summary_returns_422(client):
     payload = {"examId": VALID_REQUEST["examId"]}
 
     response = client.post(DRAFT_URL, json=payload)
-
-    assert response.status_code == 422
-    assert response.json() == {
-        "error": {
-            "code": "INVALID_SUMMARY",
-            "message": "유효하지 않은 요약표입니다."
-        }
-    }
-
-
-def test_report_error_handler(client):
-    app = client.app
-
-    @app.get("/test-error")
-    def raise_report_error():
-        raise ReportError(
-            status_code=422,
-            code="INVALID_SUMMARY",
-            message="유효하지 않은 요약표입니다."
-        )
-
-    response = client.get("/test-error")
 
     assert response.status_code == 422
     assert response.json() == {

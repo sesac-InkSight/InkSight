@@ -37,10 +37,6 @@ def report_error_response(exc: report.ReportError) -> JSONResponse:
     )
 
 
-async def report_error_handler(request: Request, exc: report.ReportError):
-    return report_error_response(exc)
-
-
 async def validation_error_handler(
     request: Request,
     exc: RequestValidationError
