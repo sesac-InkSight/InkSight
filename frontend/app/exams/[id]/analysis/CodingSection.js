@@ -6,12 +6,13 @@ import CodingRow from "./CodingRow";
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
 import { pollAnalysis as runPoll } from "@/lib/pollAnalysis";
+import { useLeaveWarning } from "@/lib/useLeaveWarning";
 import styles from "./analysis.module.css";
 
 // v7 정답 세트(130문항)에서 틀린 칸의 약 82%가 이 네 칸이었다(12-21)
 const OFTEN_WRONG = "결정인 · 반응내용 · 특수점수 · 형태질";
 // ① 부호 검토. AI가 제안한 부호를 반응마다 확인하고 확정한다(한꺼번에 수락하는 버튼은 두지 않는다).
-export default function CodingSection({ doc, setDoc, busy, run }) {
+export default function CodingSection({ doc, setDoc, busy, run, onLeaveWarning }) {
   const toast = useToast();
   const [drafts, setDrafts] = useState({});
   const [open, setOpen] = useState(() => new Set());
@@ -43,6 +44,16 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
       return next;
     });
   }, [doc]);
+
+  // 고치고 아직 확정하지 않은 부호는 화면에만 있어서, 벗어나기 전에 묻는다
+  const unsaved =
+    editing && doc.responses.some((r) => !r.coding?.confirmed && r.id in drafts && drafts[r.id].trim() !== (r.coding?.code || ""));
+  const leaveMessage = "고치고 확정하지 않은 부호가 있습니다. 저장하지 않고 이동할까요?";
+  useLeaveWarning(unsaved, leaveMessage, undefined, true);
+  // 로그아웃 버튼은 위쪽 막대에 있어서 화면에 알려 준다
+  useEffect(() => {
+    onLeaveWarning?.(unsaved ? leaveMessage : undefined);
+  }, [unsaved, onLeaveWarning]);
 
   const toggle = (rid) => {
     const next = new Set(open);
