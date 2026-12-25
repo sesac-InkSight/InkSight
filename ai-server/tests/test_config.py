@@ -1,4 +1,6 @@
 """회사별 키·모델 환경 변수(AI_API_KEY_OPENAI 등)를 읽는지. 실제 키는 쓰지 않는다."""
+import os
+
 import pytest
 
 from app import config
@@ -52,3 +54,14 @@ def test_missing_key_message_names_company_variable(env):
     assert key_var("anthropic") == "AI_API_KEY_ANTHROPIC"
     with pytest.raises(FatalLLMError, match="AI_API_KEY_ANTHROPIC"):
         make_client(load_settings(provider="anthropic"))
+
+
+@pytest.mark.parametrize("provider", ["anthropic", "openai"])
+def test_copied_env_example_keeps_review_off(monkeypatch, provider):
+    # README대로 .env.example을 복사해도 코드 기본값(다시 읽기 끔)이 바뀌면 안 된다. 켜지면 사진 한 장에 호출이 더 나간다
+    for name in [n for n in os.environ if n.startswith("AI_")]:
+        monkeypatch.delenv(name)
+    for line in (config.ROOT / ".env.example").read_text(encoding="utf-8").splitlines():
+        if line.startswith("AI_"):
+            monkeypatch.setenv(*line.split("=", 1))
+    assert load_settings(provider=provider).ocr_review_model == ""
