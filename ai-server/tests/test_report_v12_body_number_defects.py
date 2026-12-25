@@ -38,3 +38,26 @@ def test_threshold_with_unit_is_not_read_as_observed_value(threshold, require_al
 def test_unit_does_not_hide_wrong_or_missing_value(text, message):
     with pytest.raises(ReportError, match=message):
         validate_v12_body_numbers(text, R18, require_all=True)
+
+
+EA_EB = {"core.EA": 7.5, "core.EB.left": 4, "core.EB.right": 3}
+
+
+@pytest.mark.parametrize("require_all", [False, True])
+@pytest.mark.parametrize("text", [
+    "EA 지표는 9.0이다.", "EA 지수는 9.0이다.", "EA 지표의 값은 9.0이다.", "EA 지표 값은 9.0이다.", "EA(경험 접근)는 9.0이다.",
+    "EA 수준은 9.0이다.", "EA 원점수는 9.0이다.", "EA 점수의 값은 9.0이다.", "EA는 총 9.0이다.", "EA라는 지표는 9.0이다.",
+    "EB 지표는 9:3이다.",
+])
+def test_wrong_number_after_descriptive_word_is_rejected(text, require_all):
+    with pytest.raises(ReportError, match="일치하지"):
+        validate_v12_body_numbers("EA는 7.5이다. EB는 4:3이다. " + text, EA_EB, require_all=require_all)
+
+
+@pytest.mark.parametrize("require_all", [False, True])
+@pytest.mark.parametrize("text", [
+    "EA 지표는 7.5이다.", "EA(경험 접근)는 7.5이다.", "EA 지표 2개를 함께 본다.", "EA 지수 3가지를 본다.",
+    "EA 지표는 2개 구성값으로 계산한다.",
+])
+def test_descriptive_word_does_not_reject_correct_sentence(text, require_all):
+    validate_v12_body_numbers("EA는 7.5이다. EB는 4:3이다. " + text, EA_EB, require_all=require_all)
