@@ -23,6 +23,13 @@ class PerseverationTest {
     }
 
     @Test
+    void codesWithRuleWarningsStillIgnorePopular() {
+        // W인데 Z가 없는 부호처럼 규칙 경고가 있어도 P를 빼고 비교한다
+        assertThat(CodingService.sameForPerseveration("Wo Fo A P", "Wo Fo A")).isTrue();
+        assertThat(CodingService.sameForPerseveration("Wo Fo A P", "Wo Fu A")).isFalse();
+    }
+
+    @Test
     void differentAreasAreNotPerseveration() {
         // AI 부호에는 영역 번호가 없어서 D1과 D3이 둘 다 "Do Fo A"다. 영역이 다르면 반복이 아니다
         assertThat(CodingService.sameForPerseveration(coding("D1"), coding("D3"))).isFalse();

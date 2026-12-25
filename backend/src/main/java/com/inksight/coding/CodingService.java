@@ -427,8 +427,9 @@ public class CodingService {
     /** 같은 카드 반복(PSV) 비교: 특수점수와 P를 뺀 나머지 기호가 모두 같은지. 읽을 수 없는 부호면 글자 그대로 비교 */
     static boolean sameForPerseveration(String prev, String cur) {
         try {
-            CodeLine a = CodeLine.parse(prev);
-            CodeLine b = CodeLine.parse(cur);
+            // 규칙 경고가 있는 부호도 기호별로 비교해야 하므로 경고를 거절하지 않는 쪽으로 읽는다
+            CodeLine a = CodeLine.parseForCalculation(prev);
+            CodeLine b = CodeLine.parseForCalculation(cur);
             return Objects.equals(a.location, b.location) && a.space == b.space && Objects.equals(a.dq, b.dq)
                     && a.determinants.equals(b.determinants) && Objects.equals(a.fq, b.fq) && a.pair == b.pair
                     && a.contents.equals(b.contents) && Objects.equals(a.z, b.z);
