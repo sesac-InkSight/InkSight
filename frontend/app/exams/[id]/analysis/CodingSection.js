@@ -58,17 +58,17 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
       alive.current = false;
     };
   }, []);
-  const startAnalysis = async (force) => {
+  const startAnalysis = async (start) => {
     setProgress({ total: doc.responses.length, done: 0, receivedAt: Date.now() });
     try {
-      await pollAnalysis(force);
+      await pollAnalysis(start);
     } finally {
       if (alive.current) setProgress(null);
     }
   };
-  const pollAnalysis = async (force) => {
+  const pollAnalysis = async (start) => {
     const done = await runPoll({
-      start: () => api.analyze(id, force),
+      start,
       status: () => api.analysisStatus(id),
       fetchResult: () => api.getAnalysis(id),
       onProgress: (s) => setProgress({ ...s, receivedAt: Date.now() }),
@@ -80,17 +80,30 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
   const analyze = (force) =>
     run(async () => {
       try {
-        await startAnalysis(force);
+        await startAnalysis(() => api.analyze(id, force));
         toast("AI 부호 제안을 받았습니다. 반응마다 확인해 주세요.");
       } catch (e) {
         if (e.status === 409 && !force && window.confirm(e.message)) {
-          await startAnalysis(true);
+          await startAnalysis(() => api.analyze(id, true));
           toast("다시 분석했습니다.");
         } else if (e.status !== 409) {
           throw e;
         }
       }
     });
+
+  // 새로 고쳤거나 다른 탭에서 시작한 분석이 돌고 있으면 이어서 기다린다. 새로 시작하지는 않는다
+  const checked = useRef(false);
+  useEffect(() => {
+    if (checked.current || (doc.state !== "EXAMINATION" && doc.state !== "ENCODING")) return;
+    checked.current = true;
+    api
+      .analysisStatus(id)
+      .then((s) => s.status === "RUNNING" && run(() => startAnalysis(() => {})))
+      .catch(() => {}); // 확인하지 못해도 화면은 쓸 수 있다. 분석 중의 저장은 서버가 막는다
+    // 화면을 처음 열 때 한 번만 확인한다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const accept = (r) =>
     run(async () => {

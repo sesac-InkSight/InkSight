@@ -59,6 +59,11 @@ public class CodingService {
         ReentrantLock lock = editLocks[(int) (examId & (LOCK_STRIPES - 1))];
         lock.lock();
         try {
+            // 돌고 있는 (다시) 분석은 끝나면서 부호를 덮어쓰므로, 그동안 바꾼 부호는 사라진다. 그래서 받지 않는다
+            AnalysisStatus job = jobs.get(examId);
+            if (job != null && "RUNNING".equals(job.status())) {
+                throw ApiException.conflict("AI가 다시 분석하는 중이라 부호를 바꿀 수 없습니다. 분석이 끝난 뒤 다시 해 주세요.");
+            }
             return body.get();
         } finally {
             lock.unlock();

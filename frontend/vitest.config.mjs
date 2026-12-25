@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 // 화면 코드가 .js 파일 안에 JSX를 쓰므로 .js도 JSX로 읽게 한다(Next 15와 같은 자동 JSX 방식).
@@ -14,5 +15,6 @@ export default defineConfig({
       },
     },
   ],
+  resolve: { alias: { "@": fileURLToPath(new URL(".", import.meta.url)) } }, // jsconfig.json의 @/ 경로
   test: { environment: "jsdom", include: ["**/*.test.js"], exclude: ["node_modules/**", ".next/**"] },
 });
