@@ -120,8 +120,9 @@ public class AdminService {
         users.save(u);
     }
 
-    public List<AdminDtos.AdminItem> list() {
-        return users.findAllByRoleOrderByIdAsc(AdminUser.ROLE_ADMIN).stream()
+    public List<AdminDtos.AdminItem> list(String role) {
+
+        return users.findAllByRoleOrderByIdAsc(role.equals(AdminUser.ROLE_ADMIN) ? AdminUser.ROLE_ADMIN : AdminUser.ROLE_USER).stream()
                 .map(u -> new AdminDtos.AdminItem(u.getId(), u.getEmail(), u.getRole(), FMT.format(u.getEnrollAt())))
                 .toList();
     }
