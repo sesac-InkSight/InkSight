@@ -19,6 +19,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.regex.Pattern;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
@@ -270,7 +271,7 @@ public class CodingService {
         for (int i = 0; i < responses.size(); i++) {
             responses.get(i).setCoding(results.get(i));
         }
-        markPerseveration(responses);
+        markPerseveration(responses).forEach(c -> c.setStatus(statusOf(c)));
         doc.setSummary(null);
         doc.setReport(null);
         doc.setState(ExamState.ENCODING);
@@ -392,25 +393,42 @@ public class CodingService {
      * 반복(PSV) 첫째 경우: 같은 카드에서 연이은 두 반응의 채점이 특수점수와 P를 빼고 같으면 PSV 후보로 표시한다.
      * 워크북 106쪽: 특수점수를 제외한 모든 기호가 같아야 하지만 평범반응이 반복될 필요는 없다
      * (예: 카드 V "박쥐 Wo Fo A P 1.0" 다음 "새"). 12-12 고침: 전에는 P까지 같아야 했다.
-     * 다른 두 경우(앞 카드와 같은 대상, 기계적 반복)는 말을 봐야 하므로 AI와 임상심리사가 정한다.
+     * 둘째 경우(앞에서 본 대상을 다시 말함)는 반응의 말에 그렇게 드러날 때만 후보로 표시한다.
+     * 셋째 경우(기계적 반복)는 AI와 임상심리사가 정한다.
      */
-    private void markPerseveration(List<Response> responses) {
-        for (int i = 1; i < responses.size(); i++) {
-            Response prev = responses.get(i - 1);
+    static List<Coding> markPerseveration(List<Response> responses) {
+        List<Coding> marked = new ArrayList<>();
+        for (int i = 0; i < responses.size(); i++) {
             Response cur = responses.get(i);
-            Coding a = prev.getCoding();
             Coding b = cur.getCoding();
-            if (a == null || b == null || a.getAiCode() == null || b.getAiCode() == null
-                    || !Objects.equals(prev.getCard(), cur.getCard())) {
+            if (b == null || b.getAiCode() == null || b.getAiCode().contains("PSV")) {
                 continue;
             }
-            if (sameForPerseveration(a.getAiCode(), b.getAiCode()) && !b.getAiCode().contains("PSV")) {
-                List<String> issues = new ArrayList<>(b.getRuleIssues() == null ? List.of() : b.getRuleIssues());
-                issues.add("특수점수: 같은 카드의 바로 앞 반응과 채점이 같습니다(PSV 후보)");
-                b.setRuleIssues(issues);
-                b.setStatus(statusOf(b));
+            Response prev = i == 0 ? null : responses.get(i - 1);
+            if (prev != null && prev.getCoding() != null && prev.getCoding().getAiCode() != null
+                    && Objects.equals(prev.getCard(), cur.getCard())
+                    && sameForPerseveration(prev.getCoding().getAiCode(), b.getAiCode())) {
+                addIssue(b, "특수점수: 같은 카드의 바로 앞 반응과 채점이 같습니다(PSV 후보)");
+                marked.add(b);
+            } else if (cur.getResponse() != null && SEEN_BEFORE.matcher(cur.getResponse()).find()) {
+                addIssue(b, "특수점수: 앞에서 본 대상을 다시 말한 것 같습니다(PSV 후보)");
+                marked.add(b);
             }
         }
+        return marked;
+    }
+
+    /**
+     * 앞 반응을 가리키는 말. 질문 단계는 검사자가 "아까 …라고 하셨는데"처럼 늘 쓰므로 보지 않는다.
+     * shortcut: 정해 둔 말투만 잡는다. 놓치는 말이 쌓이면 AI가 판단하도록 프롬프트를 바꾼다.
+     */
+    private static final Pattern SEEN_BEFORE = Pattern.compile(
+            "아까\\s*(그|본|봤|나온|나왔|말한)|또\\s*(그거|그\\s+(?!옆|위|아래|밑|뒤|앞|안|속|밖|주변)|똑같|나왔|나타났)|앞\\s*카드");
+
+    private static void addIssue(Coding c, String issue) {
+        List<String> issues = new ArrayList<>(c.getRuleIssues() == null ? List.of() : c.getRuleIssues());
+        issues.add(issue);
+        c.setRuleIssues(issues);
     }
 
     /** 같은 카드 반복(PSV) 비교: 특수점수와 P를 뺀 나머지 기호가 모두 같은지. 읽을 수 없는 부호면 글자 그대로 비교 */
