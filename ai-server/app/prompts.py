@@ -34,8 +34,7 @@ class Prompt:
     #  - cues(v5): 수검자 말에서 찾은 결정인 단서 낱말을 후보로 보여 준다(app/cues.py). 판단은 모델이 한다
     #  - popular_list(v5): 그 영역의 평범반응 목록을 번호로 보여 주고 모델은 번호(p_item)만 고른다. P는 프로그램이 정한다
     #  - location_notes(v5): 프로그램이 반응영역을 판정하며 남긴 메모(경계에 걸침, Dd 후보 등)를 보여 준다
-    #  - fq_rotation(v5): 형태질 표 항목의 방향 조건을 따른다. 카드를 돌리지 않았으면 돌린 위치 전용 항목은 빼고,
-    #    돌렸으면 그 방향 항목을 먼저 쓴다
+    #  - fq_rotation(v5): 입력문의 카드 줄에 방향을 풀어 적는다. 방향에 따른 표 항목 거르기는 모든 버전에서 한다
     options: frozenset = frozenset()
 
     @property

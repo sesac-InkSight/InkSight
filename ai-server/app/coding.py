@@ -72,11 +72,9 @@ def norm_rotation(rot: str | None) -> str | None:
     return None
 
 
-def visible_fq_table(req: SuggestRequest, by_rotation: bool) -> list:
-    """모델에 보여 줄 형태질 표 항목(v5 fq_rotation). 카드를 돌리지 않았으면 돌린 위치 전용 항목은 뺀다.
-    돌렸으면 그 방향 항목과 방향 표시 없는 항목을 함께 둔다."""
-    if not by_rotation:
-        return list(req.fq_table)
+def visible_fq_table(req: SuggestRequest) -> list:
+    """모델에 보여 줄 형태질 표 항목. 카드를 돌리지 않았으면 돌린 위치 전용 항목은 뺀다.
+    돌렸으면 그 방향 항목과 방향 표시 없는 항목을 함께 둔다. 프롬프트 옵션과 상관없이 항상 거른다."""
     rot = norm_rotation(req.rotation)
     return [e for e in req.fq_table if e.rot is None or e.rot == rot]
 
@@ -126,7 +124,7 @@ def user_message(req: SuggestRequest, response_masked: str, reason_masked: str |
     if prompt and prompt.cues:
         lines.append(cues.render(card, response_masked, reason_masked))
     if show_fq_table:
-        names = list(dict.fromkeys(e.item for e in visible_fq_table(req, by_rotation)))
+        names = list(dict.fromkeys(e.item for e in visible_fq_table(req)))
         lines += ["형태질 표 항목(이 영역):", " / ".join(names) if names else "(없음)"]
     if prompt and prompt.popular_list:
         lines += ["평범반응 목록(이 영역):", *popular_lines(req)]
@@ -203,7 +201,7 @@ def _norm(item: str) -> str:
     return "".join(item.split())
 
 
-def apply_fq_table(out: dict, req: SuggestRequest, by_rotation: bool = False) -> dict:
+def apply_fq_table(out: dict, req: SuggestRequest) -> dict:
     """모델이 고른 표 항목(fq_item)의 형태질을 표에서 꺼내 쓴다(v4~).
 
     - 목록에 없는 항목 이름이면 버리고(fq_item=None) 모델의 형태질을 그대로 둔다.
@@ -215,11 +213,10 @@ def apply_fq_table(out: dict, req: SuggestRequest, by_rotation: bool = False) ->
     if not item:
         return out
     # 같은 이름이 방향별로 따로 있으면 카드 방향과 같은 항목, 없으면 방향 표시 없는 항목을 쓴다.
-    # (12-12 고침: 전에는 v5에서만 방향을 봐서, v4는 표에서 먼저 나온 줄을 썼다. 예: II D1 "개" 바로 봄 o / 거꾸로 u)
+    # 다른 방향 전용 항목은 visible_fq_table이 뺐으므로 쓰지 않는다
     rot = norm_rotation(req.rotation)
-    same = [e for e in visible_fq_table(req, by_rotation) if _norm(e.item) == _norm(item)]
-    entry = (next((e for e in same if e.rot == rot), None) or next((e for e in same if e.rot is None), None)
-             or next(iter(same), None))
+    same = [e for e in visible_fq_table(req) if _norm(e.item) == _norm(item)]
+    entry = next((e for e in same if e.rot == rot), None) or next(iter(same), None)
     if entry is None:
         out["fq_item"] = None
         return out
@@ -284,7 +281,7 @@ async def suggest_raw(req: SuggestRequest, client: LLMClient, prompt: Prompt, s:
     def finish(answer: dict) -> dict:
         answer = _program_rules(answer, req)
         if prompt.fq_table:
-            answer = apply_fq_table(answer, req, prompt.fq_rotation)
+            answer = apply_fq_table(answer, req)
         if prompt.popular_list:
             answer = apply_popular(answer, req)
         else:

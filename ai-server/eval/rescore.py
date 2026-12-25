@@ -52,7 +52,7 @@ def rescore(path: Path) -> dict:
             out["p"] = r["p_ai"]
         req = to_request(it)
         if prompt.fq_table:
-            out = coding.apply_fq_table(out, req, prompt.fq_rotation)
+            out = coding.apply_fq_table(out, req)
         if not prompt.popular_list:
             out = coding.apply_popular_table(out, req)
         pred = to_pred(out)
