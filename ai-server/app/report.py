@@ -48,6 +48,7 @@ from .report_retriever import retrieve_control_context
 from .report_prompts import ReportPrompt, build_user_prompt
 from .report_schemas import (
     REPORT_OUTPUT_SCHEMA,
+    EvidenceSection,
     LLMReportOutput,
     ReportDraftRequest,
     ReportDraftResponse,
@@ -410,6 +411,21 @@ def validate_body_numbers(content: str, summary: dict[str, Any]) -> None:
         expected = names[match["name"]]
         if expected and Decimal(match["number"]) not in expected:
             raise output_check_failed("AI 보고서 본문의 점수가 요약표 원본과 일치하지 않습니다.")
+
+
+def drop_repeated_scores(sections: list[EvidenceSection]) -> list[EvidenceSection]:
+    """Spring은 "영역 / 지표"가 겹치면 거절한다. 값은 이미 원본과 같음을 확인했으므로 첫 것만 남긴다."""
+    seen: set[tuple[str, str]] = set()
+    kept = []
+    for section in sections:
+        scores = []
+        for score in section.scores:
+            if (section.section, score.name) not in seen:
+                seen.add((section.section, score.name))
+                scores.append(score)
+        if scores:
+            kept.append(EvidenceSection(section=section.section, scores=scores))
+    return kept
 
 
 class FakeReportClient(FakeClient):
@@ -834,7 +850,7 @@ async def generate_report_draft(
 
     return ReportDraftResponse(
         content=validated_output.content,
-        evidenceScores=validated_output.evidenceScores,
+        evidenceScores=drop_repeated_scores(validated_output.evidenceScores),
         model=client.model,
         promptVersion=prompt.label,
     )
