@@ -90,12 +90,9 @@ public class HwpxExporter {
     Map<String, Object> payload(ExamDocument doc) {
         Map<String, Object> p = new LinkedHashMap<>();
         p.put("font", FONT);
-        p.put("info", "내담자 코드: " + doc.getClientCode()
-                + (doc.getClientName() == null ? "" : "    내담자: " + doc.getClientName())
-                + "    검사일: " + doc.getExamDate()
-                + "    진행 단계: " + doc.getState().getLabel());
+        p.put("info", DocxExporter.infoText(doc));
         if (doc.getState() != ExamState.COMPLETE) {
-            p.put("draft_note", "※ 작성 중인 결과지입니다. 확정되지 않은 내용이 있을 수 있습니다.");
+            p.put("draft_note", DocxExporter.DRAFT_NOTE);
         }
         boolean hasCode = doc.getResponses().stream().anyMatch(x -> !DocxExporter.codeText(x.getCoding()).isEmpty());
         p.put("has_codes", hasCode);
@@ -134,22 +131,11 @@ public class HwpxExporter {
     private static Map<String, Object> section(String key, Map<?, ?> section) {
         Map<String, Object> s = new LinkedHashMap<>();
         s.put("label", DocxExporter.SUMMARY_LABELS.getOrDefault(key, key));
-        if ("fq".equals(key) && section.values().iterator().next() instanceof Map<?, ?> first) {
-            // 형태질: 행 = 수준, 열 = 그룹. 머리줄은 ["", 그룹...]
-            List<Object> groups = new ArrayList<>(section.keySet());
-            List<String> head = new ArrayList<>(List.of(""));
-            groups.forEach(g -> head.add(String.valueOf(g)));
-            List<List<String>> rows = new ArrayList<>();
-            for (Object level : first.keySet()) {
-                List<String> row = new ArrayList<>(List.of(String.valueOf(level)));
-                for (Object g : groups) {
-                    row.add(DocxExporter.summaryText(section.get(g) instanceof Map<?, ?> gm ? gm.get(level) : null));
-                }
-                rows.add(row);
-            }
+        List<List<String>> grid = "fq".equals(key) ? DocxExporter.fqGrid(section) : List.of();
+        if (!grid.isEmpty()) {
             s.put("pairs", false);
-            s.put("head", head);
-            s.put("rows", rows);
+            s.put("head", grid.getFirst());
+            s.put("rows", grid.subList(1, grid.size()));
             return s;
         }
         List<String[]> pairs = "determinants".equals(key) ? DocxExporter.determinantRows(section) : DocxExporter.summaryRows(section);

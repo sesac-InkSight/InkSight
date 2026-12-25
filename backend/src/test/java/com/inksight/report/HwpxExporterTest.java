@@ -12,6 +12,38 @@ import org.junit.jupiter.api.Test;
 
 class HwpxExporterTest {
     @Test
+    void wordAndHangulShowTheSameInfoAndFormQualityTable() throws Exception {
+        var doc = new ExamDocument();
+        doc.setClientCode("C-7");
+        doc.setClientName("홍길동");
+        doc.setExamDate("2026-12-13");
+        var summary = new com.inksight.score.ExamSummaryDto();
+        var fq = new java.util.LinkedHashMap<String, Object>();
+        fq.put("FQx", new java.util.LinkedHashMap<>(Map.of("+", 1)));
+        fq.put("MQual", new java.util.LinkedHashMap<>(Map.of("+", 2)));
+        summary.setFq(fq);
+        doc.setSummary(summary);
+        var cards = new CardImageRenderer(Path.of("../frontend/public/cards"));
+        String info = "내담자 코드: C-7    내담자: 홍길동    검사일: 2026-12-13    진행 단계: 기록 중";
+        String note = "※ 작성 중인 결과지입니다. 확정되지 않은 내용이 있을 수 있습니다.";
+
+        var hangul = new HwpxExporter(cards, (org.springframework.web.client.RestClient) null).payload(doc);
+        assertEquals(info, hangul.get("info"));
+        assertEquals(note, hangul.get("draft_note"));
+        assertEquals(Map.of("label", "형태질", "pairs", false, "head", List.of("", "FQx", "MQual"),
+                "rows", List.of(List.of("+", "1", "2"))), ((List<?>) hangul.get("sections")).getFirst());
+
+        try (var word = new org.apache.poi.xwpf.usermodel.XWPFDocument(
+                new java.io.ByteArrayInputStream(new DocxExporter(cards).export(doc)))) {
+            var texts = word.getParagraphs().stream().map(p -> p.getText()).toList();
+            assertTrue(texts.contains(info) && texts.contains(note));
+            assertEquals(List.of(List.of("", "FQx", "MQual"), List.of("+", "1", "2")),
+                    word.getTables().getFirst().getRows().stream()
+                            .map(row -> row.getTableCells().stream().map(c -> c.getText()).toList()).toList());
+        }
+    }
+
+    @Test
     void aiServerErrorsAreExplained() throws Exception {
         assertServerAnswer(500, "한글(.hwpx) 파일을 만들지 못했습니다.");
         assertServerAnswer(422, "한글(.hwpx) 파일을 만들지 못했습니다.");

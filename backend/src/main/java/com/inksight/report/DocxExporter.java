@@ -68,6 +68,7 @@ public class DocxExporter {
     private static final int PAGE_WIDTH = 11906; // A4 너비(twip, 1/20pt)
     private static final int MARGIN = 1134; // 2cm
     private static final int CONTENT_WIDTH = PAGE_WIDTH - 2 * MARGIN;
+    static final String DRAFT_NOTE = "※ 작성 중인 결과지입니다. 확정되지 않은 내용이 있을 수 있습니다.";
     private static final String NOT_YET = "아직 작성되지 않음";
     static final Map<String, String> SUMMARY_LABELS = Map.ofEntries(
         Map.entry("location", "반응영역"), Map.entry("fq", "형태질"), Map.entry("determinants", "결정인"),
@@ -395,35 +396,58 @@ public class DocxExporter {
         compact(t);
     }
 
+    /** 결과지 첫머리의 내담자 정보 한 줄. 한글(.hwpx) 결과지도 같이 쓴다 */
+    static String infoText(ExamDocument doc) {
+        return "내담자 코드: " + doc.getClientCode()
+                + (doc.getClientName() == null ? "" : "    내담자: " + doc.getClientName())
+                + "    검사일: " + doc.getExamDate()
+                + "    진행 단계: " + doc.getState().getLabel();
+    }
+
     /**
-     * 형태질: 행 = 수준(+, o, u, -, none), 열 = 그룹(FQx, MQual, W+D). 머리줄은 옅은 회색.
+     * 형태질 표의 글자. 행 = 수준(+, o, u, -, none), 열 = 그룹(FQx, MQual, W+D)이고 첫 줄은 ["", 그룹...]이다.
+     * 그룹 안에 수준이 없는 모양이면 빈 목록. 한글(.hwpx) 결과지도 같이 쓴다
      */
-    private static void fqTable(String font, XWPFDocument d, Map<?, ?> fq) {
+    static List<List<String>> fqGrid(Map<?, ?> fq) {
         List<Object> groups = new ArrayList<>(fq.keySet());
         if (groups.isEmpty() || !(fq.get(groups.getFirst()) instanceof Map<?, ?> first)) {
+            return List.of();
+        }
+        List<List<String>> grid = new ArrayList<>();
+        List<String> head = new ArrayList<>(List.of(""));
+        groups.forEach(g -> head.add(String.valueOf(g)));
+        grid.add(head);
+        for (Object level : first.keySet()) {
+            List<String> row = new ArrayList<>(List.of(String.valueOf(level)));
+            for (Object g : groups) {
+                row.add(summaryText(fq.get(g) instanceof Map<?, ?> gm ? gm.get(level) : null));
+            }
+            grid.add(row);
+        }
+        return grid;
+    }
+
+    /** 형태질 표를 그린다. 머리줄은 옅은 회색. */
+    private static void fqTable(String font, XWPFDocument d, Map<?, ?> fq) {
+        List<List<String>> grid = fqGrid(fq);
+        if (grid.isEmpty()) {
             return;
         }
-        List<Object> levels = new ArrayList<>(first.keySet());
-
-        XWPFTable t = d.createTable(levels.size() + 1, groups.size() + 1);
-        int[] percents = new int[groups.size() + 1];
+        int columns = grid.getFirst().size();
+        XWPFTable t = d.createTable(grid.size(), columns);
+        int[] percents = new int[columns];
         percents[0] = 25;
-        for (int i = 1; i < percents.length; i++) {
-            percents[i] = 75 / groups.size();
+        for (int i = 1; i < columns; i++) {
+            percents[i] = 75 / (columns - 1);
         }
         fullWidth(t, percents);
         borders(t);
         for (XWPFTableCell head : t.getRow(0).getTableCells()) {
             head.setColor("F2F2F2");
         }
-        for (int c = 0; c < groups.size(); c++) {
-            cell(font, t, 0, c + 1, String.valueOf(groups.get(c)), true);
-        }
-        for (int r = 0; r < levels.size(); r++) {
-            cell(font, t, r + 1, 0, String.valueOf(levels.get(r)), true);
-            for (int c = 0; c < groups.size(); c++) {
-                Object g = fq.get(groups.get(c));
-                cell(font, t, r + 1, c + 1, summaryText(g instanceof Map<?, ?> gm ? gm.get(levels.get(r)) : null), false);
+        for (int r = 0; r < grid.size(); r++) {
+            for (int c = 0; c < columns; c++) {
+                cell(font, t, r, c, grid.get(r).get(c), r == 0 || c == 0);
             }
         }
         compact(t);
@@ -464,12 +488,9 @@ public class DocxExporter {
             run(font, title, "로르샤흐 검사 결과지", 18, true);
 
             XWPFParagraph info = d.createParagraph();
-            run(font, info, "내담자 코드: " + doc.getClientCode()
-                    + (doc.getClientName() == null ? "" : "    내담자: " + doc.getClientName())
-                    + "    검사일: " + doc.getExamDate()
-                    + "    진행 단계: " + doc.getState().getLabel(), 10, false);
+            run(font, info, infoText(doc), 10, false);
             if (doc.getState() != ExamState.COMPLETE) {
-                run(font, d.createParagraph(), "※ 작성 중인 결과지입니다. 확정되지 않은 내용이 있을 수 있습니다.", 9, false);
+                run(font, d.createParagraph(), DRAFT_NOTE, 9, false);
             }
 
             heading(font, d, "1. 반응과 부호");
