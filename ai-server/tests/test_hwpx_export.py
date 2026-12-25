@@ -62,3 +62,14 @@ def test_response_table_can_run_onto_next_page():
     # 한글은 "글자처럼 취급"인 표를 쪽에서 나누지 않아 아래 줄이 종이 밖으로 나간다
     assert not table.treat_as_char
     assert table.element.get("repeatHeader") == "1"
+
+
+def test_ends_with_logo_and_inksight_note():
+    buf = io.BytesIO()
+    Image.new("RGB", (20, 20)).save(buf, "PNG")
+    body = {**PAYLOAD, "logo_b64": base64.b64encode(buf.getvalue()).decode()}
+    r = _client().post("/report/hwpx", json=body)
+    logo, name, note = HwpxDocument.open(io.BytesIO(r.content)).paragraphs[-3:]
+    assert logo.element.find(".//{*}pic") is not None
+    assert name.text == "InkSight"
+    assert note.text == "이 보고서는 InkSight에서 작성되었습니다."

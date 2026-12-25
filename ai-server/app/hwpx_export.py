@@ -47,6 +47,7 @@ class HwpxRequest(BaseModel):
     summary_note: str | None = None
     report: str = ""
     font: str = DEFAULT_FONT
+    logo_b64: str | None = Field(None, max_length=1_000_000, description="맨 끝 로고(PNG)")
 
 
 def build(req: HwpxRequest) -> bytes:
@@ -126,9 +127,34 @@ def build(req: HwpxRequest) -> bytes:
     for ln in lines or ["(아직 작성되지 않았습니다.)"]:
         text(ln)
     text(DISCLAIMER, 9)
+    _signature(doc, req)
 
     doc.page.set_page_number(target="footer", alignment="CENTER")
     return doc.to_bytes()
+
+
+def _signature(doc, req):
+    """문서 맨 끝: 가는 선 아래에 로고, "InkSight", 작성 안내를 가운데에(DocxExporter.signature 와 같다)."""
+    st = doc.styles
+
+    def add(s, size, color=None, bold=False, spacing=150, **para):
+        return doc.add_paragraph(
+            s, para_pr_id_ref=st.ensure_paragraph_format(alignment="CENTER", line_spacing=spacing, **para),
+            char_pr_id_ref=st.ensure_run(font=req.font, size=size, color=color, bold=bold))
+
+    keep = {"keep_with_next": True}  # 로고와 문구가 쪽을 가르며 떨어지지 않게
+    line = st.ensure_border_fill(active_borders=["top"], border_color="#000000")
+    logo = add("", 9, spacing=100, border={"borderFillIDRef": line}, break_setting=keep, margins={"prev": 2400})
+    if req.logo_b64:
+        try:
+            item = add_image(doc, base64.b64decode(req.logo_b64, validate=True), "png")
+            logo.add_picture(str(item), width=round(12 * MM), height=round(12 * MM))
+        except Exception:
+            log.warning("결과지 로고를 넣지 못했습니다")
+    name = add("Ink", 13, break_setting=keep)
+    # 화면 로고처럼 "Sight"만 강조색(보라)
+    name.add_run("Sight", char_pr_id_ref=st.ensure_run(font=req.font, size=13, color="#4F46E5", bold=True))
+    add("이 보고서는 InkSight에서 작성되었습니다.", 9, color="#667085")
 
 
 def _pairs(rows, table, cell):

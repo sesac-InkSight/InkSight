@@ -30,5 +30,6 @@ class HwpxExporterTest {
         assertEquals("", p.get("report"));
         assertTrue(((List<?>) p.get("sections")).isEmpty());
         assertTrue(p.containsKey("draft_note"), "완료 전이면 작성 중 안내가 있다");
+        assertTrue(String.valueOf(p.get("logo_b64")).startsWith("iVBOR"), "맨 끝에 넣을 로고(PNG)를 함께 보낸다");
     }
 }
