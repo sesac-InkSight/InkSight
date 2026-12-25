@@ -118,6 +118,18 @@ class AnalysisAiFailureTest {
         assertThat(kept.getCode()).isEqualTo(confirmed.getCode());
         assertThat(kept.isConfirmed()).isTrue();
         assertThat(kept.getRuleIssues().stream().filter(i -> i.contains("PSV"))).hasSize(1);
+        assertThat(kept.getRuleIssues()).containsOnlyOnce(CodingService.KEPT_OLD_CODE);
+        assertThat(kept.getStatus()).isEqualTo(CodingService.DONE);
+
+        // 확정하지 않은 옛 부호는 "확인 필요"가 되고, 또 실패해도 안내는 한 번만 붙는다
+        ExamDocument again = exams.get(id);
+        again.getResponses().get(1).getCoding().setConfirmed(false);
+        exams.save(again);
+        assertThat(analyze(here, id, true)).contains("DONE");
+
+        ExamDocument.Coding open = exams.get(id).getResponses().get(1).getCoding();
+        assertThat(open.getStatus()).isEqualTo(CodingService.CHECK);
+        assertThat(open.getRuleIssues()).containsOnlyOnce(CodingService.KEPT_OLD_CODE);
     }
 
     private String analyze(MockHttpSession session, long id, boolean force) throws Exception {

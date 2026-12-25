@@ -277,7 +277,14 @@ public class CodingService {
             Coding old = responses.get(i).getCoding();
             if (results.get(i).getCode() != null || old == null || old.getCode() == null) {
                 responses.get(i).setCoding(results.get(i));
+                continue;
             }
+            List<String> issues = new ArrayList<>(old.getRuleIssues() == null ? List.of() : old.getRuleIssues());
+            if (!issues.contains(KEPT_OLD_CODE)) {
+                issues.add(KEPT_OLD_CODE);
+            }
+            old.setRuleIssues(issues);
+            old.setStatus(statusOf(old));
         }
         markPerseveration(responses);
         doc.setSummary(null);
@@ -287,6 +294,7 @@ public class CodingService {
         return doc;
     }
 
+    static final String KEPT_OLD_CODE = "다시 분석: AI 제안을 받지 못해 이전 부호를 남겼습니다.";
     static final String CODE_ONE_FAILED = "프로그램 오류로 AI 제안을 정리하지 못했습니다. 부호를 직접 입력해 주세요.";
 
     /**
@@ -456,7 +464,7 @@ public class CodingService {
         if (c.isLocationUncertain()) {
             return CHECK;
         }
-        if (c.getRuleIssues() != null && c.getRuleIssues().stream().anyMatch(i -> i.startsWith("흰 공간:"))) {
+        if (c.getRuleIssues() != null && c.getRuleIssues().stream().anyMatch(i -> i.startsWith("흰 공간:") || i.equals(KEPT_OLD_CODE))) {
             return CHECK;
         }
         if (c.getRuleIssues() != null && c.getRuleIssues().stream().anyMatch(i -> !i.startsWith("반응영역"))) {
