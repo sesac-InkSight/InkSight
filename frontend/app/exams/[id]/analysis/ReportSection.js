@@ -31,6 +31,10 @@ function withErrorReason(message, error) {
   return message;
 }
 
+// 로그인은 30분 동안 요청이 없으면 풀린다. 글을 고치는 동안에는 요청이 없어서, 저장이나 확정에서 처음 알게 된다.
+const LOGIN_AGAIN = "로그인이 풀렸습니다. 이 화면은 그대로 두고 새 탭에서 로그인한 뒤 다시 눌러 주세요.";
+const isLoggedOut = (error) => error instanceof ApiError && error.status === 401;
+
 // ③ 보고서 작성. AI 초안을 임상심리사가 수정하고 수동 저장한 뒤 확정한다.
 export default function ReportSection({ doc, setDoc, busy, run }) {
   const report = doc.report;
@@ -58,6 +62,7 @@ function ReportEditor({ doc, setDoc, busy, run }) {
   const [saveUncertain, setSaveUncertain] = useState(false);
   const [confirmFailed, setConfirmFailed] = useState(false);
   const [confirmUncertain, setConfirmUncertain] = useState(false);
+  const [loggedOut, setLoggedOut] = useState(false);
 
   const actionLock = useRef(false);
   const active = useRef(false);
@@ -214,6 +219,7 @@ function ReportEditor({ doc, setDoc, busy, run }) {
 
       setDoc(updated);
       setSavedText(updated.report.text);
+      setLoggedOut(false);
       setSaveFailed(false);
       setSaveUncertain(false);
       setConfirmFailed(false);
@@ -223,6 +229,7 @@ function ReportEditor({ doc, setDoc, busy, run }) {
     } catch (error) {
       if (active.current) {
         setSaveFailed(true);
+        setLoggedOut(isLoggedOut(error));
 
         // 요청 거절은 새로운 불확실성을 만들지 않는다.
         // 이전 요청의 불확실성은 정상 저장이 확인될 때까지 유지한다.
@@ -243,12 +250,15 @@ function ReportEditor({ doc, setDoc, busy, run }) {
 
     try {
       latest = await api.getAnalysis(doc.id);
-    } catch {
+    } catch (error) {
       if (!active.current) return "inactive";
-      return "unknown";
+      if (!isLoggedOut(error)) return "unknown";
+      setLoggedOut(true);
+      return "loggedOut";
     }
 
     if (!active.current) return "inactive";
+    setLoggedOut(false);
 
     if (
       !latest ||
@@ -292,6 +302,8 @@ function ReportEditor({ doc, setDoc, busy, run }) {
 
         if (!active.current || result === "inactive") return;
 
+        if (result === "loggedOut") throw new Error(LOGIN_AGAIN);
+
         if (result === "complete") {
           toast("보고서가 확정된 것을 확인했습니다.");
           return;
@@ -316,6 +328,8 @@ function ReportEditor({ doc, setDoc, busy, run }) {
         if (!active.current) return;
 
         if (!result.success) {
+          if (isLoggedOut(result.error)) throw new Error(LOGIN_AGAIN);
+
           throw new Error(
             withErrorReason(
               "보고서를 저장하지 못해 확정하지 않았습니다. 다시 시도해 주세요.",
@@ -342,6 +356,12 @@ function ReportEditor({ doc, setDoc, busy, run }) {
         }
       } catch (error) {
         if (!active.current) return;
+
+        // 401은 서버가 요청을 처리하기 전에 거절한 것이라 확정 결과를 따질 필요가 없다.
+        if (isLoggedOut(error)) {
+          setLoggedOut(true);
+          throw new Error(LOGIN_AGAIN);
+        }
 
         // 4xx 응답이어도 이미 확정되었을 수 있으므로 재조회를 유지한다.
         const result = await reconcileConfirmation(text);
@@ -375,6 +395,7 @@ function ReportEditor({ doc, setDoc, busy, run }) {
 
       if (!active.current) return;
 
+      setLoggedOut(false);
       setConfirmFailed(false);
       setConfirmUncertain(false);
       setDoc(updated);
@@ -465,6 +486,14 @@ function ReportEditor({ doc, setDoc, busy, run }) {
           <h3 className={styles.docTitle}>
             해석 보고서 {editing ? "초안 (직접 고칠 수 있음)" : ""}
           </h3>
+          {editing && loggedOut && (
+            <div className="error" role="alert">
+              {LOGIN_AGAIN}{" "}
+              <a className="btn sm pri" href="/login" target="_blank" rel="noopener noreferrer">
+                새 탭에서 로그인
+              </a>
+            </div>
+          )}
           <div className={styles.repGrid}>
             <div>
               {editing ? (
