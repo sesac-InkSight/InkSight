@@ -35,6 +35,23 @@ function withErrorReason(message, error) {
 const LOGIN_AGAIN = "로그인이 풀렸습니다. 이 화면은 그대로 두고 새 탭에서 로그인한 뒤 다시 눌러 주세요.";
 const isLoggedOut = (error) => error instanceof ApiError && error.status === 401;
 
+// 근거 이름은 "영역 / core.R"처럼 온다. 요약표의 묶음 이름(core 등)은 떼고 보여 준다.
+const SUMMARY_GROUP =
+  /(^|\/ )(?:location|fq|determinants|contents|approach|specialScores|core|ideation|affect|mediation|processing|interpersonal|selfPerception|specialIndices)\./;
+const shortName = (key) =>
+  key.replace(SUMMARY_GROUP, "$1").replace(/\.score$/, "").replace(/\.left$/, " 왼쪽").replace(/\.right$/, " 오른쪽");
+
+// 표에 보일 [이름, 값]. 묶음을 떼면 다른 지표와 같아지는 이름(a:p 등)은 구분되게 원래 이름을 둔다.
+function basisRows(basis) {
+  const entries = Object.entries(basis || {});
+  const names = entries.map(([key]) => shortName(key));
+  return entries.map(([key, value], i) => [
+    key,
+    names.indexOf(names[i]) === names.lastIndexOf(names[i]) ? names[i] : key,
+    value,
+  ]);
+}
+
 // ③ 보고서 작성. AI 초안을 임상심리사가 수정하고 수동 저장한 뒤 확정한다.
 export default function ReportSection({ doc, setDoc, busy, run }) {
   const report = doc.report;
@@ -532,9 +549,9 @@ function ReportEditor({ doc, setDoc, busy, run }) {
               <h5>초안이 근거로 쓴 점수</h5>
               <table>
                 <tbody>
-                  {Object.entries(report.basis || {}).map(([k, v]) => (
+                  {basisRows(report.basis).map(([k, name, v]) => (
                     <tr key={k}>
-                      <td>{k}</td>
+                      <td>{name}</td>
                       <td className="code">{v}</td>
                     </tr>
                   ))}
