@@ -403,6 +403,24 @@ function ReportEditor({ doc, setDoc, busy, run }) {
     });
   };
 
+  // 확정하지 않고 지금까지 고친 글만 저장한다.
+  const save = () =>
+    execute("saving", async () => {
+      const result = await persist(text);
+
+      if (!active.current) return;
+
+      if (!result.success) {
+        if (isLoggedOut(result.error)) throw new Error(LOGIN_AGAIN);
+
+        throw new Error(
+          withErrorReason("보고서를 저장하지 못했습니다. 다시 시도해 주세요.", result.error),
+        );
+      }
+
+      toast("임시 저장했습니다.");
+    });
+
   const reopen = () =>
     execute("reopening", async () => {
       const updated = await api.reopenReport(doc.id);
@@ -432,6 +450,7 @@ function ReportEditor({ doc, setDoc, busy, run }) {
 
   const statusText =
     operation === "confirming" ? "확정 처리 중"
+    : operation === "saving" ? "저장 중"
     : confirmUncertain ? "확정 결과 확인 필요"
     : saveFailed ? "저장 실패"
     : saveUncertain ? "저장 결과 확인 필요 · 다시 저장"
@@ -536,7 +555,7 @@ function ReportEditor({ doc, setDoc, busy, run }) {
               <span className={styles.note}>
                 {confirmUncertain
                   ? "확정 상태를 확인한 뒤 보고서를 수정하거나 확정해 주세요."
-                  : "수정한 내용은 보고서를 확정할 때 함께 저장됩니다. 확정한 보고서만 내려받을 수 있습니다."}
+                  : "[임시 저장]을 누르거나 보고서를 확정하면 저장됩니다. 확정한 보고서만 내려받을 수 있습니다."}
               </span>
 
               {text !== report.aiDraft && (
@@ -548,6 +567,14 @@ function ReportEditor({ doc, setDoc, busy, run }) {
                   AI 초안으로 되돌리기
                 </button>
               )}
+
+              <button
+                className="btn sm"
+                disabled={blocked || confirmUncertain || !dirty}
+                onClick={save}
+              >
+                임시 저장
+              </button>
 
               <button
                 className="btn ok"
