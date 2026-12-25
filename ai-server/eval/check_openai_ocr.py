@@ -60,6 +60,10 @@ def summarize(text: str) -> tuple[list[str], dict | None]:
     return sorted(set(problems)), draft
 
 
+def _list(value) -> list:
+    return value if isinstance(value, list) else []
+
+
 async def check(jpeg: bytes, client: LLMClient) -> int:
     t0 = time.monotonic()
     try:
@@ -73,11 +77,12 @@ async def check(jpeg: bytes, client: LLMClient) -> int:
     print(f"호출 성공: 모델 {client.ocr_model}, {time.monotonic() - t0:.1f}초, 토큰 {result.usage}")
     problems, draft = summarize(result.text)
     if draft is not None:
-        cards = [c for c in draft.get("cards", []) if isinstance(c, dict)]
-        rows = sum(len(c.get("responses") or []) for c in cards)
+        # 모양이 틀린 답도 여기까지 온다. 목록과 객체만 골라 보여 주고, 틀린 점은 아래에서 알린다
+        cards = [c for c in _list(draft.get("cards")) if isinstance(c, dict)]
+        rows = sum(len(_list(c.get("responses"))) for c in cards)
         print(f"읽은 카드 {len(cards)}장, 반응 {rows}행 (카드 번호: {[c.get('cardNo') for c in cards]})")
         for c in cards[:2]:
-            for r in (c.get("responses") or [])[:2]:
+            for r in [r for r in _list(c.get("responses")) if isinstance(r, dict)][:2]:
                 print(f"  - {str(r.get('responseText'))[:40]!r} / {str(r.get('inquiryText'))[:40]!r}")
     if problems:
         print("서비스가 기대하는 모양과 다릅니다:")
