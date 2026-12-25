@@ -207,6 +207,27 @@ class DocxExporterTest {
     }
 
     @Test
+    void cardColumnShowsHowTheCardWasTurned() throws Exception {
+        ExamDocument doc = new ExamDocument();
+        doc.setClientCode("C-1");
+        doc.setExamDate("2026-12-13");
+        for (String rotation : new String[]{null, "<", ">", "v"}) {
+            ExamDocument.Response r = new ExamDocument.Response();
+            r.setCard("I");
+            r.setRotation(rotation);
+            doc.getResponses().add(r);
+        }
+        DocxExporter exporter = new DocxExporter(new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards")));
+
+        try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(exporter.export(doc)))) {
+            var rows = out.getTables().getFirst().getRows();
+            // 화면처럼 바로 본 카드는 표시 없이, 돌려 본 카드만 방향을 붙인다
+            assertEquals(java.util.List.of("I", "I <", "I >", "I ∨"),
+                    rows.stream().skip(1).map(row -> row.getCell(1).getText()).toList());
+        }
+    }
+
+    @Test
     void endsWithLogoAndInksightNote() throws Exception {
         ExamDocument doc = new ExamDocument();
         doc.setClientCode("C-1");

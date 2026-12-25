@@ -105,6 +105,14 @@ public class DocxExporter {
         return draft == null || draft.isBlank() ? "" : draft + " (확정 전)";
     }
 
+    /** 카드 칸의 글자. 돌려 본 카드는 기록 화면과 같은 기호(&lt; &gt; ∨)를 붙인다 */
+    static String cardText(ExamDocument.Response r) {
+        if (r.getRotation() == null) {
+            return r.getCard();
+        }
+        return r.getCard() + " " + ("v".equals(r.getRotation()) ? "∨" : r.getRotation());
+    }
+
     private static void heading(String font, XWPFDocument d, String text) {
         XWPFParagraph p = d.createParagraph();
         p.setSpacingBefore(240);
@@ -500,7 +508,7 @@ public class DocxExporter {
                 for (int i = 0; i < doc.getResponses().size(); i++) {
                     ExamDocument.Response r = doc.getResponses().get(i);
                     cell(font, codes, i + 1, 0, String.valueOf(r.getNo()), false);
-                    cell(font, codes, i + 1, 1, r.getCard(), false);
+                    cell(font, codes, i + 1, 1, cardText(r), false);
                     if (!picture(codes, i + 1, r)) {
                         missing++;
                     }
