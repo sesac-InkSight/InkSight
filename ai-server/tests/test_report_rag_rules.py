@@ -1,6 +1,6 @@
 """보고서 RAG: 통제와 스트레스 내성 해석 규칙(report_knowledge/control.json) 시험.
 
-기존 tests/test_interpretation_rules.py는 RuleResult 생성과 호환용 evaluate_control_001(정수 인자)만 본다.
+기존 tests/test_interpretation_rules.py는 RuleResult 생성만 본다.
 여기서는 실제 서비스가 보내는 중첩 요약표 구조(14개 영역, core.Adj D는 부호 붙은 문자열,
 specialIndices.CDI.score는 정수)를 흉내 낸 가상 데이터로 JSON 규칙 판단(evaluate_control)과
 보고서 생성 직전 정리(prepare_rule_results), v7 사용자 메시지 연결을 확인한다.
