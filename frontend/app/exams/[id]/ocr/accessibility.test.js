@@ -94,16 +94,16 @@ it("↑↓와 다시 읽기를 눌러도 포커스가 남는다", async () => {
     button.focus();
     await act(async () => button.click());
   };
-  const arrow = (i, name) => photo(i).querySelector(`[aria-label="${name}"]`);
+  const arrow = (i, dir) => photo(i).querySelector(`[aria-label="${i + 1}번 사진 ${dir}로 옮기기"]`);
 
   // 가운데로 옮기면 누른 버튼에 남고, 맨 끝에 닿아 버튼이 꺼지면 반대쪽 버튼으로 간다
-  await press(arrow(2, "앞으로"));
-  expect(document.activeElement).toBe(arrow(1, "앞으로"));
-  await press(arrow(1, "앞으로"));
-  expect(document.activeElement).toBe(arrow(0, "뒤로"));
-  await press(arrow(0, "뒤로"));
-  await press(arrow(1, "뒤로"));
-  expect(document.activeElement).toBe(arrow(2, "앞으로"));
+  await press(arrow(2, "위"));
+  expect(document.activeElement).toBe(arrow(1, "위"));
+  await press(arrow(1, "위"));
+  expect(document.activeElement).toBe(arrow(0, "아래"));
+  await press(arrow(0, "아래"));
+  await press(arrow(1, "아래"));
+  expect(document.activeElement).toBe(arrow(2, "위"));
 
   upload.mockRejectedValueOnce(new Error("올리기 실패"));
   await press([...host.querySelectorAll("button")].find((b) => b.textContent.startsWith("이미지 분석")));
@@ -168,5 +168,29 @@ it("확인이 필요한 카드 탭은 색 말고도 !로 알려 준다", async (
   expect(tab().textContent).toBe("! I1");
   await act(async () => button("확인했음").click());
   expect(tab().textContent).toBe("I1");
+  act(() => root.unmount());
+});
+
+it("사진과 행마다 있는 버튼은 몇 번 것인지 이름으로 알려 준다", async () => {
+  URL.createObjectURL = () => "blob:x";
+  read.mockResolvedValueOnce({
+    id: 1,
+    status: "DONE",
+    result: { cards: [{ cardNo: 1, responses: [{ responseText: "나비", needsReview: true }] }] },
+  });
+  upload.mockResolvedValueOnce({ id: 1, status: "PENDING" }).mockRejectedValueOnce(new Error("올리기 실패"));
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  await act(async () => root.render(createElement(OcrPage)));
+  const input = host.querySelector('input[type="file"]');
+  const files = ["a.jpg", "b.jpg"].map((name) => new File(["x"], name, { type: "image/jpeg" }));
+  Object.defineProperty(input, "files", { value: files });
+  await act(async () => {
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await act(async () => [...host.querySelectorAll("button")].find((b) => b.textContent.startsWith("이미지 분석")).click());
+
+  const names = [...host.querySelectorAll("ol li button")].map((b) => b.getAttribute("aria-label"));
+  expect(names).toEqual(["1번 사진 삭제", "2번 사진 다시 읽기", "2번 사진 삭제", "1번 반응 확인했음", "1번 반응 삭제"]);
   act(() => root.unmount());
 });

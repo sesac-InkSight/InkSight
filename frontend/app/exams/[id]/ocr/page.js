@@ -542,10 +542,10 @@ export default function OcrPage() {
                     <span className="sp" />
                     {!it.job && !it.error && !anyBusy && (
                       <>
-                        <button className="btn sm" disabled={i === 0} onClick={(e) => pressMove(e.currentTarget, it.id, -1)} aria-label="앞으로">
+                        <button className="btn sm" disabled={i === 0} onClick={(e) => pressMove(e.currentTarget, it.id, -1)} aria-label={`${i + 1}번 사진 위로 옮기기`}>
                           ↑
                         </button>
-                        <button className="btn sm" disabled={i === items.length - 1} onClick={(e) => pressMove(e.currentTarget, it.id, 1)} aria-label="뒤로">
+                        <button className="btn sm" disabled={i === items.length - 1} onClick={(e) => pressMove(e.currentTarget, it.id, 1)} aria-label={`${i + 1}번 사진 아래로 옮기기`}>
                           ↓
                         </button>
                       </>
@@ -557,12 +557,13 @@ export default function OcrPage() {
                           e.currentTarget.parentElement.querySelector("b").focus(); // 누른 버튼이 없어지므로 사진 제목으로 옮긴다
                           readOne(it);
                         }}
+                        aria-label={`${i + 1}번 사진 ${it.job && it.job.status !== "FAILED" ? "상태 다시 확인" : "다시 읽기"}`}
                       >
                         {it.job && it.job.status !== "FAILED" ? "상태 다시 확인" : "다시 읽기"}
                       </button>
                     )}
                     {!busyOf(it) && it.job?.status !== "CONFIRMED" && (
-                      <button className="btn sm danger" onClick={() => removeItem(it.id)}>
+                      <button className="btn sm danger" onClick={() => removeItem(it.id)} aria-label={`${i + 1}번 사진 삭제`}>
                         삭제
                       </button>
                     )}
@@ -638,12 +639,16 @@ export default function OcrPage() {
                         )}
                         <span className="sp" />
                         {r.needsReview && editable && !r.locked && (
-                          <button className="btn sm" onClick={() => editRow(r.itemId, r.key, { needsReview: false })}>
+                          <button
+                            className="btn sm"
+                            onClick={() => editRow(r.itemId, r.key, { needsReview: false })}
+                            aria-label={`${i + 1}번 반응 확인했음`}
+                          >
                             확인했음
                           </button>
                         )}
                         {editable && !r.locked && (
-                          <button className="btn sm danger" onClick={() => removeRow(r.itemId, r.key)}>
+                          <button className="btn sm danger" onClick={() => removeRow(r.itemId, r.key)} aria-label={`${i + 1}번 반응 삭제`}>
                             삭제
                           </button>
                         )}
