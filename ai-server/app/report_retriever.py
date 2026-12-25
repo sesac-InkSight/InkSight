@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 import math
 import os
 import tempfile
@@ -21,6 +22,8 @@ from app.interpretation_rules import (
     get_indicator_value,
 )
 
+
+log = logging.getLogger("inksight.report")
 
 EMBEDDING_DIMENSION = 1536
 
@@ -521,29 +524,34 @@ def retrieve_control_context(
 
     knowledge = load_control_context()
 
-    vectors = load_context_vectors(
-        knowledge,
-        KNOWLEDGE_DIR / "control_vectors.json",
-    )
-
     required_results = retrieve_required_context(
         summary,
         knowledge,
     )
 
-    query_text = build_control_query_text()
+    # 필수 검색이 모든 지식을 돌려주므로, 벡터가 없거나 지식 파일과 안 맞으면 의미 검색 없이 만든다.
+    try:
+        vectors = load_context_vectors(
+            knowledge,
+            KNOWLEDGE_DIR / "control_vectors.json",
+        )
 
-    query_vector = load_query_vector(
-        query_text,
-        KNOWLEDGE_DIR / "control_query_vector.json",
-    )
+        query_text = build_control_query_text()
 
-    semantic_results = retrieve_semantic_context(
-        query_vector,
-        knowledge,
-        vectors,
-        top_k,
-    )
+        query_vector = load_query_vector(
+            query_text,
+            KNOWLEDGE_DIR / "control_query_vector.json",
+        )
+
+        semantic_results = retrieve_semantic_context(
+            query_vector,
+            knowledge,
+            vectors,
+            top_k,
+        )
+    except (OSError, ValueError) as e:
+        log.warning("전문 지식 의미 검색을 건너뜀: %s", type(e).__name__)
+        return required_results
 
     return merge_context_results(
         required_results,
