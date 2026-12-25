@@ -71,6 +71,8 @@ public class HwpxExporter {
             }
             return body;
         } catch (ResourceAccessException e) {
+            // ConnectException 이면 서버에 닿지 못한 것, HttpTimeoutException 이면 시간 초과
+            log.warn("AI 서버 HWPX 연결 실패: {}", e.getCause().getClass().getSimpleName());
             throw new ApiException(HttpStatus.BAD_GATEWAY, "AI 서버에 연결하지 못했거나 시간 제한을 넘겼습니다.");
         } catch (RestClientResponseException e) {
             log.warn("AI 서버 HWPX 오류 {}", e.getStatusCode().value());

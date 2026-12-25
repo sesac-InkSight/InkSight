@@ -12,6 +12,40 @@ import org.junit.jupiter.api.Test;
 
 class HwpxExporterTest {
     @Test
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void timeoutIsLogged(org.springframework.boot.test.system.CapturedOutput output) throws Exception {
+        // 접속은 받아 주지만 아무 답도 하지 않는 서버
+        try (var silent = new java.net.ServerSocket(0)) {
+            var factory = new org.springframework.http.client.JdkClientHttpRequestFactory();
+            factory.setReadTimeout(java.time.Duration.ofMillis(300));
+            var exporter = new HwpxExporter(new CardImageRenderer(Path.of("../frontend/public/cards")),
+                    org.springframework.web.client.RestClient.builder()
+                            .baseUrl("http://127.0.0.1:" + silent.getLocalPort()).requestFactory(factory).build());
+
+            org.junit.jupiter.api.Assertions.assertThrows(com.inksight.common.ApiException.class,
+                    () -> exporter.export(new ExamDocument()));
+        }
+
+        assertTrue(output.getAll().contains("AI 서버 HWPX 연결 실패: HttpTimeoutException"), "시간 초과가 기록에 남아야 합니다");
+    }
+
+    @Test
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void connectionFailureIsLogged(org.springframework.boot.test.system.CapturedOutput output) throws Exception {
+        int port;
+        try (var socket = new java.net.ServerSocket(0)) {
+            port = socket.getLocalPort(); // 닫고 나면 아무도 듣지 않는 포트
+        }
+        var exporter = new HwpxExporter(new CardImageRenderer(Path.of("../frontend/public/cards")),
+                org.springframework.web.client.RestClient.create("http://127.0.0.1:" + port));
+
+        org.junit.jupiter.api.Assertions.assertThrows(com.inksight.common.ApiException.class,
+                () -> exporter.export(new ExamDocument()));
+
+        assertTrue(output.getAll().contains("AI 서버 HWPX 연결 실패: ConnectException"), "원인 종류가 기록에 남아야 합니다");
+    }
+
+    @Test
     void cutOffDownloadIsReportedAsAiServerFailure() throws Exception {
         var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
