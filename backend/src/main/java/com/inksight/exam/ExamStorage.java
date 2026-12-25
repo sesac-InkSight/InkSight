@@ -23,6 +23,8 @@ import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
@@ -194,6 +196,21 @@ public class ExamStorage {
     }
 
     /** 검사가 없어질 때(삭제·탈퇴) 파일을 지운다. 이 뒤로 같은 검사의 파일은 다시 쓰지 못한다 */
+    public void deleteAfterCommit(long id, String fileName) {
+        // 파일은 DB 삭제가 커밋된 뒤에 지운다. 커밋이 실패(롤백)했는데 원본 파일만 없어지는 일을 막기 위해서다.
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try {
+                    delete(fileName);
+                } catch (RuntimeException e) {
+                    // 검사는 이미 지워졌다. 남은 파일은 암호화되어 있고 목록에 나오지 않는다
+                    log.warn("검사 {}의 기록 파일을 지우지 못했습니다", id);
+                }
+            }
+        });
+    }
+
     public void delete(String fileName) {
         synchronized (lockOf(fileName)) {
             deleted.add(keyOf(fileName));

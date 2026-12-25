@@ -147,16 +147,14 @@ public class AccountService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "지금 비밀번호가 맞지 않습니다.");
         }
 
-        // 로컬 파일 리스트
-        List<String> fileNameList = exams.findByUserId(u.getId()).stream().map(ExamFile::getFileName).toList();
+        // 유저를 지우면 조회할 수 없으므로 검사 목록을 먼저 읽는다
+        List<ExamFile> files = exams.findByUserId(u.getId());
 
         // 유저 삭제
         users.delete(u);
         sessions.revokeAll(u.getEmail()); // 다른 기기에서 열려 있는 로그인을 끊는다.
 
-        // 실제 로컬 파일 삭제
-        for(String f : fileNameList) {
-            storage.delete(f);
-        }
+        // 로컬 파일은 커밋된 뒤에 지워진다
+        files.forEach(f -> storage.deleteAfterCommit(f.getId(), f.getFileName()));
     }
 }
