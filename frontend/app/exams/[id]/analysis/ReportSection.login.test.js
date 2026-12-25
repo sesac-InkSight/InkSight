@@ -27,13 +27,15 @@ async function open(edit) {
   const run = (task) => task().catch((e) => errors.push(e.message));
   await act(async () => root.render(createElement(ReportSection, { doc: doc("REPORT", "초안"), setDoc() {}, busy: false, run })));
   const box = host.querySelector("textarea");
-  if (edit) {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(box, edit);
-    await act(async () => box.dispatchEvent(new Event("input", { bubbles: true })));
-  }
+  const type = (value) => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(box, value);
+    return act(async () => box.dispatchEvent(new Event("input", { bubbles: true })));
+  };
+  if (edit) await type(edit);
   return {
     errors,
     box,
+    type,
     login: () => host.querySelector('a[href="/login"]'),
     status: () => host.querySelector('[role="status"]').textContent,
     saveButton: () => [...host.querySelectorAll("button")].find((b) => b.textContent === "임시 저장"),
@@ -76,7 +78,7 @@ it("임시 저장은 확정하지 않고 고친 글만 저장한다", async () =
 
   const edited = await open("고친 글");
   await edited.save();
-  expect(api.saveReport).toHaveBeenCalledWith(1, "고친 글");
+  expect(api.saveReport).toHaveBeenCalledWith(1, "고친 글", "초안"); // 고치기 시작한 글을 함께 보낸다
   expect(api.confirmReport).not.toHaveBeenCalled();
   expect(edited.status()).toBe("✓ 저장 완료");
   expect(edited.saveButton().disabled).toBe(true);
@@ -95,5 +97,20 @@ it.each([
   expect(screen.status()).toBe("저장 실패");
   expect(screen.box.value).toBe("고친 글");
   expect(screen.saveButton().disabled).toBe(false);
+  screen.close();
+});
+
+it("저장 응답만 못 받았으면, 다음 저장은 서버에 들어간 글을 기준으로 보낸다", async () => {
+  api.saveReport = vi.fn(() => Promise.reject(new ApiError(0, "연결 끊김")));
+  const screen = await open("고친 글");
+  await screen.save();
+
+  api.getAnalysis = vi.fn(async () => doc("REPORT", "고친 글")); // 사실은 저장돼 있었다
+  api.saveReport = vi.fn(async (_, text) => doc("REPORT", text));
+  await screen.type("더 고친 글");
+  await screen.save();
+
+  expect(api.saveReport).toHaveBeenCalledWith(1, "더 고친 글", "고친 글");
+  expect(screen.status()).toBe("✓ 저장 완료");
   screen.close();
 });

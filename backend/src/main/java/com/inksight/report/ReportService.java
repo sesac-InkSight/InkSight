@@ -10,6 +10,7 @@ import com.inksight.score.ExamSummaryDto;
 import com.inksight.score.ExamSummaryRepository;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
@@ -139,14 +140,29 @@ public class ReportService {
         }
     }
 
-    /** 보고서 글 수동 저장. 부호와 점수는 이 단계에서 바꾸지 않는다. */
     public ExamDocument saveText(long examId, String text) {
+        return saveText(examId, text, null);
+    }
+
+    /**
+     * 보고서 글 수동 저장. 부호와 점수는 이 단계에서 바꾸지 않는다.
+     * baseText는 화면이 고치기 시작한 글이다. 그사이 다른 탭에서 바뀌었으면 덮지 않는다(null이면 확인하지 않음).
+     * 확인과 저장 사이에 다른 저장이 끼지 않게 한 번에 하나씩 처리한다(서버 1대 기준).
+     */
+    public synchronized ExamDocument saveText(long examId, String text, String baseText) {
         ExamDocument doc = exams.get(examId);
         if (doc.getState() != ExamState.REPORT || doc.getReport() == null) {
             throw ApiException.conflict("보고서 작성 단계가 아닙니다.");
         }
 
-        doc.getReport().setText(text == null ? "" : text);
+        String next = text == null ? "" : text;
+        String current = Objects.toString(doc.getReport().getText(), "");
+        // 저장 응답만 못 받고 다시 보낸 경우(current == next)는 잃을 것이 없으므로 받는다
+        if (baseText != null && !current.equals(baseText) && !current.equals(next)) {
+            throw ApiException.conflict("다른 탭이나 화면에서 보고서가 먼저 바뀌었습니다. 고친 글을 복사해 둔 뒤 새로 고쳐 주세요.");
+        }
+
+        doc.getReport().setText(next);
         exams.save(doc);
         return doc;
     }

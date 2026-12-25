@@ -81,6 +81,7 @@ function ReportEditor({ doc, setDoc, busy, run }) {
   const [confirmUncertain, setConfirmUncertain] = useState(false);
   const [loggedOut, setLoggedOut] = useState(false);
 
+  const unsure = useRef(new Set()); // 응답을 못 받아 저장됐는지 모르는 글
   const actionLock = useRef(false);
   const active = useRef(false);
 
@@ -219,7 +220,14 @@ function ReportEditor({ doc, setDoc, busy, run }) {
   // 서버 저장에 성공한 경우에만 저장 완료 상태로 변경한다.
   const persist = async (value) => {
     try {
-      const updated = await api.saveReport(doc.id, value);
+      // 서버는 고치기 시작한 글이 그대로일 때만 저장한다. 응답을 못 받은 저장이 실은 들어갔으면 그 글이 기준이다.
+      let base = savedText;
+      if (unsure.current.size) {
+        const latest = await api.getAnalysis(doc.id);
+        if (unsure.current.has(latest?.report?.text)) base = latest.report.text;
+      }
+
+      const updated = await api.saveReport(doc.id, value, base);
 
       if (!active.current) {
         return { success: false, error: null };
@@ -234,6 +242,7 @@ function ReportEditor({ doc, setDoc, busy, run }) {
         throw new Error("저장 응답이 요청한 보고서 내용과 일치하지 않습니다.");
       }
 
+      unsure.current.clear();
       setDoc(updated);
       setSavedText(updated.report.text);
       setLoggedOut(false);
@@ -251,6 +260,7 @@ function ReportEditor({ doc, setDoc, busy, run }) {
         // 요청 거절은 새로운 불확실성을 만들지 않는다.
         // 이전 요청의 불확실성은 정상 저장이 확인될 때까지 유지한다.
         if (!isRejectedRequest(error)) {
+          unsure.current.add(value);
           setSaveUncertain(true);
         }
 
