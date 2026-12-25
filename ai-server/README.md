@@ -71,7 +71,8 @@ Promptfoo:
 ```bash
 cd eval
 npm install
-../.venv/Scripts/python make_tests.py
+../.venv/Scripts/python make_tests.py                  # Mac: ../.venv/bin/python
+export PROMPTFOO_PYTHON=../.venv/bin/python            # Windows PowerShell: $env:PROMPTFOO_PYTHON="..\.venv\Scripts\python.exe"
 npx promptfoo eval      # 결과 보기: npx promptfoo view
 ```
 
