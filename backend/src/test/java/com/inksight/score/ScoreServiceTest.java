@@ -77,6 +77,29 @@ public class ScoreServiceTest {
         assertEquals(ideation.get("Lv2"), result2.getIdeation().get("Lv2"));
     }
 
+    @Test
+    @DisplayName("저장한 뒤에도 직접 고친 칸을 알 수 있고, 계산값으로 되돌릴 수 있다")
+    void overriddenCellsAreKnownAndCanBeReset() {
+        long id = makeDocument().getId();
+        Object calculatedR = makeSummary(id).getCore().get("R");
+
+        ExamSummaryDto overrides = new ExamSummaryDto();
+        overrides.setCore(Map.of("R", 25));
+        // 화면은 비율 칸의 고치지 않은 쪽도 함께 보낸다. 값이 같으면 고친 것이 아니다
+        overrides.setMediation(Map.of("XA%", 0.5));
+        ExamDocument saved = scoreService.saveOverrides(id, overrides);
+
+        assertEquals(List.of("core.R", "mediation.XA%"), saved.getSummary().getOverridden());
+        assertEquals(saved.getSummary().getOverridden(), examService.get(id).getSummary().getOverridden());
+
+        ExamDocument reset = scoreService.resetSummary(id, saved.getRecordVersion());
+
+        assertEquals(List.of(), reset.getSummary().getOverridden());
+        assertEquals(calculatedR, examService.get(id).getSummary().getCore().get("R"));
+        assertEquals(calculatedR, ExamSummaryDto.from(summaryRepository.findByExamId(id)).getCore().get("R"));
+        assertThrows(ApiException.class, () -> scoreService.resetSummary(id, saved.getRecordVersion()), "옛 번호");
+    }
+
     private ExamSummaryDto makeSummary(long id) {
         CodedExams.save(examService, id, new ArrayList<>(List.of(
             response(1, "I", "Wo Fo A P 1.0"),

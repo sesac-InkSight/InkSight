@@ -78,6 +78,7 @@ public class ReportService {
         if (previous != null) {
             latest.setNote(previous.getNote());
             latest.setConfirmed(previous.isConfirmed());
+            latest.setOverridden(previous.getOverridden());
         }
 
         return latest;

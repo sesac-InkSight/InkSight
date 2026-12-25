@@ -36,6 +36,8 @@ public class ExamSummaryDto {
     /** 추가 기록 사항 */
     private String note;
     private boolean confirmed;
+    /** 계산값과 다르게 직접 고친 칸("core.R"). 저장할 때 계산한다 */
+    private List<String> overridden = new ArrayList<>();
 
     public ExamSummaryDto() {
     }
