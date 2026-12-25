@@ -2,6 +2,8 @@
 import asyncio
 import json
 import logging
+import re
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
@@ -15,6 +17,7 @@ from app.report import FakeReportClient, ReportError, report_settings
 from app.report_api import create_report_router
 from app.report_evidence_restore import java_string, restore_evidence_types
 from app.report_interpretation_v2 import build_control_report_context_v2 as build
+from app.report_prompts import PROMPT_VERSION
 from app.report_judge_runner import FakeJudgeClient, judge_settings, make_judge_client
 from tests.test_report_v16_judge_v5 import EVERY, generate, judge_data, numbers, reply_for, verdict
 from tests.v12_support import StubClient, dumps, make_summary, offline  # noqa: F401
@@ -34,7 +37,7 @@ def stored(value):
 def body(summary=SUMMARY, **changed):
     response, _ = generate(summary)
     basis = {f"{s.section} / {x.name}": stored(x.value) for s in response.evidenceScores for x in s.scores}
-    return {"examId": 1, "summary": summary, "content": response.content, "basis": basis, "reportVersion": "v16", **changed}
+    return {"examId": 1, "summary": summary, "content": response.content, "basis": basis, "reportVersion": PROMPT_VERSION, **changed}
 
 
 def client_for(reply, usage=USAGE):
@@ -55,6 +58,12 @@ class Raising(StubClient):
     async def complete(self, system, user, schema=None):
         self.calls.append((system, user, schema))
         raise self.error
+
+
+def test_backend_judges_the_version_that_is_generated():
+    """프롬프트 버전만 올리면 새 보고서의 평가가 모두 거절된다. Java 상수와 평가 쪽(report_judge_*)을 함께 바꾼다."""
+    java = Path(__file__).parents[2] / "backend/src/main/java/com/inksight/exam/ExamReportJudgeStorage.java"
+    assert re.findall(r'REPORT_VERSION = "(v\d+)"', java.read_text(encoding="utf-8")) == [PROMPT_VERSION]
 
 
 @pytest.mark.parametrize("name", EVERY)
