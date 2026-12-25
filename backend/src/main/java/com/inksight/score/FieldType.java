@@ -8,18 +8,39 @@ import java.util.Map;
 
 /** 구조적 요약 항목의 값 타입. 변환할 수 없으면 IllegalArgumentException 을 던진다. */
 public enum FieldType {
-    INTEGER("정수") {
+    /** 개수: 0 이상의 정수 */
+    INTEGER("0 이상의 정수") {
         @Override
         Object doConvert(Object v) {
             // 3, 3.0, "3", "3.0" 은 허용하고 3.5 처럼 소수부가 있으면 ArithmeticException
-            return toDecimal(v).intValueExact();
+            int n = toDecimal(v).intValueExact();
+            if (n < 0) throw new IllegalArgumentException();
+            return n;
         }
     },
-    DOUBLE("실수") {
+    DOUBLE("0 이상의 수") {
+        @Override
+        Object doConvert(Object v) {
+            double d = (double) SIGNED_DOUBLE.doConvert(v);
+            if (d < 0) throw new IllegalArgumentException();
+            return d;
+        }
+    },
+    /** 음수도 되는 수 (Zd) */
+    SIGNED_DOUBLE("실수") {
         @Override
         Object doConvert(Object v) {
             double d = toDecimal(v).doubleValue();
             if (!Double.isFinite(d)) throw new IllegalArgumentException();
+            return d;
+        }
+    },
+    /** 이름은 %지만 값은 비율이다 (XA% 등). 85%는 0.85 */
+    RATE("0에서 1 사이의 수") {
+        @Override
+        Object doConvert(Object v) {
+            double d = (double) DOUBLE.doConvert(v);
+            if (d > 1) throw new IllegalArgumentException();
             return d;
         }
     },

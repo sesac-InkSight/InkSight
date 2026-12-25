@@ -36,13 +36,13 @@ final class SummarySchema {
             entry("Blends:R.left", INTEGER), entry("Blends:R.right", INTEGER),
             entry("CP", INTEGER))),
         entry("mediation", Map.ofEntries(
-            entry("XA%", DOUBLE), entry("WDA%", DOUBLE), entry("X-%", DOUBLE),
+            entry("XA%", RATE), entry("WDA%", RATE), entry("X-%", RATE),
             entry("S-", INTEGER), entry("P", INTEGER),
-            entry("X+%", DOUBLE), entry("Xu%", DOUBLE))),
+            entry("X+%", RATE), entry("Xu%", RATE))),
         entry("processing", Map.ofEntries(
             entry("Zf", INTEGER), entry("W:D:Dd", RATIO3),
             entry("W:M.left", INTEGER), entry("W:M.right", INTEGER),
-            entry("Zd", DOUBLE), entry("PSV", INTEGER),
+            entry("Zd", SIGNED_DOUBLE), entry("PSV", INTEGER),
             entry("DQ+", INTEGER), entry("DQv", INTEGER))),
         entry("interpersonal", Map.ofEntries(
             entry("COP", INTEGER), entry("AG", INTEGER),
