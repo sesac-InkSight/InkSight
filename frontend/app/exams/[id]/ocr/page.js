@@ -176,6 +176,12 @@ export default function OcrPage() {
       return copy;
     });
 
+  // ↑↓를 누른 뒤에도 그 사진에 남는다. 맨 끝에 닿아 누른 버튼이 꺼지면 반대쪽 버튼으로 옮긴다
+  const pressMove = (button, itemId, dir) => {
+    flushSync(() => move(itemId, dir));
+    (button.disabled ? (dir < 0 ? button.nextElementSibling : button.previousElementSibling) : button).focus();
+  };
+
   // 서버에서 받은 작업 상태를 사진에 반영한다. 끝났으면 true
   const applyJob = (itemId, j) => {
     if (j.status === "PENDING" || j.status === "RUNNING") {
@@ -524,22 +530,28 @@ export default function OcrPage() {
               {items.map((it, i) => (
                 <li key={it.id}>
                   <div className={styles.rowHead}>
-                    <b>{i + 1}번 사진</b>
+                    <b tabIndex={-1}>{i + 1}번 사진</b>
                     {it.job && <span className={`${styles.badge} ${styles[it.job.status]}`}>{STATUS_LABEL[it.job.status]}</span>}
                     {it.job?.status === "DONE" && it.rows.length === 0 && <span className={styles.memo}>읽을 반응이 없는 쪽입니다</span>}
                     <span className="sp" />
                     {!it.job && !it.error && !anyBusy && (
                       <>
-                        <button className="btn sm" disabled={i === 0} onClick={() => move(it.id, -1)} aria-label="앞으로">
+                        <button className="btn sm" disabled={i === 0} onClick={(e) => pressMove(e.currentTarget, it.id, -1)} aria-label="앞으로">
                           ↑
                         </button>
-                        <button className="btn sm" disabled={i === items.length - 1} onClick={() => move(it.id, 1)} aria-label="뒤로">
+                        <button className="btn sm" disabled={i === items.length - 1} onClick={(e) => pressMove(e.currentTarget, it.id, 1)} aria-label="뒤로">
                           ↓
                         </button>
                       </>
                     )}
                     {(it.job?.status === "FAILED" || it.error) && (
-                      <button className="btn sm" onClick={() => readOne(it)}>
+                      <button
+                        className="btn sm"
+                        onClick={(e) => {
+                          e.currentTarget.parentElement.querySelector("b").focus(); // 누른 버튼이 없어지므로 사진 제목으로 옮긴다
+                          readOne(it);
+                        }}
+                      >
                         {it.job && it.job.status !== "FAILED" ? "상태 다시 확인" : "다시 읽기"}
                       </button>
                     )}

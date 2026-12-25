@@ -6,6 +6,7 @@ import OcrPage from "./page";
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const confirm = vi.hoisted(() => vi.fn());
+const upload = vi.hoisted(() => vi.fn(async () => ({ id: 1, status: "PENDING" })));
 vi.mock("next/navigation", () => ({ useParams: () => ({ id: "1" }), useRouter: () => ({ push: () => {} }) }));
 vi.mock("@/components/TopBar", () => ({ default: () => null }));
 vi.mock("@/lib/notify", () => ({ askNotifyPermission: () => {}, notify: () => {} }));
@@ -15,7 +16,7 @@ vi.mock("@/lib/api", () => ({
   api: {
     getOcrStatus: async () => ({ available: true }),
     discardOpenOcr: async () => {},
-    uploadOcr: async () => ({ id: 1, status: "PENDING" }),
+    uploadOcr: (...a) => upload(...a),
     getOcr: async () => ({ id: 1, status: "DONE", result: { cards: [{ cardNo: 1, responses: [{ responseText: "나비" }] }] } }),
     confirmOcr: (...a) => confirm(...a),
   },
@@ -71,5 +72,39 @@ it("이미지 분석과 기록에 추가를 눌러도 포커스가 남는다", a
   confirm.mockResolvedValueOnce({ added: 1 });
   await press("기록에 추가");
   expect(document.activeElement.textContent).toBe("기록 화면에서 영역 표시하기");
+  act(() => root.unmount());
+});
+
+it("↑↓와 다시 읽기를 눌러도 포커스가 남는다", async () => {
+  URL.createObjectURL = () => "blob:x";
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  await act(async () => root.render(createElement(OcrPage)));
+  const input = host.querySelector('input[type="file"]');
+  const files = ["a.jpg", "b.jpg", "c.jpg"].map((name) => new File(["x"], name, { type: "image/jpeg" }));
+  Object.defineProperty(input, "files", { value: files });
+  await act(async () => {
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const photo = (i) => [...host.querySelectorAll("ol > li")][i];
+  const press = async (button) => {
+    button.focus();
+    await act(async () => button.click());
+  };
+  const arrow = (i, name) => photo(i).querySelector(`[aria-label="${name}"]`);
+
+  // 가운데로 옮기면 누른 버튼에 남고, 맨 끝에 닿아 버튼이 꺼지면 반대쪽 버튼으로 간다
+  await press(arrow(2, "앞으로"));
+  expect(document.activeElement).toBe(arrow(1, "앞으로"));
+  await press(arrow(1, "앞으로"));
+  expect(document.activeElement).toBe(arrow(0, "뒤로"));
+  await press(arrow(0, "뒤로"));
+  await press(arrow(1, "뒤로"));
+  expect(document.activeElement).toBe(arrow(2, "앞으로"));
+
+  upload.mockRejectedValueOnce(new Error("올리기 실패"));
+  await press([...host.querySelectorAll("button")].find((b) => b.textContent.startsWith("이미지 분석")));
+  await press([...host.querySelectorAll("button")].find((b) => b.textContent === "다시 읽기"));
+  expect(document.activeElement.textContent).toBe("1번 사진");
   act(() => root.unmount());
 });
