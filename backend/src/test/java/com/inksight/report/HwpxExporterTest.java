@@ -12,6 +12,47 @@ import org.junit.jupiter.api.Test;
 
 class HwpxExporterTest {
     @Test
+    void aiServerErrorsAreExplained() throws Exception {
+        assertServerAnswer(500, "한글(.hwpx) 파일을 만들지 못했습니다.");
+        assertServerAnswer(422, "한글(.hwpx) 파일을 만들지 못했습니다.");
+        assertServerAnswer(401, "AI 서버 인증에 실패했습니다. 백엔드와 AI 서버의 AI_SERVER_TOKEN이 같은지 확인해 주세요.");
+        assertServerAnswer(200, "한글(.hwpx) 파일을 만들지 못했습니다."); // 내용 없는 성공 응답
+    }
+
+    @Test
+    void missingServerUrlIsExplained() {
+        var exporter = new HwpxExporter(new CardImageRenderer(Path.of("../frontend/public/cards")),
+                (org.springframework.web.client.RestClient) null);
+
+        assertFailsWith(exporter, 503, "AI 서버가 설정되지 않아 한글(.hwpx) 파일을 만들 수 없습니다.");
+    }
+
+    /** 본문 없이 status 만 답하는 가짜 AI 서버를 띄워 안내를 확인한다 */
+    private static void assertServerAnswer(int status, String message) throws Exception {
+        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            exchange.sendResponseHeaders(status, -1);
+            exchange.close();
+        });
+        server.start();
+        try {
+            assertFailsWith(new HwpxExporter(new CardImageRenderer(Path.of("../frontend/public/cards")),
+                    org.springframework.web.client.RestClient.create("http://127.0.0.1:" + server.getAddress().getPort())),
+                    502, message);
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    private static void assertFailsWith(HwpxExporter exporter, int status, String message) {
+        var error = org.junit.jupiter.api.Assertions.assertThrows(com.inksight.common.ApiException.class,
+                () -> exporter.export(new ExamDocument()), message);
+        assertEquals(status, error.getStatus().value(), message);
+        assertEquals(message, error.getMessage());
+    }
+
+    @Test
     @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
     void timeoutIsLogged(org.springframework.boot.test.system.CapturedOutput output) throws Exception {
         // 접속은 받아 주지만 아무 답도 하지 않는 서버
@@ -39,8 +80,7 @@ class HwpxExporterTest {
         var exporter = new HwpxExporter(new CardImageRenderer(Path.of("../frontend/public/cards")),
                 org.springframework.web.client.RestClient.create("http://127.0.0.1:" + port));
 
-        org.junit.jupiter.api.Assertions.assertThrows(com.inksight.common.ApiException.class,
-                () -> exporter.export(new ExamDocument()));
+        assertFailsWith(exporter, 502, "AI 서버에 연결하지 못했거나 시간 제한을 넘겼습니다.");
 
         assertTrue(output.getAll().contains("AI 서버 HWPX 연결 실패: ConnectException"), "원인 종류가 기록에 남아야 합니다");
     }
