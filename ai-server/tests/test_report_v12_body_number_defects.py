@@ -20,3 +20,21 @@ def test_wrong_number_in_body_is_rejected(text):
 @pytest.mark.parametrize("text", ["Lambda가 1.0을 넘지 않는다.", "Lambda가 1.0에 미치지 못한다.", "EA 2개 구성값을 함께 본다."])
 def test_correct_sentence_with_threshold_or_count_is_accepted(text):
     validate_v12_body_numbers(text, DEFAULT_EVIDENCE)
+
+
+R18 = {"core.R": 18}
+
+
+@pytest.mark.parametrize("require_all", [False, True])
+@pytest.mark.parametrize("threshold", [
+    "R은 14개 이상이면 타당하다.", "R이 14개 미만이면 해석을 보류한다.", "R은 14개를 넘지 않는다.", "R은 14개보다 많다.",
+    "R이 14개라면 달랐다.", "R이 14회 이하인 것과 다르다.", "R은 14개에서 17개 사이가 아니다.",
+])
+def test_threshold_with_unit_is_not_read_as_observed_value(threshold, require_all):
+    validate_v12_body_numbers(threshold + " R은 18개이다.", R18, require_all=require_all)
+
+
+@pytest.mark.parametrize("text,message", [("R은 14개이다.", "일치하지"), ("R은 14개 이상이면 타당하다.", "누락")])
+def test_unit_does_not_hide_wrong_or_missing_value(text, message):
+    with pytest.raises(ReportError, match=message):
+        validate_v12_body_numbers(text, R18, require_all=True)

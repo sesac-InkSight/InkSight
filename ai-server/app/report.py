@@ -1793,10 +1793,11 @@ def validate_v12_body_numbers(content, allowed_evidence, *, require_all=False):
             r"(?:(?:약|실제로|각각)\s*)*"
         )
 
-    def is_non_observed(suffix):
-        suffix = suffix.lstrip()
+    # 숫자 뒤 단위("14개 이상"). "개 구성값"의 "개"는 남긴다.
+    unit = r"^(?:점|회|개(?!\s*구성))\s*"
 
-        suffix = re.sub(r"^점\s*", "", suffix)
+    def is_non_observed(suffix):
+        suffix = re.sub(unit, "", suffix.lstrip())
 
         if re.match(
             r"(?:이라면|라면|이면|일\s*(?:때|경우)|"
@@ -1908,7 +1909,7 @@ def validate_v12_body_numbers(content, allowed_evidence, *, require_all=False):
         indicator = labels[label]
 
         prefix = text[:match.start()]
-        suffix = text[match.end():].lstrip()
+        suffix = re.sub(unit, "", text[match.end():].lstrip())
 
         if label in {"D", "es"}:
             if re.search(r"Adj\s+$", prefix):
@@ -1921,7 +1922,7 @@ def validate_v12_body_numbers(content, allowed_evidence, *, require_all=False):
         # are not direct assertions of observed values.
 
         comparison_suffix = re.sub(
-            r"^(?:점\s*)?(?:을|를|에)?\s*",
+            r"^(?:을|를|에)?\s*",
             "",
             suffix,
         )
