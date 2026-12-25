@@ -51,7 +51,7 @@ def test_bad_image_falls_back_and_empty_report_has_placeholder():
     r = _client().post("/report/hwpx", json=body)
     assert r.status_code == 200
     texts = _texts(r.content)
-    assert "(그림 없음)" in texts and "(아직 작성되지 않았습니다.)" in texts
+    assert "(그림 없음)" in texts and "아직 작성되지 않음" in texts
 
 
 def test_response_table_can_run_onto_next_page():
@@ -73,3 +73,12 @@ def test_ends_with_logo_and_inksight_note():
     assert logo.element.find(".//{*}pic") is not None
     assert name.text == "InkSight"
     assert note.text == "이 보고서는 InkSight에서 작성되었습니다."
+
+
+def test_unwritten_parts_say_so_like_word():
+    r = _client().post("/report/hwpx", json={"info": "i"})
+    doc = HwpxDocument.open(io.BytesIO(r.content))
+    texts = [p.text for p in doc.paragraphs]
+    for heading in ("1. 반응과 부호", "2. 구조적 요약 (주요 값)", "3. 해석"):
+        assert texts[texts.index(heading) + 1] == "아직 작성되지 않음"
+    assert not doc.tables, "반응이 없으면 머리줄만 있는 표를 만들지 않는다"

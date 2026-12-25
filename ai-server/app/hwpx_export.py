@@ -18,6 +18,7 @@ PAGE_W, PAGE_H = round(210 * MM), round(297 * MM)
 MARGIN = round(20 * MM)
 CONTENT_W = PAGE_W - 2 * MARGIN
 DEFAULT_FONT = "맑은 고딕"
+NOT_YET = "아직 작성되지 않음"  # DocxExporter 와 같은 문구
 DISCLAIMER = "※ 이 결과지의 해석은 가설이며, 다른 검사 결과와 임상 면담을 종합하여 판단해야 합니다."
 
 
@@ -85,23 +86,28 @@ def build(req: HwpxRequest) -> bytes:
         text(req.draft_note, 9)
 
     text("1. 반응과 부호", 13, True)
-    weights = [6, 6, 24, 18, 27, 19] if req.has_codes else [7, 7, 26, 22, 38]
-    heads = ["번호", "카드", "표시 위치", "반응", "질문 단계"] + (["부호"] if req.has_codes else [])
-    t = table(len(req.responses) + 1, len(heads), weights, head=True)
-    t.treat_as_char = False  # 한글은 "글자처럼 취급"인 표를 쪽에서 나누지 않는다
-    for c, h in enumerate(heads):
-        cell(t, 0, c, h, bold=True)
-        t.set_cell_shading(0, c, "#F2F2F2")
-    for i, r in enumerate(req.responses, start=1):
-        vals = [str(r.no), r.card, "", r.response, r.inquiry] + ([r.codes] if req.has_codes else [])
-        for c, v in enumerate(vals):
-            cell(t, i, c, v)
-        if r.image_b64:
-            _picture(doc, t, i, 2, r.image_b64)
-        else:
-            cell(t, i, 2, "(그림 없음)")
+    if not req.responses:
+        text(NOT_YET, 10)
+    else:
+        weights = [6, 6, 24, 18, 27, 19] if req.has_codes else [7, 7, 26, 22, 38]
+        heads = ["번호", "카드", "표시 위치", "반응", "질문 단계"] + (["부호"] if req.has_codes else [])
+        t = table(len(req.responses) + 1, len(heads), weights, head=True)
+        t.treat_as_char = False  # 한글은 "글자처럼 취급"인 표를 쪽에서 나누지 않는다
+        for c, h in enumerate(heads):
+            cell(t, 0, c, h, bold=True)
+            t.set_cell_shading(0, c, "#F2F2F2")
+        for i, r in enumerate(req.responses, start=1):
+            vals = [str(r.no), r.card, "", r.response, r.inquiry] + ([r.codes] if req.has_codes else [])
+            for c, v in enumerate(vals):
+                cell(t, i, c, v)
+            if r.image_b64:
+                _picture(doc, t, i, 2, r.image_b64)
+            else:
+                cell(t, i, 2, "(그림 없음)")
 
     text("2. 구조적 요약 (주요 값)", 13, True)
+    if not req.sections and not req.summary_note:
+        text(NOT_YET, 10)
     for sec in req.sections:
         text(sec.label, 10, True, spacing=120)
         if sec.pairs:
@@ -124,8 +130,10 @@ def build(req: HwpxRequest) -> bytes:
 
     text("3. 해석", 13, True)
     lines = [ln for ln in req.report.splitlines() if ln.strip()]
-    for ln in lines or ["(아직 작성되지 않았습니다.)"]:
+    for ln in lines:
         text(ln)
+    if not lines:
+        text(NOT_YET, 10)
     text(DISCLAIMER, 9)
     _signature(doc, req)
 
