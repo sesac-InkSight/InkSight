@@ -653,23 +653,27 @@ export default function OcrPage() {
                           </button>
                         )}
                       </div>
-                      <input
-                        className={styles.input}
-                        placeholder="반응"
-                        aria-label={`${i + 1}번 반응`}
-                        value={r.responseText}
-                        aria-invalid={isTooLong(r)}
-                        disabled={!editable || r.locked}
-                        onChange={(e) => editRow(r.itemId, r.key, { responseText: e.target.value })}
-                      />
-                      <input
-                        className={styles.input}
-                        placeholder="질문 단계"
-                        aria-label={`${i + 1}번 질문 단계`}
-                        value={r.inquiryText}
-                        disabled={!editable || r.locked}
-                        onChange={(e) => editRow(r.itemId, r.key, { inquiryText: e.target.value })}
-                      />
+                      <label className={styles.field}>
+                        <span>반응</span>
+                        <input
+                          className={styles.input}
+                          aria-label={`${i + 1}번 반응`}
+                          value={r.responseText}
+                          aria-invalid={isTooLong(r)}
+                          disabled={!editable || r.locked}
+                          onChange={(e) => editRow(r.itemId, r.key, { responseText: e.target.value })}
+                        />
+                      </label>
+                      <label className={styles.field}>
+                        <span>질문 단계</span>
+                        <input
+                          className={styles.input}
+                          aria-label={`${i + 1}번 질문 단계`}
+                          value={r.inquiryText}
+                          disabled={!editable || r.locked}
+                          onChange={(e) => editRow(r.itemId, r.key, { inquiryText: e.target.value })}
+                        />
+                      </label>
                     </li>
                   ))}
                 </ol>

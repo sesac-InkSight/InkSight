@@ -194,3 +194,21 @@ it("사진과 행마다 있는 버튼은 몇 번 것인지 이름으로 알려 �
   expect(names).toEqual(["1번 사진 삭제", "2번 사진 다시 읽기", "2번 사진 삭제", "1번 반응 확인했음", "1번 반응 삭제"]);
   act(() => root.unmount());
 });
+
+it("값을 채워도 반응과 질문 단계의 이름이 화면에 보인다", async () => {
+  URL.createObjectURL = () => "blob:x";
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  await act(async () => root.render(createElement(OcrPage)));
+  const input = host.querySelector('input[type="file"]');
+  Object.defineProperty(input, "files", { value: [new File(["x"], "a.jpg", { type: "image/jpeg" })] });
+  await act(async () => {
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await act(async () => [...host.querySelectorAll("button")].find((b) => b.textContent.startsWith("이미지 분석")).click());
+
+  const nameOf = (label) => host.querySelector(`input[aria-label="${label}"]`).closest("label")?.textContent;
+  expect(nameOf("1번 반응")).toBe("반응");
+  expect(nameOf("1번 질문 단계")).toBe("질문 단계");
+  act(() => root.unmount());
+});
