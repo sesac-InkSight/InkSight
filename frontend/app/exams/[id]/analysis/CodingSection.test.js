@@ -5,7 +5,7 @@ import CodingSection from "./CodingSection";
 import { api } from "@/lib/api";
 
 vi.mock("@/lib/api", () => ({
-  api: { analyze: vi.fn(), analysisStatus: vi.fn(), getAnalysis: vi.fn(), updateCode: vi.fn(), acceptCode: vi.fn() },
+  api: { analyze: vi.fn(), analysisStatus: vi.fn(), getAnalysis: vi.fn(), updateCode: vi.fn(), acceptCode: vi.fn(), confirmCoding: vi.fn(), unconfirmCode: vi.fn() },
   cardImage: () => "",
 }));
 vi.mock("@/components/Toast", () => ({ useToast: () => () => {} }));
@@ -102,5 +102,96 @@ describe("화면을 벗어날 때", () => {
     await type("Do Fo A"); // 원래 값으로 되돌리면 잃을 것이 없다
     expect(unloadBlocked()).toBe(false);
     expect(onLeaveWarning).toHaveBeenLastCalledWith(undefined);
+  });
+});
+
+describe("확정 흐름", () => {
+  const row = (id, code, extra = {}) => ({
+    id, no: Number(id.slice(1)), card: "I", response: "나비", marks: [], coding: { code, status: "PENDING", ...extra },
+  });
+  const exam = (...responses) => ({ id: 1, state: "ENCODING", responses });
+  const button = (text) => [...host.querySelectorAll("button")].find((b) => b.textContent === text);
+  const click = (text) => act(async () => button(text).click());
+  const inputs = () => [...host.querySelectorAll("input")];
+  const type = (input, value) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const open = async (shown, setDoc = vi.fn()) => {
+    api.analysisStatus.mockResolvedValue({ status: "NONE" });
+    await render(setDoc, shown);
+    return setDoc;
+  };
+  const warning = () => Object.assign(new Error("발달질을 확인해 주세요."), { status: 409, code: "CODING_WARNINGS" });
+
+  it("다른 줄이 저장돼 검사가 새로 와도 고치던 부호는 남고, 서버 값이 바뀐 줄만 바뀐다", async () => {
+    await open(exam(row("r1", "Do Fo A"), row("r2", "Wo Fo A"), row("r3", "Do Fu A")));
+    await type(inputs()[0], "Do Mo H");
+
+    const next = exam(row("r1", "Do Fo A"), row("r2", "Wo Fo A", { confirmed: true }), row("r3", "Do F- A"));
+    await act(async () =>
+      root.render(createElement(CodingSection, { doc: next, setDoc: vi.fn(), busy: false, run: (fn) => fn() })),
+    );
+
+    expect(inputs().map((i) => i.value)).toEqual(["Do Mo H", "Do F- A"]); // r2는 확정돼 입력 칸이 없다
+  });
+
+  it("부호 경고는 확인을 받은 뒤에 같은 부호와 경고 문구로 다시 보낸다", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    api.updateCode.mockRejectedValueOnce(warning()).mockResolvedValueOnce("새 결과");
+    const setDoc = await open(exam(row("r1", "Do Fo A")));
+
+    await click("수락");
+
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("발달질을 확인해 주세요."));
+    expect(api.updateCode).toHaveBeenLastCalledWith(1, "r1", "Do Fo A", "발달질을 확인해 주세요.");
+    expect(setDoc).toHaveBeenCalledWith("새 결과");
+  });
+
+  it("부호 경고에서 취소하면 다시 보내지 않는다", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    api.updateCode.mockRejectedValueOnce(warning());
+    const setDoc = await open(exam(row("r1", "Do Fo A")));
+
+    await click("수락");
+
+    expect(api.updateCode).toHaveBeenCalledTimes(1);
+    expect(setDoc).not.toHaveBeenCalled();
+  });
+
+  it.each([[true, 2], [false, 1]])("다시 분석은 확인 창의 답(%s)에 따라 force로 %i번 요청한다", async (answer, calls) => {
+    vi.useFakeTimers();
+    vi.spyOn(window, "confirm").mockReturnValue(answer);
+    api.analyze
+      .mockRejectedValueOnce(Object.assign(new Error("기존 분석 결과가 지워집니다. 계속할까요?"), { status: 409 }))
+      .mockResolvedValue({});
+    await open(exam(row("r1", "Do Fo A")));
+    api.analysisStatus.mockResolvedValue({ status: "DONE" });
+    api.getAnalysis.mockResolvedValue("새 결과");
+
+    await click("다시 분석");
+    await act(async () => vi.advanceTimersByTimeAsync(2000));
+
+    expect(api.analyze).toHaveBeenCalledTimes(calls);
+    expect(api.analyze).toHaveBeenLastCalledWith(1, answer);
+  });
+
+  it("모두 확정하기 전에는 [부호 확정]이 꺼져 있다", async () => {
+    await open(exam(row("r1", "Do Fo A", { confirmed: true }), row("r2", "Wo Fo A")));
+
+    expect(button("부호 확정").disabled).toBe(true);
+  });
+
+  it("모두 확정하면 [부호 확정]으로 저장하고, [확정 취소]는 그 반응만 되돌린다", async () => {
+    api.confirmCoding.mockResolvedValue("요약 단계");
+    api.unconfirmCode.mockResolvedValue("취소됨");
+    const setDoc = await open(exam(row("r1", "Do Fo A", { confirmed: true })));
+
+    await click("확정 취소");
+    expect(api.unconfirmCode).toHaveBeenCalledWith(1, "r1");
+    await click("부호 확정");
+    expect(api.confirmCoding).toHaveBeenCalledWith(1);
+    expect(setDoc.mock.calls).toEqual([["취소됨"], ["요약 단계"]]);
   });
 });
