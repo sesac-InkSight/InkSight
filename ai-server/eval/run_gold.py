@@ -5,6 +5,7 @@
     # 실제 모델 (회사별 키 AI_API_KEY_OPENAI·AI_API_KEY_ANTHROPIC 필요, 비용 발생)
     python eval/run_gold.py --provider anthropic --model claude-sonnet-5-5 --prompt 1
     # 지난 결과와 비교: 점수가 떨어지면 종료 코드 1 (배포하지 않는다)
+    # 사용 한도를 넘으면 그때까지의 결과를 저장하고 종료 코드 2
     python eval/run_gold.py --provider anthropic --prompt 2 --baseline eval/results/<지난 결과>.json
 
 서비스와 같은 코드(app.coding.suggest_raw)와 같은 프롬프트 파일을 쓴다.
@@ -159,6 +160,7 @@ async def run(args):
     sem = asyncio.Semaphore(args.concurrency)
     done = {"n": 0, "exact": 0, "fail": 0, "rechecked": 0}
     t_start = time.perf_counter()
+    stopped = []  # 사용 한도를 넘은 사유. 넘은 뒤에는 남은 문항을 부르지 않는다
 
     def progress(row):
         """진행 상황: 10문항마다(또는 마지막) 한 줄. 결과를 기다리는 동안 눈으로 보려고 출력한다."""
@@ -174,10 +176,12 @@ async def run(args):
 
     async def one(it):
         row = await _one(it)
-        return progress(row)
+        return progress(row) if row else None
 
     async def _one(it):
         async with sem:
+            if stopped:
+                return None
             tr = coding.Trace()
             try:
                 out, _, _ = await coding.suggest_raw(to_request(it), client, prompt, s, tr)
@@ -206,6 +210,9 @@ async def run(args):
                 if tr.first is not None:  # 다시 묻기 전 첫 답의 점수(근거 먼저 효과와 다시 묻기 효과를 나눠 보려고)
                     row["correct_first"] = gold.score(to_pred(tr.first), it)
                 return row
+            except coding.QuotaExceeded as e:
+                stopped.append(str(e))
+                return None
             except coding.SuggestFailed as e:
                 return {"id": it["id"], "card": it["card"], "pred": None, "confidence": None,
                         "gold": gold.gold_json(it), "correct": None, "seconds": tr.seconds,
@@ -215,7 +222,7 @@ async def run(args):
     t0 = time.perf_counter()
     rows = await asyncio.gather(*(one(it) for it in items))
     wall = time.perf_counter() - t0
-    return s, prompt, client, rows, wall
+    return s, prompt, client, [r for r in rows if r], wall, (stopped[0] if stopped else None)
 
 
 def summarize(s, prompt, client, rows, wall, args):
@@ -406,12 +413,17 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     print("평가 시작 (10문항마다 진행 상황을 출력합니다)", flush=True)
 
-    s, prompt, client, rows, wall = asyncio.run(run(args))
+    s, prompt, client, rows, wall, stopped = asyncio.run(run(args))
+    if stopped and not rows:
+        print(f"사용 한도를 넘어 한 문항도 재지 못했습니다: {stopped}")
+        sys.exit(2)
     res = summarize(s, prompt, client, rows, wall, args)
     m = res["metrics"]
+    if stopped:
+        res["meta"]["stopped"] = stopped
     out_dir = HERE / "results"
     out_dir.mkdir(exist_ok=True)
-    name = f"{datetime.now():%Y%m%d-%H%M%S}_{s.provider}_{client.model}_v{prompt.version}.json"
+    name = f"{datetime.now():%Y%m%d-%H%M%S}_{s.provider}_{client.model}_v{prompt.version}{'_partial' if stopped else ''}.json"
     (out_dir / name).write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
 
     print(f"모델 {client.model} / 프롬프트 v{prompt.version} ({prompt.fingerprint}) / 문항 {m['n']}개, 실패 {m['failed']}개")
@@ -457,6 +469,10 @@ def main():
     print(f"| v{prompt.version} | {datetime.now():%Y-%m-%d} | {args.note} | | {m['exact_match']:.1%} | "
           f"{dset['det']['f1']:.2f} | {dset['sp']['f1']:.2f} | | | "
           f"{('$' + str(m['cost_usd']['per_response'])) if 'cost_usd' in m else ''} | |")
+
+    if stopped:
+        print(f"\n사용 한도를 넘어 {len(rows)}문항까지만 쟀습니다: {stopped}\n위 숫자는 일부 결과라 기준과 비교하지 않습니다.")
+        sys.exit(2)
 
     if args.baseline and compare(res, args.baseline):
         print("\n점수가 통계적으로 의미 있게 떨어진 항목이 있습니다. 이 버전은 배포하지 않습니다.")
