@@ -499,3 +499,24 @@
     transition: none;
   }
 }
+
+/* 고대비 모드는 배경색과 그라데이션을 지운다. 배경으로만 보이던 선택한 탭과 진행 막대는 시스템 색으로 다시 칠한다 */
+@media (forced-colors: active) {
+  .tabs .tab.on {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+  }
+  .tabs .tab.on .cnt {
+    background: transparent;
+    color: HighlightText;
+  }
+  .bar {
+    border: 1px solid CanvasText;
+  }
+  .bar span {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}
