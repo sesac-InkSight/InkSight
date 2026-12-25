@@ -64,6 +64,17 @@ final class SummarySchema {
             entry("OBS.positive", BOOLEAN), entry("OBS.met", STRING_LIST)))
     );
 
+    /** 오류 안내에 쓰는 화면의 이름. 화면에 없는 이름은 그대로 둔다 */
+    private static final Map<String, String> LABELS = Map.ofEntries(
+        entry("core", "핵심"), entry("ideation", "관념"), entry("affect", "정서"),
+        entry("mediation", "중재"), entry("processing", "처리"), entry("interpersonal", "대인관계"),
+        entry("selfPerception", "자기지각"), entry("specialIndices", "특수지표"),
+        entry("left", "왼쪽 값"), entry("right", "오른쪽 값"));
+
+    static String label(String name) {
+        return LABELS.getOrDefault(name, name);
+    }
+
     private SummarySchema() { }
 
     /** 사용자가 수정할 수 있는 섹션인지 */
