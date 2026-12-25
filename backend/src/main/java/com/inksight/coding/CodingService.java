@@ -222,10 +222,14 @@ public class CodingService {
         progress.remove(examId);
     }
 
-    /** 분석을 시작할 수 있는 상태인지. 검사 완료 상태에서만 하고, force가 아니면 기존 분석 결과를 덮어쓰지 않는다. */
+    /** 분석을 시작할 수 있는 상태인지. 검사 완료와 부호 검토 단계에서만 하고, force가 아니면 기존 분석 결과를 덮어쓰지 않는다. */
     private static void check(ExamDocument doc, boolean force) {
         if (doc.getState() == ExamState.WRITING) {
             throw ApiException.conflict("[검사 완료]를 누른 뒤에 분석할 수 있습니다.");
+        }
+        // 다시 분석하면 구조적 요약과 보고서가 지워진다. 409는 화면이 "계속할까요?"를 묻고 force로 다시 보내므로 400으로 거절한다
+        if (doc.getState().atLeast(ExamState.SUMMARY)) {
+            throw ApiException.badRequest("이미 구조적 요약 단계를 지난 검사입니다. 화면을 새로 고친 뒤, 다시 분석하려면 [부호 다시 고치기]를 먼저 눌러 주세요.");
         }
         if (doc.getState().atLeast(ExamState.ENCODING) && !force) {
             throw ApiException.conflict("기존 분석 결과가 지워집니다. 계속할까요?");
