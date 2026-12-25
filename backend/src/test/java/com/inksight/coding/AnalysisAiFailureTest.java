@@ -27,13 +27,14 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 다시 분석할 때 AI가 모든 반응에 실패하면, 확정해 둔 부호를 빈 결과로 덮어쓰지 않는다. */
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:analysisallfailed;MODE=MySQL")
+/** 다시 분석할 때 AI가 실패해도, 확정해 둔 부호를 빈 결과로 덮어쓰지 않는다. */
+@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:analysisaifailure;MODE=MySQL")
 @AutoConfigureMockMvc
 @WithMockUser(roles = "USER")
-@Import(AnalysisAllFailedTest.SwitchableAiConfig.class)
-class AnalysisAllFailedTest {
+@Import(AnalysisAiFailureTest.SwitchableAiConfig.class)
+class AnalysisAiFailureTest {
     static volatile boolean aiDown;
+    static volatile String failing; // 이 반응만 제안에 실패한다
 
     @Autowired MockMvc mvc;
     @Autowired ExamService exams;
@@ -46,7 +47,7 @@ class AnalysisAllFailedTest {
             return new CodingAi() {
                 @Override
                 public Suggestion suggest(Request req) {
-                    if (aiDown) {
+                    if (aiDown || req.response().equals(failing)) {
                         throw new NoSuggestionException("AI 서버 502");
                     }
                     return new Suggestion("o", List.of("F"), "o", false, List.of("A"), false, null, List.of(), false,
@@ -88,6 +89,35 @@ class AnalysisAllFailedTest {
         ExamDocument after = exams.get(id);
         assertThat(after.getState()).isEqualTo(ExamState.ENCODING);
         assertThat(after.getResponses().getFirst().getCoding().getCode()).isEqualTo(code);
+    }
+
+    @Test
+    void reanalysisThatFailsForOneResponseKeepsThatConfirmedCode() throws Exception {
+        aiDown = false;
+        failing = null;
+        MockHttpSession here = new MockHttpSession();
+        mvc.perform(post("/api/account/signup").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"onefailed@hospital.com\",\"password\":\"test1234\"}")).andExpect(status().isOk());
+        TestSecurityContextHolder.setAuthentication(new TestingAuthenticationToken("onefailed@hospital.com", null, "ROLE_USER"));
+        long id = exams.create(new CreateExamRequest("OF-" + System.nanoTime(), null, "2026-12-25")).getId();
+        mvc.perform(post("/api/record/submit").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"examId\":" + id + ",\"responses\":[{\"card\":\"I\",\"response\":\"나비\"},"
+                        + "{\"card\":\"I\",\"response\":\"새\"}]}"))
+                .andExpect(status().isOk());
+        assertThat(analyze(here, id, false)).contains("DONE");
+        ExamDocument doc = exams.get(id);
+        ExamDocument.Coding confirmed = doc.getResponses().get(1).getCoding();
+        confirmed.setConfirmed(true);
+        confirmed.setStatus(CodingService.DONE);
+        exams.save(doc);
+
+        failing = "새";
+        assertThat(analyze(here, id, true)).contains("DONE");
+
+        ExamDocument.Coding kept = exams.get(id).getResponses().get(1).getCoding();
+        assertThat(kept.getCode()).isEqualTo(confirmed.getCode());
+        assertThat(kept.isConfirmed()).isTrue();
+        assertThat(kept.getRuleIssues().stream().filter(i -> i.contains("PSV"))).hasSize(1);
     }
 
     private String analyze(MockHttpSession session, long id, boolean force) throws Exception {

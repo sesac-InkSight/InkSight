@@ -273,7 +273,11 @@ public class CodingService {
         }
         doc.setRecordVersion(doc.getRecordVersion() + 1); // 위에서 올린 번호와 맞춘다. 안 맞추면 save()가 기록이 바뀐 것으로 보고 막는다
         for (int i = 0; i < responses.size(); i++) {
-            responses.get(i).setCoding(results.get(i));
+            // 일부만 실패하면 그 반응은 옛 부호를 남긴다. 분석을 시작한 뒤에는 기록을 못 고치고, 기록으로 돌아가면 부호가 지워지므로 지금 반응과 맞는다
+            Coding old = responses.get(i).getCoding();
+            if (results.get(i).getCode() != null || old == null || old.getCode() == null) {
+                responses.get(i).setCoding(results.get(i));
+            }
         }
         markPerseveration(responses);
         doc.setSummary(null);
@@ -411,7 +415,10 @@ public class CodingService {
             }
             if (sameForPerseveration(a.getAiCode(), b.getAiCode()) && !b.getAiCode().contains("PSV")) {
                 List<String> issues = new ArrayList<>(b.getRuleIssues() == null ? List.of() : b.getRuleIssues());
-                issues.add("특수점수: 같은 카드의 바로 앞 반응과 채점이 같습니다(PSV 후보)");
+                String psv = "특수점수: 같은 카드의 바로 앞 반응과 채점이 같습니다(PSV 후보)";
+                if (!issues.contains(psv)) { // 다시 분석에서 남긴 옛 부호에는 이미 있을 수 있다
+                    issues.add(psv);
+                }
                 b.setRuleIssues(issues);
                 b.setStatus(statusOf(b));
             }
