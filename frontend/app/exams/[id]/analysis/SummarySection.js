@@ -96,12 +96,21 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
 
   const confirm = () =>
     run(async () => {
-      if (dirty) await api.saveSummary(doc.id, payload());
-      const startedAt = Date.now();
-      setDrafting({ startedAt, expectedMs: expectedReportMs() });
+      let startedAt;
       let updated;
       try {
+        if (dirty) await api.saveSummary(doc.id, payload());
+        startedAt = Date.now();
+        setDrafting({ startedAt, expectedMs: expectedReportMs() });
         updated = await api.confirmSummary(doc.id);
+      } catch (e) {
+        // 서버는 초안을 만들었는데 응답만 못 받았을 수 있다. 다음 단계로 넘어가 있으면 그 상태를 보여 준다.
+        // 아직 이 단계면 화면의 고친 값이 지워지지 않게 그대로 둔다.
+        const latest = await api.getAnalysis(doc.id).catch(() => null);
+        if (!latest || latest.state === "SUMMARY") throw e;
+        setDoc(latest);
+        toast("이미 만들어진 보고서 초안을 불러왔습니다.");
+        return;
       } finally {
         setDrafting(null);
       }
