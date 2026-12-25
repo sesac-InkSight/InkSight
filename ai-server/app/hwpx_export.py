@@ -60,11 +60,12 @@ def build(req: HwpxRequest) -> bytes:
     def run(size, bold=False):
         return st.ensure_run(font=req.font, size=size, bold=bold)
 
-    def para(align="LEFT", spacing=150):
-        return st.ensure_paragraph_format(alignment=align, line_spacing=spacing)
+    def para(align="LEFT", spacing=150, keep=False):
+        return st.ensure_paragraph_format(alignment=align, line_spacing=spacing,
+                                          break_setting={"keep_with_next": True} if keep else None)
 
-    def text(s, size=11, bold=False, align="LEFT", spacing=150):
-        doc.add_paragraph(s, para_pr_id_ref=para(align, spacing), char_pr_id_ref=run(size, bold))
+    def text(s, size=11, bold=False, align="LEFT", spacing=150, keep=False):
+        doc.add_paragraph(s, para_pr_id_ref=para(align, spacing, keep), char_pr_id_ref=run(size, bold))
 
     def table(rows, cols, weights, head=False):
         t = doc.add_table(rows, cols, width=CONTENT_W, header_rows=1 if head else None)
@@ -109,7 +110,7 @@ def build(req: HwpxRequest) -> bytes:
     if not req.sections and not req.summary_note:
         text(NOT_YET, 10)
     for sec in req.sections:
-        text(sec.label, 10, True, spacing=120)
+        text(sec.label, 10, True, spacing=120, keep=True)  # 소제목만 쪽 끝에 남지 않게
         if sec.pairs:
             _pairs(sec.rows, table, cell)
         elif sec.rows:

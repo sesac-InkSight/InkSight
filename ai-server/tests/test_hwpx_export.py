@@ -137,3 +137,13 @@ def test_body_puts_every_value_in_its_own_place():
         "InkSight",
         "이 보고서는 InkSight에서 작성되었습니다.",
     ]
+
+
+def test_summary_label_stays_with_its_table():
+    data = _client().post("/report/hwpx", json=PAYLOAD).content
+    header = zipfile.ZipFile(io.BytesIO(data)).read("Contents/header.xml").decode("utf-8")
+    labels = [p for p in HwpxDocument.open(io.BytesIO(data)).paragraphs if p.text in ("반응영역", "형태질")]
+    assert len(labels) == 2
+    for p in labels:
+        para_pr = re.search(rf'<hh:paraPr id="{p.para_pr_id_ref}".*?</hh:paraPr>', header, re.S).group(0)
+        assert 'keepWithNext="1"' in para_pr, "소제목만 쪽 끝에 남지 않아야 합니다"
