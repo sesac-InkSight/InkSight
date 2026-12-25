@@ -12,6 +12,31 @@ import org.junit.jupiter.api.Test;
 
 class HwpxExporterTest {
     @Test
+    void cutOffDownloadIsReportedAsAiServerFailure() throws Exception {
+        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            exchange.sendResponseHeaders(200, 1000); // 1000바이트를 보내겠다고 하고 10바이트만 보낸 뒤 끊는다
+            exchange.getResponseBody().write(new byte[10]);
+            exchange.getResponseBody().flush();
+            exchange.close();
+        });
+        server.start();
+        try {
+            var exporter = new HwpxExporter(new CardImageRenderer(Path.of("../frontend/public/cards")),
+                    org.springframework.web.client.RestClient.create("http://127.0.0.1:" + server.getAddress().getPort()));
+
+            var error = org.junit.jupiter.api.Assertions.assertThrows(com.inksight.common.ApiException.class,
+                    () -> exporter.export(new ExamDocument()));
+
+            assertEquals(org.springframework.http.HttpStatus.BAD_GATEWAY, error.getStatus());
+            assertEquals("한글(.hwpx) 파일을 만들지 못했습니다.", error.getMessage());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
     void payloadFollowsDocxRules() {
         ExamDocument doc = new ExamDocument();
         doc.setClientCode("C-1");

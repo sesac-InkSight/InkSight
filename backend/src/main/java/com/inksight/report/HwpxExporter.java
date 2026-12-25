@@ -20,6 +20,7 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 /**
@@ -77,6 +78,9 @@ public class HwpxExporter {
                     ? "AI 서버 인증에 실패했습니다. 백엔드와 AI 서버의 AI_SERVER_TOKEN이 같은지 확인해 주세요."
                     : "한글(.hwpx) 파일을 만들지 못했습니다.";
             throw new ApiException(HttpStatus.BAD_GATEWAY, why);
+        } catch (RestClientException e) { // 응답이 오다가 끊기거나 멈춘 경우 등. 위의 두 예외보다 넓어서 맨 뒤에 둔다
+            log.warn("AI 서버 HWPX 응답을 다 받지 못했습니다: {}", e.getMostSpecificCause().getClass().getSimpleName());
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "한글(.hwpx) 파일을 만들지 못했습니다.");
         }
     }
 
