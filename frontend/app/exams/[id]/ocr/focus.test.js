@@ -5,12 +5,20 @@ import OcrPage from "./page";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
+const confirm = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useParams: () => ({ id: "1" }), useRouter: () => ({ push: () => {} }) }));
 vi.mock("@/components/TopBar", () => ({ default: () => null }));
+vi.mock("@/lib/notify", () => ({ askNotifyPermission: () => {}, notify: () => {} }));
 vi.mock("@/lib/shrinkImage", () => ({ shrinkImage: async (f) => f }));
 vi.mock("@/lib/api", () => ({
-  CARDS: [],
-  api: { getOcrStatus: async () => ({ available: true }), discardOpenOcr: async () => {} },
+  CARDS: ["I"],
+  api: {
+    getOcrStatus: async () => ({ available: true }),
+    discardOpenOcr: async () => {},
+    uploadOcr: async () => ({ id: 1, status: "PENDING" }),
+    getOcr: async () => ({ id: 1, status: "DONE", result: { cards: [{ cardNo: 1, responses: [{ responseText: "나비" }] }] } }),
+    confirmOcr: (...a) => confirm(...a),
+  },
 }));
 
 it("사진을 골라도 포커스는 사진 선택 칸에 남고, 지운 사진을 다시 고를 수 있다", async () => {
@@ -32,5 +40,36 @@ it("사진을 골라도 포커스는 사진 선택 칸에 남고, 지운 사진�
   expect(host.textContent).toContain("a.jpg");
   expect(document.activeElement).toBe(input);
   expect(cleared).toHaveBeenCalledWith("");
+  act(() => root.unmount());
+});
+
+it("이미지 분석과 기록에 추가를 눌러도 포커스가 남는다", async () => {
+  URL.createObjectURL = () => "blob:x";
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  await act(async () => root.render(createElement(OcrPage)));
+  const input = host.querySelector('input[type="file"]');
+  Object.defineProperty(input, "files", { value: [new File(["x"], "a.jpg", { type: "image/jpeg" })] });
+  await act(async () => {
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const press = async (text) => {
+    const button = [...host.querySelectorAll("button")].find((b) => b.textContent.startsWith(text));
+    button.focus();
+    await act(async () => button.click());
+    return button;
+  };
+
+  await press("이미지 분석");
+  expect(document.activeElement.textContent).toMatch(/^AI가 읽은 초안/);
+
+  // 저장에 실패하면 다시 누를 수 있게 그 버튼으로 돌아온다
+  confirm.mockRejectedValueOnce(new Error("저장 실패"));
+  const save = await press("기록에 추가");
+  expect(document.activeElement).toBe(save);
+
+  confirm.mockResolvedValueOnce({ added: 1 });
+  await press("기록에 추가");
+  expect(document.activeElement.textContent).toBe("기록 화면에서 영역 표시하기");
   act(() => root.unmount());
 });

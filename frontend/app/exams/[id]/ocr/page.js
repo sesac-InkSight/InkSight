@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import OcrLeaveModal from "@/components/OcrLeaveModal";
 import OcrLimitModal from "@/components/OcrLimitModal";
 import OcrUnavailableModal from "@/components/OcrUnavailableModal";
@@ -83,6 +84,9 @@ export default function OcrPage() {
   const alive = useRef(true); // 화면을 떠난 뒤에는 상태 확인을 이어 가지 않는다
   const nextId = useRef(1);
   const nextKey = useRef(1000);
+  const draftRef = useRef(null); // 초안 제목. 누른 버튼이 꺼지거나 없어질 때 포커스를 받는다
+  const saveRef = useRef(null);
+  const recordLinkRef = useRef(null);
   const previews = useRef({});
 
   useEffect(() => {
@@ -247,6 +251,7 @@ export default function OcrPage() {
     setAdded(null);
     setError("");
     items.filter((it) => !it.job && !it.error).forEach(readOne);
+    draftRef.current?.focus(); // 누른 [이미지 분석]이 꺼진다
   };
 
   // 사진 순서대로 합친 행. 카드 안에서의 순서는 사진 순서, 사진 안의 순서다.
@@ -347,7 +352,13 @@ export default function OcrPage() {
     }
   }, [reviewing, anyBusy, firstCard, hasUnknown]);
 
+  // 저장이 끝나면 다음에 할 일인 기록 화면 링크로 옮긴다
+  useEffect(() => {
+    if (added) recordLinkRef.current?.focus();
+  }, [added]);
+
   const save = async () => {
+    draftRef.current?.focus(); // 저장하는 동안 버튼이 꺼진다
     setSaving(true);
     setError("");
     try {
@@ -363,6 +374,8 @@ export default function OcrPage() {
       setItems((list) => list.map((it) => (it.job?.status === "DONE" ? { ...it, job: { ...it.job, status: "CONFIRMED" } } : it)));
     } catch (e) {
       setError(e.message);
+      flushSync(() => setSaving(false)); // 버튼이 다시 켜진 뒤에 돌아간다
+      saveRef.current?.focus();
     } finally {
       setSaving(false);
     }
@@ -556,7 +569,9 @@ export default function OcrPage() {
             </ol>
           </section>
           <section>
-            <h2>AI가 읽은 초안 {confirmedAll && <span className={`${styles.badge} ${styles.CONFIRMED}`}>기록에 추가함</span>}</h2>
+            <h2 ref={draftRef} tabIndex={-1}>
+              AI가 읽은 초안 {confirmedAll && <span className={`${styles.badge} ${styles.CONFIRMED}`}>기록에 추가함</span>}
+            </h2>
             {items.length === 0 && <p className={styles.hint}>아직 읽은 결과가 없습니다.</p>}
             {anyBusy && <p className={styles.hint}>사진을 읽는 중입니다. 잠시 기다려 주세요…</p>}
             {anyFailed && <div className={styles.err}>읽지 못한 사진이 있습니다. 다시 읽거나 삭제해야 기록에 추가할 수 있습니다.</div>}
@@ -638,7 +653,7 @@ export default function OcrPage() {
                     </button>
                     <span className="sp" />
                     {reviewLeft > 0 && <span className={styles.hint}>확인 필요 {reviewLeft}개</span>}
-                    <button className="btn pri" disabled={!canSave} onClick={save}>
+                    <button ref={saveRef} className="btn pri" disabled={!canSave} onClick={save}>
                       {saving ? "저장 중…" : `기록에 추가 (${filled.length}개)`}
                     </button>
                   </div>
@@ -653,7 +668,9 @@ export default function OcrPage() {
                 {editable && reviewLeft > 0 && <p className={styles.hint}>노란색 행은 AI가 확신하지 못한 곳입니다. 사진과 비교해 고친 뒤 &quot;확인했음&quot;을 눌러 주세요.</p>}
                 {added && (
                   <div className={styles.ok}>
-                    {added.cards.map((n) => CARDS[n - 1]).join(", ")}번 카드에 반응 {added.n}개를 추가했습니다. <Link href={`/exams/${id}/record`}>기록 화면에서 영역 표시하기</Link>
+                    {added.cards.map((n) => CARDS[n - 1]).join(", ")}번 카드에 반응 {added.n}개를 추가했습니다. <Link ref={recordLinkRef} href={`/exams/${id}/record`}>
+                      기록 화면에서 영역 표시하기
+                    </Link>
                   </div>
                 )}
               </>
