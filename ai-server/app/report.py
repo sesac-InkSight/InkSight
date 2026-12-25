@@ -1766,12 +1766,24 @@ def validate_v12_body_numbers(content, allowed_evidence, *, require_all=False):
             "eb (right)": "core.eb.right",
         })
 
+    # 쌍의 한쪽을 이름만 쓴 표기("WSumC는 4.5"). 근거에 그 쌍이 있을 때만 읽는다.
+    for name, path in (
+        ("WSumC", "core.EB.right"),
+        ("FM+m", "core.eb.left"),
+        ("SumShading", "core.eb.right"),
+    ):
+        if path in allowed_evidence:
+            labels[name] = path
+
     if require_all:
         content = content.replace("\u2032", "'")
         content = content.replace("\u02b9", "'")
 
     text = normalize_v12_validation_text(content)
     text = re.sub(r"[\u2010-\u2015\u2212](?=\s*\d)", "-", text)
+    # "EB 왼쪽은 3, 오른쪽은 4.5", "EB는 M이 3"처럼 쌍 이름을 한 번만 쓴 표기
+    text = re.sub(r"\b(EB|eb)( 왼쪽[^.]{0,20}?, )오른쪽", r"\1\2\1 오른쪽", text)
+    text = re.sub(r"\bEB[는은] M(?![A-Za-z])", "EB의 M", text)
 
     number = (
         r"[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)"

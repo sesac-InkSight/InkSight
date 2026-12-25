@@ -61,3 +61,32 @@ def test_wrong_number_after_descriptive_word_is_rejected(text, require_all):
 ])
 def test_descriptive_word_does_not_reject_correct_sentence(text, require_all):
     validate_v12_body_numbers("EA는 7.5이다. EB는 4:3이다. " + text, EA_EB, require_all=require_all)
+
+
+BIG = {"core.EB.left": 3, "core.EB.right": 4.5}
+SMALL = {"core.eb.left": 5, "core.eb.right": 3}
+
+
+@pytest.mark.parametrize("evidence,text", [
+    (BIG, "EB의 M은 3, WSumC는 4.5이다."), (BIG, "EB의 M은 3이고 WSumC는 4.5이다."), (BIG, "EB는 M이 3, WSumC가 4.5이다."),
+    (BIG, "EB(M)는 3, WSumC는 4.5이다."), (BIG, "EB 왼쪽은 3, 오른쪽은 4.5이다."),
+    (SMALL, "eb의 FM+m은 5, SumShading은 3이다."), (SMALL, "eb 왼쪽은 5, 오른쪽은 3이다."),
+    (SMALL, "eb는 FM+m이 5, SumShading이 3이다."),
+])
+def test_pair_written_as_two_parts_is_accepted(evidence, text):
+    validate_v12_body_numbers(text, evidence, require_all=True)
+
+
+@pytest.mark.parametrize("require_all", [False, True])
+@pytest.mark.parametrize("evidence,text", [
+    (BIG, "EB는 3:4.5이다. WSumC는 9이다."), (BIG, "EB 왼쪽은 3, 오른쪽은 9이다."),
+    (SMALL, "eb는 5:3이다. FM+m은 9이다."), (SMALL, "eb는 5:3이다. SumShading은 9이다."), (SMALL, "eb 왼쪽은 5, 오른쪽은 9이다."),
+])
+def test_wrong_value_in_pair_part_is_rejected(evidence, text, require_all):
+    with pytest.raises(ReportError, match="일치하지"):
+        validate_v12_body_numbers(text, evidence, require_all=require_all)
+
+
+def test_pair_part_without_pair_evidence_is_left_alone():
+    """EB·eb가 근거에 없으면 전처럼 구성값 이름만으로는 거절하지 않는다."""
+    validate_v12_body_numbers("WSumC는 4.5이다. SumShading은 3이다.", {}, require_all=True)
