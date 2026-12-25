@@ -142,6 +142,7 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
 
   const cell = (category, k, group) => {
     const original = summary[category]?.[k];
+    const value = edits[category]?.[k] ?? original; // 저장 전에 고친 값은 접은 표에도 보인다
     const overridden = edits[category]?.[k] !== undefined || overriddenCells.includes(`${category}.${k}`);
     if (editing && full && (!(original instanceof Object) || "left" in original)) {
       const shown = edits[category]?.[k] ?? "";
@@ -164,7 +165,7 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
     }
     return (
       <span className={`${styles.v} ${isPositive(original) ? styles.yes : ""} ${overridden ? styles.edited : ""}`} title={original?.met?.length ? `일치한 항목\n${original.met.join("\n")}` : undefined}>
-        {full ? fmt(original) : fmtKey(original)}
+        {full ? fmt(value) : fmtKey(value)}
       </span>
     );
   };

@@ -90,3 +90,15 @@ describe("저장해 둔 직접 고친 값", () => {
     expect(host.textContent).not.toContain("계산값으로 되돌리기");
   });
 });
+
+describe("전체 표를 접었을 때", () => {
+  it("저장 전에 고친 값을 보여 준다", async () => {
+    await render(vi.fn());
+    await typeR("15");
+
+    await click("전체 표 접기");
+
+    const name = [...host.querySelectorAll("span")].find((s) => s.textContent === "R");
+    expect(name.nextElementSibling.textContent).toBe("15");
+  });
+});
