@@ -419,3 +419,23 @@ def test_gemini_429_is_marked_as_rate_limit(code, expected):
     with pytest.raises(RetryableLLMError) as e:
         GeminiClient._raise_for_status(httpx.Response(code, json={"error": {"message": "slow down"}}))
     assert e.value.rate_limited is expected
+
+
+@pytest.mark.parametrize("reason,error", [
+    ("max_output_tokens", OutputTooLongError),  # 사진을 나눠 찍으라고 안내한다
+    ("content_filter", FatalLLMError),          # 나눠 찍어도 소용없다
+    (None, FatalLLMError),
+])
+def test_openai_incomplete_answer_is_too_long_only_at_the_output_limit(monkeypatch, reason, error):
+    from types import SimpleNamespace
+
+    llm = make_client(load_settings(provider="openai", api_key="k"))
+
+    async def cut_off(**kwargs):
+        details = SimpleNamespace(reason=reason) if reason else None
+        return SimpleNamespace(status="incomplete", incomplete_details=details, output=[])
+
+    monkeypatch.setattr(llm._client.responses, "create", cut_off)
+    with pytest.raises(FatalLLMError) as e:
+        asyncio.run(llm.read_image(JPEG, "읽기"))
+    assert type(e.value) is error

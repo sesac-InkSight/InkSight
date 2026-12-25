@@ -204,7 +204,11 @@ class OpenAIClient(LLMClient):
                 if getattr(c, "type", "") == "refusal":
                     raise FatalLLMError("답변 거절")
         if r.status == "incomplete":
-            raise OutputTooLongError("출력이 중간에 끊김")
+            # 내용 필터 등 다른 이유로 끊기면 사진을 나눠 찍어도 소용없으므로 "너무 많다"고 안내하지 않는다
+            reason = getattr(r.incomplete_details, "reason", None)
+            if reason == "max_output_tokens":
+                raise OutputTooLongError("출력이 중간에 끊김")
+            raise FatalLLMError(f"출력이 중간에 끊김({reason})")
         u = r.usage
         return LLMResult(r.output_text, {"input": u.input_tokens, "output": u.output_tokens})
 
