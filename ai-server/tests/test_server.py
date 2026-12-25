@@ -268,6 +268,17 @@ def test_missing_api_key_exits_with_one_line_message():
     assert "AI_API_KEY_ANTHROPIC" in r.stderr and ".env" in r.stderr
 
 
+def test_missing_provider_does_not_start_fake_llm():
+    # .env를 빠뜨린 서버가 가짜 부호를 돌려주면 안 된다. 빈 값을 넘기면 .env의 값도 덮지 않는다
+    r = _import_main(AI_PROVIDER="")
+    assert r.returncode == 1 and "Traceback" not in r.stderr
+    assert "AI_PROVIDER=fake" in r.stderr
+
+
+def test_fake_llm_starts_when_asked_for():
+    assert _import_main(AI_PROVIDER="fake").returncode == 0
+
+
 def test_unknown_provider_exits_with_one_line_message():
     r = _import_main(AI_PROVIDER="nope")
     assert r.returncode == 1 and "Traceback" not in r.stderr and "AI_PROVIDER" in r.stderr

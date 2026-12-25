@@ -161,6 +161,9 @@ def create_app(
 def _create_app_or_exit() -> FastAPI:
     """설정이 잘못돼 시작하지 못하면 트레이스백 대신 무엇을 고칠지 한 줄로 알리고 끝낸다(팀원이 덜 헤매게)."""
     try:
+        # 값이 없으면 가짜 LLM이 되는데, .env를 빠뜨린 서버가 가짜 부호를 돌려주지 않게 시작을 거절한다
+        if not os.getenv("AI_PROVIDER"):
+            raise ValueError("AI_PROVIDER가 비어 있습니다(키 없이 시험하려면 AI_PROVIDER=fake)")
         return create_app()
     except (FatalLLMError, ValueError, FileNotFoundError) as e:
         raise SystemExit(f"AI 서버를 시작하지 못했습니다: {e} → ai-server/.env를 확인하세요(.env.example 참고)") from None

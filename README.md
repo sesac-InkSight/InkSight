@@ -32,7 +32,7 @@ git clone <저장소 주소> && cd InkSight
 | 파일                  | 언제 필요한가                                                | 주요 값                                                                      |
 | --------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------- |
 | `frontend/.env.local` | 항상(없으면 `dev.sh`/`run.bat`이 만든다)                     | `NEXT_PUBLIC_API_BASE_URL`(백엔드 주소, 기본 `http://localhost:8080`)        |
-| `ai-server/.env`      | AI 서버를 실제 모델로 쓸 때. 없으면 `fake`(가짜 응답)        | `AI_PROVIDER`, `AI_API_KEY_ANTHROPIC`/`AI_API_KEY_OPENAI`, `AI_OCR_PROVIDER` |
+| `ai-server/.env`      | AI 서버를 실제 모델로 쓸 때. 없으면 `dev.sh`만 `fake`로 켠다 | `AI_PROVIDER`, `AI_API_KEY_ANTHROPIC`/`AI_API_KEY_OPENAI`, `AI_OCR_PROVIDER` |
 | `.env`(저장소 맨 위)  | MySQL을 쓰거나 암호화 키·메일을 바꿀 때. `./dev.sh`만 읽는다 | `DB_USERNAME`, `DB_PASSWORD`, `INKSIGHT_CRYPTO_KEY` 등                       |
 
 - **API 키는 `ai-server/.env`에만** 넣는다. 백엔드(Spring)는 키를 모르고 AI 서버를 부를 뿐이다. 키를 채팅·문서·커밋에 적지 않는다.
