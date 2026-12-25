@@ -25,6 +25,9 @@ public class ResetToken {
     static final Duration TTL = Duration.ofMinutes(30);
     private static final String INVALID = "재설정 링크가 만료되었거나 올바르지 않습니다. 비밀번호 찾기를 다시 해 주세요.";
 
+    /** 이메일에도 |를 쓸 수 있어 마지막 |에서 자른다 */
+    private static final String LAST_BAR = "\\|(?=[^|]*$)";
+
     private final byte[] key;
 
     public ResetToken(@Value("${inksight.crypto-key:}") String base64Key) {
@@ -42,12 +45,12 @@ public class ResetToken {
 
     /** 토큰에 적힌 이메일. 서명 확인은 그 계정의 현재 비밀번호 해시로 {@link #verify}에서 한다. */
     public String emailOf(String token) {
-        return parts(token)[0].split("\\|", 2)[0];
+        return parts(token)[0].split(LAST_BAR)[0];
     }
 
     public void verify(String token, AdminUser u) {
         String[] p = parts(token);
-        String[] fields = p[0].split("\\|", 2);
+        String[] fields = p[0].split(LAST_BAR);
         boolean ok = fields.length == 2 && fields[0].equals(u.getEmail())
                 && MessageDigest.isEqual(sign(p[0], u.getPassword()), Base64.getUrlDecoder().decode(p[1]));
         if (!ok || Instant.now().getEpochSecond() > Long.parseLong(fields[1])) {
