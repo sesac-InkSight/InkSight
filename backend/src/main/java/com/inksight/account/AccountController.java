@@ -7,12 +7,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,14 +30,13 @@ public class AccountController {
     private static final String ROLE = "ROLE_" + AdminUser.ROLE_USER;
 
     private final AccountService accounts;
-    private final SecurityContextRepository contextRepository;
+    private final SessionLogin sessionLogin;
     private final SessionRevoker sessions;
 
-    public AccountController(AccountService accounts, SecurityContextRepository contextRepository,
-                             SessionRevoker sessions) {
+    public AccountController(AccountService accounts, SessionLogin sessionLogin, SessionRevoker sessions) {
         this.accounts = accounts;
         this.sessions = sessions;
-        this.contextRepository = contextRepository;
+        this.sessionLogin = sessionLogin;
     }
 
     /** 처음 csrf 통과를 위한 쿠키 발급 */
@@ -149,15 +144,7 @@ public class AccountController {
     }
 
     private AccountDtos.Me logIn(AdminUser u, HttpServletRequest req, HttpServletResponse res) {
-        var auth = UsernamePasswordAuthenticationToken.authenticated(u.getEmail(), null,
-                List.of(new SimpleGrantedAuthority(ROLE)));
-        SecurityContext ctx = SecurityContextHolder.createEmptyContext();
-        ctx.setAuthentication(auth);
-        SecurityContextHolder.setContext(ctx);
-        // 세션 고정 공격을 막으려고 로그인할 때 세션 번호를 바꾼다
-        sessions.markLogin(req.getSession(true));
-        req.changeSessionId();
-        contextRepository.saveContext(ctx, req, res);
+        sessionLogin.logIn(u, req, res);
         return toMe(u);
     }
 }

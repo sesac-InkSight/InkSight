@@ -31,6 +31,15 @@ class LoginSessionTest {
         assertIdChanges("/api/account/login", body);
     }
 
+    @Test
+    @DisplayName("관리자 가입과 로그인도 세션 번호를 새로 발급한다")
+    void adminSignupAndLoginChangeSessionId() throws Exception {
+        String body = "{\"loginId\":\"session-admin\",\"password\":\"test1234\"}";
+
+        assertIdChanges("/api/auth/signup", body);
+        assertIdChanges("/api/auth/login", body);
+    }
+
     /** 로그인 전에 이미 있던(남이 심어 둘 수 있는) 세션 번호로 요청한다 */
     private void assertIdChanges(String path, String body) throws Exception {
         MockHttpSession session = new MockHttpSession();
