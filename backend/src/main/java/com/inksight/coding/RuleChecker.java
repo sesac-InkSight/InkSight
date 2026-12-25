@@ -128,9 +128,13 @@ public class RuleChecker {
         List<String> warnings = code.ruleWarnings(card);
         JsonNode table = ref.get("card-tables.json").path(card);
         JsonNode areas = table.path("areaCodes").path(code.location);
-        if (code.areaCode != null && !"Dd99".equals(code.areaCode) && areas.isArray() && !areas.isEmpty()
-                && areas.valueStream().noneMatch(area -> code.areaCode.equals(area.asString()))) {
-            warnings.add("카드 " + card + "의 영역표에 " + code.areaCode + "가 없습니다.");
+        if (code.areaCode != null && !"Dd99".equals(code.areaCode) && areas.isArray() && !areas.isEmpty()) {
+            // 영역표는 흰 영역을 DS5처럼 적고, 잉크 영역에 흰 공간을 함께 쓴 D3S는 D3으로 적혀 있다
+            String white = code.space ? code.areaCode.replaceFirst("^(Dd|D)", "$1S") : code.areaCode;
+            if (areas.valueStream().map(JsonNode::asString)
+                    .noneMatch(area -> area.equals(code.areaCode) || area.equals(white))) {
+                warnings.add("카드 " + card + "의 영역표에 " + white + "가 없습니다.");
+            }
         }
         if (code.z == null) {
             return warnings;
