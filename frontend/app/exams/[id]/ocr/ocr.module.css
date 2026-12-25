@@ -215,6 +215,10 @@
   border-color: #10b981;
   color: #047857;
 }
+.mark {
+  margin-right: 4px;
+  font-weight: 800;
+}
 .cnt {
   display: inline-block;
   margin-left: 6px;

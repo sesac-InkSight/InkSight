@@ -607,13 +607,18 @@ export default function OcrPage() {
                       className={`${styles.tab} ${tab === n ? styles.on : ""} ${n === UNKNOWN ? styles.unknown : statusOf(n)}`}
                       onClick={() => setTab(n)}
                     >
+                      {needsCheck(n) && (
+                        <span className={styles.mark} aria-hidden="true">
+                          !{" "}
+                        </span>
+                      )}
                       {label}
                       {count(n) > 0 && <span className={styles.cnt}>{count(n)}</span>}
                     </button>
                   ))}
                 </div>
                 <p className={styles.legend}>
-                  <span className={styles.dotOk} /> 확인할 것 없음 <span className={styles.dotWarn} /> 확인 필요
+                  <span className={styles.dotOk} /> 확인할 것 없음 <span className={styles.dotWarn} /> <b>!</b> 확인 필요
                 </p>
                 <p className={styles.hint}>
                   여러 사진과 카드에서 읽은 반응이 카드별로 합쳐져 있습니다. 숫자는 그 카드에서 읽은 반응 수입니다.
@@ -692,7 +697,7 @@ export default function OcrPage() {
                 {editable && notStarted && (
                   <p className={styles.err}>아직 분석하지 않은 사진이 있습니다. &quot;이미지 분석&quot;을 누르거나 그 사진을 삭제해야 기록에 추가할 수 있습니다.</p>
                 )}
-                {editable && reviewLeft > 0 && <p className={styles.hint}>노란색 행은 AI가 확신하지 못한 곳입니다. 사진과 비교해 고친 뒤 &quot;확인했음&quot;을 눌러 주세요.</p>}
+                {editable && reviewLeft > 0 && <p className={styles.hint}>&apos;확인 필요&apos; 표시가 있는 행은 AI가 확신하지 못한 곳입니다. 사진과 비교해 고친 뒤 &quot;확인했음&quot;을 눌러 주세요.</p>}
                 {added && (
                   <div className={styles.ok}>
                     {added.cards.map((n) => CARDS[n - 1]).join(", ")}번 카드에 반응 {added.n}개를 추가했습니다. <Link ref={recordLinkRef} href={`/exams/${id}/record`}>

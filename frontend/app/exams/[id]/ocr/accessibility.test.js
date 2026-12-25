@@ -7,6 +7,9 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const confirm = vi.hoisted(() => vi.fn());
 const upload = vi.hoisted(() => vi.fn(async () => ({ id: 1, status: "PENDING" })));
+const read = vi.hoisted(() =>
+  vi.fn(async () => ({ id: 1, status: "DONE", result: { cards: [{ cardNo: 1, responses: [{ responseText: "나비" }] }] } })),
+);
 vi.mock("next/navigation", () => ({ useParams: () => ({ id: "1" }), useRouter: () => ({ push: () => {} }) }));
 vi.mock("@/components/TopBar", () => ({ default: () => null }));
 vi.mock("@/lib/notify", () => ({ askNotifyPermission: () => {}, notify: () => {} }));
@@ -17,7 +20,7 @@ vi.mock("@/lib/api", () => ({
     getOcrStatus: async () => ({ available: true }),
     discardOpenOcr: async () => {},
     uploadOcr: (...a) => upload(...a),
-    getOcr: async () => ({ id: 1, status: "DONE", result: { cards: [{ cardNo: 1, responses: [{ responseText: "나비" }] }] } }),
+    getOcr: (...a) => read(...a),
     confirmOcr: (...a) => confirm(...a),
   },
 }));
@@ -137,5 +140,30 @@ it("기록에 추가가 꺼지면 이유와 고칠 곳을 알려 준다", async 
   await pick("b.jpg"); // 분석하지 않은 사진
   expect(button("기록에 추가").disabled).toBe(true);
   expect(host.textContent).toContain("아직 분석하지 않은 사진이 있습니다");
+  act(() => root.unmount());
+});
+
+it("확인이 필요한 카드 탭은 색 말고도 !로 알려 준다", async () => {
+  URL.createObjectURL = () => "blob:x";
+  read.mockResolvedValueOnce({
+    id: 1,
+    status: "DONE",
+    result: { cards: [{ cardNo: 1, responses: [{ responseText: "나비", needsReview: true }] }] },
+  });
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  await act(async () => root.render(createElement(OcrPage)));
+  const input = host.querySelector('input[type="file"]');
+  Object.defineProperty(input, "files", { value: [new File(["x"], "a.jpg", { type: "image/jpeg" })] });
+  await act(async () => {
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const button = (text) => [...host.querySelectorAll("button")].find((b) => b.textContent.startsWith(text));
+  await act(async () => button("이미지 분석").click());
+
+  const tab = () => host.querySelector('[role="tab"]');
+  expect(tab().textContent).toBe("! I1");
+  await act(async () => button("확인했음").click());
+  expect(tab().textContent).toBe("I1");
   act(() => root.unmount());
 });
