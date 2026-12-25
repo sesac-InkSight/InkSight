@@ -262,6 +262,11 @@ public class CodingService {
             Thread.currentThread().interrupt();
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, AI_DOWN);
         }
+        // 다시 분석했는데 모든 반응이 제안에 실패했으면(키 오류, AI 회사 장애 등) 기존 부호를 빈 결과로 덮어쓰지 않는다
+        if (responses.stream().anyMatch(r -> r.getCoding() != null && r.getCoding().getCode() != null)
+                && results.stream().allMatch(c -> c.getCode() == null)) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, AI_DOWN);
+        }
         // 분석하는 동안 검사 기록을 고쳤으면(다른 탭 등) 읽어 둔 옛 반응으로 덮어쓰지 않고 결과를 버린다
         if (!exams.claimRecordVersion(examId, doc.getRecordVersion())) {
             throw ApiException.conflict("분석하는 동안 검사 기록이 바뀌어 결과를 버렸습니다. 다시 분석해 주세요.");
