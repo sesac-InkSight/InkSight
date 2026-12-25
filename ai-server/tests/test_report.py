@@ -13,6 +13,8 @@ from fastapi.testclient import TestClient
 from app.llm import FakeClient
 from app.report import ReportError, report_settings
 from app.report_main import create_app
+from tests.report_prompt_pin import pin_app_report_prompt, pin_legacy_report_defaults
+from tests.report_profiles import PROFILE_NAMES, make_profile
 
 DRAFT_URL = "/internal/reports/draft"
 
@@ -42,11 +44,22 @@ GOOD_OUTPUT = """
         """
 
 
+# 공통 API 계약 시험에 붙인다: 이전 기본값(v7 + gpt-4.1-mini)과 현재 기본값에서 각각 확인한다.
+both_profiles = pytest.mark.parametrize("fake", PROFILE_NAMES, indirect=True)
+
+
 @pytest.fixture
-def fake(monkeypatch):
+def fake(request, monkeypatch):
+    """표시가 없는 시험은 v7 시절 평면 요약표·근거 규칙을 보므로 v7 + gpt-4.1-mini로 고정한다."""
     for name in ("AI_REPORT_PROVIDER", "AI_REPORT_MODEL"):
         monkeypatch.delenv(name, raising=False)
-    return FakeClient(report_settings(backoff=0.0), script=[GOOD_OUTPUT])
+    profile = make_profile(getattr(request, "param", "v7"), monkeypatch,
+                           VALID_REQUEST["summary"], {"affect.FC:CF+C": "2:1"})
+    client = FakeClient(report_settings(backoff=0.0))
+    client.script = [GOOD_OUTPUT if profile.name == "v7" else profile.output(section="정동")]
+    client.profile = profile
+    client.valid_request = {"examId": VALID_REQUEST["examId"], "summary": profile.summary}
+    return client
 
 
 @pytest.fixture
@@ -54,6 +67,7 @@ def client(fake):
     return TestClient(create_app(report_settings(backoff=0.0), fake))
 
 
+@both_profiles
 def test_health_ok(client):
     response = client.get("/health")
 
@@ -61,35 +75,38 @@ def test_health_ok(client):
     assert response.json() == {"status": "ok"}
 
 
-def test_draft_valid_request_returns_200(client):
-    response = client.post(DRAFT_URL, json=VALID_REQUEST)
+@both_profiles
+def test_draft_valid_request_returns_200(client, fake):
+    response = client.post(DRAFT_URL, json=fake.valid_request)
 
     assert response.status_code == 200
 
 
-def test_draft_returns_ai_fields_and_values(client):
-    response = client.post(DRAFT_URL, json=VALID_REQUEST)
+@both_profiles
+def test_draft_returns_ai_fields_and_values(client, fake):
+    response = client.post(DRAFT_URL, json=fake.valid_request)
     body = response.json()
 
     assert set(body.keys()) == {"content", "evidenceScores", "model", "promptVersion"}
-    assert body["content"] == "테스트용 AI 보고서입니다."
+    assert body["content"] == fake.profile.body("테스트용 AI 보고서입니다.")
     assert body["evidenceScores"] == [
         {
             "section": "정동",
             "scores": [
-                {
-                    "name": "affect.FC:CF+C",
-                    "value": "2:1"
-                }
+                {"name": name, "value": value}
+                for name, value in fake.profile.evidence.items()
             ]
         }
     ]
-    assert body["model"] == "gpt-4.1-mini"
-    assert body["promptVersion"] == "v7"
+    assert (body["model"], body["promptVersion"]) == {
+        "v7": ("gpt-4.1-mini", "v7"),
+        "default": ("gpt-6.1-terra", "v16"),
+    }[fake.profile.name]
 
 
-def test_draft_exam_id_zero_returns_422(client):
-    payload = {**VALID_REQUEST, "examId": 0}
+@both_profiles
+def test_draft_exam_id_zero_returns_422(client, fake):
+    payload = {**fake.valid_request, "examId": 0}
 
     response = client.post(DRAFT_URL, json=payload)
 
@@ -97,8 +114,9 @@ def test_draft_exam_id_zero_returns_422(client):
     assert any(err["loc"] == ["body", "examId"] for err in response.json()["detail"])
 
 
-def test_draft_empty_summary_returns_422(client):
-    payload = {**VALID_REQUEST, "summary": {}}
+@both_profiles
+def test_draft_empty_summary_returns_422(client, fake):
+    payload = {**fake.valid_request, "summary": {}}
 
     response = client.post(DRAFT_URL, json=payload)
 
@@ -111,8 +129,9 @@ def test_draft_empty_summary_returns_422(client):
     }
 
 
-def test_draft_missing_exam_id_returns_422(client):
-    payload = {"summary": VALID_REQUEST["summary"]}
+@both_profiles
+def test_draft_missing_exam_id_returns_422(client, fake):
+    payload = {"summary": fake.valid_request["summary"]}
 
     response = client.post(DRAFT_URL, json=payload)
 
@@ -121,6 +140,7 @@ def test_draft_missing_exam_id_returns_422(client):
     assert any(err["loc"] == ["body", "examId"] and err["type"] == "missing" for err in errors)
 
 
+@both_profiles
 def test_draft_missing_summary_returns_422(client):
     payload = {"examId": VALID_REQUEST["examId"]}
 
@@ -135,6 +155,7 @@ def test_draft_missing_summary_returns_422(client):
     }
 
 
+@both_profiles
 def test_report_error_handler(client):
     app = client.app
 
@@ -157,10 +178,11 @@ def test_report_error_handler(client):
     }
 
 
+@both_profiles
 def test_draft_invalid_json_returns_502(client, fake):
     fake.script = ["잘못된 JSON 응답"]
 
-    response = client.post(DRAFT_URL, json=VALID_REQUEST)
+    response = client.post(DRAFT_URL, json=fake.valid_request)
 
     assert response.status_code == 502
     assert response.json() == {
@@ -171,6 +193,7 @@ def test_draft_invalid_json_returns_502(client, fake):
     }
 
 
+@both_profiles
 @pytest.mark.parametrize(
     "invalid_output",
     [
@@ -184,7 +207,7 @@ def test_draft_invalid_structure_returns_502(
 ):
     fake.script = [invalid_output]
 
-    response = client.post(DRAFT_URL, json=VALID_REQUEST)
+    response = client.post(DRAFT_URL, json=fake.valid_request)
 
     assert response.status_code == 502
     assert response.json() == {
@@ -195,6 +218,7 @@ def test_draft_invalid_structure_returns_502(
     }
 
 
+@both_profiles
 @pytest.mark.parametrize(
     "empty_content",
     ["", "   ", "\n\n"],
@@ -217,7 +241,7 @@ def test_draft_empty_content_returns_502(
 ],
     })]
 
-    response = client.post(DRAFT_URL, json=VALID_REQUEST)
+    response = client.post(DRAFT_URL, json=fake.valid_request)
 
     assert response.status_code == 502
     assert response.json() == {
@@ -228,6 +252,7 @@ def test_draft_empty_content_returns_502(
     }
 
 
+@both_profiles
 @pytest.mark.parametrize(
     "invalid_output",
     [
@@ -241,7 +266,7 @@ def test_draft_invalid_evidence_returns_502(
 ):
     fake.script = [invalid_output]
 
-    response = client.post(DRAFT_URL, json=VALID_REQUEST)
+    response = client.post(DRAFT_URL, json=fake.valid_request)
 
     assert response.status_code == 502
     assert response.json() == {
@@ -531,7 +556,7 @@ def test_backend_summary_rejects_converted_values(client, fake, name, value):
 
 # 요약표 값이 null인 지표("비고 점수")는 v7부터 근거 허용 목록에서 빠진다(운영 정책 변경).
 # 위 두 목록에 있던 기존 검증 3건은 v6 앱에서 원래 기대값 그대로 확인하고,
-# 기본 앱(v7)에서는 허용 목록에 없는 지표이므로 EXISTS로 거부되는지 확인한다.
+# v7 앱에서는 허용 목록에 없는 지표이므로 EXISTS로 거부되는지 확인한다.
 @pytest.mark.parametrize("version", [6, 7], ids=lambda v: f"v{v}")
 @pytest.mark.parametrize(
     "value, v6_message",
@@ -543,10 +568,7 @@ def test_backend_summary_rejects_converted_values(client, fake, name, value):
     ids=["null", "null-str", "zero"],
 )
 def test_backend_summary_null_indicator_by_version(monkeypatch, fake, version, value, v6_message):
-    from tests.report_prompt_pin import pin_app_report_prompt
-
-    if version == 6:
-        pin_app_report_prompt(monkeypatch, 6)
+    pin_app_report_prompt(monkeypatch, version)
     http = TestClient(create_app(report_settings(backoff=0.0), fake))
     fake.script = [evidence_output("비고 점수", value)]
 
@@ -608,6 +630,7 @@ def test_fake_report_provider_with_backend_summary(monkeypatch):
     # API 키 없는 가짜 보고서 LLM도 실제 구조의 요약표로 통과한다(유료 API 호출 없음)
     for name in ("AI_REPORT_PROVIDER", "AI_REPORT_MODEL"):
         monkeypatch.delenv(name, raising=False)
+    pin_legacy_report_defaults(monkeypatch)  # 첫 지표 하나를 근거로 돌려주는 것은 v1~v10용 가짜 LLM 동작이다
     http = TestClient(create_app(report_settings(provider="fake", backoff=0.0)))
 
     response = http.post(DRAFT_URL, json=BACKEND_REQUEST)

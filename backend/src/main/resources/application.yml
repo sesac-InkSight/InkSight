@@ -115,7 +115,9 @@ spring:
     activate:
       on-profile: h2
   datasource:
-    url: jdbc:h2:file:./data/db/inksight;MODE=MySQL
+    # WRITE_DELAY=0: 커밋할 때 바로 파일에 쓴다. 기본값(나중에 모아 쓰기)이면 IDE 정지 버튼 등으로 강제 종료했을 때
+    # 이미 커밋한 내용이 사라지거나 DB 파일이 열리지 않을 수 있다(#97에서 재현)
+    url: jdbc:h2:file:./data/db/inksight;MODE=MySQL;WRITE_DELAY=0
     username: sa
     password:
     hikari:
