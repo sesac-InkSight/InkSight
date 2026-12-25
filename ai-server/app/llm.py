@@ -56,6 +56,12 @@ class LLMClient:
         raise NotImplementedError
 
 
+def _ocr_timeout(timeout_cls, s: Settings):
+    """사진 읽기 1번의 시간 제한. 글이 많은 사진은 llm_timeout(60초)을 넘길 수 있고 답은 다 만든 뒤에야 오므로,
+    짧게 끊으면 매번 처음부터 다시 요청한다. 전체 시간은 ocr.read의 예산(ocr_budget)이 지킨다. 연결 대기는 그대로 둔다."""
+    return timeout_cls(max(s.llm_timeout, s.ocr_budget), connect=s.llm_timeout)
+
+
 class AnthropicClient(LLMClient):
     def __init__(self, s: Settings):
         import anthropic
@@ -64,6 +70,7 @@ class AnthropicClient(LLMClient):
             raise FatalLLMError(f"{key_var(s.provider)} 환경 변수가 비어 있습니다")
         self._anthropic = anthropic
         self._client = anthropic.AsyncAnthropic(api_key=s.api_key, max_retries=0, timeout=s.llm_timeout)
+        self._ocr_timeout = _ocr_timeout(anthropic.Timeout, s)
         self.model = s.model
         self.ocr_model = s.ocr_model
         self._max_tokens = s.max_tokens
@@ -78,6 +85,7 @@ class AnthropicClient(LLMClient):
             msg = await self._client.messages.create(
                 model=model or self.ocr_model,
                 max_tokens=self._ocr_max_tokens,
+                timeout=self._ocr_timeout,
                 output_config={"effort": "medium"},
                 messages=[{"role": "user", "content": [image, {"type": "text", "text": prompt}]}],
             )
@@ -141,6 +149,7 @@ class OpenAIClient(LLMClient):
             raise FatalLLMError(f"{key_var(s.provider)} 환경 변수가 비어 있습니다")
         self._openai = openai
         self._client = openai.AsyncOpenAI(api_key=s.api_key, max_retries=0, timeout=s.llm_timeout)
+        self._ocr_timeout = _ocr_timeout(openai.Timeout, s)
         self.model = s.model
         self.ocr_model = s.ocr_model
         self._max_tokens = s.max_tokens
@@ -158,6 +167,7 @@ class OpenAIClient(LLMClient):
                 input=[{"role": "user", "content": [{"type": "input_image", "image_url": data_url},
                                                     {"type": "input_text", "text": prompt}]}],
                 max_output_tokens=self._ocr_max_tokens,
+                timeout=self._ocr_timeout,
                 store=False,  # 사진을 OpenAI 쪽에 저장하지 않는다
             )
         except o.APIStatusError as e:

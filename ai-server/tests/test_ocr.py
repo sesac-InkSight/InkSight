@@ -1,8 +1,11 @@
 """사진 읽기(/ocr/read) 시험. 실제 LLM을 부르지 않는다(FakeClient)."""
+import asyncio
+
+import pytest
 from fastapi.testclient import TestClient
 
 from app.config import load_settings
-from app.llm import FakeClient, LLMResult, FatalLLMError, OutputTooLongError, QuotaExceededError, RetryableLLMError
+from app.llm import FakeClient, LLMResult, FatalLLMError, OutputTooLongError, QuotaExceededError, RetryableLLMError, make_client
 from app.main import create_app
 
 JPEG = b"\xff\xd8\xff\xe0fake-jpeg"
@@ -340,3 +343,24 @@ def test_gemini_read_timeout_is_not_shorter_than_ocr_budget():
 
     s = load_settings(provider="gemini", api_key="k", llm_timeout=60, ocr_budget=170)
     assert GeminiClient(s)._client.timeout.read == 170
+
+
+@pytest.mark.parametrize("provider", ["anthropic", "openai"])
+def test_ocr_call_waits_as_long_as_the_budget_but_coding_call_does_not(monkeypatch, provider):
+    # 글이 많은 사진은 답이 60초를 넘는다. 60초에서 끊으면 처음부터 다시 요청하다 시간 예산을 다 쓴다
+    s = load_settings(provider=provider, api_key="k", llm_timeout=60, ocr_budget=170)
+    llm = make_client(s)
+    api = llm._client.messages if provider == "anthropic" else llm._client.responses
+    sent = []
+
+    async def stop(**kwargs):
+        sent.append(kwargs.get("timeout", llm._client.timeout))
+        raise RuntimeError("stop")
+
+    monkeypatch.setattr(api, "create", stop)
+    for call in (llm.read_image(JPEG, "읽기"), llm.complete("system", "user")):
+        with pytest.raises(RuntimeError):
+            asyncio.run(call)
+    ocr_timeout, coding_timeout = sent
+    assert ocr_timeout.read == 170 and ocr_timeout.connect == 60
+    assert coding_timeout == 60
