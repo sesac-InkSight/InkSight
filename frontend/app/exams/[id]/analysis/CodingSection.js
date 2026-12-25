@@ -109,9 +109,8 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
     run(async () => {
       const draft = (drafts[r.id] || "").trim();
       if (!draft) return;
-      const submit = (reviewedWarnings) => draft !== r.coding?.code
-        ? api.updateCode(id, r.id, draft, reviewedWarnings)
-        : api.acceptCode(id, r.id, Boolean(r.coding?.locationUncertain), reviewedWarnings);
+      // 안 고친 부호도 화면에 보이는 것을 보낸다. 서버에 있는 것을 확정하면, 다른 탭에서 다시 분석해 바뀐 부호가 확정된다
+      const submit = (reviewedWarnings) => api.updateCode(id, r.id, draft, reviewedWarnings);
       try {
         setDoc(await submit());
       } catch (error) {
