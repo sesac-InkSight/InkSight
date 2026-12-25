@@ -97,7 +97,7 @@ public class HwpxExporter {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("no", r.getNo());
             row.put("card", DocxExporter.cardText(r));
-            byte[] png = cards.aspect(r) > 0 ? cards.render(r) : null;
+            byte[] png = cards.render(r);
             row.put("image_b64", png == null ? null : Base64.getEncoder().encodeToString(png));
             row.put("response", nz(r.getResponse()));
             row.put("inquiry", nz(r.getInquiry()));

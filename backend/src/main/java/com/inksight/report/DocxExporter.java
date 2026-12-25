@@ -44,6 +44,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -585,10 +586,11 @@ public class DocxExporter {
      */
     private boolean picture(XWPFTable t, int row, ExamDocument.Response r) {
         byte[] png = cards.render(r);
-        double aspect = cards.aspect(r);
-        if (png == null || aspect <= 0) {
+        if (png == null) {
             return false;
         }
+        ByteBuffer pixels = ByteBuffer.wrap(png, 16, 8); // PNG 머리(IHDR)의 가로·세로
+        double aspect = (double) pixels.getInt() / pixels.getInt();
         double w = IMAGE_CM / 2.54 * 72; // pt
         try {
             XWPFParagraph holder = t.getRow(row).getCell(2).getParagraphs().getFirst();

@@ -100,6 +100,11 @@ class DocxExporterTest {
 
         try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(new DocxExporter(renderer).export(doc)))) {
             assertEquals(3, out.getAllPictures().size(), "카드 그림 2장 + 맨 끝 로고 1장");
+            var size = out.getTables().getFirst().getRow(1).getCell(2).getParagraphs().getFirst().getRuns().getFirst()
+                    .getCTR().getDrawingArray(0).getInlineArray(0).getExtent();
+            var image = javax.imageio.ImageIO.read(new ByteArrayInputStream(marked));
+            assertEquals((double) image.getWidth() / image.getHeight(), (double) size.getCx() / size.getCy(), 0.001,
+                    "그림이 찌그러지지 않아야 합니다");
         }
     }
 
