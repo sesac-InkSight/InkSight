@@ -82,3 +82,58 @@ def test_unwritten_parts_say_so_like_word():
     for heading in ("1. 반응과 부호", "2. 구조적 요약 (주요 값)", "3. 해석"):
         assert texts[texts.index(heading) + 1] == "아직 작성되지 않음"
     assert not doc.tables, "반응이 없으면 머리줄만 있는 표를 만들지 않는다"
+
+
+def _body(data):
+    """문서를 위에서부터 읽는다. 표는 한 줄이 한 항목이고 빈 단락은 뺀다."""
+    lines = []
+    for p in HwpxDocument.open(io.BytesIO(data)).paragraphs:
+        for t in p.tables:
+            lines += [" | ".join(t.cell(r, c).text for c in range(t.column_count)) for r in range(t.row_count)]
+        if not p.tables and p.text.strip():
+            lines.append(p.text)
+    return lines
+
+
+def test_body_puts_every_value_in_its_own_place():
+    body = {
+        "info": "내담자 코드: C-7",
+        "draft_note": "※ 작성 중",
+        "has_codes": True,
+        "responses": [
+            {"no": 1, "card": "I", "response": "나비", "inquiry": "날개 모양", "codes": "Wo Fo"},
+            {"no": 2, "card": "II", "response": "곰 두 마리", "inquiry": "마주 봐요"},
+        ],
+        "sections": [
+            {"label": "반응영역", "rows": [["Zf", "3"], ["W", "4"], ["D", "5"], ["Dd", "6"]]},
+            {"label": "형태질", "head": ["", "FQx", "MQual"], "rows": [["+", "1", "0"], ["o", "2", "4"]],
+             "pairs": False},
+        ],
+        "summary_note": "※ 추가로 볼 것",
+        "report": "첫 단락\n\n둘째 단락",
+    }
+    r = _client().post("/report/hwpx", json=body)
+    assert _body(r.content) == [
+        "로르샤흐 검사 결과지",
+        "내담자 코드: C-7",
+        "※ 작성 중",
+        "1. 반응과 부호",
+        "번호 | 카드 | 표시 위치 | 반응 | 질문 단계 | 부호",
+        "1 | I | (그림 없음) | 나비 | 날개 모양 | Wo Fo",
+        "2 | II | (그림 없음) | 곰 두 마리 | 마주 봐요 | ",
+        "2. 구조적 요약 (주요 값)",
+        "반응영역",
+        "Zf | 3 | W | 4 | D | 5",
+        "Dd | 6 |  |  |  | ",
+        "형태질",
+        " | FQx | MQual",
+        "+ | 1 | 0",
+        "o | 2 | 4",
+        "※ 추가로 볼 것",
+        "3. 해석",
+        "첫 단락",
+        "둘째 단락",
+        "※ 이 결과지의 해석은 가설이며, 다른 검사 결과와 임상 면담을 종합하여 판단해야 합니다.",
+        "InkSight",
+        "이 보고서는 InkSight에서 작성되었습니다.",
+    ]
