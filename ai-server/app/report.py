@@ -304,7 +304,13 @@ def prepare_context_results(
     for result in context_results:
         item = deepcopy(result)
 
-        original_evidence = item.get("evidence", {})
+        # EB처럼 묶인 값은 근거가 될 수 없으므로 안의 값(core.EB.left 등)으로 푼다
+        original_evidence = {}
+        for path, value in item.get("evidence", {}).items():
+            if isinstance(value, dict) and value:
+                original_evidence.update({f"{path}.{key}": v for key, v in value.items()})
+            else:
+                original_evidence[path] = value
 
         filtered_evidence = filter_rag_evidence(
             original_evidence,

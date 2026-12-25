@@ -97,14 +97,14 @@ def test_context_evidence_filtered_and_reasons_separated(no_embedding_api):
     prepared = {r["knowledge_id"]: r for r in prepare_context_results(results, available)}
 
     first = prepared["CONTROL_CONTEXT_001"]  # EA, Adj D, Adj es, EB, L
-    assert first["evidence"] == {"core.Adj D": "0", "core.L": 0.88}
-    assert first["excluded_indicators"] == ["core.EA", "core.Adj es", "core.EB"]  # 모호·배열·객체
+    assert first["evidence"] == {"core.Adj D": "0", "core.L": 0.88, "core.EB.left": "3", "core.EB.right": "2.5"}
+    assert first["excluded_indicators"] == ["core.EA", "core.Adj es"]  # 모호·배열
     assert first["unavailable_indicators"] == []
 
     lam = prepared["CONTROL_CONTEXT_003"]  # L, R, EA, EB, Adj D
     assert lam["unavailable_indicators"] == ["core.R"]          # 누락은 unavailable에만
     assert "core.R" not in lam["excluded_indicators"]
-    assert lam["excluded_indicators"] == ["core.EA", "core.EB"]
+    assert lam["excluded_indicators"] == ["core.EA"]
 
     eb = prepared["CONTROL_CONTEXT_002"]  # EB.left, EB.right, EA, Adj D
     assert eb["evidence"] == {"core.EB.left": "3", "core.EB.right": "2.5", "core.Adj D": "0"}
@@ -138,7 +138,9 @@ def test_context_evidence_value_rules(evidence_value, available_value, kept):
         assert type(out["evidence"]["p"]) is type(available_value)  # 요약표 쪽 값·자료형을 쓴다
         assert out["excluded_indicators"] == []
     else:
-        assert out["evidence"] == {} and out["excluded_indicators"] == ["p"]
+        # 값이 든 객체는 안의 경로(p.a)로 풀어서 본다
+        excluded = ["p.a"] if evidence_value == {"a": 1} else ["p"]
+        assert out["evidence"] == {} and out["excluded_indicators"] == excluded
 
 
 def test_context_path_not_in_allowed_list_is_excluded():
@@ -231,7 +233,7 @@ def test_v7_http_contexts_reach_llm_with_similarity_and_sources(no_embedding_api
                                                      "CONTROL_CONTEXT_003"]
     assert all(c["retrieval_method"] == "hybrid_context" and -1 <= c["similarity"] <= 1 for c in contexts)
     assert all(c["source"]["title"] and c["limitations"] for c in contexts)
-    assert "core.EB" in contexts[0]["excluded_indicators"]  # 객체 근거는 LLM에 가지 않는다
+    assert {"core.EB.left", "core.EB.right"} <= set(contexts[0]["evidence"])  # 묶인 값은 풀어서 간다
     assert no_embedding_api == []
 
 
