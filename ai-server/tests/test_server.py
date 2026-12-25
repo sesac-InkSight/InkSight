@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from app import coding
 from app.config import load_settings
-from app.llm import FakeClient, FatalLLMError, QuotaExceededError, RetryableLLMError, _is_quota
+from app.llm import AnthropicClient, FakeClient, OpenAIClient, FatalLLMError, QuotaExceededError, RetryableLLMError, _is_quota
 from app.main import create_app
 from app.masking import mask
 from app.prompts import load_prompt
@@ -56,6 +56,48 @@ def test_gives_up_after_three_attempts():
     assert r.status_code == 502
     assert r.json() == {"message": "AI 부호 제안을 만들지 못했습니다."}
     assert fake.calls == 3
+
+
+def rate_limited_client(monkeypatch, sdk_name, client_cls, headers):
+    """SDK가 429를 던지는 실제 클라이언트와, 기다린 시간 기록"""
+    import importlib
+
+    import httpx
+
+    sdk = importlib.import_module(sdk_name)
+    s = load_settings(provider=sdk_name, api_key="test-key", backoff=1.0)
+    llm = client_cls(s)
+
+    async def raise_429(**kwargs):
+        resp = httpx.Response(429, headers=headers, request=httpx.Request("POST", "https://invalid.local/v1"))
+        raise sdk.RateLimitError("rate limit", response=resp, body={"error": {"code": "rate_limit_exceeded"}})
+
+    api = llm._client.responses if sdk_name == "openai" else llm._client.messages
+    monkeypatch.setattr(api, "create", raise_429)
+    waits = []
+
+    async def record(seconds):
+        waits.append(seconds)
+
+    monkeypatch.setattr(coding.asyncio, "sleep", record)
+    return llm, s, waits
+
+
+@pytest.mark.parametrize("sdk_name,client_cls", [("openai", OpenAIClient), ("anthropic", AnthropicClient)])
+@pytest.mark.parametrize("headers,low", [
+    ({"retry-after": "30"}, (30, 30)),
+    ({"retry-after-ms": "45000"}, (45, 45)),
+    ({}, (10, 20)),                        # 알려 주지 않으면 10초, 20초
+    ({"retry-after": "3600"}, (60, 60)),   # 너무 긴 값은 60초까지만
+])
+def test_rate_limit_waits_before_retrying(monkeypatch, sdk_name, client_cls, headers, low):
+    llm, s, waits = rate_limited_client(monkeypatch, sdk_name, client_cls, headers)
+    prompt = load_prompt(s.prompts_dir, s.private_data_dir, 1)
+    with pytest.raises(coding.SuggestFailed):
+        asyncio.run(coding.suggest_raw(SuggestRequest(**BODY), llm, prompt, s))
+    assert len(waits) == 2
+    # 동시에 걸린 요청이 한꺼번에 다시 몰리지 않게 25%까지 늦춘다
+    assert all(base <= w <= base * 1.25 for w, base in zip(waits, low))
 
 
 def test_no_retry_on_refusal_or_auth():

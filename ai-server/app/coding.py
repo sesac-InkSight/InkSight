@@ -6,11 +6,13 @@
 - 다시 요청: 요청 과다(429), LLM 서버 오류(5xx), 시간 초과, 출력 형식 오류.
 - 다시 요청하지 않음: 요청 오류(400), 인증 실패(401·403), 답변 거절.
 - 기다리는 간격은 AI_RETRY_BACKOFF_SECONDS에서 시작해 두 배씩 늘린다.
+  요청 과다(429)는 그 10배(기본 10초, 20초)와 회사가 알려 준 시간(최대 60초) 가운데 긴 쪽을 기다린다.
 - 반응 하나의 전체 시간은 AI_CODING_BUDGET_SECONDS를 넘지 않는다. 다시 묻기 중에 넘으면 첫 답을 쓴다.
 """
 import asyncio
 import json
 import logging
+import random
 import re
 import time
 from dataclasses import dataclass, field
@@ -26,6 +28,7 @@ from .symbols import ROMAN, OutputFormatError, output_schema, validate_output
 log = logging.getLogger("inksight.coding")
 
 LOW_CONFIDENCE_NO_REASON = 0.3
+MAX_RETRY_AFTER = 60.0
 
 
 class SuggestFailed(Exception):
@@ -184,7 +187,11 @@ async def _ask(client: LLMClient, prompt: Prompt, s: Settings, user: str, trace:
                 message = f"{user}\n\n이전 답의 형식 문제: {e}. 이 문제를 고쳐서 전체 JSON을 다시 내세요."
             if attempt == s.max_attempts:
                 raise SuggestFailed(str(e)) from e
-            await asyncio.sleep(delay)
+            wait = delay
+            if getattr(e, "rate_limited", False):
+                # 분당 한도는 몇 초 안에 풀리지 않는다. 동시에 걸린 요청이 한꺼번에 몰리지 않게 조금씩 흩는다
+                wait = max(delay * 10, min(e.retry_after, MAX_RETRY_AFTER)) * (1 + random.random() / 4)
+            await asyncio.sleep(wait)
             delay *= 2
     raise SuggestFailed("요청 횟수 초과")  # pragma: no cover
 
