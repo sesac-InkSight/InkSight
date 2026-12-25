@@ -36,7 +36,7 @@ public class RuleChecker {
         // 형태질: 표 A에서 영역 + 대상 이름으로 찾는다. 글자 맞추기는 부분 단어를 잘못 잡을 때가 많아(정답 세트 63%)
         // AI가 표 항목을 고르지 못했을 때만 참고로 쓴다
         TableHit hit = fqItem != null ? null
-                : findFq(card, "W".equals(code.location) ? List.of("W") : areaCodes, text);
+                : findFq(card, tableAreas(code.location, areaCodes, code.space), text);
         if (hit != null) {
             String tableFq = hit.fq;
             String codeFq = "+".equals(code.fq) ? "o" : code.fq;
@@ -175,21 +175,10 @@ public class RuleChecker {
      * 평가(ai-server/eval/fq_table.py entries)와 같은 규칙이다.
      */
     public List<CodingAi.FqEntry> fqEntries(String card, String location, List<String> areaCodes, boolean space) {
-        List<String> areas = new ArrayList<>();
-        if ("W".equals(location)) {
-            areas.add("W");
-        } else {
-            for (String a : areaCodes) {
-                areas.add(a);
-                if (space) {
-                    areas.add(a.replaceFirst("^(Dd|D)", "$1S"));
-                }
-            }
-        }
         JsonNode cardNode = ref.get("fq-table.json").path("cards").path(card);
         List<CodingAi.FqEntry> out = new ArrayList<>();
         java.util.Set<String> seen = new java.util.HashSet<>();
-        for (String area : areas) {
+        for (String area : tableAreas(location, areaCodes, space)) {
             for (JsonNode e : rows(cardNode, area)) {
                 String item = e.path("item").asString("").trim();
                 String fq = e.path("fq").asString("-");
@@ -232,6 +221,21 @@ public class RuleChecker {
         return out;
     }
 
+    /** 형태질 표에서 찾을 영역. W이면 W만, 흰 공간을 썼으면 S가 붙은 영역도 함께 */
+    private static List<String> tableAreas(String location, List<String> areaCodes, boolean space) {
+        if ("W".equals(location)) {
+            return List.of("W");
+        }
+        List<String> areas = new ArrayList<>();
+        for (String a : areaCodes) {
+            areas.add(a);
+            if (space) {
+                areas.add(a.replaceFirst("^(Dd|D)", "$1S"));
+            }
+        }
+        return areas;
+    }
+
     /** 영역 하나의 표 항목. 표에는 "D3/DS3"처럼 두 영역을 한 제목으로 묶은 곳이 있다 */
     private static JsonNode rows(JsonNode cardNode, String area) {
         JsonNode entries = cardNode.path(area);
@@ -249,16 +253,7 @@ public class RuleChecker {
         JsonNode cardNode = ref.get("fq-table.json").path("cards").path(card);
         TableHit best = null;
         for (String area : areas) {
-            // 표에는 "D3/DS3"처럼 두 영역을 한 제목으로 묶은 곳이 있다
-            JsonNode entries = cardNode.path(area);
-            if (entries.isMissingNode()) {
-                for (Map.Entry<String, JsonNode> k : cardNode.properties()) {
-                    if (Arrays.asList(k.getKey().split("/")).contains(area)) {
-                        entries = k.getValue();
-                    }
-                }
-            }
-            for (JsonNode e : entries) {
+            for (JsonNode e : rows(cardNode, area)) {
                 String item = e.path("item").asString("");
                 String head = item.split("[(,，]")[0].trim();
                 if (head.isEmpty() || !mentions(text, head)) {

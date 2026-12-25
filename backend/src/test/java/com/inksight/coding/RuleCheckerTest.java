@@ -55,4 +55,18 @@ class RuleCheckerTest {
         assertThat(rules.confirmationWarnings("V", CodeLine.parseForCalculation("Wo FCo A " + zw)))
                 .anyMatch(w -> w.contains("무채색 카드"));
     }
+
+    @Test
+    void whiteSpaceResponseIsCheckedAgainstSAreaItemsToo() {
+        // AI 서버에 보낸 목록(fqEntries)과 다시 확인하는 쪽이 같은 영역을 찾아야 한다. 흰 영역에만 있는 항목을 표에서 고른다
+        var plain = rules.fqEntries("III", "Dd", List.of("Dd23"), false).stream().map(CodingAi.FqEntry::item).toList();
+        var whiteOnly = rules.fqEntries("III", "Dd", List.of("Dd23"), true).stream()
+                .filter(e -> e.item().split("[(,，]")[0].trim().length() >= 2)
+                .filter(e -> plain.stream().noneMatch(p -> p.contains(e.item().split("[(,，]")[0].trim())))
+                .findFirst().orElseThrow();
+        CodeLine code = CodeLine.parseForCalculation("DdSo F" + ("u".equals(whiteOnly.fq()) ? "-" : "u") + " A");
+
+        assertThat(rules.check("III", whiteOnly.item(), "", List.of("Dd23"), code, null, null, true))
+                .anyMatch(i -> i.startsWith("형태질:") && i.contains("DdS23"));
+    }
 }
