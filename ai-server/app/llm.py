@@ -15,6 +15,11 @@ from .symbols import OUTPUT_SCHEMA
 class RetryableLLMError(Exception):
     """429, 5xx, 시간 초과, 연결 오류. 기다렸다가 다시 요청한다."""
 
+    def __init__(self, message: str, rate_limited: bool = False, retry_after: float = 0.0):
+        super().__init__(message)
+        self.rate_limited = rate_limited  # 429. 분당 한도라 다른 오류보다 오래 기다린다
+        self.retry_after = retry_after  # 회사가 알려 준 대기 시간(초). 없으면 0
+
 
 class FatalLLMError(Exception):
     """400, 401, 403, 404, 답변 거절. 다시 보내도 결과가 같다."""
@@ -37,6 +42,18 @@ def _is_quota(e) -> bool:
     err = body.get("error", body) if isinstance(body, dict) else {}
     text = " ".join(str(err.get(k) or "") for k in ("code", "type", "message")).lower() if isinstance(err, dict) else ""
     return any(w in text for w in _QUOTA_WORDS)
+
+
+def _rate_limited(e) -> RetryableLLMError:
+    """429 응답의 retry-after-ms(OpenAI) 또는 retry-after(초) 헤더를 읽는다. 날짜 형식이나 잘못된 값은 버린다."""
+    for name, per_second in (("retry-after-ms", 1000), ("retry-after", 1)):
+        try:
+            seconds = float(e.response.headers[name]) / per_second
+        except (KeyError, ValueError):
+            continue
+        if seconds > 0:
+            return RetryableLLMError("HTTP 429", True, seconds)
+    return RetryableLLMError("HTTP 429", True)
 
 
 @dataclass
@@ -113,9 +130,11 @@ class AnthropicClient(LLMClient):
         except a.APIStatusError as e:
             if _is_quota(e):
                 raise QuotaExceededError(f"HTTP {e.status_code} 사용 한도 초과") from e
-            if isinstance(e, (a.RateLimitError, a.InternalServerError)):
+            if e.status_code == 429:
+                raise _rate_limited(e) from e
+            if isinstance(e, a.InternalServerError):
                 raise RetryableLLMError(type(e).__name__) from e
-            if e.status_code == 429 or e.status_code >= 500:
+            if e.status_code >= 500:
                 raise RetryableLLMError(f"HTTP {e.status_code}") from e
             raise FatalLLMError(f"HTTP {e.status_code}") from e
         except (a.APITimeoutError, a.APIConnectionError) as e:
@@ -197,9 +216,11 @@ class OpenAIClient(LLMClient):
         except o.APIStatusError as e:
             if _is_quota(e):
                 raise QuotaExceededError(f"HTTP {e.status_code} 사용 한도 초과") from e
-            if isinstance(e, (o.RateLimitError, o.InternalServerError)):
+            if e.status_code == 429:
+                raise _rate_limited(e) from e
+            if isinstance(e, o.InternalServerError):
                 raise RetryableLLMError(type(e).__name__) from e
-            if e.status_code == 429 or e.status_code >= 500:
+            if e.status_code >= 500:
                 raise RetryableLLMError(f"HTTP {e.status_code}") from e
             raise FatalLLMError(f"HTTP {e.status_code}") from e
         except (o.APITimeoutError, o.APIConnectionError) as e:

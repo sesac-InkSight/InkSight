@@ -19,6 +19,7 @@ import json
 import logging
 import math
 import os
+import random
 import re
 import time
 from copy import deepcopy
@@ -62,6 +63,9 @@ REPORT_MODEL = "gpt-4.1-mini"
 
 # 처음 요청 포함 최대 횟수
 REPORT_MAX_ATTEMPTS = 2
+
+# 429일 때 회사가 알려 준 대기 시간을 따르는 상한(초). Spring 시간 제한(200초) 안에 끝나야 한다
+MAX_RETRY_AFTER = 60.0
 
 # 보고서 생성 요청의 최대 출력 토큰
 REPORT_MAX_TOKENS = 4096
@@ -677,7 +681,11 @@ async def call_llm(
             if attempt == s.max_attempts:
                 raise llm_call_failed() from None
 
-            await asyncio.sleep(delay)
+            wait = delay
+            if e.rate_limited:
+                # 분당 한도는 몇 초 안에 풀리지 않는다. 동시에 걸린 요청이 한꺼번에 몰리지 않게 조금씩 흩는다
+                wait = max(delay * 10, min(e.retry_after, MAX_RETRY_AFTER)) * (1 + random.random() / 4)
+            await asyncio.sleep(wait)
             delay *= 2
 
     if result is None:
