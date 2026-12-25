@@ -19,9 +19,11 @@ import json
 import logging
 import math
 import os
+import re
 import time
 from copy import deepcopy
 from dataclasses import asdict
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from pydantic import ValidationError
@@ -363,6 +365,51 @@ def validate_evidence_scores(
                 raise output_check_failed(
                     "AI 보고서의 근거 점수가 요약표 원본과 일치하지 않습니다."
                 )
+
+
+def _as_number(value: Any) -> Decimal | None:
+    if type(value) not in (int, float, str):
+        return None
+    try:
+        number = Decimal(str(value))
+    except InvalidOperation:
+        return None
+    return number if number.is_finite() else None
+
+
+def validate_body_numbers(content: str, summary: dict[str, Any]) -> None:
+    """본문에서 "지표는 N입니다"처럼 단정한 숫자가 요약표와 같은지 검사한다.
+
+    shortcut: 이름 바로 뒤에 숫자를 단정한 문장만 본다. 비율(2:3)·퍼센트·풀어 쓴 문장은 놓친다.
+    놓친 사례가 쌓이면 LLM 심사(judge)로 바꾼다. 잘못 거절하면 보고서가 통째로 실패하므로 좁게 잡는다.
+    """
+    names: dict[str, set] = {}
+    for path, value in flatten_summary(summary).items():
+        keys = path.split(".")
+        # core.R → R, specialIndices.CDI.score → CDI
+        leaf = keys[-2] if keys[-1] == "score" else keys[-1]
+        for name in (path, leaf, *keys[1:-1]):
+            values = names.setdefault(name, set())
+            number = _as_number(value)
+            if name in (path, leaf) and number is not None:
+                values.add(number)
+
+    # 긴 이름부터 맞춰야 "Adj D" 안의 "D"를 따로 읽지 않는다
+    labels = "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True) if re.search("[A-Za-z가-힣]", n))
+    if not labels:
+        return
+
+    assertion = (
+        rf"(?<![A-Za-z0-9_.:'+\-])(?P<name>{labels})"
+        r"\s*(?:의\s*)?(?:(?:점수|수치|값)\s*)?(?:은|는|이|가|=|:|\()\s*"
+        r"(?P<number>[+-]?(?:\d+(?:\.\d+)?|\.\d+))"
+        r"(?=\s*점?\s*(?:입니다|이다|이며|이고|였|이었|으로|로[\s,.]|,|\.(?!\d)|\)|$))"
+    )
+
+    for match in re.finditer(assertion, content):
+        expected = names[match["name"]]
+        if expected and Decimal(match["number"]) not in expected:
+            raise output_check_failed("AI 보고서 본문의 점수가 요약표 원본과 일치하지 않습니다.")
 
 
 class FakeReportClient(FakeClient):
@@ -783,6 +830,7 @@ async def generate_report_draft(
         request.summary,
         include_null=include_null,
     )
+    validate_body_numbers(validated_output.content, request.summary)
 
     return ReportDraftResponse(
         content=validated_output.content,
