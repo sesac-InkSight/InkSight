@@ -237,7 +237,14 @@ public class DocxExporter {
         setFont(font, r.getCTR().isSetRPr() ? r.getCTR().getRPr() : r.getCTR().addNewRPr());
         r.setFontSize(size);
         r.setBold(bold);
-        r.setText(text == null ? "" : text);
+        // w:t 안의 줄바꿈 글자는 Word에서 공백으로 보이므로 줄마다 나눠 줄바꿈을 넣는다. 그 밖의 제어 문자는 지운다
+        String[] lines = (text == null ? "" : text).split("\\r\\n|[\\r\\n\\u000B\\u2028]", -1);
+        for (int i = 0; i < lines.length; i++) {
+            if (i > 0) {
+                r.addBreak();
+            }
+            r.setText(lines[i].replaceAll("[\\p{Cc}&&[^\t]]", ""), i); // i번째 글 칸(없으면 줄바꿈 뒤에 새로 생긴다)
+        }
     }
 
     /**

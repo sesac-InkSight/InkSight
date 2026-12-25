@@ -248,6 +248,27 @@ class DocxExporterTest {
     }
 
     @Test
+    void lineBreaksSurviveAndControlCharactersAreDropped() throws Exception {
+        ExamDocument doc = new ExamDocument();
+        doc.setClientCode("C-1");
+        doc.setExamDate("2026-12-13");
+        ExamDocument.Response r = new ExamDocument.Response();
+        r.setCard("I");
+        // 줄바꿈 세 가지(\r\n, \n, 워드에서 붙여 넣은 세로 탭)와 화면에 안 보이는 제어 문자
+        r.setResponse("첫 줄\r\n둘째\n셋째\u000B넷째\u0001끝");
+        doc.getResponses().add(r);
+        DocxExporter exporter = new DocxExporter(new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards")));
+
+        try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(exporter.export(doc)))) {
+            var cell = out.getTables().getFirst().getRow(1).getCell(3);
+            var run = cell.getParagraphs().getFirst().getRuns().getFirst().getCTR();
+            assertEquals(3, run.sizeOfBrArray(), "줄마다 Word의 줄바꿈이 있어야 합니다");
+            assertEquals(java.util.List.of("첫 줄", "둘째", "셋째", "넷째끝"),
+                    run.getTList().stream().map(t -> t.getStringValue()).toList());
+        }
+    }
+
+    @Test
     void endsWithLogoAndInksightNote() throws Exception {
         ExamDocument doc = new ExamDocument();
         doc.setClientCode("C-1");
