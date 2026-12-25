@@ -1,7 +1,7 @@
 """사진 읽기(OCR)를 OpenAI로 쓰기 전에, 가짜 데이터 사진 한 장으로 실제 호출이 되는지 확인한다.
 
 OpenAIClient.read_image는 키 없이 짠 코드라 실제 호출로 시험한 적이 없다. 이 스크립트가 그 시험이다.
-돈이 드는 호출을 딱 한 번(1차 읽기만, 다시 읽기 없음) 보낸다.
+돈이 드는 호출을 딱 한 번 보낸다.
 
 사용: ai-server 폴더에서
     AI_API_KEY_OPENAI=... .venv/bin/python eval/check_openai_ocr.py 사진.jpg
@@ -56,7 +56,7 @@ def summarize(text: str) -> tuple[list[str], dict | None]:
             if not isinstance(r, dict) or not isinstance(r.get("responseText"), str):
                 problems.append("반응에 responseText 글이 없습니다")
             elif not isinstance(r.get("rowBox"), dict):
-                problems.append("반응에 rowBox가 없습니다(다시 읽기에 쓰는 값)")
+                problems.append("반응에 rowBox가 없습니다")
     return sorted(set(problems)), draft
 
 

@@ -41,7 +41,7 @@ AI_SERVER_URL=http://localhost:8000
 |---|---|
 | `app/main.py` | `POST /coding/suggest`, `POST /ocr/read`, `GET /health` |
 | `app/coding.py` | 가리기 → LLM 호출 → 형식 검사 → 재요청 규칙 |
-| `app/ocr.py`, `prompts/ocr-v1.md`, `prompts/ocr-review-v1.md` | 검사지 사진 읽기: `POST /ocr/read`(JPEG 바이트 → 초안 JSON 글). 재요청은 최대 3번, 분량 초과(422)·거절(502)·한도 초과(503)는 다시 요청하지 않음. `AI_OCR_REVIEW_MODEL_*`을 채우면 `needsReview` 행만 `rowBox`로 잘라 그 모델로 다시 읽는다(기본은 꺼짐). 신뢰도가 `AI_OCR_REVIEW_CONFIDENCE`(기본 0.95) 미만인 행은 재읽기 여부와 관계없이 "확인 필요"로 표시한다 |
+| `app/ocr.py`, `prompts/ocr-v1.md` | 검사지 사진 읽기: `POST /ocr/read`(JPEG 바이트 → 초안 JSON 글). 재요청은 최대 3번, 분량 초과(422)·거절(502)·한도 초과(503)는 다시 요청하지 않음. 신뢰도가 `AI_OCR_REVIEW_CONFIDENCE`(기본 0.95) 미만인 행은 "확인 필요"로 표시한다 |
 | `app/llm.py` | Anthropic, OpenAI, 가짜(fake) 호출. 시스템 지시문 캐싱 |
 | `app/symbols.py` | 허용 기호 목록, LLM 출력 JSON Schema, 형식 검사 |
 | `app/masking.py` | 실명·기관명·연락처·주민번호 가리기 |

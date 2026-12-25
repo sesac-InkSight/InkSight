@@ -68,8 +68,8 @@ class LLMClient:
     async def complete(self, system: str, user: str, schema: dict = OUTPUT_SCHEMA) -> LLMResult:  # pragma: no cover
         raise NotImplementedError
 
-    async def read_image(self, jpeg: bytes, prompt: str, model: str | None = None) -> LLMResult:  # pragma: no cover
-        """사진 한 장 + 지시문 → 글(JSON이어야 하나 형식 검사는 부르는 쪽이 한다). 모델은 model, 없으면 self.ocr_model"""
+    async def read_image(self, jpeg: bytes, prompt: str) -> LLMResult:  # pragma: no cover
+        """사진 한 장 + 지시문 → 글(JSON이어야 하나 형식 검사는 부르는 쪽이 한다). 모델은 self.ocr_model"""
         raise NotImplementedError
 
 
@@ -94,13 +94,13 @@ class AnthropicClient(LLMClient):
         self._ocr_max_tokens = s.ocr_max_tokens
         self._effort = s.effort
 
-    async def read_image(self, jpeg: bytes, prompt: str, model: str | None = None) -> LLMResult:
+    async def read_image(self, jpeg: bytes, prompt: str) -> LLMResult:
         a = self._anthropic
         image = {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                               "data": base64.b64encode(jpeg).decode()}}
         try:
             msg = await self._client.messages.create(
-                model=model or self.ocr_model,
+                model=self.ocr_model,
                 max_tokens=self._ocr_max_tokens,
                 timeout=self._ocr_timeout,
                 output_config={"effort": "medium"},
@@ -177,12 +177,12 @@ class OpenAIClient(LLMClient):
 
     # 주의: 실제 OpenAI 호출로는 아직 시험하지 못했다(키 없이 짠 코드). 쓰기 전에 eval/check_openai_ocr.py로
     # 가짜 데이터 사진 한 장을 읽어 확인한다(시험하면 이 주의 문구와 main.py의 시작 경고를 지운다).
-    async def read_image(self, jpeg: bytes, prompt: str, model: str | None = None) -> LLMResult:
+    async def read_image(self, jpeg: bytes, prompt: str) -> LLMResult:
         o = self._openai
         data_url = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()
         try:
             r = await self._client.responses.create(
-                model=model or self.ocr_model,
+                model=self.ocr_model,
                 input=[{"role": "user", "content": [{"type": "input_image", "image_url": data_url},
                                                     {"type": "input_text", "text": prompt}]}],
                 max_output_tokens=self._ocr_max_tokens,
@@ -274,7 +274,7 @@ class GeminiClient(LLMClient):
         self.ocr_model = s.ocr_model
         self._ocr_max_tokens = s.ocr_max_tokens
 
-    async def read_image(self, jpeg: bytes, prompt: str, model: str | None = None) -> LLMResult:
+    async def read_image(self, jpeg: bytes, prompt: str) -> LLMResult:
         httpx = self._httpx
         body = {
             "contents": [{"parts": [{"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(jpeg).decode()}},
@@ -283,7 +283,7 @@ class GeminiClient(LLMClient):
                                  "temperature": 0},
         }
         try:  # 키는 주소가 아니라 헤더로 보낸다(주소는 로그에 남을 수 있다)
-            r = await self._client.post(self.URL.format(model=model or self.ocr_model), json=body,
+            r = await self._client.post(self.URL.format(model=self.ocr_model), json=body,
                                         headers={"x-goog-api-key": self._key})
         except (httpx.TimeoutException, httpx.TransportError) as e:
             raise RetryableLLMError(type(e).__name__) from e
@@ -334,7 +334,6 @@ class FakeClient(LLMClient):
         self.ocr_model = s.ocr_model if s else "fake-ocr"
         self.script = list(script or [])
         self.calls = 0
-        self.models = []  # read_image를 부른 모델(시험용)
         self.images = []
 
     async def complete(self, system: str, user: str, schema: dict = OUTPUT_SCHEMA) -> LLMResult:
@@ -352,9 +351,8 @@ class FakeClient(LLMClient):
         return LLMResult(json.dumps(out, ensure_ascii=False), {"input": len(system) + len(user), "output": 60})
 
 
-    async def read_image(self, jpeg: bytes, prompt: str, model: str | None = None) -> LLMResult:
+    async def read_image(self, jpeg: bytes, prompt: str) -> LLMResult:
         self.calls += 1
-        self.models.append(model)
         self.images.append(jpeg)
         if self.script:
             nxt = self.script.pop(0)
