@@ -6,6 +6,7 @@
 - 다시 요청: 요청 과다(429), LLM 서버 오류(5xx), 시간 초과, 출력 형식 오류.
 - 다시 요청하지 않음: 요청 오류(400), 인증 실패(401·403), 답변 거절.
 - 기다리는 간격은 AI_RETRY_BACKOFF_SECONDS에서 시작해 두 배씩 늘린다.
+- 반응 하나의 전체 시간은 AI_CODING_BUDGET_SECONDS를 넘지 않는다. 다시 묻기 중에 넘으면 첫 답을 쓴다.
 """
 import asyncio
 import json
@@ -291,7 +292,11 @@ async def suggest_raw(req: SuggestRequest, client: LLMClient, prompt: Prompt, s:
     location = None if req.location.uncertain else req.location.code
     t0 = time.perf_counter()
     try:
-        out = finish(await _ask(client, prompt, s, user, trace))
+        try:
+            out = finish(await asyncio.wait_for(_ask(client, prompt, s, user, trace), s.budget))
+        except asyncio.TimeoutError:
+            trace.errors.append("전체 시간 초과")
+            raise SuggestFailed("전체 시간 초과") from None
         trace.issues_first = rules.check(out, req.card_no, location)
         trace.issues = trace.issues_first
         if trace.issues_first and prompt.rule_recheck:
@@ -299,12 +304,13 @@ async def suggest_raw(req: SuggestRequest, client: LLMClient, prompt: Prompt, s:
             trace.first = dict(out)
             trace.rechecked = True
             try:
-                second = finish(await _ask(client, prompt, s, recheck_message(user, out, trace.issues_first), trace))
+                again = _ask(client, prompt, s, recheck_message(user, out, trace.issues_first), trace)
+                second = finish(await asyncio.wait_for(again, s.budget - (time.perf_counter() - t0)))
                 issues2 = rules.check(second, req.card_no, location)
                 if len(issues2) <= len(trace.issues_first):
                     out, trace.issues = second, issues2
-            except SuggestFailed as e:
-                trace.errors.append(f"다시 묻기 실패(첫 답 사용): {e}")
+            except (SuggestFailed, asyncio.TimeoutError) as e:
+                trace.errors.append(f"다시 묻기 실패(첫 답 사용): {str(e) or '전체 시간 초과'}")
     finally:
         trace.seconds = time.perf_counter() - t0
     return out, response_masked, reason_masked
