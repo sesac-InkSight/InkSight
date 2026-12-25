@@ -145,9 +145,8 @@ public class CardImageRenderer {
                 g.drawImage(src, 0, 0, WIDTH, h, null);
                 if (r.isWholeW()) {
                     drawWhole(g, h, r.getNo());
-                } else {
-                    drawMarks(g, h, r.getMarks());
                 }
+                drawMarks(g, h, r.getMarks()); // W 안에서 짚은 부분도 화면처럼 함께 그린다
             } finally {
                 g.dispose();
             }

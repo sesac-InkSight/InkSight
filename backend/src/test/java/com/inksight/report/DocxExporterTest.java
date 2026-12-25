@@ -104,6 +104,26 @@ class DocxExporterTest {
     }
 
     @Test
+    void wholeResponseImageKeepsTheMarksDrawnWithIt() {
+        // W 반응에서도 눈이나 입처럼 짚은 부분을 함께 그릴 수 있고 화면에는 둘 다 보인다
+        CardImageRenderer renderer = new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards"));
+        ExamDocument.Response r = new ExamDocument.Response();
+        r.setNo(1);
+        r.setCard("I");
+        r.setWholeW(true);
+        byte[] wholeOnly = renderer.render(r);
+
+        ExamDocument.Mark m = new ExamDocument.Mark();
+        m.setCenterX(0.5);
+        m.setCenterY(0.5);
+        m.setRadiusX(0.1);
+        m.setRadiusY(0.1);
+        r.getMarks().add(m);
+
+        assertFalse(Arrays.equals(wholeOnly, renderer.render(r)), "W 그림에도 함께 그린 표시가 있어야 합니다");
+    }
+
+    @Test
     void findsCardImagesEvenWhenConfiguredPathIsWrong() {
         // 서버를 저장소 맨 위에서 띄우면 ../frontend/...가 틀어진다. 그래도 그림을 찾아야 한다
         CardImageRenderer renderer = new CardImageRenderer(java.nio.file.Path.of("../no-such-folder/cards"));
