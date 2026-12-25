@@ -52,8 +52,14 @@ public class RuleChecker {
                                  : "평범반응: 평범반응 목록에서 찾지 못했습니다");
         }
 
-        // Z 점수
+        // Z 점수. 형태가 없는 반응, 발달질 v, 흰 공간 없이 W가 아닌 o에는 주지 않는다(CodeLine의 확인 규칙과 같다)
         code.z = null;
+        boolean scorable = !"v".equals(code.dq) && !"none".equals(code.fq)
+                && ("W".equals(code.location) || !"o".equals(code.dq) || code.space);
+        // 형태가 있는 W 반응은 AI가 활동을 내지 않아도 ZW다
+        if (zActivity == null && scorable && "W".equals(code.location)) {
+            zActivity = "ZW";
+        }
         if (zActivity != null) {
             // ZA·ZD는 분리된 대상이 관계를 맺을 때(발달질 + 또는 v/+), ZS는 흰 공간을 함께 쓸 때만
             if (("ZA".equals(zActivity) || "ZD".equals(zActivity)) && !"+".equals(code.dq) && !"v/+".equals(code.dq)) {
@@ -84,7 +90,7 @@ public class RuleChecker {
                 default -> "";
             });
             // W이면서 다른 조직화도 해당하면 더 큰 값을 준다
-            if ("W".equals(code.location) && !"v".equals(code.dq) && !"ZW".equals(zActivity)) {
+            if ("W".equals(code.location) && !"ZW".equals(zActivity)) {
                 Double w = ref.zValue(card, "W");
                 if (w != null && (z == null || w > z)) {
                     z = w;
@@ -93,7 +99,7 @@ public class RuleChecker {
             if (z == null && ref.has("card-tables.json")) {
                 issues.add("조직화: 카드 " + card + "의 Z값을 표에서 찾지 못했습니다");
             }
-            code.z = z;
+            code.z = scorable ? z : null;
         }
         return issues;
     }
