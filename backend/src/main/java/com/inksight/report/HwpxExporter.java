@@ -40,7 +40,8 @@ public class HwpxExporter {
         this.cards = cards;
         AppProperties.Ai ai = props.aiOrDefault();
         if (ai.serverUrl() == null || ai.serverUrl().isBlank()) {
-            this.http = null; // AI 서버를 안 쓰는 환경(dummy): 내려받기 때 안내한다
+            // 주소를 비웠을 때만 온다. dummy 설정에도 기본 주소가 있어, 서버를 안 켠 경우는 "연결하지 못했거나"로 안내된다
+            this.http = null;
             return;
         }
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
