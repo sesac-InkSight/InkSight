@@ -47,5 +47,7 @@
 
 {{include: rules/special-rules.md}}
 
+{{include: rules/content-rules.md}}
+
 ## 출력
 정해진 JSON 형식으로만 답합니다. 설명 문장을 JSON 밖에 쓰지 않습니다.
