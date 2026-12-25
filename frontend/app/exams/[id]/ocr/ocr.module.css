@@ -153,6 +153,9 @@
   font-size: 13px;
   box-sizing: border-box;
 }
+.input[aria-invalid="true"] {
+  border-color: var(--red);
+}
 .input:disabled {
   background: #f3f4f6;
 }

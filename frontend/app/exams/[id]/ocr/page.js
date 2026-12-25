@@ -338,7 +338,13 @@ export default function OcrPage() {
   const filled = openRows.filter((r) => r.responseText.trim());
   const unassigned = filled.filter((r) => r.card === UNKNOWN);
   const reviewLeft = filled.filter((r) => r.needsReview).length;
-  const tooLong = openRows.some((r) => r.responseText.length > 200);
+  const isTooLong = (r) => !r.locked && r.responseText.length > 200;
+  // 다른 카드 탭에 있어도 찾아갈 수 있게 카드와 행 번호(탭 안에서 보이는 번호)를 적는다
+  const longRows = rows.filter(isTooLong).map((r) => {
+    const no = rows.filter((x) => x.card === r.card).indexOf(r) + 1;
+    return `${r.card === UNKNOWN ? "카드 미확인" : `${CARDS[r.card - 1]}번 카드`} ${no}번`;
+  });
+  const tooLong = longRows.length > 0;
   const cardsInUse = [...new Set(filled.map((r) => r.card))].filter((n) => n !== UNKNOWN).sort((a, b) => a - b);
   const everyRowBlank = reviewing && openRows.length > 0 && filled.length === 0;
   const canSave = reviewing && !anyBusy && !anyFailed && !notStarted && filled.length > 0 && !tooLong && unassigned.length === 0 && !saving;
@@ -643,6 +649,7 @@ export default function OcrPage() {
                         placeholder="반응"
                         aria-label={`${i + 1}번 반응`}
                         value={r.responseText}
+                        aria-invalid={isTooLong(r)}
                         disabled={!editable || r.locked}
                         onChange={(e) => editRow(r.itemId, r.key, { responseText: e.target.value })}
                       />
@@ -676,7 +683,10 @@ export default function OcrPage() {
                   </p>
                 )}
                 {editable && unassigned.length > 0 && <p className={styles.err}>카드를 고르지 않은 반응이 {unassigned.length}개 있습니다. 카드를 골라 주세요.</p>}
-                {tooLong && <p className={styles.err}>반응은 200자까지 입력할 수 있습니다.</p>}
+                {tooLong && <p className={styles.err}>반응은 200자까지 입력할 수 있습니다. 200자를 넘은 곳: {longRows.join(", ")}</p>}
+                {editable && notStarted && (
+                  <p className={styles.err}>아직 분석하지 않은 사진이 있습니다. &quot;이미지 분석&quot;을 누르거나 그 사진을 삭제해야 기록에 추가할 수 있습니다.</p>
+                )}
                 {editable && reviewLeft > 0 && <p className={styles.hint}>노란색 행은 AI가 확신하지 못한 곳입니다. 사진과 비교해 고친 뒤 &quot;확인했음&quot;을 눌러 주세요.</p>}
                 {added && (
                   <div className={styles.ok}>

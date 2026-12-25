@@ -108,3 +108,34 @@ it("↑↓와 다시 읽기를 눌러도 포커스가 남는다", async () => {
   expect(document.activeElement.textContent).toBe("1번 사진");
   act(() => root.unmount());
 });
+
+it("기록에 추가가 꺼지면 이유와 고칠 곳을 알려 준다", async () => {
+  URL.createObjectURL = () => "blob:x";
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  await act(async () => root.render(createElement(OcrPage)));
+  const pick = async (name) => {
+    const input = host.querySelector('input[type="file"]');
+    Object.defineProperty(input, "files", { configurable: true, value: [new File(["x"], name, { type: "image/jpeg" })] });
+    await act(async () => {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  };
+  const button = (text) => [...host.querySelectorAll("button")].find((b) => b.textContent.startsWith(text));
+  await pick("a.jpg");
+  await act(async () => button("이미지 분석").click());
+  expect(button("기록에 추가").disabled).toBe(false);
+
+  const answer = host.querySelector('input[aria-label="1번 반응"]');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(answer, "가".repeat(201));
+    answer.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(answer.getAttribute("aria-invalid")).toBe("true");
+  expect(host.textContent).toContain("200자를 넘은 곳: I번 카드 1번");
+
+  await pick("b.jpg"); // 분석하지 않은 사진
+  expect(button("기록에 추가").disabled).toBe(true);
+  expect(host.textContent).toContain("아직 분석하지 않은 사진이 있습니다");
+  act(() => root.unmount());
+});
