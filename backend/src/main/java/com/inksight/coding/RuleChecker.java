@@ -72,10 +72,19 @@ public class RuleChecker {
                 issues.add("조직화: ZW인데 반응영역이 W가 아닙니다");
             }
             if (("ZA".equals(zActivity) || "ZD".equals(zActivity)) && areaCodes.size() >= 2) {
-                boolean adj = judge.adjacent(card, areaCodes.get(0), areaCodes.get(1));
-                if ("ZA".equals(zActivity) && !adj) {
+                // 영역이 셋 이상이면 붙은 짝과 떨어진 짝이 섞일 수 있다. 맞는 짝이 하나도 없을 때만 알린다
+                boolean anyAdjacent = false;
+                boolean anyDistant = false;
+                for (int i = 0; i < areaCodes.size(); i++) {
+                    for (int j = i + 1; j < areaCodes.size(); j++) {
+                        boolean adj = judge.adjacent(card, areaCodes.get(i), areaCodes.get(j));
+                        anyAdjacent |= adj;
+                        anyDistant |= !adj;
+                    }
+                }
+                if ("ZA".equals(zActivity) && !anyAdjacent) {
                     issues.add("조직화: 표시한 영역이 서로 떨어져 있습니다(ZD 후보)");
-                } else if ("ZD".equals(zActivity) && adj) {
+                } else if ("ZD".equals(zActivity) && !anyDistant) {
                     issues.add("조직화: 표시한 영역이 서로 붙어 있습니다(ZA 후보)");
                 }
             }
