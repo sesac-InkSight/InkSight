@@ -110,6 +110,8 @@ def kappa(pairs):
 
 def prf(items):
     """목록 항목의 기호 단위 정밀도·재현율·F1(마이크로). items = [(정답 목록, 예측 목록)]"""
+    if not items:  # 답이 하나도 없으면 잴 것이 없다
+        return {"precision": None, "recall": None, "f1": None}
     tp = fp = fn = 0
     for g, p in items:
         g, p = set(g), set(p)
@@ -446,7 +448,8 @@ def main():
               f"{pl['p_accuracy_model_only']:.1%} ({pl['of']}문항)")
     print(f"완전 일치율 {m['exact_match']:.1%}")
     print("항목별 정확도: " + ", ".join(f"{k} {v:.0%}" for k, v in m["field_accuracy"].items()))
-    print("목록 항목 F1: " + ", ".join(f"{k} {v['f1']:.2f}" for k, v in m["prf"].items()))
+    f1 = {k: "-" if v["f1"] is None else f"{v['f1']:.2f}" for k, v in m["prf"].items()}
+    print("목록 항목 F1: " + ", ".join(f"{k} {v}" for k, v in f1.items()))
     print("kappa: " + ", ".join(f"{k} {v}" for k, v in m["kappa"].items()))
     print("확신도 구간별 완전 일치율: " + ", ".join(f"{c['range']} {c['exact']}({c['n']})" for c in m["calibration"]))
     print(f"확신 낮음 기준값 후보(목표 {args.target:.0%}): {m['low_confidence_threshold']}")
@@ -464,10 +467,9 @@ def main():
               f"틀림→맞음 {rc['became_correct']}건, 맞음→틀림 {rc['became_wrong']}건 / "
               f"다시 묻기 전 완전 일치율 {rc['exact_match_before']:.1%}")
     print(f"결과 파일: eval/results/{name}")
-    dset = m["prf"]
     print("\n변경 기록 표에 붙일 줄:")
     print(f"| v{prompt.version} | {datetime.now():%Y-%m-%d} | {args.note} | | {m['exact_match']:.1%} | "
-          f"{dset['det']['f1']:.2f} | {dset['sp']['f1']:.2f} | | | "
+          f"{f1['det']} | {f1['sp']} | | | "
           f"{('$' + str(m['cost_usd']['per_response'])) if 'cost_usd' in m else ''} | |")
 
     if stopped:
