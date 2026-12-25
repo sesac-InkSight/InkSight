@@ -5,6 +5,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -18,7 +19,8 @@ public class ExamSummaryController {
 
     /** 구조적 요약 값 고치기 */
     @PutMapping("/summary")
-    public ExamDocument saveSummary(@PathVariable("id") long examId, @RequestBody ExamSummaryDto overrides) {
-        return scores.saveOverrides(examId, overrides);
+    public ExamDocument saveSummary(@PathVariable("id") long examId, @RequestParam(required = false) Long recordVersion,
+                                    @RequestBody ExamSummaryDto overrides) {
+        return scores.saveOverrides(examId, overrides, recordVersion);
     }
 }

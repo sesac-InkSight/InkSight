@@ -90,18 +90,23 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
 
   const saveEdits = () =>
     run(async () => {
-      setDoc(await api.saveSummary(doc.id, payload()));
+      setDoc(await api.saveSummary(doc.id, payload(), doc.recordVersion));
       toast("고친 값을 저장했습니다.");
     });
 
   const confirm = () =>
     run(async () => {
-      if (dirty) await api.saveSummary(doc.id, payload());
+      let seen = doc.recordVersion;
+      if (dirty) {
+        const saved = await api.saveSummary(doc.id, payload(), seen);
+        setDoc(saved); // 초안 작성이 실패해도 다시 누를 수 있게 새 번호를 갖는다
+        seen = saved.recordVersion;
+      }
       const startedAt = Date.now();
       setDrafting({ startedAt, expectedMs: expectedReportMs() });
       let updated;
       try {
-        updated = await api.confirmSummary(doc.id);
+        updated = await api.confirmSummary(doc.id, seen);
       } finally {
         setDrafting(null);
       }

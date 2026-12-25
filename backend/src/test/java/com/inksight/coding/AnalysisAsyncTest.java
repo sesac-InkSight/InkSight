@@ -96,6 +96,50 @@ class AnalysisAsyncTest {
     }
 
     @Test
+    void scoresChangedInAnotherTabAreNotConfirmedOrOverwritten() throws Exception {
+        long id = submittedExam("kim5@hospital.com");
+        ExamDocument doc = exams.get(id);
+        doc.setState(ExamState.ENCODING);
+        var coding = new ExamDocument.Coding();
+        coding.setCode("Wo Fo A 1.0");
+        coding.setConfirmed(true);
+        doc.getResponses().getFirst().setCoding(coding);
+        exams.save(doc);
+
+        String path = "/api/exams/" + id;
+        // 이 탭이 본 점수
+        long seen = versionOf(mvc.perform(post(path + "/coding/confirm").with(csrf()).session(here)).andExpect(status().isOk()));
+        // 다른 탭에서 값을 고쳐 저장
+        long changed = versionOf(mvc.perform(put(path + "/summary").param("recordVersion", String.valueOf(seen))
+                .with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON).content("{\"core\":{\"R\":15}}"))
+                .andExpect(status().isOk()));
+
+        mvc.perform(put(path + "/summary").param("recordVersion", String.valueOf(seen)).with(csrf()).session(here)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"core\":{\"R\":16}}")).andExpect(status().isConflict());
+        mvc.perform(post(path + "/summary/confirm").param("recordVersion", String.valueOf(seen)).with(csrf()).session(here))
+                .andExpect(status().isConflict());
+        assertThat(exams.get(id).getSummary().getCore().get("R")).isEqualTo(15);
+        assertThat(exams.get(id).getState()).isEqualTo(ExamState.SUMMARY);
+
+        // 부호를 다시 고쳐 점수가 다시 계산돼도 옛 화면은 확정할 수 없다
+        mvc.perform(post(path + "/coding/reopen").with(csrf()).session(here)).andExpect(status().isOk());
+        long recalculated = versionOf(mvc.perform(post(path + "/coding/confirm").with(csrf()).session(here))
+                .andExpect(status().isOk()));
+        mvc.perform(post(path + "/summary/confirm").param("recordVersion", String.valueOf(changed)).with(csrf()).session(here))
+                .andExpect(status().isConflict());
+
+        mvc.perform(post(path + "/summary/confirm").param("recordVersion", String.valueOf(recalculated)).with(csrf()).session(here))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("REPORT"));
+    }
+
+    private static long versionOf(org.springframework.test.web.servlet.ResultActions result) throws Exception {
+        return JsonMapper.builder().build()
+                .readTree(result.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .path("recordVersion").asLong();
+    }
+
+    @Test
     void unknownExamIsNotFound() throws Exception {
         mvc.perform(get("/api/exams/999999/analysis/status").with(csrf()).session(here)).andExpect(status().isNotFound());
         mvc.perform(post("/api/exams/999999/analysis").with(csrf()).session(here)).andExpect(status().isNotFound());

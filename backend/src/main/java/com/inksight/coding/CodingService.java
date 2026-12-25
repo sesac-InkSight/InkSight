@@ -548,6 +548,11 @@ public class CodingService {
         if (left > 0) {
             throw ApiException.badRequest("확정하지 않은 반응이 " + left + "개 있습니다.");
         }
+        // 점수가 새로 계산되므로 번호를 올려, 옛 점수를 보는 화면이 확정하거나 덮지 못하게 한다
+        if (!exams.claimRecordVersion(examId, doc.getRecordVersion())) {
+            throw ApiException.conflict("그사이 검사 기록이 바뀌었습니다. 새로 고친 뒤 다시 시도해 주세요.");
+        }
+        doc.setRecordVersion(doc.getRecordVersion() + 1);
         doc.setSummary(scores.calculate(doc));
         doc.setReport(null);
         doc.setState(ExamState.SUMMARY);

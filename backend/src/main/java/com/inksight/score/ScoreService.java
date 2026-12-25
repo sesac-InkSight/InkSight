@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** 구조적 요약 단계. 계산은 {@link StructuralSummaryCalculator}(프로그램)가 하고 AI는 쓰지 않는다. */
 @Service
 public class ScoreService {
+    public static final String STALE = "다른 탭이나 화면에서 점수가 바뀌었습니다. 새로 고쳐 확인한 뒤 다시 눌러 주세요.";
     private final StructuralSummaryCalculator calculator;
     private final ExamService exams;
     private final ExamSummaryRepository summaryRepository;
@@ -54,12 +55,25 @@ public class ScoreService {
         return dto;
     }
 
-    /** 임상심리사가 고친 값을 저장한다. */
+    /** 화면이 본 점수의 번호를 확인하지 않고 저장한다. */
     @Transactional
     public ExamDocument saveOverrides(long examId, ExamSummaryDto overrides) {
+        return saveOverrides(examId, overrides, null);
+    }
+
+    /** 임상심리사가 고친 값을 저장한다. seen은 화면이 본 점수의 번호(검사의 recordVersion)다. */
+    @Transactional
+    public ExamDocument saveOverrides(long examId, ExamSummaryDto overrides, Long seen) {
         ExamDocument doc = exams.get(examId);
         if (doc.getState() != ExamState.SUMMARY || doc.getSummary() == null) {
             throw ApiException.conflict("구조적 요약 단계에서만 값을 고칠 수 있습니다.");
+        }
+        if (seen != null) {
+            // 그사이 점수가 바뀌었으면 덮지 않는다. 확인과 번호 올리기가 한 번의 UPDATE라 동시에 와도 하나만 통과한다
+            if (!exams.claimRecordVersion(examId, seen)) {
+                throw ApiException.conflict(ScoreService.STALE);
+            }
+            doc.setRecordVersion(seen + 1);
         }
         ExamSummary summary = summaryRepository.findByExamId(examId);
         if(summary == null) throw new ApiException(HttpStatus.NOT_FOUND, "수정하려는 요약표가 존재하지 않습니다.");

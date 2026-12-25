@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.charset.StandardCharsets;
@@ -35,8 +36,8 @@ public class ReportController {
 
     /** [점수 확정] → 보고서 초안 */
     @PostMapping("/summary/confirm")
-    public ExamDocument confirmSummary(@PathVariable long id) {
-        return reports.confirmSummary(id);
+    public ExamDocument confirmSummary(@PathVariable long id, @RequestParam(required = false) Long recordVersion) {
+        return reports.confirmSummary(id, recordVersion);
     }
 
     @PostMapping("/summary/reopen")
