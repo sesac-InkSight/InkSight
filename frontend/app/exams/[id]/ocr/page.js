@@ -682,7 +682,12 @@ export default function OcrPage() {
                     사진 속 영역 표시(타원, W)는 읽지 않습니다. 반응 글과 질문 단계만 추가되며, 카드 위 영역은 기록 화면에서 직접 표시해 주세요.
                   </p>
                 )}
-                {editable && unassigned.length > 0 && <p className={styles.err}>카드를 고르지 않은 반응이 {unassigned.length}개 있습니다. 카드를 골라 주세요.</p>}
+                {editable && unassigned.length > 0 && (
+                  <p className={styles.err}>
+                    카드를 알 수 없는 반응이 {unassigned.length}개 있습니다. 해당 카드 탭에서 &quot;+ 이 카드에 행 추가&quot;로 옮겨 적은 뒤 &quot;카드 미확인&quot; 탭에서
+                    삭제해 주세요.
+                  </p>
+                )}
                 {tooLong && <p className={styles.err}>반응은 200자까지 입력할 수 있습니다. 200자를 넘은 곳: {longRows.join(", ")}</p>}
                 {editable && notStarted && (
                   <p className={styles.err}>아직 분석하지 않은 사진이 있습니다. &quot;이미지 분석&quot;을 누르거나 그 사진을 삭제해야 기록에 추가할 수 있습니다.</p>
