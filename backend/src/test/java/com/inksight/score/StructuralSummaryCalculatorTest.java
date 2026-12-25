@@ -4,6 +4,8 @@ import com.inksight.score.StructuralSummaryCalculator.Item;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -81,6 +83,21 @@ class StructuralSummaryCalculatorTest {
                 .containsEntry("S-CON", "3")
                 .containsEntry("HVI", "해당 없음")
                 .containsEntry("OBS", "해당 없음");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"FABCOM2, true", "FAB2, true", "FABCOM1, false"})
+    @DisplayName("PTI 3번: 수준 2 특수점수가 3개 이상이고 FABCOM2가 있으면 센다")
+    void ptiCountsLevelTwoWithFabcom2(String third, boolean counted) {
+        List<Item> items = List.of(
+            new Item("I", "Wo Fo A 1.0 DV2"),
+            new Item("II", "Do Fo A DV2"),
+            new Item("III", "Do Fo A DV2 " + third));
+
+        ExamSummaryDto dto = calc.calculateSummary(items, tables);
+
+        // 4번(WSum6)도 함께 해당될 수 있으므로 합계가 아니라 3번이 해당됐는지를 본다
+        assertThat(String.valueOf(dto.getSpecialIndices().get("PTI")).contains("Lvl2>2")).isEqualTo(counted);
     }
 
     @Test
