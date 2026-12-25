@@ -269,6 +269,29 @@ class DocxExporterTest {
     }
 
     @Test
+    void repeatsHeaderRowOnEveryPage() throws Exception {
+        var doc = new ExamDocument();
+        var response = new ExamDocument.Response();
+        response.setCard("I");
+        response.setResponse("나비");
+        doc.getResponses().add(response);
+        var summary = new com.inksight.score.ExamSummaryDto();
+        summary.setFq(java.util.Map.of("FQx", java.util.Map.of("+", 1)));
+        doc.setSummary(summary);
+
+        byte[] file = new DocxExporter(new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards")))
+                .export(doc);
+
+        try (var d = new org.apache.poi.xwpf.usermodel.XWPFDocument(new java.io.ByteArrayInputStream(file))) {
+            var headed = d.getTables().stream()
+                    .filter(t -> "F2F2F2".equals(t.getRow(0).getCell(0).getColor()))
+                    .toList();
+            assertEquals(2, headed.size(), "반응 표와 형태질 표");
+            headed.forEach(t -> assertTrue(t.getRow(0).isRepeatHeader(), "머리줄이 다음 쪽에도 나와야 합니다"));
+        }
+    }
+
+    @Test
     void endsWithLogoAndInksightNote() throws Exception {
         ExamDocument doc = new ExamDocument();
         doc.setClientCode("C-1");

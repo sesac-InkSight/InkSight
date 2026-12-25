@@ -428,6 +428,7 @@ public class DocxExporter {
         }
         fullWidth(t, percents);
         borders(t);
+        t.getRow(0).setRepeatHeader(true);
         for (XWPFTableCell head : t.getRow(0).getTableCells()) {
             head.setColor("F2F2F2");
         }
@@ -500,6 +501,7 @@ public class DocxExporter {
                     fullWidth(codes, 7, 7, 26, 22, 38);
                 }
                 borders(codes);
+                codes.getRow(0).setRepeatHeader(true);
                 for (XWPFTableCell head : codes.getRow(0).getTableCells()) {
                     head.setColor("F2F2F2"); // 머리줄은 옅은 회색
                 }
