@@ -21,7 +21,7 @@ class RuleCheckerZTest {
         c.determinants = new ArrayList<>(List.of(determinant));
         c.fq = fq;
         c.contents = new ArrayList<>(List.of("A"));
-        rules.check("I", "", "", List.of(), c, activity, "item", true);
+        rules.check("I", "", "", List.of(), c, activity, "item");
         return c.z;
     }
 
@@ -55,7 +55,7 @@ class RuleCheckerZTest {
         c.determinants = new ArrayList<>(List.of("F"));
         c.fq = "o";
         c.contents = new ArrayList<>(List.of("A"));
-        return rules.check("X", "", "", List.of(areas), c, activity, "item", true);
+        return rules.check("X", "", "", List.of(areas), c, activity, "item");
     }
 
     @Test

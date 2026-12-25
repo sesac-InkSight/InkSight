@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
 /**
- * 규칙 재확인(프로그램). 표로 정해지는 값(형태질, 평범반응, Z값)을 다시 확인해 AI 제안과 다르면 "규칙 불일치"로 표시한다.
+ * 규칙 재확인(프로그램). 표로 정해지는 값(형태질, Z값)을 다시 확인해 AI 제안과 다르면 "규칙 불일치"로 표시한다.
  * Z 점수 숫자는 프로그램이 표로 채운다.
  */
 @Component
@@ -25,11 +25,10 @@ public class RuleChecker {
     /**
      * @param zActivity AI가 고른 조직화 활동(ZW/ZA/ZD/ZS/null)
      * @param fqItem    AI 서버가 형태질 표에서 고른 항목(v4). 있으면 형태질은 이미 표 값이므로 글자 맞추기로 다시 보지 않는다
-     * @param popularFromList P를 평범반응 목록으로 정했는지(v5). 그렇다면 글자 맞추기로 다시 보지 않는다
      * @return 규칙 불일치 목록. code의 z 값은 이 메서드가 채운다.
      */
     public List<String> check(String card, String response, String inquiry, List<String> areaCodes, CodeLine code,
-                              String zActivity, String fqItem, boolean popularFromList) {
+                              String zActivity, String fqItem) {
         List<String> issues = new ArrayList<>();
         String text = (response == null ? "" : response) + " " + (inquiry == null ? "" : inquiry);
 
@@ -43,13 +42,6 @@ public class RuleChecker {
             if (!tableFq.equals(codeFq)) {
                 issues.add("형태질: 표 A의 " + hit.area + " '" + hit.item + "'은 " + tableFq + " (제안 " + code.fq + ")");
             }
-        }
-
-        // 평범반응. 목록으로 정한 P(v5)는 영역과 대상을 이미 맞춰 본 값이다
-        boolean expectedP = popularFromList ? code.popular : isPopular(card, code.location, areaCodes, text);
-        if (expectedP != code.popular) {
-            issues.add(expectedP ? "평범반응: 평범반응 목록과 일치하는데 P가 없습니다"
-                                 : "평범반응: 평범반응 목록에서 찾지 못했습니다");
         }
 
         // Z 점수. 형태가 없는 반응, 발달질 v, 흰 공간 없이 W가 아닌 o에는 주지 않는다(CodeLine의 확인 규칙과 같다)
@@ -265,27 +257,6 @@ public class RuleChecker {
             }
         }
         return best;
-    }
-
-    private boolean isPopular(String card, String location, List<String> areaCodes, String text) {
-        for (JsonNode p : ref.get("card-tables.json").path(card).path("populars")) {
-            boolean areaOk = false;
-            for (JsonNode a : p.path("areas")) {
-                String code = a.asString("");
-                if (code.equals(location) || areaCodes.contains(code)) {
-                    areaOk = true;
-                }
-            }
-            if (!areaOk) {
-                continue;
-            }
-            for (JsonNode k : p.path("keywords")) {
-                if (!k.asString("").isBlank() && text.contains(k.asString(""))) {
-                    return true;
-                }
-            }
-        }
-        return false;
     }
 
     /** 한 글자 항목(새, 배 등)은 낱말로 쓰였을 때만(뒤에 조사 한 글자까지) 맞는 것으로 본다. */

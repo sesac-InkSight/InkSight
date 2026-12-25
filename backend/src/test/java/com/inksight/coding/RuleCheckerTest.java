@@ -12,31 +12,23 @@ class RuleCheckerTest {
     private final ReferenceData ref = new ReferenceData(new AppProperties(null, "../private-data", null, null, null));
     private final RuleChecker rules = new RuleChecker(ref, new LocationJudge(ref));
 
-    private List<String> check(String text, String response, String activity, String fqItem, boolean popularFromList) {
-        return rules.check("V", response, "", List.of(), CodeLine.parseForCalculation(text), activity, fqItem,
-                popularFromList);
+    private List<String> check(String text, String response, String activity, String fqItem) {
+        return rules.check("V", response, "", List.of(), CodeLine.parseForCalculation(text), activity, fqItem);
     }
 
     @Test
     void formQualityIsRecheckedOnlyWhenAiPickedNoTableItem() {
-        assertThat(check("Wo Fu A P", "박쥐", null, null, true)).anyMatch(i -> i.startsWith("형태질:"));
-        assertThat(check("Wo Fo A P", "박쥐", null, null, true)).noneMatch(i -> i.startsWith("형태질:"));
-        assertThat(check("Wo Fu A P", "박쥐", null, "박쥐", true)).noneMatch(i -> i.startsWith("형태질:"));
-    }
-
-    @Test
-    void popularIsRecheckedOnlyWhenNotDecidedFromList() {
-        assertThat(check("Wo Fo A", "박쥐", null, "박쥐", false)).anyMatch(i -> i.contains("P가 없습니다"));
-        assertThat(check("Wo Fo A P", "돌", null, "돌", false)).anyMatch(i -> i.contains("찾지 못했습니다"));
-        assertThat(check("Wo Fo A", "박쥐", null, "박쥐", true)).noneMatch(i -> i.startsWith("평범반응:"));
+        assertThat(check("Wo Fu A P", "박쥐", null, null)).anyMatch(i -> i.startsWith("형태질:"));
+        assertThat(check("Wo Fo A P", "박쥐", null, null)).noneMatch(i -> i.startsWith("형태질:"));
+        assertThat(check("Wo Fu A P", "박쥐", null, "박쥐")).noneMatch(i -> i.startsWith("형태질:"));
     }
 
     @Test
     void organizationThatContradictsTheCodeIsReported() {
-        assertThat(check("Do Fo A", "", "ZA", "x", true)).anyMatch(i -> i.contains("발달질 + 또는 v/+일 때만"));
-        assertThat(check("D+ Fo A", "", "ZS", "x", true)).anyMatch(i -> i.contains("흰 공간(S)을 쓰지 않았습니다"));
-        assertThat(check("D+ Fo A", "", "ZW", "x", true)).anyMatch(i -> i.contains("반응영역이 W가 아닙니다"));
-        assertThat(check("Wv Fo A", "", "ZW", "x", true)).anyMatch(i -> i.contains("발달질 v에는"));
+        assertThat(check("Do Fo A", "", "ZA", "x")).anyMatch(i -> i.contains("발달질 + 또는 v/+일 때만"));
+        assertThat(check("D+ Fo A", "", "ZS", "x")).anyMatch(i -> i.contains("흰 공간(S)을 쓰지 않았습니다"));
+        assertThat(check("D+ Fo A", "", "ZW", "x")).anyMatch(i -> i.contains("반응영역이 W가 아닙니다"));
+        assertThat(check("Wv Fo A", "", "ZW", "x")).anyMatch(i -> i.contains("발달질 v에는"));
     }
 
     @Test
@@ -66,7 +58,7 @@ class RuleCheckerTest {
                 .findFirst().orElseThrow();
         CodeLine code = CodeLine.parseForCalculation("DdSo F" + ("u".equals(whiteOnly.fq()) ? "-" : "u") + " A");
 
-        assertThat(rules.check("III", whiteOnly.item(), "", List.of("Dd23"), code, null, null, true))
+        assertThat(rules.check("III", whiteOnly.item(), "", List.of("Dd23"), code, null, null))
                 .anyMatch(i -> i.startsWith("형태질:") && i.contains("DdS23"));
     }
 }

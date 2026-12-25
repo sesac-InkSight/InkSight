@@ -349,7 +349,7 @@ public class CodingService {
         code.popular = s.popular();
         code.specials = new ArrayList<>(s.specials());
         issues.addAll(rules.check(r.getCard(), r.getResponse(), r.getInquiry(), loc.areaCodes(), code, s.zActivity(),
-                s.fqItem(), s.popularFromList()));
+                s.fqItem()));
         String white = whiteSpaceIssue(r.isWholeW(), r.getMarks().size(), loc.spaceCandidate(), code.space);
         if (white != null) {
             issues.add(white);
