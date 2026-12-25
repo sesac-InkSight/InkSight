@@ -5,6 +5,7 @@ Spring 이 요약 값 풀이(summaryText 등)를 끝낸 문자열 표를 보내�
 import base64
 import io
 import logging
+import threading
 
 from hwpx import HwpxDocument
 from hwpx._document.media import add_image
@@ -49,7 +50,16 @@ class HwpxRequest(BaseModel):
     font: str = DEFAULT_FONT
 
 
+# python-hwpx는 여러 스레드에서 동시에 돌리면 깨진다(HwpxSecurityError). 한 번에 하나만 만든다
+_BUILD_LOCK = threading.Lock()
+
+
 def build(req: HwpxRequest) -> bytes:
+    with _BUILD_LOCK:
+        return _build(req)
+
+
+def _build(req: HwpxRequest) -> bytes:
     doc = HwpxDocument.new()
     doc.page.set_size(width=PAGE_W, height=PAGE_H)
     doc.page.set_margins(left=MARGIN, right=MARGIN, top=round(20 * MM), bottom=round(20 * MM))
