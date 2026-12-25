@@ -430,11 +430,13 @@ export default function OcrPage() {
             <b>{isDragging ? "여기에 놓으세요" : "사진 선택"}</b>
             <span className={styles.pickSub}>클릭하거나 사진을 여기로 끌어다 놓으세요 (JPEG·PNG)</span>
             <input
-              key={items.length}
               type="file"
               multiple
               accept="image/jpeg,image/png"
-              onChange={(e) => addFiles(e.target.files)}
+              onChange={(e) => {
+                addFiles(e.target.files);
+                e.target.value = ""; // 지운 사진을 다시 골라도 change가 나게 비운다. 칸을 새로 그리면 포커스가 사라진다
+              }}
               disabled={items.length >= MAX_PHOTOS}
               className={styles.fileInput}
             />
