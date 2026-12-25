@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import SummarySection from "./SummarySection";
 import { api } from "@/lib/api";
 
-vi.mock("@/lib/api", () => ({ api: { saveSummary: vi.fn(), confirmSummary: vi.fn(), resetSummary: vi.fn() } }));
+vi.mock("@/lib/api", () => ({ api: { saveSummary: vi.fn(), confirmSummary: vi.fn(), resetSummary: vi.fn(), reopenSummary: vi.fn() } }));
 vi.mock("@/components/Toast", () => ({ useToast: () => () => {} }));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -100,5 +100,89 @@ describe("전체 표를 접었을 때", () => {
 
     const name = [...host.querySelectorAll("span")].find((s) => s.textContent === "R");
     expect(name.nextElementSibling.textContent).toBe("15");
+  });
+});
+
+describe("저장과 확정", () => {
+  const button = (text) => [...host.querySelectorAll("button")].find((b) => b.textContent === text);
+  const typed = () => host.querySelector('input[aria-label="핵심 (Core) R"]').value;
+  const leaving = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+
+  it("[고친 값 저장]은 고친 값이 있을 때만 나오고, 저장한 결과를 화면에 넘긴다", async () => {
+    const saved = { ...doc, recordVersion: 8 };
+    api.saveSummary.mockResolvedValue(saved);
+    const setDoc = vi.fn();
+    await render(setDoc);
+    expect(button("고친 값 저장")).toBeUndefined();
+
+    await typeR("15");
+    await click("고친 값 저장");
+
+    expect(api.saveSummary).toHaveBeenCalledWith(1, { core: { R: 15 } }, 7);
+    expect(setDoc).toHaveBeenCalledWith(saved);
+    expect(api.confirmSummary).not.toHaveBeenCalled();
+  });
+
+  it("저장이 실패하면 넣은 값이 남고 확정하지 않는다", async () => {
+    api.saveSummary.mockRejectedValue(new Error("저장 실패"));
+    const setDoc = vi.fn();
+    await render(setDoc);
+    await typeR("15");
+
+    await click("점수 확정");
+
+    expect(typed()).toBe("15");
+    expect(api.confirmSummary).not.toHaveBeenCalled();
+    expect(setDoc).not.toHaveBeenCalled();
+  });
+
+  it("확정에 성공하면 받은 검사를 화면에 넘긴다", async () => {
+    const updated = { ...doc, state: "REPORT" };
+    api.confirmSummary.mockResolvedValue(updated);
+    const setDoc = vi.fn();
+    await render(setDoc);
+
+    await click("점수 확정");
+
+    expect(api.saveSummary).not.toHaveBeenCalled();
+    expect(setDoc).toHaveBeenCalledWith(updated);
+  });
+
+  it("저장하지 않은 값이 있을 때만 화면을 떠나면 경고한다", async () => {
+    await render(vi.fn());
+    expect(leaving()).toBe(false);
+
+    await typeR("15");
+    expect(leaving()).toBe(true);
+  });
+
+  it("확정한 뒤에는 값을 고치거나 다시 확정할 수 없다", async () => {
+    await render(vi.fn(), { ...doc, state: "REPORT" });
+    await click("전체 표 펼치기");
+
+    expect(host.querySelector("input")).toBeNull();
+    expect(button("점수 확정")).toBeUndefined();
+  });
+
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])("[점수 다시 고치기]는 확인창에서 %s를 고르면 %i번 요청한다", async (answer, calls) => {
+    vi.spyOn(window, "confirm").mockReturnValue(answer);
+    api.reopenSummary.mockResolvedValue(doc);
+    await render(vi.fn(), { ...doc, state: "REPORT" });
+
+    await click("점수 다시 고치기");
+
+    expect(api.reopenSummary).toHaveBeenCalledTimes(calls);
+  });
+
+  it("되돌리기를 취소하면 요청하지 않는다", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    await render(vi.fn(), { ...doc, summary: { core: { R: 25 }, overridden: ["core.R"] } });
+
+    await click("계산값으로 되돌리기");
+
+    expect(api.resetSummary).not.toHaveBeenCalled();
   });
 });
