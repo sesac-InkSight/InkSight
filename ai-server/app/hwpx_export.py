@@ -87,6 +87,7 @@ def build(req: HwpxRequest) -> bytes:
     weights = [6, 6, 24, 18, 27, 19] if req.has_codes else [7, 7, 26, 22, 38]
     heads = ["번호", "카드", "표시 위치", "반응", "질문 단계"] + (["부호"] if req.has_codes else [])
     t = table(len(req.responses) + 1, len(heads), weights, head=True)
+    t.treat_as_char = False  # 한글은 "글자처럼 취급"인 표를 쪽에서 나누지 않는다
     for c, h in enumerate(heads):
         cell(t, 0, c, h, bold=True)
         t.set_cell_shading(0, c, "#F2F2F2")

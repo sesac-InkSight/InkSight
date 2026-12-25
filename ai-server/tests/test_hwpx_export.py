@@ -52,3 +52,13 @@ def test_bad_image_falls_back_and_empty_report_has_placeholder():
     assert r.status_code == 200
     texts = _texts(r.content)
     assert "(그림 없음)" in texts and "(아직 작성되지 않았습니다.)" in texts
+
+
+def test_response_table_can_run_onto_next_page():
+    body = {**PAYLOAD, "responses": [{"no": n, "card": "I"} for n in range(1, 31)]}
+    r = _client().post("/report/hwpx", json=body)
+    table = HwpxDocument.open(io.BytesIO(r.content)).tables[0]
+    assert table.row_count == 31
+    # 한글은 "글자처럼 취급"인 표를 쪽에서 나누지 않아 아래 줄이 종이 밖으로 나간다
+    assert not table.treat_as_char
+    assert table.element.get("repeatHeader") == "1"
