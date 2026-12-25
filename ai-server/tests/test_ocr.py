@@ -4,6 +4,7 @@ import asyncio
 import pytest
 from fastapi.testclient import TestClient
 
+from app import ocr
 from app.config import load_settings
 from app.llm import FakeClient, LLMResult, FatalLLMError, OutputTooLongError, QuotaExceededError, RetryableLLMError, make_client
 from app.main import create_app
@@ -364,3 +365,57 @@ def test_ocr_call_waits_as_long_as_the_budget_but_coding_call_does_not(monkeypat
     ocr_timeout, coding_timeout = sent
     assert ocr_timeout.read == 170 and ocr_timeout.connect == 60
     assert coding_timeout == 60
+
+
+def rate_limited_read(monkeypatch, provider, headers, **settings):
+    """SDK가 429를 던지는 실제 클라이언트로 사진을 읽고, 기다린 시간을 돌려준다"""
+    import importlib
+
+    import httpx
+
+    sdk = importlib.import_module(provider)
+    s = load_settings(provider=provider, api_key="k", backoff=1.0, **settings)
+    llm = make_client(s)
+
+    async def raise_429(**kwargs):
+        resp = httpx.Response(429, headers=headers, request=httpx.Request("POST", "https://invalid.local/v1"))
+        raise sdk.RateLimitError("rate limit", response=resp, body={"error": {"code": "rate_limit_exceeded"}})
+
+    monkeypatch.setattr(llm._client.messages if provider == "anthropic" else llm._client.responses, "create", raise_429)
+    waits = []
+
+    async def record(seconds):
+        waits.append(seconds)
+
+    monkeypatch.setattr(ocr.asyncio, "sleep", record)
+    with pytest.raises(ocr.OcrFailed):
+        asyncio.run(ocr.read(JPEG, llm, s))
+    return waits
+
+
+@pytest.mark.parametrize("provider", ["openai", "anthropic"])
+@pytest.mark.parametrize("headers,low", [
+    ({"retry-after": "30"}, (30, 30)),
+    ({}, (10, 20)),                        # 알려 주지 않으면 10초, 20초
+    ({"retry-after": "3600"}, (60, 60)),   # 너무 긴 값은 60초까지만
+])
+def test_rate_limit_waits_before_reading_again(monkeypatch, provider, headers, low):
+    waits = rate_limited_read(monkeypatch, provider, headers)
+    assert len(waits) == 2
+    assert all(base <= w <= base * 1.25 for w, base in zip(waits, low))
+
+
+def test_rate_limit_gives_up_instead_of_waiting_past_the_budget(monkeypatch):
+    # 예산을 넘겨 기다리면 Spring이 먼저 끊는다
+    assert rate_limited_read(monkeypatch, "openai", {"retry-after": "60"}, ocr_budget=30) == []
+
+
+@pytest.mark.parametrize("code,expected", [(429, True), (500, False)])
+def test_gemini_429_is_marked_as_rate_limit(code, expected):
+    import httpx
+
+    from app.llm import GeminiClient
+
+    with pytest.raises(RetryableLLMError) as e:
+        GeminiClient._raise_for_status(httpx.Response(code, json={"error": {"message": "slow down"}}))
+    assert e.value.rate_limited is expected
