@@ -23,7 +23,7 @@ from .masking import mask
 from .prompts import Prompt
 from .schemas import SuggestRequest, SuggestResponse
 from . import cues, rules
-from .symbols import ROMAN, OutputFormatError, output_schema, validate_output
+from .symbols import MAX_UNCERTAIN, ROMAN, OutputFormatError, output_schema, validate_output
 
 log = logging.getLogger("inksight.coding")
 
@@ -212,7 +212,8 @@ def _norm(item: str) -> str:
 def apply_fq_table(out: dict, req: SuggestRequest) -> dict:
     """모델이 고른 표 항목(fq_item)의 형태질을 표에서 꺼내 쓴다(v4~).
 
-    - 목록에 없는 항목 이름이면 버리고(fq_item=None) 모델의 형태질을 그대로 둔다.
+    - 목록에 없는 항목 이름이면 버리고(fq_item=None) 모델의 형태질을 그대로 두되, 형태질을 확인 필요 칸에 넣는다.
+      프롬프트가 항목을 골랐으면 fq에 임시로 o를 쓰라고 해서, 그 값은 모델의 판단이 아닐 수 있다.
     - 형태가 없는 결정인만 있으면(fq none) 건드리지 않는다.
     - 표가 o이고 모델이 +이면 +를 둔다(+는 o 가운데 정교한 것).
     """
@@ -227,6 +228,9 @@ def apply_fq_table(out: dict, req: SuggestRequest) -> dict:
     entry = next((e for e in same if e.rot == rot), None) or next(iter(same), None)
     if entry is None:
         out["fq_item"] = None
+        if out["fq"] != "none":
+            rest = [f for f in out.get("uncertain", []) if f != "fq"]
+            out["uncertain"] = ["fq", *rest][:MAX_UNCERTAIN]  # 뒤에서 잘리지 않게 맨 앞에
         return out
     out["fq_item"] = entry.item
     if all(rules.base_of(d) in rules.NO_FORM for d in out["det"]):
