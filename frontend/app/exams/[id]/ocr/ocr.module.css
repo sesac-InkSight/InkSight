@@ -62,6 +62,13 @@
   border: 1px solid #e5e7eb;
   border-radius: 8px;
 }
+.zoom {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--accent);
+}
 .json {
   background: #0f172a;
   color: #e2e8f0;

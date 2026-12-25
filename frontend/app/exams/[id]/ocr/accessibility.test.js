@@ -212,3 +212,21 @@ it("값을 채워도 반응과 질문 단계의 이름이 화면에 보인다", 
   expect(nameOf("1번 질문 단계")).toBe("질문 단계");
   act(() => root.unmount());
 });
+
+it("사진을 누르면 원본이 새 탭에서 열린다", async () => {
+  URL.createObjectURL = () => "blob:x";
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  await act(async () => root.render(createElement(OcrPage)));
+  const input = host.querySelector('input[type="file"]');
+  Object.defineProperty(input, "files", { value: [new File(["x"], "a.jpg", { type: "image/jpeg" })] });
+  await act(async () => {
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
+  const link = host.querySelector('img[alt="1번 사진"]').closest("a");
+  expect(link?.getAttribute("href")).toBe("blob:x");
+  expect(link.getAttribute("target")).toBe("_blank");
+  expect(link.textContent).toBe("원본 크게 보기 (새 탭)");
+  act(() => root.unmount());
+});

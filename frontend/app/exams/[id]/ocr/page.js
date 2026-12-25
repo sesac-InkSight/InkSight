@@ -568,8 +568,12 @@ export default function OcrPage() {
                       </button>
                     )}
                   </div>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- 브라우저 안의 미리보기(blob 주소)라 next/image를 쓸 수 없다 */}
-                  <img src={it.preview} alt={`${i + 1}번 사진`} className={styles.img} />
+                  {/* 화면을 확대해도 사진은 절반 폭이라 잘 안 커진다. 원본은 새 탭에서 크게 본다(읽은 결과는 이 탭에 남는다) */}
+                  <a href={it.preview} target="_blank" className={styles.zoom}>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- 브라우저 안의 미리보기(blob 주소)라 next/image를 쓸 수 없다 */}
+                    <img src={it.preview} alt={`${i + 1}번 사진`} className={styles.img} />
+                    <span>원본 크게 보기 (새 탭)</span>
+                  </a>
                   {it.job?.status === "FAILED" && <div className={styles.err}>{it.job.error}</div>}
                   {it.error && <div className={styles.err}>{it.error}</div>}
                   {it.job?.model && (
