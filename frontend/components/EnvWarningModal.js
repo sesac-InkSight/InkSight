@@ -21,7 +21,8 @@ export default function EnvWarningModal({ required, added }) {
             <ul>
               {required.map((r) => (
                 <li key={r.name}>
-                  <code>{r.name}</code> → {r.file} ({r.why})
+                  <code>{r.name}</code> {r.desc && `: ${r.desc}`}
+                  <br />→ {r.file}에 추가 ({r.why})
                 </li>
               ))}
             </ul>
@@ -32,9 +33,13 @@ export default function EnvWarningModal({ required, added }) {
             <p>
               <strong>{g.file}에 없는 이름</strong> (예시 파일에는 있어요. 비워 둬도 되면 이름만 적어 주세요)
             </p>
-            <p style={{ overflowWrap: "anywhere" }}>
-              <code>{g.names.join(", ")}</code>
-            </p>
+            <ul style={{ overflowWrap: "anywhere", fontSize: 13, lineHeight: 1.7 }}>
+              {g.vars.map((v) => (
+                <li key={v.name}>
+                  <code>{v.name}</code> {v.desc && `: ${v.desc}`}
+                </li>
+              ))}
+            </ul>
           </div>
         ))}
         <p>고친 뒤에는 서버를 다시 켜 주세요. 이 창은 개발 서버에서만 떠요.</p>

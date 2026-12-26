@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { describeEnv, parseEnv } from "./envCheck.js";
 
 const ROOT = path.join(import.meta.dirname, "../..");
 const NAME = "([A-Z][A-Z0-9_]*)";
@@ -47,5 +48,13 @@ for (const s of SOURCES) {
       }
     }
     assert.deepEqual([...missing], [], `${s.example}에 추가해 주세요: ${[...missing].join(", ")}`);
+  });
+}
+
+for (const s of SOURCES) {
+  test(`${s.example}의 모든 이름에 설명이 있다`, () => {
+    const text = readFileSync(path.join(ROOT, s.example), "utf8");
+    const bare = Object.keys(parseEnv(text)).filter((n) => !describeEnv(text)[n]);
+    assert.deepEqual(bare, [], `${s.example}에서 이름 바로 윗줄에 "#? 설명"을 적어 주세요: ${bare.join(", ")}`);
   });
 }

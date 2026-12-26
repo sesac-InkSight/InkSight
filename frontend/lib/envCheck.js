@@ -9,6 +9,11 @@ export function parseEnv(text) {
   return vars;
 }
 
+// 예시 파일에서 이름 바로 윗줄의 "#? 설명"
+export function describeEnv(text) {
+  return Object.fromEntries([...(text || "").matchAll(/^#\? *(.+?)\r?\n([A-Za-z_]\w*)=/gm)].map((m) => [m[2], m[1]]));
+}
+
 export const PLACES = [
   { key: "root", example: ".env.example", file: ".env" },
   { key: "ai", example: "ai-server/.env.example", file: "ai-server/.env" },
@@ -20,10 +25,11 @@ export function checkEnv(texts, env) {
   const files = Object.fromEntries(PLACES.map((p) => [p.key, parseEnv(texts[p.file])]));
   // 지금 설정으로 켠 기능이 실제로 쓰는 값. 셸 환경 변수가 파일보다 먼저다
   const get = (place, name) => env[name] || files[place][name] || "";
+  const desc = Object.fromEntries(PLACES.map((p) => [p.key, describeEnv(texts[p.example])]));
   const required = [];
   const need = (place, name, why) => {
     if (!get(place, name) && !required.some((r) => r.name === name)) {
-      required.push({ name, file: PLACES.find((p) => p.key === place).file, why });
+      required.push({ name, file: PLACES.find((p) => p.key === place).file, why, desc: desc[place][name] || "" });
     }
   };
 
@@ -53,10 +59,10 @@ export function checkEnv(texts, env) {
   // 예시 파일에는 있는데 내 파일에 이름이 없는 것(값이 비어 있어도 이름이 있으면 통과)
   const added = PLACES.map((p) => ({
     file: p.file,
-    names: Object.keys(parseEnv(texts[p.example])).filter(
-      (n) => !(n in files[p.key]) && !env[n] && !required.some((r) => r.name === n),
-    ),
-  })).filter((g) => g.names.length);
+    vars: Object.keys(parseEnv(texts[p.example]))
+      .filter((n) => !(n in files[p.key]) && !env[n] && !required.some((r) => r.name === n))
+      .map((name) => ({ name, desc: desc[p.key][name] || "" })),
+  })).filter((g) => g.vars.length);
 
   return { required, added };
 }
