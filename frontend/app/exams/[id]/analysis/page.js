@@ -113,6 +113,7 @@ export default function AnalysisPage() {
         />
       )}
       <main id="main" className="wrap">
+        <h1 className="sr-only">결과지 분석</h1>
         {doc.state === "WRITING" ? (
           <div className={styles.locked}>
             아직 검사 기록 중입니다. 기록을 마치고 [검사 완료]를 누르면 결과지 분석을 시작할 수 있습니다.
