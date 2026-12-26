@@ -6,6 +6,7 @@ import { useToast } from "@/components/Toast";
 import HospitalInput from "@/components/HospitalInput";
 import ModalShell from "@/components/ModalShell";
 import { api } from "@/lib/api";
+import pick from "@/app/exams/[id]/ocr/ocr.module.css"; // 사진 판독 화면과 같은 모양의 파일 선택 영역
 import styles from "./InquiryWidget.module.css";
 import board from "./Board.module.css";
 
@@ -13,6 +14,7 @@ const EMPTY = { category: "기타", targetFunc: "", writer: "", text: "" };
 // 서버(InquiryService)와 같은 한도
 const MAX_IMAGES = 3;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const IMAGE_TYPES = ["image/jpeg", "image/png"];
 
 // 모든 화면 우하단의 문의 버튼과 문의 창(로그인 없이). 소속 병원은 직접 쓰거나 추천에서 고르고, 비우면 익명.
 export default function InquiryWidget() {
@@ -23,6 +25,7 @@ export default function InquiryWidget() {
   const [form, setForm] = useState(EMPTY);
   const [images, setImages] = useState([]);
   const [imageError, setImageError] = useState("");
+  const [isDragging, setIsDragging] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -35,17 +38,24 @@ export default function InquiryWidget() {
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
-  const addImages = (e) => {
-    const next = [...images, ...e.target.files];
-    e.target.value = ""; // 뺀 파일을 다시 고를 수 있게 비운다
-    const problem =
+  const addImages = (files) => {
+    const all = Array.from(files);
+    const picked = all.filter((f) => IMAGE_TYPES.includes(f.type)); // 끌어다 놓으면 accept가 걸러 주지 않는다
+    const next = [...images, ...picked];
+    const over =
       next.length > MAX_IMAGES
         ? `이미지는 ${MAX_IMAGES}장까지 첨부할 수 있습니다.`
         : next.reduce((sum, f) => sum + f.size, 0) > MAX_IMAGE_BYTES
           ? "이미지는 합쳐서 10MB까지 첨부할 수 있습니다."
           : "";
-    setImageError(problem);
-    if (!problem) setImages(next);
+    setImageError(over || (picked.length < all.length ? "JPEG 또는 PNG 이미지만 첨부할 수 있습니다." : ""));
+    if (!over) setImages(next);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (images.length < MAX_IMAGES) addImages(e.dataTransfer.files);
   };
 
   const submit = async (e) => {
@@ -83,7 +93,8 @@ export default function InquiryWidget() {
           onClose={() => setShow(false)}
           onMouseDown={(e) => e.target === e.currentTarget && setShow(false)}
         >
-          <div className={styles.modal}>
+          {/* 선택 영역을 비껴 놓아도 브라우저가 그 파일을 열어 쓰던 글을 잃지 않게 막는다 */}
+          <div className={styles.modal} onDragOver={(e) => e.preventDefault()} onDrop={(e) => e.preventDefault()}>
             <div className={board.head}>
               <h1>문의하기</h1>
               <span className="ex">불편한 점이나 바라는 기능을 알려 주세요.</span>
@@ -137,11 +148,37 @@ export default function InquiryWidget() {
                 onChange={set("text")}
               />
             </label>
-            <div className={board.field}>
-              <label htmlFor="inquiry-images">
-                <span>이미지 첨부 (선택, JPEG·PNG {MAX_IMAGES}장까지, 합쳐서 10MB)</span>
+            {/* board.field는 안의 span을 모두 작은 제목 글씨로 바꿔서 쓰지 않는다 */}
+            <div>
+              <div className="ex">이미지 첨부 (선택)</div>
+              <label
+                className={`${pick.pick} ${isDragging ? pick.dragging : ""} ${images.length >= MAX_IMAGES ? pick.pickOff : ""}`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={handleDrop}
+              >
+                <span className={pick.pickIcon} aria-hidden="true">
+                  ＋
+                </span>
+                <b>{isDragging ? "여기에 놓으세요" : "이미지 선택"}</b>
+                <span className={pick.pickSub}>
+                  클릭하거나 이미지를 여기로 끌어다 놓으세요 (JPEG·PNG {MAX_IMAGES}장까지, 합쳐서 10MB)
+                </span>
+                <input
+                  type="file"
+                  multiple
+                  accept={IMAGE_TYPES.join(",")}
+                  disabled={images.length >= MAX_IMAGES}
+                  className={pick.fileInput}
+                  onChange={(e) => {
+                    addImages(e.target.files);
+                    e.target.value = ""; // 뺀 파일을 다시 고를 수 있게 비운다
+                  }}
+                />
               </label>
-              <input id="inquiry-images" type="file" accept="image/jpeg,image/png" multiple onChange={addImages} />
               <span className="ex">내담자 정보가 보이는 화면은 가리고 올려 주세요.</span>
               {imageError && <div className="error" role="alert">{imageError}</div>}
               {images.map((f, i) => (

@@ -58,3 +58,15 @@ it("3장이나 10MB를 넘게 고르면 안내하고 더하지 않는다", async
   expect(host.textContent).toContain("10MB까지");
   expect(button("big.png 빼기")).toBeUndefined();
 });
+
+it("끌어다 놓은 이미지를 더하고, 이미지가 아닌 파일은 안내하고 뺀다", async () => {
+  const a = image("a.png");
+  const drop = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(drop, "dataTransfer", { value: { files: [a, new File(["x"], "memo.txt", { type: "text/plain" })] } });
+  await act(async () => host.querySelector('input[type="file"]').closest("label").dispatchEvent(drop));
+
+  expect(drop.defaultPrevented).toBe(true); // 브라우저가 파일을 열어 화면을 떠나지 않는다
+  expect(host.textContent).toContain("JPEG 또는 PNG");
+  await act(async () => button("문의 보내기").click());
+  expect(api.createInquiry).toHaveBeenCalledWith(expect.anything(), [a]);
+});
