@@ -4,11 +4,13 @@ import static com.inksight.account.AccountDtos.PASSWORD_RULE;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
 public final class AdminDtos {
     private AdminDtos() {}
 
-    public record LoginRequest(@NotBlank String loginId, @NotBlank String password) {}
+    /** 틀린 아이디는 잠금을 위해 메모리에 기억하므로 길이를 막는다 */
+    public record LoginRequest(@NotBlank @Size(max = 255) String loginId, @NotBlank @Size(max = 255) String password) {}
 
     /** 아이디는 영문·숫자·._- 4~45자, 비밀번호 규칙은 임상심리사와 같다 */
     public record SignupRequest(

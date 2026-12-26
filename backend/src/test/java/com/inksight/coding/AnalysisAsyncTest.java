@@ -140,6 +140,25 @@ class AnalysisAsyncTest {
     }
 
     @Test
+    void forcedReanalysisAfterSummaryIsRefused() throws Exception {
+        long id = submittedExam("kim4@hospital.com");
+        ExamDocument doc = exams.get(id);
+        doc.setState(ExamState.COMPLETE);
+        var report = new ExamDocument.Report();
+        report.setText("다른 탭에서 확정한 보고서");
+        doc.setReport(report);
+        exams.save(doc);
+
+        // 오래 열어 둔 탭: [다시 분석] → 409 → 확인 → force=true. 처음 요청부터 확인 창 없이 거절해야 한다
+        for (String query : List.of("", "?force=true")) {
+            mvc.perform(post("/api/exams/" + id + "/analysis" + query).with(csrf()).session(here))
+                    .andExpect(status().isBadRequest());
+        }
+        assertThat(statusOf(id)).isEqualTo("NONE");
+        assertThat(exams.get(id).getReport().getText()).isEqualTo("다른 탭에서 확정한 보고서");
+    }
+
+    @Test
     void unknownExamIsNotFound() throws Exception {
         mvc.perform(get("/api/exams/999999/analysis/status").with(csrf()).session(here)).andExpect(status().isNotFound());
         mvc.perform(post("/api/exams/999999/analysis").with(csrf()).session(here)).andExpect(status().isNotFound());

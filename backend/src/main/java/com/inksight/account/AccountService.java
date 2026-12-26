@@ -21,6 +21,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 /** 임상심리사 계정: 가입, 로그인, 비밀번호 찾기(재설정 링크 메일), 비밀번호 변경 */
 @Service
@@ -71,7 +72,6 @@ public class AccountService {
         u.setPassword(encoder.encode(password));
         u.setWork(work == null || work.isBlank() ? null : work.trim());
         users.save(u);
-        sessions.revokeAll(u.getEmail()); // 다른 기기에서 열려 있는 로그인을 끊는다. 지금 세션은 컨트롤러가 다시 표시한다
         return u;
     }
 
@@ -80,8 +80,13 @@ public class AccountService {
     }
 
     public AdminUser find(String email) {
-        return users.findByEmail(normalize(email)).filter(u -> AdminUser.ROLE_USER.equals(u.getRole()))
+        return findUser(email)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."));
+    }
+
+    /** 이메일로 임상심리사 계정만 찾는다(관리자 계정은 없는 것으로 본다) */
+    private Optional<AdminUser> findUser(String email) {
+        return users.findByEmail(normalize(email)).filter(u -> AdminUser.ROLE_USER.equals(u.getRole()));
     }
 
     /**
@@ -95,7 +100,7 @@ public class AccountService {
         if (!resetPerMinute.allow(id) || !resetPerHour.allow(id)) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "메일 요청이 너무 잦습니다. 잠시 후 다시 시도해 주세요.");
         }
-        AdminUser u = users.findByEmail(id).filter(x -> AdminUser.ROLE_USER.equals(x.getRole())).orElse(null);
+        AdminUser u = findUser(id).orElse(null);
         if (u == null) {
             return;
         }
@@ -105,12 +110,13 @@ public class AccountService {
     /** 메일로 받은 링크의 토큰이 맞으면 새 비밀번호로 바꾸고 기존 로그인 세션을 끊는다. 같은 링크는 한 번만 쓸 수 있다. */
     @Transactional
     public void confirmReset(String token, String newPassword) {
-        AdminUser u = users.findByEmail(tokens.emailOf(token)).filter(x -> AdminUser.ROLE_USER.equals(x.getRole()))
-                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "재설정 링크가 만료되었거나 올바르지 않습니다. 비밀번호 찾기를 다시 해 주세요."));
+        AdminUser u = findUser(tokens.emailOf(token))
+                .orElseThrow(ResetToken::invalid);
         tokens.verify(token, u);
         u.setPassword(encoder.encode(newPassword));
         users.save(u);
         sessions.revokeAll(u.getEmail()); // 비밀번호를 잃어버린 상황이므로 이미 열려 있는 로그인은 모두 끊는다
+        logins.unlock(u.getEmail(), AdminUser.ROLE_USER); // 틀려서 잠겼던 사람이 새 비밀번호로 바로 들어올 수 있게 한다
     }
 
     /** 소속 병원을 바꾼다. 비어 있으면 소속 없음으로 둔다. 다른 기기의 로그인은 그대로 둔다 */

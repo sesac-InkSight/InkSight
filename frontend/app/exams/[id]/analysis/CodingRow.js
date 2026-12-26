@@ -94,6 +94,7 @@ export default function CodingRow({ r, isOpen, draft, editing, busy, onToggle, o
           {editing && !c.confirmed ? (
             <div className={styles.sug}>
               <input
+                id={`code-${r.id}`}
                 className={`input code ${styles.codeInput}`}
                 value={draft}
                 aria-label={`반응 ${r.no} 부호`}
@@ -101,7 +102,7 @@ export default function CodingRow({ r, isOpen, draft, editing, busy, onToggle, o
                 onChange={(e) => onDraft(e.target.value.replace(HANGUL, ""))}
                 // 한글 조합 중 Enter는 글자를 확정하는 키라서 "수락"으로 보지 않는다
                 onKeyDown={(e) =>
-                  e.key === "Enter" && !e.nativeEvent.isComposing && !busy && draft.trim() && onAccept()
+                  e.key === "Enter" && !e.repeat && !e.nativeEvent.isComposing && !busy && draft.trim() && onAccept()
                 }
               />
               <button className="btn sm pri" disabled={busy || !draft.trim()} onClick={() => onAccept()}>

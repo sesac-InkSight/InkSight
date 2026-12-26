@@ -86,7 +86,7 @@ public class ResetToken {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
     }
 
-    private static ApiException invalid() {
+    static ApiException invalid() {
         return new ApiException(HttpStatus.BAD_REQUEST, INVALID);
     }
 }

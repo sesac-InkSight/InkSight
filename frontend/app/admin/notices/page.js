@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import AdminFrame from "@/components/AdminFrame";
 import Pager from "@/components/Pager";
 import { useToast } from "@/components/Toast";
@@ -18,6 +19,16 @@ export default function AdminNoticesPage() {
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const opener = useRef(null); // 글 쓰는 칸을 연 버튼
+  const open = (e, value) => {
+    opener.current = e.currentTarget;
+    setForm(value);
+  };
+  const newRef = useRef(null);
+  const close = () => {
+    flushSync(() => setForm(null));
+    opener.current?.focus();
+  };
 
   const next = useLatest();
   const load = useCallback(async () => {
@@ -44,7 +55,7 @@ export default function AdminNoticesPage() {
       if (form.id) await api.updateNotice(form.id, body);
       else await api.createNotice(body);
       toast(form.id ? "공지를 고쳤습니다." : "공지를 올렸습니다.");
-      setForm(null);
+      close();
       load();
     } catch (err) {
       toast(err.message, "error");
@@ -55,8 +66,12 @@ export default function AdminNoticesPage() {
 
   const remove = async (n) => {
     if (!window.confirm(`'${n.title}' 공지를 지울까요? 지운 공지는 되살릴 수 없습니다.`)) return;
+    const i = data.items.findIndex((x) => x.id === n.id);
+    const near = data.items[i + 1] ?? data.items[i - 1];
     try {
       await api.deleteNotice(n.id);
+      // 지운 줄이 없어지므로 옆 줄의 [고치기]로, 남은 줄이 없으면 [+ 새 공지]로 옮긴다
+      (near ? document.getElementById(`edit-${near.id}`) : newRef.current)?.focus();
       toast("공지를 지웠습니다.");
       // 이 쪽의 마지막 공지였으면 앞 쪽으로 가야 빈 쪽이 보이지 않는다(setPage가 load를 다시 부른다)
       if (data.items.length === 1 && page > 0) setPage(page - 1);
@@ -71,7 +86,7 @@ export default function AdminNoticesPage() {
       <div className={styles.head}>
         <h1>공지 관리</h1>
         <span className="sp" />
-        <button className="btn pri sm" onClick={() => setForm(EMPTY)}>
+        <button ref={newRef} className="btn pri sm" onClick={(e) => open(e, EMPTY)}>
           + 새 공지
         </button>
       </div>
@@ -116,7 +131,7 @@ export default function AdminNoticesPage() {
             />
           </label>
           <div className={styles.buttons}>
-            <button type="button" className="btn" onClick={() => setForm(null)}>
+            <button type="button" className="btn" onClick={close}>
               취소
             </button>
             <button className="btn pri" disabled={saving}>
@@ -154,7 +169,7 @@ export default function AdminNoticesPage() {
                   </td>
                   <td>
                     <div className={styles.buttons}>
-                      <button className="btn sm" onClick={() => setForm({ ...n })} aria-label={`고치기, ${n.title}`}>
+                      <button id={`edit-${n.id}`} className="btn sm" onClick={(e) => open(e, { ...n })} aria-label={`고치기, ${n.title}`}>
                         고치기
                       </button>
                       <button className="btn sm danger" onClick={() => remove(n)} aria-label={`삭제, ${n.title}`}>
