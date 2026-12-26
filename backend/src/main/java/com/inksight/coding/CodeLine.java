@@ -89,7 +89,8 @@ public final class CodeLine {
         if (!tokens.isEmpty() && DQS.contains(tokens.getFirst())) {
             locationToken += tokens.removeFirst();
         }
-        Matcher loc = LOC.matcher(locationToken);
+        // 워크북의 흰 공간 표기(DS5, DdS26)는 서비스 표기(D5S, Dd26S)로 바꿔 읽는다
+        Matcher loc = LOC.matcher(locationToken.replaceFirst("^(Dd|D)S([1-9]\\d?)", "$1$2S"));
         if (!loc.matches()) {
             throw new CodeFormatException("반응영역과 발달질(예: W+, Do, DdSo)을 확인해 주세요.");
         }

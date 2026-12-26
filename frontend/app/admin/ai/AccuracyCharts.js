@@ -15,11 +15,11 @@ import {
 } from "recharts";
 import ai from "./ai.module.css";
 
-// 그래프 색: 한 계열만 그리므로 강조색 하나. 글자는 글자색(계열 색을 쓰지 않음)
-const ACCENT = "#4f46e5";
-const GRID = "#e3e5ea";
-const MUTED = "#6b7280";
-const TEXT = "#1f2329";
+// 그래프 색은 globals.css를 따른다. 한 계열만 그리므로 강조색 하나. 글자는 글자색(계열 색을 쓰지 않음)
+const ACCENT = "var(--accent)";
+const GRID = "var(--line)";
+const MUTED = "var(--muted)";
+const TEXT = "var(--text)";
 
 const pctText = (v) => (v == null ? "-" : `${Math.round(v * 1000) / 10}%`);
 const axisTick = { fill: MUTED, fontSize: 12 };
@@ -51,9 +51,46 @@ function lowerBound(values) {
   return Number.isFinite(min) ? Math.max(0, Math.floor(min * 10 - 1) / 10) : 0;
 }
 
+// 가로축 글자: 월-일. 기간이 두 해에 걸치면 같은 날짜가 헷갈리지 않게 연-월-일로 쓴다
+export function withAxisLabels(points = []) {
+  const manyYears = new Set(points.map((p) => p.date.slice(0, 4))).size > 1;
+  return points.map((p) => ({ ...p, label: p.date.slice(manyYears ? 2 : 5) }));
+}
+
+// 그래프의 값을 화면 읽기 프로그램과 키보드로도 읽을 수 있게 표로도 둔다(접어 둠)
+export function TrendTable({ points, unit }) {
+  return (
+    <details>
+      <summary>표로 보기</summary>
+      <table>
+        <thead>
+          <tr>
+            <th>{unit === "week" ? "주 시작일" : "날짜"}</th>
+            <th>칸 정확도</th>
+            <th>확정한 반응</th>
+            <th>고치지 않은 칸</th>
+          </tr>
+        </thead>
+        <tbody>
+          {points.map((p) => (
+            <tr key={p.date}>
+              <td>{p.date}</td>
+              <td>{pctText(p.rate)}</td>
+              <td>{p.responses}</td>
+              <td>
+                {p.kept} / {p.cells}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
+  );
+}
+
 /** 칸 정확도 날짜별 추세 (선 하나, y축 하나). 반응 수는 툴팁에 */
 export function TrendChart({ points, unit, overall }) {
-  const data = (points || []).map((p) => ({ ...p, label: p.date.slice(5) }));
+  const data = withAxisLabels(points ?? []);
   const unitName = unit === "week" ? "주" : "일";
   return (
     <Box
@@ -100,13 +137,14 @@ export function TrendChart({ points, unit, overall }) {
               dataKey="rate"
               stroke={ACCENT}
               strokeWidth={2}
-              dot={{ r: 4, fill: ACCENT, stroke: "#fff", strokeWidth: 2 }}
-              activeDot={{ r: 6, fill: ACCENT, stroke: "#fff", strokeWidth: 2 }}
+              dot={{ r: 4, fill: ACCENT, stroke: "var(--card)", strokeWidth: 2 }}
+              activeDot={{ r: 6, fill: ACCENT, stroke: "var(--card)", strokeWidth: 2 }}
               isAnimationActive={false}
             />
           </LineChart>
         </ResponsiveContainer>
       </div>
+      <TrendTable points={data} unit={unit} />
     </Box>
   );
 }
@@ -138,11 +176,13 @@ function RateBars({ rows, unitLabel, labelWidth }) {
             axisLine={false}
           />
           <Tooltip
-            cursor={{ fill: "rgba(79,70,229,0.06)" }}
+            cursor={{ fill: ACCENT, fillOpacity: 0.06 }}
             content={({ active, payload }) => {
               if (!active || !payload?.length) return null;
               const r = payload[0].payload;
-              return <TipBox title={r.label} lines={[`칸 정확도 ${pctText(r.rate)}`, `${unitLabel} ${r.count} / ${r.total}`]} />;
+              const lines = [`칸 정확도 ${pctText(r.rate)}`, `${unitLabel} ${r.count} / ${r.total}`];
+              if (r.responses != null) lines.splice(1, 0, `확정한 반응 ${r.responses}개`);
+              return <TipBox title={r.label} lines={lines} />;
             }}
           />
           <Bar dataKey="pct" fill={ACCENT} radius={[0, 4, 4, 0]} maxBarSize={20} isAnimationActive={false}>
@@ -162,7 +202,8 @@ export function VersionChart({ rows }) {
       note="버전마다 들어온 검사가 다르므로, 반응 수가 적은 버전끼리의 작은 차이는 차이로 보지 않습니다. 개선 판단은 정답 세트 평가와 함께 봅니다."
       empty={!rows || rows.length === 0}
     >
-      <RateBars rows={rows} unitLabel="고치지 않은 칸" labelWidth={200} />
+      {/* 버전별 값은 칸 수로 오고 반응 하나가 10칸이다 */}
+      <RateBars rows={rows?.map((r) => ({ ...r, responses: r.total / 10 }))} unitLabel="고치지 않은 칸" labelWidth={200} />
     </Box>
   );
 }
@@ -173,7 +214,7 @@ export function FieldChart({ rows }) {
     <Box
       title="항목별 칸 정확도"
       note="그 칸을 고치지 않고 확정한 반응의 비율입니다. 낮은 칸부터 개선합니다. 반응영역은 프로그램이 정한 값입니다."
-      empty={!rows || rows.length === 0}
+      empty={!rows?.some((r) => r.total)} // 기록이 없어도 서버는 10개 항목을 값 없이 보낸다
     >
       <RateBars rows={rows} unitLabel="고치지 않은 반응" labelWidth={72} />
     </Box>
