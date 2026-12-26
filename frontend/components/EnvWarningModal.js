@@ -11,7 +11,7 @@ export default function EnvWarningModal({ required, added }) {
   const title = "환경 변수가 빠졌습니다";
   return (
     <ModalShell role="alertdialog" label={title} onClose={close}>
-      <div className={styles.modal} style={{ maxHeight: "85vh", overflowY: "auto" }}>
+      <div className={styles.modal} style={{ maxWidth: 760, maxHeight: "85vh", overflowY: "auto" }}>
         <h2>{title}</h2>
         {required.length > 0 && (
           <>
