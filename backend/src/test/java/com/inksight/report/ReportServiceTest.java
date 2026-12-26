@@ -580,6 +580,34 @@ class ReportServiceTest {
         }
 
         @Test
+        @DisplayName("다른 탭에서 먼저 바뀐 글은 덮지 않고 409")
+        void staleTabDoesNotOverwrite() {
+            ExamDocument doc = withReport(ExamState.REPORT, false);
+            doc.getReport().setText("다른 탭에서 저장한 글");
+            given(doc);
+
+            assertThatThrownBy(() -> service.saveText(ID, "옛 탭의 글", "처음 글"))
+                    .satisfies(ReportServiceTest::assertConflict);
+
+            assertThat(doc.getReport().getText()).isEqualTo("다른 탭에서 저장한 글");
+            verify(exams, never()).save(any());
+        }
+
+        @ParameterizedTest(name = "지금 글={0}")
+        @org.junit.jupiter.params.provider.ValueSource(strings = {"처음 글", "새 글"})
+        @DisplayName("고치기 시작한 글이 그대로이거나, 같은 글이 이미 저장돼 있으면(응답만 못 받은 경우) 저장한다")
+        void savesWhenNothingIsLost(String current) {
+            ExamDocument doc = withReport(ExamState.REPORT, false);
+            doc.getReport().setText(current);
+            given(doc);
+
+            service.saveText(ID, "새 글", "처음 글");
+
+            assertThat(doc.getReport().getText()).isEqualTo("새 글");
+            verify(exams).save(doc);
+        }
+
+        @Test
         @DisplayName("REPORT인데 보고서가 없으면 409")
         void rejectedWithoutReport() {
             given(exam(ExamState.REPORT));
