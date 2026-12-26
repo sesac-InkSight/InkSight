@@ -288,7 +288,7 @@ public class StructuralSummaryCalculator {
         boolean[] pti = {
             lt(xaR, .70) && lt(wdaR, .75),
             gt(xMinusR, .29),
-            lvl2 > 2 && sp.getOrDefault("FAB2", 0) > 0,
+            lvl2 > 2 && sp.getOrDefault("FABCOM2", 0) > 0,
             (r < 17 && wsum6 > 12) || (r > 16 && wsum6 > 17),
             mMinus > 1 || gt(xMinusR, .40),
         };

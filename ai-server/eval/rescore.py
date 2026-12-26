@@ -43,7 +43,7 @@ def reapply(r: dict, it: dict, prompt) -> dict:
         out["p"] = r["p_ai"]
     req = to_request(it)
     if prompt.fq_table:
-        out = coding.apply_fq_table(out, req)
+        out = coding.apply_fq_table(out, req, lowest=prompt.fq_lowest)
     if not prompt.popular_list:
         out = coding.apply_popular_table(out, req)
     return out

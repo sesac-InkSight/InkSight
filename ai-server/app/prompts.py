@@ -16,7 +16,8 @@ _INCLUDE = re.compile(r"\{\{\s*include:\s*([^}]+?)\s*\}\}")
 
 _OPTIONS = re.compile(r"\A\s*<!--\s*options:\s*([^>]*?)\s*-->\s*")
 KNOWN_OPTIONS = {"evidence_first", "rule_recheck", "format_feedback", "fq_table", "review_hints",
-                 "cues", "popular_list", "location_notes", "fq_rotation"}
+                 "cues", "popular_list", "location_notes", "fq_rotation",
+                 "fq_lowest"}
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,7 @@ class Prompt:
     #  - popular_list(v5): 그 영역의 평범반응 목록을 번호로 보여 주고 모델은 번호(p_item)만 고른다. P는 프로그램이 정한다
     #  - location_notes(v5): 프로그램이 반응영역을 판정하며 남긴 메모(경계에 걸침, Dd 후보 등)를 보여 준다
     #  - fq_rotation(v5): 입력문의 카드 줄에 방향을 풀어 적는다. 방향에 따른 표 항목 거르기는 모든 버전에서 한다
+    #  - fq_lowest(v12): 모델이 표 값보다 낮은 형태질(u, -)을 내면 그 값을 쓴다. 대상이 여럿이면 가장 낮은 것을 쓰는 규칙
     options: frozenset = frozenset()
 
     @property
@@ -72,6 +74,10 @@ class Prompt:
     @property
     def fq_rotation(self) -> bool:
         return "fq_rotation" in self.options
+
+    @property
+    def fq_lowest(self) -> bool:
+        return "fq_lowest" in self.options
 
 
 # (경로, 버전) → (읽은 파일들의 수정 시각, 프롬프트). 프롬프트 파일이나 넣은 규칙 파일이 바뀌면 다시 읽는다

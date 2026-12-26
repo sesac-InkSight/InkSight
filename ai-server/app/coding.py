@@ -209,13 +209,17 @@ def _norm(item: str) -> str:
     return "".join(item.split())
 
 
-def apply_fq_table(out: dict, req: SuggestRequest) -> dict:
+_FQ_RANK = {"-": 0, "u": 1, "o": 2}  # 낮을수록 나쁘다. +와 none은 표 값을 낮추지 않는다
+
+
+def apply_fq_table(out: dict, req: SuggestRequest, lowest: bool = False) -> dict:
     """모델이 고른 표 항목(fq_item)의 형태질을 표에서 꺼내 쓴다(v4~).
 
     - 목록에 없는 항목 이름이면 버리고(fq_item=None) 모델의 형태질을 그대로 두되, 형태질을 확인 필요 칸에 넣는다.
       프롬프트가 항목을 골랐으면 fq에 임시로 o를 쓰라고 해서, 그 값은 모델의 판단이 아닐 수 있다.
     - 형태가 없는 결정인만 있으면(fq none) 건드리지 않는다.
     - 표가 o이고 모델이 +이면 +를 둔다(+는 o 가운데 정교한 것).
+    - lowest(v12~): 모델 값이 표 값보다 낮으면 모델 값을 둔다. 중심이 아닌 대상의 형태질은 모델만 안다.
     """
     item = out.get("fq_item")
     out["fq_source"] = "ai"
@@ -234,6 +238,8 @@ def apply_fq_table(out: dict, req: SuggestRequest) -> dict:
         return out
     out["fq_item"] = entry.item
     if all(rules.base_of(d) in rules.NO_FORM for d in out["det"]):
+        return out
+    if lowest and _FQ_RANK.get(out["fq"], 9) < _FQ_RANK[entry.fq]:
         return out
     out["fq_ai"] = out["fq"]
     out["fq"] = "+" if entry.fq == "o" and out["fq"] == "+" else entry.fq
@@ -293,7 +299,7 @@ async def suggest_raw(req: SuggestRequest, client: LLMClient, prompt: Prompt, s:
     def finish(answer: dict) -> dict:
         answer = _program_rules(answer, req)
         if prompt.fq_table:
-            answer = apply_fq_table(answer, req)
+            answer = apply_fq_table(answer, req, lowest=prompt.fq_lowest)
         if prompt.popular_list:
             answer = apply_popular(answer, req)
         else:
