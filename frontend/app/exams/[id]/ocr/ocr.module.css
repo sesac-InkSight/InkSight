@@ -103,19 +103,6 @@
   background: #dbeafe;
   color: #1e40af;
 }
-.card {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  margin-bottom: 10px;
-  flex-wrap: wrap;
-}
-.card select {
-  padding: 5px 8px;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-}
 .rows {
   list-style: none;
   margin: 0;
@@ -208,10 +195,6 @@
   border-color: var(--accent);
   color: #fff;
 }
-.tab.done:not(.on) {
-  border-color: #10b981;
-  color: #047857;
-}
 .cnt {
   display: inline-block;
   margin-left: 6px;
@@ -229,12 +212,6 @@
 .tab.unknown:not(.on) {
   border-color: #f59e0b;
   color: #92400e;
-}
-.move {
-  padding: 4px 6px;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  font-size: 12px;
 }
 .memo {
   color: var(--muted);
