@@ -17,6 +17,7 @@ from .schemas import OcrResponse
 log = logging.getLogger("inksight")
 
 PROMPT = (ROOT / "prompts" / "ocr-v1.md").read_text(encoding="utf-8")
+IMPORT_PROMPT = (ROOT / "prompts" / "import-v1.md").read_text(encoding="utf-8")
 MAX_RETRY_AFTER = 60.0
 
 
@@ -58,36 +59,41 @@ def _flag_low_confidence(draft: dict, floor: float) -> int:
     return n
 
 
-async def read(jpeg: bytes, client: LLMClient, s: Settings) -> OcrResponse:
+async def read(jpeg: bytes | None, client: LLMClient, s: Settings, document: str | None = None) -> OcrResponse:
+    """document를 주면 사진 대신 그 글을 읽는다(불러오기)."""
+    prompt, obj, this, too_long = PROMPT, "사진을", "이 사진을", "한 장에 반응이 너무 많아 끝까지 읽지 못했습니다. 카드별로 나누어 찍어 다시 올려 주세요."
+    if document is not None:
+        prompt = f"{IMPORT_PROMPT}\n<document>\n{document}\n</document>"
+        obj, this, too_long = "문서를", "이 문서를", "문서에 반응이 너무 많아 끝까지 읽지 못했습니다. 파일을 나누어 다시 올려 주세요."
     start = time.monotonic()
     for attempt in range(1, s.max_attempts + 1):
         left = s.ocr_budget - (time.monotonic() - start)
         if left <= 0:
             log.warning("ocr 시간 예산(%ss)을 넘겨 포기", s.ocr_budget)
-            raise OcrFailed("사진을 읽는 데 너무 오래 걸렸습니다. 잠시 뒤 다시 시도해 주세요.")
+            raise OcrFailed(f"{obj} 읽는 데 너무 오래 걸렸습니다. 잠시 뒤 다시 시도해 주세요.")
         try:
-            r = await asyncio.wait_for(client.read_image(jpeg, PROMPT), timeout=left)
+            r = await asyncio.wait_for(client.read_image(jpeg, prompt), timeout=left)
         except asyncio.TimeoutError as e:
             log.warning("ocr 시간 예산(%ss)을 넘겨 포기", s.ocr_budget)
-            raise OcrFailed("사진을 읽는 데 너무 오래 걸렸습니다. 잠시 뒤 다시 시도해 주세요.") from e
+            raise OcrFailed(f"{obj} 읽는 데 너무 오래 걸렸습니다. 잠시 뒤 다시 시도해 주세요.") from e
         except QuotaExceededError as e:
             raise QuotaExceeded(str(e)) from e
         except OutputTooLongError as e:
-            raise OcrFailed("한 장에 반응이 너무 많아 끝까지 읽지 못했습니다. 카드별로 나누어 찍어 다시 올려 주세요.", 422) from e
+            raise OcrFailed(too_long, 422) from e
         except RetryableLLMError as e:
             log.warning("ocr 다시 요청 %s/%s: %s", attempt, s.max_attempts, e)
             if attempt == s.max_attempts:
-                raise OcrFailed("AI가 사진을 읽지 못했습니다. 잠시 뒤 다시 시도해 주세요.") from e
+                raise OcrFailed(f"AI가 {obj} 읽지 못했습니다. 잠시 뒤 다시 시도해 주세요.") from e
             wait = s.backoff * 2 ** (attempt - 1)
             if e.rate_limited:
                 # 분당 한도는 몇 초 안에 풀리지 않는다. 여러 장이 한꺼번에 다시 몰리지 않게 조금씩 흩는다
                 wait = max(wait * 10, min(e.retry_after, MAX_RETRY_AFTER)) * (1 + random.random() / 4)
                 if wait >= s.ocr_budget - (time.monotonic() - start):
-                    raise OcrFailed("AI 요청이 몰려 사진을 읽지 못했습니다. 잠시 뒤 다시 시도해 주세요.") from e
+                    raise OcrFailed(f"AI 요청이 몰려 {obj} 읽지 못했습니다. 잠시 뒤 다시 시도해 주세요.") from e
             await asyncio.sleep(wait)
         except FatalLLMError as e:
             log.warning("ocr 실패: %s", e)
-            raise OcrFailed("AI가 이 사진을 처리하지 못했습니다.") from e
+            raise OcrFailed(f"AI가 {this} 처리하지 못했습니다.") from e
         else:
             log.info("ocr attempts=%s seconds=%.2f usage=%s", attempt, time.monotonic() - start, r.usage)
             res = OcrResponse(raw_text=r.text, model=client.ocr_model,
@@ -98,4 +104,4 @@ async def read(jpeg: bytes, client: LLMClient, s: Settings) -> OcrResponse:
             if _flag_low_confidence(draft, s.ocr_review_confidence):
                 res.raw_text = json.dumps(draft, ensure_ascii=False)
             return res
-    raise OcrFailed("AI가 사진을 읽지 못했습니다.")  # max_attempts가 0일 때
+    raise OcrFailed(f"AI가 {obj} 읽지 못했습니다.")  # max_attempts가 0일 때

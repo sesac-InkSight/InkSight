@@ -61,9 +61,18 @@ public class ServerOcrAi implements OcrAi {
 
     @Override
     public Result read(byte[] jpeg) {
+        return post("/ocr/read", MediaType.IMAGE_JPEG, jpeg);
+    }
+
+    @Override
+    public Result readDocument(byte[] file, String ext) {
+        return post("/import/read?ext=" + ext, MediaType.APPLICATION_OCTET_STREAM, file);
+    }
+
+    private Result post(String uri, MediaType type, byte[] body) {
         Reply r;
         try {
-            r = http.post().uri("/ocr/read").contentType(MediaType.IMAGE_JPEG).body(jpeg).retrieve().body(Reply.class);
+            r = http.post().uri(uri).contentType(type).body(body).retrieve().body(Reply.class);
         } catch (ResourceAccessException e) {
             String message = "AI 서버에 연결하지 못했거나 시간 제한을 넘겼습니다.";
             throw neverConnected(e) ? new ApiException(HttpStatus.BAD_GATEWAY, OcrQuota.AI_NOT_CALLED, message)

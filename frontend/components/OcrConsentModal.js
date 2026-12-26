@@ -28,8 +28,10 @@ export default function OcrConsentModal({ onAgree, onRefuse }) {
     <ModalShell role="alertdialog" label={title} onClose={onRefuse}>
       <div className={styles.modal}>
         <h2>{title}</h2>
-        <p>사진 읽기(OCR) 기능을 이용하면 사용자의 데이터가 수집될 수 있습니다.</p>
-        <p>올린 사진은 읽기를 위해 외부 AI 서비스로 전송되며, 서버에는 암호화해 저장합니다.</p>
+        {/* 동의는 한 번만 받으므로 사진 읽기와 불러오기에서 하는 일을 모두 적는다 */}
+        <p>사진 읽기(OCR)와 불러오기 기능을 이용하면 사용자의 데이터가 수집될 수 있습니다.</p>
+        <p>올린 사진과 파일의 글자는 읽기를 위해 외부 AI 서비스로 전송됩니다.</p>
+        <p>사진과 읽은 결과는 암호화해 저장하고, 파일 원본은 읽는 동안만 암호화해 보관합니다.</p>
         <p>
           <label>
             <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} /> 위 내용을 확인했으며 데이터 수집에

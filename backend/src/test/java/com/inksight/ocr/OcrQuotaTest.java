@@ -47,6 +47,9 @@ class OcrQuotaTest {
         mvc.perform(multipart("/api/ocr").with(csrf()).session(here).param("examId", String.valueOf(exam))
                         .file(new MockMultipartFile("file", "a.png", "image/png", png())))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("OCR_CONSENT_REQUIRED"));
+        mvc.perform(multipart("/api/ocr/import").with(csrf()).session(here).param("examId", String.valueOf(exam))
+                        .file(new MockMultipartFile("file", "a.txt", "text/plain", "1. 박쥐".getBytes())))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("OCR_CONSENT_REQUIRED"));
         mvc.perform(get("/api/ocr/status").session(here)).andExpect(jsonPath("$.consented").value(false));
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/ocr/consent").with(csrf()).session(here))
                 .andExpect(status().isNoContent());
@@ -109,6 +112,17 @@ class OcrQuotaTest {
         for (int i = 0; i < 3; i++) {
             mvc.perform(multipart("/api/ocr").with(csrf()).session(here).param("examId", String.valueOf(exam)).param("batch", "run1")
                             .file(new MockMultipartFile("file", "a.png", "image/png", png())))
+                    .andExpect(status().isAccepted());
+        }
+        mvc.perform(get("/api/ocr/status").session(here)).andExpect(jsonPath("$.used").value(1));
+    }
+
+    @Test
+    void documentsOfOneRunCountOnce() throws Exception {
+        long exam = exams.create(new CreateExamRequest("I-" + System.nanoTime(), null, "2026-12-13")).getId();
+        for (int i = 0; i < 3; i++) {
+            mvc.perform(multipart("/api/ocr/import").with(csrf()).session(here).param("examId", String.valueOf(exam)).param("batch", "run1")
+                            .file(new MockMultipartFile("file", "a.txt", "text/plain", "I".getBytes())))
                     .andExpect(status().isAccepted());
         }
         mvc.perform(get("/api/ocr/status").session(here)).andExpect(jsonPath("$.used").value(1));

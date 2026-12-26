@@ -30,6 +30,21 @@ if not exist "private-data\score-tables.json" (
   echo.
 )
 
+rem ---- 2. AI 서버 파이썬 패키지 ----
+rem 이미 있는 패키지는 건너뛰므로 requirements.txt에 새로 추가된 것만 설치된다. AI 서버는 따로 켠다.
+rem requirements.txt의 한글 주석을 cp949로 읽다 실패하지 않게 UTF-8로 고정한다
+set "PYTHONUTF8=1"
+if not exist "ai-server\.venv\Scripts\python.exe" (
+  where python >nul 2>nul && python -m venv ai-server\.venv
+)
+if exist "ai-server\.venv\Scripts\python.exe" (
+  echo [준비] AI 서버 패키지를 확인합니다...
+  "ai-server\.venv\Scripts\python.exe" -m pip install -q --disable-pip-version-check -r "ai-server\requirements.txt" || echo [경고] AI 서버 패키지를 설치하지 못했습니다. 백엔드와 화면은 그대로 켭니다.
+) else (
+  echo [안내] Python을 찾지 못해 AI 서버 패키지를 설치하지 못했습니다. Python 3.12를 설치해 주세요.
+)
+echo.
+
 :backend
 rem ---- 3. 백엔드 ----
 curl -s -o nul http://localhost:8080/api/reference/status && (
