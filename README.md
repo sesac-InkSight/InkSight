@@ -103,6 +103,7 @@ cd backend
   | `V10__alter_fk.sql` | 회원 탈퇴를 위한 외래 키 삭제 규칙 |
   | `V11__exam_report.sql` | 보고서(`exam_report`) |
   | `V12__exam_report_judge.sql` | 보고서 평가 이력(`exam_report_judge`) |
+  | `V13__inquiry_image.sql` | 문의에 첨부한 이미지(`inquiry_image`) |
 
 - **구조를 바꿀 때는 이미 있는 파일을 고치지 말고** 다음 번호로 새 파일을 추가한다(적용된 파일을 고치면 서버가 시작되지 않는다). 엔티티(`@Entity`)도 같이 고친다. 팀 레포와 번호가 겹치지 않게 미리 맞춘다. 새 파일을 추가하면 `MigrationChecksumTest`에도 한 줄을 더한다.
 - `ddl-auto`는 `validate`다. 엔티티와 DB 구조가 다르면 어느 컬럼인지 알려 주며 서버가 멈춘다. TEXT 칸에는 `@Lob`을 붙이지 않는다(H2에서 타입이 달라 멈춘다).
@@ -137,7 +138,7 @@ cd backend
 검사지 사진을 올리면 AI가 반응·질문 단계 글과 카드 번호를 읽어 **초안 JSON**을 돌려준다. 초안은 검사 기록이 아니며 자동 저장하지 않는다. 검사자가 사진과 비교해 고치고 "기록에 추가"를 눌러야만 카드별로 해당 카드의 끝에 반응이 덧붙는다. 사진 한 장에 카드가 여러 개 있어도 된다(`POST /api/ocr/confirm`, 사진 여러 장과 여러 카드를 한 번에 저장하며 하나라도 잘못이면 전부 취소, 같은 사진은 한 번만, 영역 표시는 비워 둠).
 
 - 화면: `/exams/{id}/ocr` (기록 화면의 "검사지 사진으로 입력"). API: `POST /api/ocr`(사진 한 장을 multipart `file`, 검사 번호를 `examId`로, 작업 번호를 바로 돌려줌. 화면은 사진마다 한 번씩 호출해 최대 10장까지 올린다), `GET /api/ocr/{jobId}`(상태·결과 확인), `GET /api/ocr/{jobId}/image`
-- 불러오기: `/exams/{id}/import` (기록 화면의 "불러오기 (Import)"), `POST /api/ocr/import`. docx·hwpx·pdf·txt를 받는다. 작업·횟수 제한·대기열·기록에 추가는 사진 읽기와 같이 쓰고, 원본 파일은 읽고 나면 지운다. AI 서버에 `pypdfium2`가 필요하다(`pip install -r ai-server/requirements.txt`).
+- 불러오기: `/exams/{id}/import` (기록 화면의 "불러오기 (Import)"), `POST /api/ocr/import`. docx·hwpx·pdf·txt를 받는다. 작업·횟수 제한([문서 분석] 한 번이 1회)·대기열·기록에 추가는 사진 읽기와 같이 쓰고, 원본 파일은 읽고 나면 지운다. AI 서버에 `pypdfium2`가 필요하다(`pip install -r ai-server/requirements.txt`).
 - 검사 하나당 읽는 중이거나 읽기가 끝났지만 기록에 추가하지 않은 사진은 최근 2시간 안에 최대 10장이다. 넘으면 `POST /api/ocr`가 409를 돌려준다(화면의 10장 제한과 같다). 실패한 작업과 기록에 추가한 작업은 세지 않는다. 화면에서 사진을 지우면 `DELETE /api/ocr/{jobId}`로 서버의 작업과 사진도 지우고, 화면에 들어올 때 `DELETE /api/ocr?examId=`로 그 검사에서 기록에 추가하지 않은 작업을 모두 지운다(새로고침하면 목록을 되살리지 못하기 때문).
 - 사진은 `data/ocr/`에 파일로 저장(긴 변 2576px 이하 JPEG로 줄임), DB `ocr_job`에는 경로와 AI 원본 결과(암호화)를 둔다.
 - 기본은 `inksight.ai.ocr-provider=dummy`(고정된 예시 초안). 실제로 읽으려면 AI 서버(`ai-server/`)를 켜고 `INKSIGHT_AI_OCR_PROVIDER=server`로 켠다. AI API 키와 모델(`AI_OCR_PROVIDER`, `AI_OCR_MODEL_*`)은 `ai-server/.env`에만 둔다. Spring은 키를 모른다.
@@ -157,7 +158,7 @@ cd backend
 - 한꺼번에 수락하는 버튼은 두지 않는다. 반응마다 [수락] 또는 [고쳐서 확정]을 누른다.
 - AI에는 내담자 이름을 보내지 않는다.
 - AI 정확도 기록: `backend/data/accuracy-log.jsonl`에 AI 초안과 확정 부호만 남긴다(반응 원문은 남기지 않음).
-- 사진 읽기(OCR) 횟수 제한: 사진 읽기는 로그인한 계정만 쓸 수 있고(상태 확인 `/api/ocr/status`만 열려 있다), 관리자 계정은 횟수 제한이 없다. 개발·시험 중 AI 토큰을 아끼려고 임상심리사 계정은 계정당 사진 10장까지만 읽는다. 한 장 올릴 때마다 1회이고 지워도 돌아오지 않는다. 사진 읽기 화면에 들어올 때 창으로 알리고, 횟수를 다 쓰면 429(`OCR_LIMIT_REACHED`)로 거절한다. `INKSIGHT_OCR_LIMIT_PER_ACCOUNT`로 바꾸고 0이면 제한이 없다. 횟수는 서버 메모리에 있어 다시 켜면 0으로 돌아간다.
+- 사진 읽기(OCR) 횟수 제한: 사진 읽기는 로그인한 계정만 쓸 수 있고(상태 확인 `/api/ocr/status`만 열려 있다), 관리자 계정은 횟수 제한이 없다. 개발·시험 중 AI 토큰을 아끼려고 임상심리사 계정은 계정당 5회까지만 읽는다. [이미지 분석]을 한 번 누를 때 1회이고(사진은 한 번에 10장까지, `POST /api/ocr`의 `batch`가 같으면 같은 회), [다시 읽기]는 새로 1회이며, 사진을 지워도 돌아오지 않는다. 사진 읽기 화면에 들어올 때 창으로 알리고, 횟수를 다 쓰면 429(`OCR_LIMIT_REACHED`)로 거절한다. `INKSIGHT_OCR_LIMIT_PER_ACCOUNT`로 바꾸고 0이면 제한이 없다. 횟수는 서버 메모리에 있어 다시 켜면 0으로 돌아간다.
 - 감사 기록: 누가 어떤 내담자 검사를 열람·수정·삭제·내려받았는지 `backend/data/audit/audit-날짜.jsonl`에 한 줄씩 남긴다(시각, 로그인 계정 또는 `anonymous`, IP, 동작, 주소, 검사 번호, 결과 코드). 이름·반응 같은 내용은 적지 않는다. 화면이 계속 부르는 상태 확인은 남기지 않고, 자동 저장은 같은 검사에 5분에 한 번만 남긴다. 보존 기간은 기본 730일(2년)이고(`INKSIGHT_AUDIT_RETENTION_DAYS`로 변경, 0이면 지우지 않음), 지난 날짜의 파일은 하루에 한 번 자동으로 지운다. 접속기록 보관 기준(1~2년 이상)은 기관 상황에 맞게 확인한다.
 
 ## 주요 API

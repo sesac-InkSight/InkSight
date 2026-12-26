@@ -77,36 +77,33 @@ public class OcrController {
     /** 사진을 올린다. 저장하고 바로 작업 번호를 돌려주며, 읽기는 뒤에서 한다. */
     @PostMapping("/ocr")
     public ResponseEntity<OcrDtos.Job> upload(@RequestParam Long examId, @RequestParam("file") MultipartFile file,
-                                              Authentication auth) {
-        return accept(examId, file, auth, false);
+                                              @RequestParam(required = false) String batch, Authentication auth) {
+        return accept(examId, file, batch, auth, false);
     }
 
     /** 불러오기: 문서를 올린다. 작업·횟수·대기열은 사진 읽기와 같이 쓴다. */
     @PostMapping("/ocr/import")
     public ResponseEntity<OcrDtos.Job> importDocument(@RequestParam Long examId, @RequestParam("file") MultipartFile file,
-                                                      Authentication auth) {
-        return accept(examId, file, auth, true);
+                                                      @RequestParam(required = false) String batch, Authentication auth) {
+        return accept(examId, file, batch, auth, true);
     }
 
-    private ResponseEntity<OcrDtos.Job> accept(Long examId, MultipartFile file, Authentication auth, boolean document) {
+    private ResponseEntity<OcrDtos.Job> accept(Long examId, MultipartFile file, String batch, Authentication auth, boolean document) {
         if (quota.exhausted()) { // 횟수를 쓰기 전에 거절한다. AI는 이미 바닥이라 불러도 실패한다
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, OcrQuota.PROVIDER_EXHAUSTED, OcrQuota.EXHAUSTED_MESSAGE);
         }
         String key = "account:" + auth.getName(); // 로그인하지 않으면 SecurityConfig가 여기까지 오기 전에 거절한다
-        boolean counted = !admin(auth);
-        if (counted) {
-            quota.use(key);
-        }
+        Runnable refund = admin(auth) ? null : quota.use(key, batch);
         OcrJob job;
         try {
             job = service.create(examId, file, document);
         } catch (RuntimeException e) {
-            if (counted) {
-                quota.refund(key); // 사진을 받지 못했으면 AI를 부르지 않았으므로 횟수를 쓰지 않은 것으로 한다
+            if (refund != null) {
+                refund.run(); // 사진을 받지 못했으면 AI를 부르지 않았으므로 횟수를 쓰지 않은 것으로 한다
             }
             throw e;
         }
-        service.run(job.getId(), counted ? key : null);
+        service.run(job.getId(), refund);
         return ResponseEntity.accepted().body(dto(job));
     }
 

@@ -53,7 +53,7 @@ class RecordOwnerTest {
         long notice = notices.create(new NoticeService.NoticeRequest("제목", "본문", 2)).id();
         assertThat(noticeRows.findById(notice).orElseThrow().getUserId()).isEqualTo(userId);
 
-        long inquiry = inquiries.create(new InquiryService.InquiryRequest("문의", null, null, null)).id();
+        long inquiry = inquiries.create(new InquiryService.InquiryRequest("문의", null, null, null), java.util.List.of()).id();
         assertThat(inquiryRows.findById(inquiry).orElseThrow().getUserId()).isEqualTo(userId);
 
         accuracy.record(document(exam), response());
@@ -64,7 +64,7 @@ class RecordOwnerTest {
 
     @Test
     void withoutLoginOwnerIsEmptyAndWriterIsShownAsAnonymous() {
-        var item = inquiries.create(new InquiryService.InquiryRequest("문의", null, null, " "));
+        var item = inquiries.create(new InquiryService.InquiryRequest("문의", null, null, " "), java.util.List.of());
         assertThat(item.writer()).isEqualTo("익명");
         var saved = inquiryRows.findById(item.id()).orElseThrow();
         assertThat(saved.getUserId()).isNull();

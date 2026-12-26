@@ -40,21 +40,53 @@ class OcrQuotaTest {
     @Autowired ExamService exams;
 
     @Test
-    void countsUsesAndRefundsAndZeroMeansUnlimited() {
+    void oneRunIsOneUseHoweverManyPhotos() {
         OcrQuota q = new OcrQuota(2);
-        q.use("a");
-        q.use("a");
-        q.use("b"); // 다른 계정은 따로 센다
-        assertThatThrownBy(() -> q.use("a")).isInstanceOf(ApiException.class).hasMessageContaining("2회");
-        q.refund("a");
-        q.use("a");
+        for (int i = 0; i < 10; i++) {
+            q.use("a", "run1");
+        }
+        assertThat(q.used("a")).isEqualTo(1);
+        assertThatThrownBy(() -> q.use("a", "run1")).isInstanceOf(ApiException.class).hasMessageContaining("10장"); // 같은 번호를 돌려쓰지 못한다
+        Runnable first = q.use("a", "run2");
+        Runnable second = q.use("a", "run2");
+        q.use("b", "run1"); // 다른 계정은 따로 센다
+        assertThatThrownBy(() -> q.use("a", "run3")).isInstanceOf(ApiException.class).hasMessageContaining("2회");
+
+        first.run(); // 그 번의 다른 사진이 남아 있으면 1회는 쓴 것이다
+        assertThat(q.used("a")).isEqualTo(2);
+        second.run(); // 한 장도 AI에 보내지 못했으면 돌려준다
+        assertThat(q.used("a")).isEqualTo(1);
+
+        q.use("a", null); // 번호가 없으면 한 장이 1회
         assertThat(q.used("a")).isEqualTo(2);
 
         OcrQuota free = new OcrQuota(0);
         for (int i = 0; i < 100; i++) {
-            free.use("a");
+            free.use("a", null);
         }
         assertThat(free.used("a")).isZero();
+    }
+
+    @Test
+    void uploadsOfOneRunCountOnce() throws Exception {
+        long exam = exams.create(new CreateExamRequest("R-" + System.nanoTime(), null, "2026-12-13")).getId();
+        for (int i = 0; i < 3; i++) {
+            mvc.perform(multipart("/api/ocr").with(csrf()).session(here).param("examId", String.valueOf(exam)).param("batch", "run1")
+                            .file(new MockMultipartFile("file", "a.png", "image/png", png())))
+                    .andExpect(status().isAccepted());
+        }
+        mvc.perform(get("/api/ocr/status").session(here)).andExpect(jsonPath("$.used").value(1));
+    }
+
+    @Test
+    void documentsOfOneRunCountOnce() throws Exception {
+        long exam = exams.create(new CreateExamRequest("I-" + System.nanoTime(), null, "2026-12-13")).getId();
+        for (int i = 0; i < 3; i++) {
+            mvc.perform(multipart("/api/ocr/import").with(csrf()).session(here).param("examId", String.valueOf(exam)).param("batch", "run1")
+                            .file(new MockMultipartFile("file", "a.txt", "text/plain", "I".getBytes())))
+                    .andExpect(status().isAccepted());
+        }
+        mvc.perform(get("/api/ocr/status").session(here)).andExpect(jsonPath("$.used").value(1));
     }
 
     private void upload(long exam, byte[] bytes) throws Exception {

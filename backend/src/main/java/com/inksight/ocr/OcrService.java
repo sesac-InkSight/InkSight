@@ -247,7 +247,7 @@ public class OcrService {
     /**
      * jpeg/png만 받는다(파일 앞부분으로 확인). 긴 변이 MAX_SIDE를 넘으면 줄이고, 투명 배경은 흰색으로 채워 JPEG로 만든다.
      */
-    byte[] toJpeg(MultipartFile file) {
+    public static byte[] toJpeg(MultipartFile file) {
         try {
             byte[] raw = file.getBytes();
             boolean jpg = raw.length > 3 && (raw[0] & 0xFF) == 0xFF && (raw[1] & 0xFF) == 0xD8;
@@ -402,7 +402,7 @@ public class OcrService {
      * 뒤에서 AI를 부른다. 실패는 작업 상태(FAILED)에 남기고 예외를 밖으로 던지지 않는다.
      */
     @Async
-    public void run(Long id, String quotaKey) { // quotaKey: 횟수를 쓴 계정. 관리자처럼 세지 않았으면 null
+    public void run(Long id, Runnable refund) { // refund: 쓴 횟수를 돌려주는 동작. 관리자처럼 세지 않았으면 null
         // 차례를 기다리는 동안 시간 초과로 실패 처리됐으면 AI를 부르지 않는다. 확인과 변경을 한 번에 해야 그 사이에 바뀌지 않는다
         boolean claimed = jobs.claim(id, OcrStatus.PENDING, OcrStatus.RUNNING, LocalDateTime.now()) == 1;
         OcrJob job = jobs.findById(id).orElse(null);
@@ -410,8 +410,8 @@ public class OcrService {
             return;
         }
         if (!claimed) {
-            if (quotaKey != null) {
-                quota.refund(quotaKey);
+            if (refund != null) {
+                refund.run();
             }
             deleteImage(job);
             return;
@@ -440,8 +440,8 @@ public class OcrService {
             if (OcrQuota.PROVIDER_EXHAUSTED.equals(e.getCode())) {
                 quota.markExhausted(); // 이후 업로드는 쿨다운 동안 AI를 부르지 않고 바로 거절한다
             }
-            if (quotaKey != null && OcrQuota.AI_NOT_CALLED.equals(e.getCode())) {
-                quota.refund(quotaKey);
+            if (refund != null && OcrQuota.AI_NOT_CALLED.equals(e.getCode())) {
+                refund.run();
             }
             job.setStatus(OcrStatus.FAILED);
             job.setError(e.getMessage());
