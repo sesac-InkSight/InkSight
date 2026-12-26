@@ -99,13 +99,13 @@ describe("전체 표를 접었을 때", () => {
     await click("전체 표 접기");
 
     const name = [...host.querySelectorAll("span")].find((s) => s.textContent === "R");
-    expect(name.nextElementSibling.textContent).toBe("15");
+    expect(name.nextElementSibling.textContent).toBe("15 (고친 값)");
   });
 });
 
 describe("저장과 확정", () => {
   const button = (text) => [...host.querySelectorAll("button")].find((b) => b.textContent === text);
-  const typed = () => host.querySelector('input[aria-label="핵심 (Core) R"]').value;
+  const typed = () => host.querySelector('input[aria-label="핵심 (Core) R, 고친 값"]').value;
   const leaving = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
 
   it("[고친 값 저장]은 고친 값이 있을 때만 나오고, 저장한 결과를 화면에 넘긴다", async () => {
