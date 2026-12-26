@@ -1,5 +1,6 @@
 package com.inksight.score;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.inksight.common.ApiException;
 import com.inksight.exam.ExamFile;
 import lombok.Data;
@@ -37,6 +38,7 @@ public class ExamSummaryDto {
     private String note;
     private boolean confirmed;
     /** 계산값과 다르게 직접 고친 칸("core.R"). 저장할 때 계산한다 */
+    @JsonInclude(JsonInclude.Include.NON_EMPTY) // 고친 칸이 없으면 저장·응답에 넣지 않는다
     private List<String> overridden = new ArrayList<>();
 
     public ExamSummaryDto() {
