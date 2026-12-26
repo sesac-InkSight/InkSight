@@ -1407,8 +1407,8 @@ async def generate_report_draft(
             include_null=include_null,
         )
 
-    # v12부터는 위의 검사가 본문 수치까지 본다
-    if prompt.version < 12:
+    # v11부터는 팀의 버전별 검사를 그대로 쓴다
+    if prompt.version < 11:
         validate_body_numbers(validated_output.content, request.summary)
 
 
