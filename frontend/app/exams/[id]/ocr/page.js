@@ -20,6 +20,8 @@ const MAX_PHOTOS = 10;
 const POLL_MS = 1500;
 const POLL_RETRY_MS = [1500, 3000, 6000, 8000, 8000]; // 상태 확인이 실패하면 이만큼씩 쉬었다가 다시 확인한다(모두 실패해야 멈춘다)
 const ACCEPTED_TYPES = ["image/jpeg", "image/png"];
+const DOCUMENT_TYPES = ".docx,.hwpx,.pdf,.txt"; // hwpx는 브라우저가 파일 종류를 몰라 확장자로 거른다
+const isDocument = (f) => DOCUMENT_TYPES.split(",").some((ext) => f.name.toLowerCase().endsWith(ext));
 const LEAVE_MESSAGE = "읽은 결과를 아직 기록에 추가하지 않았습니다. 이 화면을 벗어나면 고친 내용이 사라집니다. 벗어날까요?";
 
 const validCard = (n) => Number.isInteger(Number(n)) && Number(n) >= 1 && Number(n) <= 10;
@@ -46,7 +48,11 @@ const busyOf = (it) => !!it.job && (it.job.status === "PENDING" || it.job.status
 
 // 검사지 사진 읽기: 사진 여러 장(각각 카드가 여러 개여도 된다)을 올리면 AI가 읽은 초안이 카드별로 합쳐져 나오고,
 // 검사자가 사진과 비교해 고친 뒤 "기록에 추가"를 눌러야만 검사 기록에 들어간다.
-export default function OcrPage() {
+// importMode: 불러오기 화면(app/exams/[id]/import). 사진 대신 문서를 받고 줄이기·미리보기가 없다
+export default function OcrPage({ importMode = false }) {
+  const noun = importMode ? "파일" : "사진"; // 두 낱말은 붙는 조사가 같다
+  const unit = importMode ? "개" : "장";
+  const analyzeLabel = importMode ? "문서 분석" : "이미지 분석";
   const { id } = useParams();
   const router = useRouter();
   const [blocked, setBlocked] = useState(null); // 사진 읽기를 쓸 수 없을 때 그 이유. 값이 있으면 사진을 더 읽을 수 없다
@@ -66,12 +72,12 @@ export default function OcrPage() {
       .then((s) => {
         setBlocked(s.available ? null : s.reason || "UNKNOWN");
         setQuota({ limit: s.limit || 0, used: s.used || 0 });
-        setQuotaNotice(s.available && s.limit > 0);
+        setQuotaNotice(!importMode && s.available && s.limit > 0); // 한도 안내 창의 문구는 사진 기준이다
       })
       .catch(() => setBlocked("UNKNOWN"))
       .finally(() => setChecked(true));
     cleanup.current = api.discardOpenOcr(id).catch(() => {}); // 실패해도 화면은 쓸 수 있다
-  }, [id]);
+  }, [id, importMode]);
   // 사진마다 { id, file, preview, job, rows, error }. 사진 순서가 곧 읽은 순서다.
   const [items, setItems] = useState([]);
   const shrinking = useRef(new Set());
@@ -113,15 +119,15 @@ export default function OcrPage() {
   const addFiles = (files) => {
     setError("");
     const all = Array.from(files || []);
-    const picked = all.filter((f) => ACCEPTED_TYPES.includes(f.type));
-    if (picked.length < all.length) setError("JPEG 또는 PNG 사진만 올릴 수 있습니다.");
+    const picked = all.filter((f) => (importMode ? isDocument(f) : ACCEPTED_TYPES.includes(f.type)));
+    if (picked.length < all.length) setError(importMode ? "docx, hwpx, pdf, txt 파일만 불러올 수 있습니다." : "JPEG 또는 PNG 사진만 올릴 수 있습니다.");
     setItems((list) => {
       const room = MAX_PHOTOS - list.length;
-      if (picked.length > room) setError(`사진은 한 번에 최대 ${MAX_PHOTOS}장까지 올릴 수 있습니다.`);
+      if (picked.length > room) setError(`${noun}은 한 번에 최대 ${MAX_PHOTOS}${unit}까지 올릴 수 있습니다.`);
       const add = picked.slice(0, Math.max(0, room)).map((file) => {
         const itemId = nextId.current++;
-        previews.current[itemId] = URL.createObjectURL(file);
-        return { id: itemId, file, originalSize: file.size, shrink: "pending", preview: previews.current[itemId], job: null, rows: [], error: "" };
+        if (!importMode) previews.current[itemId] = URL.createObjectURL(file);
+        return { id: itemId, file, originalSize: file.size, shrink: importMode ? "done" : "pending", preview: previews.current[itemId], job: null, rows: [], error: "" };
       });
       return [...list, ...add];
     });
@@ -216,7 +222,7 @@ export default function OcrPage() {
         if (!alive.current || gone.current.has(itemId)) return;
         if (e.status === 404) {
           // 서버에 작업이 없다(다른 곳에서 지워짐). 새로 읽을 수 있게 작업 연결을 끊는다
-          patch(itemId, { job: null, error: "서버에 이 사진의 읽기 작업이 없습니다. '다시 읽기'를 눌러 주세요." });
+          patch(itemId, { job: null, error: `서버에 이 ${noun}의 읽기 작업이 없습니다. '다시 읽기'를 눌러 주세요.` });
         } else if (failures < POLL_RETRY_MS.length) {
           timers.current[itemId] = setTimeout(() => poll(itemId, jobId, failures + 1), POLL_RETRY_MS[failures]);
         } else {
@@ -247,7 +253,7 @@ export default function OcrPage() {
     patch(it.id, { job: null, rows: [], error: "" });
     try {
       await cleanup.current;
-      const j = await api.uploadOcr(id, it.file);
+      const j = await (importMode ? api.uploadDocument : api.uploadOcr)(id, it.file);
       patch(it.id, { job: j, startedAt: Date.now() });
       poll(it.id, j.id);
     } catch (e) {
@@ -300,11 +306,11 @@ export default function OcrPage() {
   const notStarted = items.some((it) => !it.job && !it.error);
   // 스크린 리더에 알릴 말. 진행 상자는 0.5초마다 글자가 바뀌어 알림 영역으로 쓰지 않는다. 실패는 아래 role="alert" 문구가 알린다
   const announce = anyBusy
-    ? "사진을 읽고 있습니다."
+    ? `${noun}을 읽고 있습니다.`
     : added
       ? `반응 ${added.n}개를 기록에 추가했습니다.`
       : reviewing
-        ? "사진 읽기가 끝났습니다."
+        ? `${noun} 읽기가 끝났습니다.`
         : "";
 
   // 읽은 결과를 기록에 추가하기 전에 화면을 떠나려 하면 경고한다.
@@ -329,8 +335,8 @@ export default function OcrPage() {
       wasBusy.current = false;
       const failed = started.filter((it) => it.job?.status === "FAILED" || it.error).length;
       notify(
-        "사진 읽기가 끝났습니다",
-        failed ? `${started.length}장 중 ${failed}장은 읽지 못했습니다. 화면에서 확인해 주세요.` : `사진 ${started.length}장을 모두 읽었습니다. 결과를 확인해 주세요.`
+        `${noun} 읽기가 끝났습니다`,
+        failed ? `${started.length}${unit} 중 ${failed}${unit}는 읽지 못했습니다. 화면에서 확인해 주세요.` : `${noun} ${started.length}${unit}를 모두 읽었습니다. 결과를 확인해 주세요.`
       );
     }
   }, [anyBusy]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -433,10 +439,10 @@ export default function OcrPage() {
           {announce}
         </div>
         <div className={styles.head}>
-          <h1>검사지 사진으로 입력</h1>
+          <h1>{importMode ? "문서 불러오기" : "검사지 사진으로 입력"}</h1>
           {quota.limit > 0 && (
             <span className="ex" title="개발·시험 중에는 계정당 사진 읽기 횟수를 제한합니다">
-              사진 읽기 남은 횟수 <b>{Math.max(0, quota.limit - quota.used)}</b> / {quota.limit}
+              {importMode ? "AI 읽기 남은 횟수(사진 읽기와 함께 셉니다)" : "사진 읽기 남은 횟수"} <b>{Math.max(0, quota.limit - quota.used)}</b> / {quota.limit}
             </span>
           )}
           <Link
@@ -453,9 +459,12 @@ export default function OcrPage() {
         </div>
 
         <div className={styles.warn}>
-          <b>개인정보 주의</b> 올린 사진은 AI 서비스(외부)로 전송됩니다. 지금은 시험 단계이니 실제 내담자의 사진은 올리지 말고 가짜 데이터로만 쓰세요.
+          <b>개인정보 주의</b>{" "}
+          {importMode
+            ? "파일에서 뽑은 글자가 AI 서비스(외부)로 전송됩니다. 이름·연락처·기관명은 자동으로 가리지만 빠뜨릴 수 있습니다. 지금은 시험 단계이니 실제 내담자의 자료는 올리지 말고 가짜 데이터로만 쓰세요."
+            : "올린 사진은 AI 서비스(외부)로 전송됩니다. 지금은 시험 단계이니 실제 내담자의 사진은 올리지 말고 가짜 데이터로만 쓰세요."}
           <br />
-          AI가 읽은 결과는 <b>초안</b>이며, 아래에서 사진과 비교해 고치고 &quot;기록에 추가&quot;를 눌러야 검사 기록에 들어갑니다. 영역 표시와 부호는 AI가 정하지 않으니 기록 화면에서 직접 기록하세요.
+          AI가 읽은 결과는 <b>초안</b>이며, 아래에서 {noun}과 비교해 고치고 &quot;기록에 추가&quot;를 눌러야 검사 기록에 들어갑니다. 영역 표시와 부호는 AI가 정하지 않으니 기록 화면에서 직접 기록하세요.
         </div>
 
         <div className={styles.row}>
@@ -471,13 +480,13 @@ export default function OcrPage() {
             <span className={styles.pickIcon} aria-hidden="true">
               ＋
             </span>
-            <b>{isDragging ? "여기에 놓으세요" : "사진 선택"}</b>
-            <span className={styles.pickSub}>클릭하거나 사진을 여기로 끌어다 놓으세요 (JPEG·PNG)</span>
+            <b>{isDragging ? "여기에 놓으세요" : `${noun} 선택`}</b>
+            <span className={styles.pickSub}>클릭하거나 {noun}을 여기로 끌어다 놓으세요 ({importMode ? "DOCX·HWPX·PDF·TXT" : "JPEG·PNG"})</span>
             <input
               ref={fileRef}
               type="file"
               multiple
-              accept="image/jpeg,image/png"
+              accept={importMode ? DOCUMENT_TYPES : "image/jpeg,image/png"}
               onChange={(e) => {
                 addFiles(e.target.files);
                 e.target.value = ""; // 지운 사진을 다시 골라도 change가 나게 비운다. 칸을 새로 그리면 포커스가 사라진다
@@ -487,11 +496,11 @@ export default function OcrPage() {
             />
           </label>
           <button className="btn pri" disabled={!!blocked || !notStarted || anyBusy || isShrinking} onClick={readAll}>
-            {anyBusy ? "분석 중…" : `이미지 분석${items.length ? ` (${items.filter((it) => !it.job && !it.error).length}장)` : ""}`}
+            {anyBusy ? "분석 중…" : `${analyzeLabel}${items.length ? ` (${items.filter((it) => !it.job && !it.error).length}${unit})` : ""}`}
           </button>
         </div>
         {items.length > 0 && (
-          <ul className={styles.files} aria-label="선택한 사진">
+          <ul className={styles.files} aria-label={`선택한 ${noun}`}>
             {items.map((it, i) => (
               <li key={it.id}>
                 <span className={styles.fileNo}>{i + 1}</span>
@@ -508,18 +517,19 @@ export default function OcrPage() {
           </ul>
         )}
         <p className={styles.hint}>
-          JPEG·PNG, 한 장 10MB 이하, 최대 {MAX_PHOTOS}장. 검사지가 여러 장이면 모두 골라 올리세요. 사진 순서대로 합쳐지니 순서를 확인해 주세요.
-          로고·바닥글만 있는 쪽이 섞여 있어도 됩니다(읽을 반응이 없다고 나옵니다).
+          {importMode
+            ? `DOCX·HWPX·PDF·TXT, 한 개 10MB 이하, 글 3만 자 이하, 최대 ${MAX_PHOTOS}개. 파일 순서대로 합쳐집니다. 스캔해서 그림만 있는 PDF와 HWP·DOC 파일은 읽지 못합니다.`
+            : `JPEG·PNG, 한 장 10MB 이하, 최대 ${MAX_PHOTOS}장. 검사지가 여러 장이면 모두 골라 올리세요. 사진 순서대로 합쳐지니 순서를 확인해 주세요. 로고·바닥글만 있는 쪽이 섞여 있어도 됩니다(읽을 반응이 없다고 나옵니다).`}
         </p>
         {blocked && (
           <div className={styles.err} role="alert">
-            AI 사용량(토큰)을 모두 써서 더는 사진을 읽을 수 없습니다. 이미 읽은 결과는 읽지 못한 사진을 삭제한 뒤 기록에 추가할 수 있습니다.
+            AI 사용량(토큰)을 모두 써서 더는 {noun}을 읽을 수 없습니다. 이미 읽은 결과는 읽지 못한 {noun}을 삭제한 뒤 기록에 추가할 수 있습니다.
           </div>
         )}
         {error && <div className={styles.err} role="alert">{error}</div>}
         {dummy && (
           <div className={styles.err}>
-            <b>시험용 더미 모드입니다.</b> 서버가 AI를 호출하지 않고 고정된 예시 결과를 돌려줍니다. 올린 사진을 읽은 결과가 아닙니다. 실제로 읽으려면 AI 서버(ai-server)를 켜고,
+            <b>시험용 더미 모드입니다.</b> 서버가 AI를 호출하지 않고 고정된 예시 결과를 돌려줍니다. 올린 {noun}을 읽은 결과가 아닙니다. 실제로 읽으려면 AI 서버(ai-server)를 켜고,
             백엔드를 환경 변수 INKSIGHT_AI_OCR_PROVIDER=server로 다시 시작하세요.
           </div>
         )}
@@ -535,7 +545,7 @@ export default function OcrPage() {
               <path className={styles.smile} d="M26 48q6 5 12 0" />
             </svg>
             <div className={styles.readingBody}>
-              <b>사진을 꼼꼼히 읽고 있어요{".".repeat((Math.floor(now / 500) % 3) + 1)}</b>
+              <b>{noun}을 꼼꼼히 읽고 있어요{".".repeat((Math.floor(now / 500) % 3) + 1)}</b>
               <div
                 className={styles.bar}
                 role="progressbar"
@@ -547,7 +557,7 @@ export default function OcrPage() {
                 <span style={{ width: `${Math.round(progress * 100)}%` }} />
               </div>
               <span className={styles.hint}>
-                {finished}/{started.length}장 완료 · {Math.round(progress * 100)}% (예상치입니다)
+                {finished}/{started.length}{unit} 완료 · {Math.round(progress * 100)}% (예상치입니다)
               </span>
             </div>
           </div>
@@ -555,22 +565,22 @@ export default function OcrPage() {
 
         <div className={styles.cols}>
           <section>
-            <h2>사진 {items.length > 0 && `(${items.length}장)`}</h2>
-            {items.length === 0 && <p className={styles.hint}>선택한 사진이 여기에 보입니다.</p>}
+            <h2>{noun} {items.length > 0 && `(${items.length}${unit})`}</h2>
+            {items.length === 0 && <p className={styles.hint}>선택한 {noun}이 여기에 보입니다.</p>}
             <ol className={styles.photos}>
               {items.map((it, i) => (
                 <li key={it.id}>
                   <div className={styles.rowHead}>
-                    <b tabIndex={-1}>{i + 1}번 사진</b>
+                    <b tabIndex={-1}>{i + 1}번 {noun}</b>
                     {it.job && <span className={`${styles.badge} ${styles[it.job.status]}`}>{STATUS_LABEL[it.job.status]}</span>}
-                    {it.job?.status === "DONE" && it.rows.length === 0 && <span className={styles.memo}>읽을 반응이 없는 쪽입니다</span>}
+                    {it.job?.status === "DONE" && it.rows.length === 0 && <span className={styles.memo}>{importMode ? "읽을 반응이 없습니다" : "읽을 반응이 없는 쪽입니다"}</span>}
                     <span className="sp" />
                     {!it.job && !it.error && !anyBusy && (
                       <>
-                        <button className="btn sm" disabled={i === 0} onClick={(e) => pressMove(e.currentTarget, it.id, -1)} aria-label={`${i + 1}번 사진 위로 옮기기`}>
+                        <button className="btn sm" disabled={i === 0} onClick={(e) => pressMove(e.currentTarget, it.id, -1)} aria-label={`${i + 1}번 ${noun} 위로 옮기기`}>
                           ↑
                         </button>
-                        <button className="btn sm" disabled={i === items.length - 1} onClick={(e) => pressMove(e.currentTarget, it.id, 1)} aria-label={`${i + 1}번 사진 아래로 옮기기`}>
+                        <button className="btn sm" disabled={i === items.length - 1} onClick={(e) => pressMove(e.currentTarget, it.id, 1)} aria-label={`${i + 1}번 ${noun} 아래로 옮기기`}>
                           ↓
                         </button>
                       </>
@@ -584,23 +594,29 @@ export default function OcrPage() {
                           e.currentTarget.parentElement.querySelector("b").focus(); // 누른 버튼이 없어지므로 사진 제목으로 옮긴다
                           readOne(it);
                         }}
-                        aria-label={`${i + 1}번 사진 ${it.job && it.job.status !== "FAILED" ? "상태 다시 확인" : "다시 읽기"}`}
+                        aria-label={`${i + 1}번 ${noun} ${it.job && it.job.status !== "FAILED" ? "상태 다시 확인" : "다시 읽기"}`}
                       >
                         {it.job && it.job.status !== "FAILED" ? "상태 다시 확인" : "다시 읽기"}
                       </button>
                     )}
                     {!busyOf(it) && it.job?.status !== "CONFIRMED" && (
-                      <button className="btn sm danger" onClick={() => removeItem(it.id)} aria-label={`${i + 1}번 사진 삭제`}>
+                      <button className="btn sm danger" onClick={() => removeItem(it.id)} aria-label={`${i + 1}번 ${noun} 삭제`}>
                         삭제
                       </button>
                     )}
                   </div>
+                  {importMode ? (
+                    <p className={styles.hint}>{it.file.name}</p>
+                  ) : (
+                    <>
                   {/* 화면을 확대해도 사진은 절반 폭이라 잘 안 커진다. 원본은 새 탭에서 크게 본다(읽은 결과는 이 탭에 남는다) */}
                   <a href={it.preview} target="_blank" className={styles.zoom}>
                     {/* eslint-disable-next-line @next/next/no-img-element -- 브라우저 안의 미리보기(blob 주소)라 next/image를 쓸 수 없다 */}
-                    <img src={it.preview} alt={`${i + 1}번 사진`} className={styles.img} />
+                    <img src={it.preview} alt={`${i + 1}번 ${noun}`} className={styles.img} />
                     <span>원본 크게 보기 (새 탭)</span>
                   </a>
+                    </>
+                  )}
                   {it.job?.status === "FAILED" && <div className={styles.err}>{it.job.error}</div>}
                   {it.error && <div className={styles.err}>{it.error}</div>}
                   {it.job?.model && (
@@ -623,9 +639,9 @@ export default function OcrPage() {
               AI가 읽은 초안 {confirmedAll && <span className={`${styles.badge} ${styles.CONFIRMED}`}>기록에 추가함</span>}
             </h2>
             {items.length === 0 && <p className={styles.hint}>아직 읽은 결과가 없습니다.</p>}
-            {anyBusy && <p className={styles.hint}>사진을 읽는 중입니다. 잠시 기다려 주세요…</p>}
-            {anyFailed && <div className={styles.err} role="alert">읽지 못한 사진이 있습니다. {blocked ? "삭제해야" : "다시 읽거나 삭제해야"} 기록에 추가할 수 있습니다.</div>}
-            {everyRowBlank && <div className={styles.err} role="alert">사진에서 글을 읽지 못했습니다. 더 밝고 선명하게 다시 찍어 올려 주세요.</div>}
+            {anyBusy && <p className={styles.hint}>{noun}을 읽는 중입니다. 잠시 기다려 주세요…</p>}
+            {anyFailed && <div className={styles.err} role="alert">읽지 못한 {noun}이 있습니다. {blocked ? "삭제해야" : "다시 읽거나 삭제해야"} 기록에 추가할 수 있습니다.</div>}
+            {everyRowBlank && <div className={styles.err} role="alert">{importMode ? "파일에서 반응 기록을 찾지 못했습니다. 반응이 적힌 파일인지 확인해 주세요." : "사진에서 글을 읽지 못했습니다. 더 밝고 선명하게 다시 찍어 올려 주세요."}</div>}
             {reviewing && !anyBusy && rows.length === 0 && <p className={styles.hint}>읽은 반응이 없습니다.</p>}
 
             {(reviewing || confirmedAll) && rows.length > 0 && (
@@ -653,8 +669,8 @@ export default function OcrPage() {
                   <span className={styles.dotOk} /> 확인할 것 없음 <span className={styles.dotWarn} /> <b>!</b> 확인 필요
                 </p>
                 <p className={styles.hint}>
-                  여러 사진과 카드에서 읽은 반응이 카드별로 합쳐져 있습니다. 숫자는 그 카드에서 읽은 반응 수입니다.
-                  {hasUnknown && " '카드 미확인'의 반응은 삭제하거나 사진을 다시 올려야 저장할 수 있습니다."}
+                  여러 {noun}과 카드에서 읽은 반응이 카드별로 합쳐져 있습니다. 숫자는 그 카드에서 읽은 반응 수입니다.
+                  {hasUnknown && " '카드 미확인'의 반응은 삭제하거나 다시 올려야 저장할 수 있습니다."}
                 </p>
 
                 {shown.length === 0 && <p className={styles.hint}>이 카드에서 읽은 반응이 없습니다.</p>}
@@ -663,7 +679,7 @@ export default function OcrPage() {
                     <li key={r.key} className={r.needsReview && !r.locked ? styles.review : ""}>
                       <div className={styles.rowHead}>
                         <b>{i + 1}</b>
-                        {items.length > 1 && <span className={styles.memo}>{r.photo}번 사진</span>}
+                        {items.length > 1 && <span className={styles.memo}>{r.photo}번 {noun}</span>}
                         {r.needsReview && !r.locked ? (
                           <span className={styles.flag}>확인 필요{r.note ? ` · ${r.note}` : ""}</span>
                         ) : (
@@ -728,7 +744,7 @@ export default function OcrPage() {
                 )}
                 {editable && (
                   <p className={styles.hint}>
-                    사진 속 영역 표시(타원, W)는 읽지 않습니다. 반응 글과 질문 단계만 추가되며, 카드 위 영역은 기록 화면에서 직접 표시해 주세요.
+                    {noun} 속 영역 표시(타원, W)는 읽지 않습니다. 반응 글과 질문 단계만 추가되며, 카드 위 영역은 기록 화면에서 직접 표시해 주세요.
                   </p>
                 )}
                 {editable && unassigned.length > 0 && (
@@ -739,9 +755,9 @@ export default function OcrPage() {
                 )}
                 {tooLong && <p className={styles.err}>반응은 200자까지 입력할 수 있습니다. 200자를 넘은 곳: {longRows.join(", ")}</p>}
                 {editable && notStarted && (
-                  <p className={styles.err}>아직 분석하지 않은 사진이 있습니다. &quot;이미지 분석&quot;을 누르거나 그 사진을 삭제해야 기록에 추가할 수 있습니다.</p>
+                  <p className={styles.err}>아직 분석하지 않은 {noun}이 있습니다. &quot;{analyzeLabel}&quot;을 누르거나 그 {noun}을 삭제해야 기록에 추가할 수 있습니다.</p>
                 )}
-                {editable && reviewLeft > 0 && <p className={styles.hint}>&apos;확인 필요&apos; 표시가 있는 행은 AI가 확신하지 못한 곳입니다. 사진과 비교해 고친 뒤 &quot;확인했음&quot;을 눌러 주세요.</p>}
+                {editable && reviewLeft > 0 && <p className={styles.hint}>&apos;확인 필요&apos; 표시가 있는 행은 AI가 확신하지 못한 곳입니다. {noun}과 비교해 고친 뒤 &quot;확인했음&quot;을 눌러 주세요.</p>}
                 {added && (
                   <div className={styles.ok}>
                     {added.cards.map((n) => CARDS[n - 1]).join(", ")}번 카드에 반응 {added.n}개를 추가했습니다. <Link ref={recordLinkRef} href={`/exams/${id}/record`}>

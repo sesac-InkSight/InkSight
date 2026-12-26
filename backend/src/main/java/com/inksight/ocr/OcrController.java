@@ -78,6 +78,17 @@ public class OcrController {
     @PostMapping("/ocr")
     public ResponseEntity<OcrDtos.Job> upload(@RequestParam Long examId, @RequestParam("file") MultipartFile file,
                                               Authentication auth) {
+        return accept(examId, file, auth, false);
+    }
+
+    /** 불러오기: 문서를 올린다. 작업·횟수·대기열은 사진 읽기와 같이 쓴다. */
+    @PostMapping("/ocr/import")
+    public ResponseEntity<OcrDtos.Job> importDocument(@RequestParam Long examId, @RequestParam("file") MultipartFile file,
+                                                      Authentication auth) {
+        return accept(examId, file, auth, true);
+    }
+
+    private ResponseEntity<OcrDtos.Job> accept(Long examId, MultipartFile file, Authentication auth, boolean document) {
         if (quota.exhausted()) { // 횟수를 쓰기 전에 거절한다. AI는 이미 바닥이라 불러도 실패한다
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, OcrQuota.PROVIDER_EXHAUSTED, OcrQuota.EXHAUSTED_MESSAGE);
         }
@@ -88,7 +99,7 @@ public class OcrController {
         }
         OcrJob job;
         try {
-            job = service.create(examId, file);
+            job = service.create(examId, file, document);
         } catch (RuntimeException e) {
             if (counted) {
                 quota.refund(key); // 사진을 받지 못했으면 AI를 부르지 않았으므로 횟수를 쓰지 않은 것으로 한다

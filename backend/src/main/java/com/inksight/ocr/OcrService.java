@@ -34,6 +34,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -195,7 +196,14 @@ public class OcrService {
      */
     static final int MAX_WAITING = 40;
 
+    private static final List<String> DOCUMENTS = List.of("docx", "hwpx", "pdf", "txt");
+
     public OcrJob create(Long examId, MultipartFile file) {
+        return create(examId, file, false);
+    }
+
+    /** document: 불러오기(문서 파일). 아니면 검사지 사진 */
+    public OcrJob create(Long examId, MultipartFile file, boolean document) {
         ExamFile exam = ownedExam(examId);
         if (jobs.countByExam_IdAndStatusInAndCreatedAtAfter(examId, OPEN, LocalDateTime.now().minus(OPEN_WINDOW))
                 >= MAX_OPEN_PHOTOS) {
@@ -208,11 +216,25 @@ public class OcrService {
         if (file == null || file.isEmpty()) {
             throw ApiException.badRequest("사진 파일이 없습니다");
         }
-        byte[] jpeg = toJpeg(file);
-        Path path = dir.resolve(UUID.randomUUID() + ".jpg");
+        // 문서는 그대로 두고(글자는 AI 서버가 뽑는다) 사진만 JPEG로 바꾼다. 확장자로 나중에 무엇인지 안다
+        String ext = "jpg";
+        byte[] content;
+        if (document) {
+            String name = String.valueOf(file.getOriginalFilename()).toLowerCase(Locale.ROOT);
+            ext = DOCUMENTS.stream().filter(e -> name.endsWith("." + e)).findFirst()
+                    .orElseThrow(() -> ApiException.badRequest("docx, hwpx, pdf, txt 파일만 불러올 수 있습니다"));
+            try {
+                content = file.getBytes();
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        } else {
+            content = toJpeg(file);
+        }
+        Path path = dir.resolve(UUID.randomUUID() + "." + ext);
         try {
             Files.createDirectories(dir);
-            Files.write(path, crypto.encryptBytes(jpeg)); // 디스크에는 암호화해서 둔다
+            Files.write(path, crypto.encryptBytes(content)); // 디스크에는 암호화해서 둔다
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -394,8 +416,11 @@ public class OcrService {
             deleteImage(job);
             return;
         }
+        String ext = job.getImagePath().substring(job.getImagePath().lastIndexOf('.') + 1);
+        boolean document = DOCUMENTS.contains(ext);
         try {
-            OcrAi.Result r = ai.read(crypto.decryptBytes(Files.readAllBytes(Path.of(job.getImagePath()))));
+            byte[] content = crypto.decryptBytes(Files.readAllBytes(Path.of(job.getImagePath())));
+            OcrAi.Result r = document ? ai.readDocument(content, ext) : ai.read(content);
             quota.clearExhausted();
             job.setModel(r.model());
             job.setInputTokens(r.inputTokens());
@@ -432,8 +457,9 @@ public class OcrService {
         }
         job.setUpdatedAt(LocalDateTime.now());
         jobs.save(job);
-        if (job.getStatus() == OcrStatus.FAILED) {
-            deleteImage(job); // 다시 읽기는 사진을 새로 올리므로 실패한 작업의 사진은 필요 없다
+        // 다시 읽기는 새로 올리므로 실패한 작업의 파일은 필요 없다. 문서는 화면에 다시 보여 주지 않으므로 읽고 나면 바로 지운다
+        if (job.getStatus() == OcrStatus.FAILED || document) {
+            deleteImage(job);
         }
     }
 }

@@ -43,6 +43,7 @@ AI_SERVER_URL=http://localhost:8000
 | `app/main.py` | `POST /coding/suggest`, `POST /ocr/read`, `POST /report/hwpx`, `GET /health`. 보고서 초안·평가 라우터 등록 |
 | `app/coding.py` | 가리기 → LLM 호출 → 형식 검사 → 재요청 규칙 |
 | `app/ocr.py`, `prompts/ocr-v1.md` | 검사지 사진 읽기: `POST /ocr/read`(JPEG 바이트 → 초안 JSON 글). 재요청은 최대 3번, 분량 초과(422)·거절(502)·한도 초과(503)는 다시 요청하지 않음. 신뢰도가 `AI_OCR_REVIEW_CONFIDENCE`(기본 0.95) 미만인 행은 "확인 필요"로 표시한다 |
+| `app/document.py`, `prompts/import-v1.md` | 불러오기: `POST /import/read?ext=`(docx·hwpx·pdf·txt 바이트). 글자만 뽑아 개인정보를 가린 뒤 사진 읽기와 같은 모델로 보낸다. 그림은 읽지 않는다 |
 | `app/llm.py` | Anthropic, OpenAI, 가짜(fake) 호출. 시스템 지시문 캐싱 |
 | `app/symbols.py` | 허용 기호 목록, LLM 출력 JSON Schema, 형식 검사 |
 | `app/masking.py` | 실명·기관명·연락처·주민번호 가리기 |

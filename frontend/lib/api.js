@@ -173,6 +173,13 @@ export const api = {
     form.append("file", file);
     return request("POST", "/api/ocr", form, "사진을 올리지 못했습니다.");
   },
+  // 불러오기: 문서(docx·hwpx·pdf·txt)를 올린다. 작업 확인·삭제·기록에 추가는 사진 읽기와 같은 주소를 쓴다
+  uploadDocument: (examId, file) => {
+    const form = new FormData();
+    form.append("examId", examId);
+    form.append("file", file);
+    return request("POST", "/api/ocr/import", form, "파일을 올리지 못했습니다.");
+  },
   // 이 서버에서 실제 AI로 사진을 읽을 수 있는지(키·연결 설정)
   getOcrStatus: () => request("GET", "/api/ocr/status"),
   // 화면에 들어올 때 이전에 남은(기록에 추가하지 않은) 작업과 사진을 지운다

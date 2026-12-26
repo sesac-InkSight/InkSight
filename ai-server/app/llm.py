@@ -68,8 +68,9 @@ class LLMClient:
     async def complete(self, system: str, user: str, schema: dict = OUTPUT_SCHEMA) -> LLMResult:  # pragma: no cover
         raise NotImplementedError
 
-    async def read_image(self, jpeg: bytes, prompt: str) -> LLMResult:  # pragma: no cover
-        """사진 한 장 + 지시문 → 글(JSON이어야 하나 형식 검사는 부르는 쪽이 한다). 모델은 self.ocr_model"""
+    async def read_image(self, jpeg: bytes | None, prompt: str) -> LLMResult:  # pragma: no cover
+        """사진 한 장 + 지시문 → 글(JSON이어야 하나 형식 검사는 부르는 쪽이 한다). 모델은 self.ocr_model.
+        jpeg가 None이면 지시문(문서에서 뽑은 글 포함)만 보낸다(불러오기)."""
         raise NotImplementedError
 
 
@@ -96,15 +97,15 @@ class AnthropicClient(LLMClient):
 
     async def read_image(self, jpeg: bytes, prompt: str) -> LLMResult:
         a = self._anthropic
-        image = {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
-                                              "data": base64.b64encode(jpeg).decode()}}
+        images = [] if jpeg is None else [{"type": "image", "source": {
+            "type": "base64", "media_type": "image/jpeg", "data": base64.b64encode(jpeg).decode()}}]
         try:
             msg = await self._client.messages.create(
                 model=self.ocr_model,
                 max_tokens=self._ocr_max_tokens,
                 timeout=self._ocr_timeout,
                 output_config={"effort": "medium"},
-                messages=[{"role": "user", "content": [image, {"type": "text", "text": prompt}]}],
+                messages=[{"role": "user", "content": [*images, {"type": "text", "text": prompt}]}],
             )
         except a.APIStatusError as e:
             if _is_quota(e):
@@ -181,12 +182,12 @@ class OpenAIClient(LLMClient):
     # 가짜 데이터 사진 한 장을 읽어 확인한다(시험하면 이 주의 문구와 main.py의 시작 경고를 지운다).
     async def read_image(self, jpeg: bytes, prompt: str) -> LLMResult:
         o = self._openai
-        data_url = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()
+        images = [] if jpeg is None else [
+            {"type": "input_image", "image_url": "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()}]
         try:
             r = await self._client.responses.create(
                 model=self.ocr_model,
-                input=[{"role": "user", "content": [{"type": "input_image", "image_url": data_url},
-                                                    {"type": "input_text", "text": prompt}]}],
+                input=[{"role": "user", "content": [*images, {"type": "input_text", "text": prompt}]}],
                 max_output_tokens=self._ocr_max_tokens,
                 timeout=self._ocr_timeout,
                 store=False,  # 사진을 OpenAI 쪽에 저장하지 않는다
@@ -280,9 +281,10 @@ class GeminiClient(LLMClient):
 
     async def read_image(self, jpeg: bytes, prompt: str) -> LLMResult:
         httpx = self._httpx
+        images = [] if jpeg is None else [
+            {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(jpeg).decode()}}]
         body = {
-            "contents": [{"parts": [{"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(jpeg).decode()}},
-                                    {"text": prompt}]}],
+            "contents": [{"parts": [*images, {"text": prompt}]}],
             "generationConfig": {"maxOutputTokens": self._ocr_max_tokens, "responseMimeType": "application/json",
                                  "temperature": 0},
         }
@@ -369,7 +371,7 @@ class FakeClient(LLMClient):
             {"order": 1, "responseText": "박쥐 같아요", "inquiryText": "날개가 펼쳐진 모양이라서요",
              "rowBox": {"x": 0.05, "y": 0.12, "w": 0.9, "h": 0.08}, "confidence": 0.3, "needsReview": True,
              "note": "가짜 LLM: 사진을 보지 않은 예시"}]}], "unreadable": []}
-        return LLMResult(json.dumps(sample, ensure_ascii=False), {"input": len(jpeg), "output": 60})
+        return LLMResult(json.dumps(sample, ensure_ascii=False), {"input": len(jpeg or prompt), "output": 60})
 
 
 def make_client(s: Settings) -> LLMClient:

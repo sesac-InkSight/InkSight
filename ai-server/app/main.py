@@ -12,7 +12,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 
-from . import coding, hwpx_export, ocr
+from . import coding, document, hwpx_export, ocr
 from .config import load_settings
 from .llm import FatalLLMError, make_client
 from .prompts import load_prompt
@@ -21,6 +21,7 @@ from .prompts import load_prompt
 from .report import ReportError, report_settings
 from .report_api import create_report_router, report_error_handler
 
+from .masking import mask
 from .schemas import ErrorBody, OcrResponse, SuggestRequest, SuggestResponse
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -130,22 +131,45 @@ def create_app(
                          503: {"model": ErrorBody}})
     async def ocr_read(request: Request):
         """검사지 사진 한 장(JPEG 바이트)을 읽는다. Spring이 긴 변 2576px 이하로 줄여서 보낸다."""
+        jpeg = await body_within_limit(request)
+        if jpeg is None:
+            return JSONResponse(status_code=413, content={"message": "사진이 너무 큽니다."})
+        if not jpeg:
+            return JSONResponse(status_code=422, content={"message": "사진이 비어 있습니다."})
+        return await read_with_ocr_model(jpeg)
+
+    async def body_within_limit(request: Request) -> bytes | None:
+        """본문이 MAX_IMAGE_BYTES를 넘으면 None."""
         # 본문을 다 받기 전에 크기를 본다: 헤더에 적힌 길이가 한도를 넘으면 읽지 않고 거절하고,
         # 헤더가 없거나 거짓이어도 조각으로 받다가 한도를 넘는 순간 멈춘다
         declared = request.headers.get("content-length", "")
         if declared.isdigit() and int(declared) > MAX_IMAGE_BYTES:
-            return JSONResponse(status_code=413, content={"message": "사진이 너무 큽니다."})
+            return None
         chunks, size = [], 0
         async for chunk in request.stream():
             size += len(chunk)
             if size > MAX_IMAGE_BYTES:
-                return JSONResponse(status_code=413, content={"message": "사진이 너무 큽니다."})
+                return None
             chunks.append(chunk)
-        jpeg = b"".join(chunks)
-        if not jpeg:
-            return JSONResponse(status_code=422, content={"message": "사진이 비어 있습니다."})
+        return b"".join(chunks)
+
+    @app.post("/import/read", response_model=OcrResponse,
+              responses={413: {"model": ErrorBody}, 422: {"model": ErrorBody}, 502: {"model": ErrorBody},
+                         503: {"model": ErrorBody}})
+    async def import_read(request: Request, ext: str):
+        """불러오기: 문서(docx·hwpx·pdf·txt)에서 글자를 뽑아 개인정보를 가린 뒤, 사진 읽기와 같은 모델로 반응을 정리한다."""
+        data = await body_within_limit(request)
+        if data is None:
+            return JSONResponse(status_code=413, content={"message": "파일이 너무 큽니다."})
         try:
-            return await ocr.read(jpeg, ocr_llm, s)
+            text = await asyncio.to_thread(document.extract, data, ext)
+        except document.DocumentError as e:
+            return JSONResponse(status_code=422, content={"message": str(e)})
+        return await read_with_ocr_model(None, mask(text))
+
+    async def read_with_ocr_model(jpeg: bytes | None, text: str | None = None):
+        try:
+            return await ocr.read(jpeg, ocr_llm, s, text)
         except ocr.QuotaExceeded:
             log.error("LLM 사용 한도 초과: 관리자가 API 키 한도를 올려야 합니다")
             return JSONResponse(status_code=503, content={"message": "AI 사용 한도를 넘었습니다."})
