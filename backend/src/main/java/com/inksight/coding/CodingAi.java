@@ -59,23 +59,22 @@ public interface CodingAi {
      * @param aiModel        실제로 답한 모델
      * @param promptVersion  실제로 쓴 프롬프트 버전
      * @param fqItem         형태질을 정한 표 항목(v4). null이면 표에서 고르지 못해 AI가 형태질을 직접 정했다
-     * @param popularFromList P를 평범반응 목록으로 정했는지(v5). true면 Spring이 글자 맞추기로 다시 보지 않는다
      * @param uncertainFields AI가 숙련 채점자와 다를 가능성이 높다고 본 칸(v4 review_hints): dq, det, fq, pair, cont, p, z, sp, s
      * @param alternatives    uncertainFields 칸마다 두 번째로 그럴듯한 값
      */
     record Suggestion(String dq, List<String> determinants, String fq, boolean pair, List<String> contents,
                       boolean popular, String zActivity, List<String> specials, boolean space, String evidence,
                       double confidence, String responseMasked, String reasonMasked, String aiModel,
-                      String promptVersion, String fqItem, boolean popularFromList,
+                      String promptVersion, String fqItem,
                       List<String> uncertainFields, List<Alternative> alternatives) {
 
         /** 확인 필요 칸과 대안이 없는 제안(더미 AI 등) */
         public Suggestion(String dq, List<String> determinants, String fq, boolean pair, List<String> contents,
                           boolean popular, String zActivity, List<String> specials, boolean space, String evidence,
                           double confidence, String responseMasked, String reasonMasked, String aiModel,
-                          String promptVersion, String fqItem, boolean popularFromList) {
+                          String promptVersion, String fqItem) {
             this(dq, determinants, fq, pair, contents, popular, zActivity, specials, space, evidence, confidence,
-                    responseMasked, reasonMasked, aiModel, promptVersion, fqItem, popularFromList, List.of(), List.of());
+                    responseMasked, reasonMasked, aiModel, promptVersion, fqItem, List.of(), List.of());
         }
     }
 

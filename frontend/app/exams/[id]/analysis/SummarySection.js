@@ -134,7 +134,7 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
       return (
         <input
           className={`${styles.vInput} ${overridden ? styles.edited : ""}`}
-          aria-label={`${group} ${k}`}
+          aria-label={`${group} ${k}${overridden ? ", 고친 값" : ""}`}
           value={shown}
           placeholder={fmt(original)}
           disabled={busy} // 저장·확정 중 넣은 값은 응답이 오면 지워지므로 막는다
@@ -151,6 +151,7 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
     return (
       <span className={`${styles.v} ${isPositive(original) ? styles.yes : ""} ${overridden ? styles.edited : ""}`} title={original?.met?.length ? `일치한 항목\n${original.met.join("\n")}` : undefined}>
         {full ? fmt(original) : fmtKey(original)}
+        {overridden && <span className="sr-only"> (고친 값)</span>}
       </span>
     );
   };

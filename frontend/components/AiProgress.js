@@ -42,7 +42,7 @@ export default function AiProgress({
 
   if (ahead != null) {
     return (
-      <ModalShell className={styles.backdrop} label="분석 차례를 기다리고 있습니다">
+      <ModalShell label="분석 차례를 기다리고 있습니다">
         <div className={styles.box}>
           <h2>분석 차례를 기다리고 있습니다</h2>
           <dl className={styles.queue}>
@@ -81,7 +81,7 @@ export default function AiProgress({
         </div>
         <div className={styles.row}>
           <strong className={styles.percent}>{percent}%</strong>
-          <span aria-live="polite">{timeText}</span>
+          <span>{timeText}</span>
         </div>
         {total ? (
           <p className={styles.note}>

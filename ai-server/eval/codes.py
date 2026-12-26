@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app.symbols import CONTENTS  # noqa: E402
 
 ALIAS = {"INC": "INCOM1", "INC2": "INCOM2", "FAB": "FABCOM1", "FAB2": "FABCOM2", "DV": "DV1", "DR": "DR1"}
-_LOC = re.compile(r"^(W|Dd|D)(S?)(v/\+|\+|o|v)(\d*)$")
+_LOC = re.compile(r"^(W|Dd|D)\d*(S?)(v/\+|\+|o|v)(\d*)$")  # 번호: 서비스는 발달질 앞, 워크북은 뒤
 _Z = re.compile(r"^\d+(\.\d)?$")
 FIELDS = ("loc", "s", "dq", "det", "fq", "pair", "cont", "p", "z", "sp")
 FIELD_NAMES = {"loc": "반응영역", "s": "S", "dq": "발달질", "det": "결정인", "fq": "형태질", "pair": "쌍반응",

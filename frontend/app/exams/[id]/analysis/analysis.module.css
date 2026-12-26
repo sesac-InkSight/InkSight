@@ -26,8 +26,8 @@ button.metaLink { background: none; border: 0; padding: 0; font: inherit; font-w
   align-items: center;
   justify-content: center;
 }
-.lock { opacity: 0.6; }
-.lock .num { background: #c0c4cc; }
+/* 잠긴 구역은 글자를 흐리게 하지 않고 회색 번호와 안내 문구로 구분한다 */
+.lock .num { background: var(--muted); }
 .done .num { background: var(--ok); }
 .secB { padding: 16px 20px; }
 .secF {
@@ -99,11 +99,11 @@ tr:has(+ .issueRow) > td { border-bottom: none; }
   font-family: var(--font-mono);
   font-size: 12.5px;
   text-align: right;
-  border: 1px solid var(--line);
+  border: 1px solid var(--input-line);
   border-radius: 4px;
   padding: 1px 4px;
 }
-.vInput:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
+.vInput:focus { outline: 2px solid transparent; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
 .upper { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-bottom: 10px; }
 .sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
 .sb { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
