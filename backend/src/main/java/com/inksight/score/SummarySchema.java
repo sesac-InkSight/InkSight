@@ -36,13 +36,13 @@ final class SummarySchema {
             entry("Blends:R.left", INTEGER), entry("Blends:R.right", INTEGER),
             entry("CP", INTEGER))),
         entry("mediation", Map.ofEntries(
-            entry("XA%", DOUBLE), entry("WDA%", DOUBLE), entry("X-%", DOUBLE),
+            entry("XA%", RATE), entry("WDA%", RATE), entry("X-%", RATE),
             entry("S-", INTEGER), entry("P", INTEGER),
-            entry("X+%", DOUBLE), entry("Xu%", DOUBLE))),
+            entry("X+%", RATE), entry("Xu%", RATE))),
         entry("processing", Map.ofEntries(
             entry("Zf", INTEGER), entry("W:D:Dd", RATIO3),
             entry("W:M.left", INTEGER), entry("W:M.right", INTEGER),
-            entry("Zd", DOUBLE), entry("PSV", INTEGER),
+            entry("Zd", SIGNED_DOUBLE), entry("PSV", INTEGER),
             entry("DQ+", INTEGER), entry("DQv", INTEGER))),
         entry("interpersonal", Map.ofEntries(
             entry("COP", INTEGER), entry("AG", INTEGER),
@@ -63,6 +63,17 @@ final class SummarySchema {
             entry("HVI.positive", BOOLEAN), entry("HVI.met", STRING_LIST),
             entry("OBS.positive", BOOLEAN), entry("OBS.met", STRING_LIST)))
     );
+
+    /** 오류 안내에 쓰는 화면의 이름. 화면에 없는 이름은 그대로 둔다 */
+    private static final Map<String, String> LABELS = Map.ofEntries(
+        entry("core", "핵심"), entry("ideation", "관념"), entry("affect", "정서"),
+        entry("mediation", "중재"), entry("processing", "처리"), entry("interpersonal", "대인관계"),
+        entry("selfPerception", "자기지각"), entry("specialIndices", "특수지표"),
+        entry("left", "왼쪽 값"), entry("right", "오른쪽 값"));
+
+    static String label(String name) {
+        return LABELS.getOrDefault(name, name);
+    }
 
     private SummarySchema() { }
 

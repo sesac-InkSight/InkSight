@@ -177,6 +177,7 @@ class ReportServiceTest {
         @DisplayName("성공: SUMMARY → REPORT, 초안·근거·모델명을 보고서에 담아 한 번 저장한다")
         void createsDraftAndSaves() {
             ExamDocument doc = exam(ExamState.SUMMARY);
+            doc.getSummary().setOverridden(List.of("core.L"));
             given(doc);
             when(ai.draft(eq(ID), anyMap())).thenReturn(draft());
 
@@ -185,6 +186,7 @@ class ReportServiceTest {
             assertThat(result).isSameAs(doc);
             assertThat(doc.getState()).isEqualTo(ExamState.REPORT);
             assertThat(doc.getSummary().isConfirmed()).isTrue();
+            assertThat(doc.getSummary().getOverridden()).containsExactly("core.L");
             ExamDocument.Report r = doc.getReport();
             assertThat(r.getAiDraft()).isEqualTo("AI가 쓴 초안 문단");
             assertThat(r.getText()).isEqualTo("AI가 쓴 초안 문단");

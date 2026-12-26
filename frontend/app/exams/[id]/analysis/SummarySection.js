@@ -90,19 +90,24 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
 
   const saveEdits = () =>
     run(async () => {
-      setDoc(await api.saveSummary(doc.id, payload()));
+      setDoc(await api.saveSummary(doc.id, payload(), doc.recordVersion));
       toast("고친 값을 저장했습니다.");
     });
 
   const confirm = () =>
     run(async () => {
+      let seen = doc.recordVersion;
       let startedAt;
       let updated;
       try {
-        if (dirty) await api.saveSummary(doc.id, payload());
+        if (dirty) {
+          const saved = await api.saveSummary(doc.id, payload(), seen);
+          setDoc(saved); // 초안 작성이 실패해도 다시 누를 수 있게 새 번호를 갖는다
+          seen = saved.recordVersion;
+        }
         startedAt = Date.now();
         setDrafting({ startedAt, expectedMs: expectedReportMs() });
-        updated = await api.confirmSummary(doc.id);
+        updated = await api.confirmSummary(doc.id, seen);
       } catch (e) {
         // 서버는 초안을 만들었는데 응답만 못 받았을 수 있다. 다음 단계로 넘어가 있으면 그 상태를 보여 준다.
         // 아직 이 단계면 화면의 고친 값이 지워지지 않게 그대로 둔다.
@@ -119,6 +124,24 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
       toast("점수를 확정했습니다. 보고서 초안을 만들었습니다.");
     });
 
+  const overriddenCells = summary?.overridden || [];
+  const reset = () => {
+    if (!window.confirm("직접 고친 값을 모두 버리고 부호로 다시 계산합니다. 계속할까요?")) return;
+    run(async () => {
+      setDoc(await api.resetSummary(doc.id, doc.recordVersion));
+      toast("계산값으로 되돌렸습니다.");
+    });
+  };
+
+  // 저장해 둔 직접 고친 값의 이름 옆 표시
+  const mark = (category, k) =>
+    overriddenCells.includes(`${category}.${k}`) && (
+      <>
+        {" "}
+        <span role="img" aria-label="직접 고친 값" title="직접 고친 값">✎</span>
+      </>
+    );
+
   const reopen = () => {
     if (!window.confirm("점수를 다시 고칩니다. 점수를 다시 확정하면 보고서 초안을 새로 만들고, 지금 고친 보고서 글은 바뀝니다." +
           (doc.state === "COMPLETE" ? " 작성 완료도 취소됩니다." : "") +
@@ -128,7 +151,8 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
 
   const cell = (category, k, group) => {
     const original = summary[category]?.[k];
-    const overridden = edits[category]?.[k] !== undefined;
+    const value = edits[category]?.[k] ?? original; // 저장 전에 고친 값은 접은 표에도 보인다
+    const overridden = edits[category]?.[k] !== undefined || overriddenCells.includes(`${category}.${k}`);
     if (editing && full && (!(original instanceof Object) || "left" in original)) {
       const shown = edits[category]?.[k] ?? "";
       return (
@@ -150,7 +174,7 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
     }
     return (
       <span className={`${styles.v} ${isPositive(original) ? styles.yes : ""} ${overridden ? styles.edited : ""}`} title={original?.met?.length ? `일치한 항목\n${original.met.join("\n")}` : undefined}>
-        {full ? fmt(original) : fmtKey(original)}
+        {full ? fmt(value) : fmtKey(value)}
         {overridden && <span className="sr-only"> (고친 값)</span>}
       </span>
     );
@@ -204,7 +228,7 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
                   <h5>{title}</h5>
                   {keys.map((k) => (
                     <div key={k} className={styles.kv}>
-                      <span>{k}</span>
+                      <span>{k}{mark(category, k)}</span>
                       {cell(category, k, title)}
                     </div>
                   ))}
@@ -217,8 +241,8 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
             <>
               {editing && (
                 <p className="ex" style={{ margin: "0 0 10px" }}>
-                  확정한 부호를 세어 계산한 전체 표입니다. 칸에 값을 넣으면 계산값 대신 그 값을 씁니다(빈 칸은 계산값). 고친 값은
-                  노란색으로 표시됩니다.
+                  확정한 부호를 세어 계산한 전체 표입니다. 칸에 값을 넣으면 계산값 대신 그 값을 씁니다. 고친 값은 노란색이고,
+                  저장한 뒤에는 이름 옆에 ✎ 표시가 붙습니다.
                 </p>
               )}
               <UpperTables upper={summary} />
@@ -228,7 +252,7 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
                     <h6>{title}</h6>
                     {keys.map((k) => (
                       <div key={k} className={styles.p}>
-                        <span>{k}</span>
+                        <span>{k}{mark(category, k)}</span>
                         {cell(category, k, title)}
                       </div>
                     ))}
@@ -245,6 +269,11 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
           {editing ? (
             <>
               <span className={styles.note}>점수를 확정하면 AI가 아래에 보고서 초안을 작성합니다.</span>
+              {overriddenCells.length > 0 && (
+                <button className="btn sm" disabled={busy} onClick={reset}>
+                  계산값으로 되돌리기
+                </button>
+              )}
               {dirty && (
                 <button className="btn sm" disabled={busy} onClick={saveEdits}>
                   고친 값 저장

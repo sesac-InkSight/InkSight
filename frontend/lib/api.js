@@ -149,8 +149,11 @@ export const api = {
   confirmCoding: (id) => request("POST", `/api/exams/${id}/coding/confirm`),
   reopenCoding: (id) => request("POST", `/api/exams/${id}/coding/reopen`),
 
-  saveSummary: (id, overrides) => request("PUT", `/api/exams/${id}/summary`, overrides),
-  confirmSummary: (id) => request("POST", `/api/exams/${id}/summary/confirm`),
+  // recordVersion은 화면이 본 점수의 번호다. 그사이 바뀌었으면 서버가 409로 거절한다
+  saveSummary: (id, overrides, recordVersion) =>
+    request("PUT", `/api/exams/${id}/summary?${qs({ recordVersion })}`, overrides),
+  resetSummary: (id, recordVersion) => request("POST", `/api/exams/${id}/summary/reset?${qs({ recordVersion })}`),
+  confirmSummary: (id, recordVersion) => request("POST", `/api/exams/${id}/summary/confirm?${qs({ recordVersion })}`),
   reopenSummary: (id) => request("POST", `/api/exams/${id}/summary/reopen`),
   saveReport: (id, text, baseText) => request("PUT", `/api/exams/${id}/report`, { text, baseText }),
   confirmReport: (id) => request("POST", `/api/exams/${id}/report/confirm`),

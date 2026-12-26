@@ -7,6 +7,7 @@ import com.inksight.exam.ExamService;
 import com.inksight.exam.ExamState;
 import com.inksight.score.ExamSummary;
 import com.inksight.score.ExamSummaryDto;
+import com.inksight.score.ScoreService;
 import com.inksight.score.ExamSummaryRepository;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -100,13 +101,19 @@ public class ReportService {
         if (previous != null) {
             latest.setNote(previous.getNote());
             latest.setConfirmed(previous.isConfirmed());
+            latest.setOverridden(previous.getOverridden());
         }
 
         return latest;
     }
 
-    /** [점수 확정]: 구조적 요약을 확정하고 AI 보고서 초안을 만든다. */
+    /** 화면이 본 점수의 번호를 확인하지 않고 확정한다. */
     public ExamDocument confirmSummary(long examId) {
+        return confirmSummary(examId, null);
+    }
+
+    /** [점수 확정]: 구조적 요약을 확정하고 AI 보고서 초안을 만든다. seen은 화면이 본 점수의 번호(검사의 recordVersion)다. */
+    public ExamDocument confirmSummary(long examId, Long seen) {
         // 중복 생성 여부를 확인하기 전에 검사 조회를 수행한다.
         exams.get(examId);
 
@@ -119,6 +126,9 @@ public class ReportService {
             ExamDocument doc = exams.get(examId);
             if (doc.getState() != ExamState.SUMMARY || doc.getSummary() == null) {
                 throw ApiException.conflict("구조적 요약 단계가 아닙니다.");
+            }
+            if (seen != null && doc.getRecordVersion() != seen) {
+                throw ApiException.conflict(ScoreService.STALE);
             }
 
             // 검사 파일의 이전 점수가 아닌 DB의 최종 요약표를 사용한다.

@@ -1,5 +1,6 @@
 package com.inksight.score;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.inksight.common.ApiException;
 import com.inksight.exam.ExamFile;
 import lombok.Data;
@@ -35,6 +36,9 @@ public class ExamSummaryDto {
     /** 추가 기록 사항 */
     private String note;
     private boolean confirmed;
+    /** 계산값과 다르게 직접 고친 칸("core.R"). 저장할 때 계산한다 */
+    @JsonInclude(JsonInclude.Include.NON_EMPTY) // 고친 칸이 없으면 저장·응답에 넣지 않는다
+    private List<String> overridden = new ArrayList<>();
 
     public ExamSummaryDto() {
     }
@@ -131,7 +135,7 @@ public class ExamSummaryDto {
             source.forEach((k, v) -> {
                 if(!target.containsKey(k) || isEmpty(v)) return;
 
-                String path = section + "." + k;
+                String path = SummarySchema.label(section) + " " + k;
                 if(target.get(k) instanceof Map<?, ?> nested) {
                     collectNested(section, k, nested, v, changes);
                 } else {
@@ -147,7 +151,7 @@ public class ExamSummaryDto {
     /** 값이 Map 인 항목은 안쪽 키마다 변환한다. */
     @SuppressWarnings("unchecked")
     private void collectNested(String section, String key, Map<?, ?> nested, Object value, List<Runnable> changes) {
-        String path = section + "." + key;
+        String path = SummarySchema.label(section) + " " + key;
         if(!(value instanceof Map<?, ?> source)) {
             throw ApiException.badRequest(path + " 항목은 객체 형태여야 합니다.");
         }
@@ -157,9 +161,9 @@ public class ExamSummaryDto {
             String subKey = String.valueOf(rawKey);
             if(isEmpty(v)) return;
             if(!target.containsKey(subKey)) {
-                throw ApiException.badRequest(path + "." + subKey + " 은(는) 존재하지 않는 항목입니다.");
+                throw ApiException.badRequest(path + " " + subKey + " 은(는) 존재하지 않는 항목입니다.");
             }
-            Object converted = convert(path + "." + subKey, SummarySchema.typeOf(section, key, subKey), v);
+            Object converted = convert(path + " " + SummarySchema.label(subKey), SummarySchema.typeOf(section, key, subKey), v);
             changes.add(() -> target.put(subKey, converted));
         });
     }
@@ -169,7 +173,7 @@ public class ExamSummaryDto {
         try {
             return type.convert(value);
         } catch(IllegalArgumentException e) {
-            throw ApiException.badRequest(path + " : " + e.getMessage());
+            throw ApiException.badRequest(path + ": " + e.getMessage());
         }
     }
 
