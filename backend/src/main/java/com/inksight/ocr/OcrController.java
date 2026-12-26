@@ -52,6 +52,12 @@ public class OcrController {
         return loggedIn(auth) && auth.getAuthorities().stream().anyMatch(a -> ("ROLE_" + AdminUser.ROLE_ADMIN).equals(a.getAuthority()));
     }
 
+    private static final String CONSENT_REQUIRED = "OCR_CONSENT_REQUIRED";
+
+    private boolean consented(Authentication auth) {
+        return users.findByEmail(auth.getName()).map(u -> u.getOcrConsentAt() != null).orElse(false);
+    }
+
     /**
      * reason: LOGIN_REQUIRED(로그인하지 않음) | PROVIDER_OFF(OCR이 AI 서버에 연결되어 있지 않음, 더미 모드) | OCR_LIMIT_REACHED(횟수를 모두 씀).
      * available이 true일 때만 null. limit: 계정당 사진 읽기 한도(0이면 제한 없음, 관리자는 늘 0), used: 이 계정이 쓴 횟수,
@@ -67,7 +73,7 @@ public class OcrController {
         }
         int limit = admin(auth) ? 0 : quota.limit();
         int used = quota.used("account:" + auth.getName());
-        boolean consented = users.findByEmail(auth.getName()).map(u -> u.getOcrConsentAt() != null).orElse(false);
+        boolean consented = consented(auth);
         if (quota.exhausted()) {
             return new Availability(false, OcrQuota.PROVIDER_EXHAUSTED, limit, used, consented);
         }
@@ -97,6 +103,9 @@ public class OcrController {
     @PostMapping("/ocr")
     public ResponseEntity<OcrDtos.Job> upload(@RequestParam Long examId, @RequestParam("file") MultipartFile file,
                                               @RequestParam(required = false) String batch, Authentication auth) {
+        if (!consented(auth)) { // 동의 창을 거치지 않고 API를 직접 불러도 사진을 받지 않는다
+            throw new ApiException(HttpStatus.FORBIDDEN, CONSENT_REQUIRED, "사진 읽기를 쓰려면 먼저 개인정보 수집에 동의해 주세요.");
+        }
         if (quota.exhausted()) { // 횟수를 쓰기 전에 거절한다. AI는 이미 바닥이라 불러도 실패한다
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, OcrQuota.PROVIDER_EXHAUSTED, OcrQuota.EXHAUSTED_MESSAGE);
         }

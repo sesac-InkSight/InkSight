@@ -42,6 +42,11 @@ class OcrQuotaTest {
 
     @Test
     void consentIsRememberedPerAccount() throws Exception {
+        here = OcrTestAccounts.signUpWithoutConsent(mvc, "ROLE_USER");
+        long exam = exams.create(new CreateExamRequest("C-" + System.nanoTime(), null, "2026-12-27")).getId();
+        mvc.perform(multipart("/api/ocr").with(csrf()).session(here).param("examId", String.valueOf(exam))
+                        .file(new MockMultipartFile("file", "a.png", "image/png", png())))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("OCR_CONSENT_REQUIRED"));
         mvc.perform(get("/api/ocr/status").session(here)).andExpect(jsonPath("$.consented").value(false));
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/ocr/consent").with(csrf()).session(here))
                 .andExpect(status().isNoContent());
