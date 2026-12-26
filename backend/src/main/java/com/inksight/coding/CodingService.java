@@ -12,6 +12,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
@@ -347,7 +349,7 @@ public class CodingService {
         code.popular = s.popular();
         code.specials = new ArrayList<>(s.specials());
         issues.addAll(rules.check(r.getCard(), r.getResponse(), r.getInquiry(), loc.areaCodes(), code, s.zActivity(),
-                s.fqItem(), s.popularFromList()));
+                s.fqItem()));
         String white = whiteSpaceIssue(r.isWholeW(), r.getMarks().size(), loc.spaceCandidate(), code.space);
         if (white != null) {
             issues.add(white);
@@ -404,7 +406,7 @@ public class CodingService {
                     || !Objects.equals(prev.getCard(), cur.getCard())) {
                 continue;
             }
-            if (sameForPerseveration(a.getAiCode(), b.getAiCode()) && !b.getAiCode().contains("PSV")) {
+            if (sameForPerseveration(a, b) && !b.getAiCode().contains("PSV")) {
                 List<String> issues = new ArrayList<>(b.getRuleIssues() == null ? List.of() : b.getRuleIssues());
                 issues.add("특수점수: 같은 카드의 바로 앞 반응과 채점이 같습니다(PSV 후보)");
                 b.setRuleIssues(issues);
@@ -413,11 +415,21 @@ public class CodingService {
         }
     }
 
+    /** 같은 영역(번호)을 같은 부호로 채점했는지. AI 부호에는 영역 번호가 없어 판정한 영역을 따로 비교한다 */
+    static boolean sameForPerseveration(Coding prev, Coding cur) {
+        return areaSet(prev).equals(areaSet(cur)) && sameForPerseveration(prev.getAiCode(), cur.getAiCode());
+    }
+
+    private static Set<String> areaSet(Coding c) {
+        return c.getAreaCodes() == null ? Set.of() : new HashSet<>(c.getAreaCodes());
+    }
+
     /** 같은 카드 반복(PSV) 비교: 특수점수와 P를 뺀 나머지 기호가 모두 같은지. 읽을 수 없는 부호면 글자 그대로 비교 */
     static boolean sameForPerseveration(String prev, String cur) {
         try {
-            CodeLine a = CodeLine.parse(prev);
-            CodeLine b = CodeLine.parse(cur);
+            // 규칙 경고가 있는 부호도 기호별로 비교해야 하므로 경고를 거절하지 않는 쪽으로 읽는다
+            CodeLine a = CodeLine.parseForCalculation(prev);
+            CodeLine b = CodeLine.parseForCalculation(cur);
             return Objects.equals(a.location, b.location) && a.space == b.space && Objects.equals(a.dq, b.dq)
                     && a.determinants.equals(b.determinants) && Objects.equals(a.fq, b.fq) && a.pair == b.pair
                     && a.contents.equals(b.contents) && Objects.equals(a.z, b.z);

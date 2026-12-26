@@ -4,6 +4,8 @@ import com.inksight.common.ApiException;
 import com.inksight.common.AppProperties;
 import com.inksight.exam.ExamDocument;
 import com.inksight.exam.ExamState;
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -96,8 +98,8 @@ public class HwpxExporter {
         for (ExamDocument.Response r : doc.getResponses()) {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("no", r.getNo());
-            row.put("card", r.getCard());
-            byte[] png = cards.aspect(r) > 0 ? cards.render(r) : null;
+            row.put("card", DocxExporter.cardText(r));
+            byte[] png = cards.render(r);
             row.put("image_b64", png == null ? null : Base64.getEncoder().encodeToString(png));
             row.put("response", nz(r.getResponse()));
             row.put("inquiry", nz(r.getInquiry()));
@@ -121,6 +123,7 @@ public class HwpxExporter {
         }
         p.put("sections", sections);
         p.put("report", doc.getReport() == null ? "" : nz(doc.getReport().getText()));
+        p.put("logo_b64", logo());
         return p;
     }
 
@@ -149,6 +152,15 @@ public class HwpxExporter {
         s.put("pairs", true);
         s.put("rows", pairs.stream().map(List::of).toList());
         return s;
+    }
+
+    /** 맨 끝에 넣는 로고. 못 읽어도 문서는 만든다 */
+    private static String logo() {
+        try (InputStream in = HwpxExporter.class.getResourceAsStream(DocxExporter.LOGO)) {
+            return in == null ? null : Base64.getEncoder().encodeToString(in.readAllBytes());
+        } catch (IOException e) {
+            return null;
+        }
     }
 
     private static String nz(String v) {

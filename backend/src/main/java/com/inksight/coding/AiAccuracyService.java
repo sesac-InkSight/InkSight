@@ -51,7 +51,7 @@ public class AiAccuracyService {
     public record Stats(String from, String to, long total, Rate accepted, Rate noSuggestion, Rate ruleIssues,
                         Rate cellAccuracy, String trendUnit, List<Point> trend, List<Rate> versionCells,
                         List<Rate> fieldAccuracy,
-                        List<Rate> fields, List<Rate> cards, List<Rate> confidence, List<Rate> versions,
+                        List<Rate> cards, List<Rate> confidence, List<Rate> versions,
                         List<Rate> users, List<Direction> directions) {}
 
     private static final int TREND_DAY_LIMIT = 60;
@@ -101,9 +101,6 @@ public class AiAccuracyService {
                 dirUsers.computeIfAbsent(key, k -> new java.util.HashSet<>()).add(f.getUserId());
             }
         }
-        List<Rate> fields = fieldCount.entrySet().stream()
-                .map(e -> Rate.of(FIELD_NAMES.getOrDefault(e.getKey(), e.getKey()), n, e.getValue()))
-                .sorted(Comparator.comparing(Rate::count).reversed()).toList();
         List<Direction> directions = dirs.entrySet().stream().map(e -> {
             String[] k = e.getKey().split("\u0000", -1);
             return new Direction(FIELD_NAMES.getOrDefault(k[0], k[0]), k[1], k[2], e.getValue()[0],
@@ -125,6 +122,7 @@ public class AiAccuracyService {
         for (String f : FIELDS) {
             fieldAccuracy.add(Rate.of(FIELD_NAMES.get(f), n, n - fieldCount.get(f)));
         }
+        fieldAccuracy.sort(Comparator.comparingLong(Rate::count)); // 낮은 칸부터 개선하므로 정확도가 낮은 순
         String trendUnit = trendUnit(rows);
 
         return new Stats(from == null ? null : from.toString(), to == null ? null : to.toString(), all.size(),
@@ -136,7 +134,6 @@ public class AiAccuracyService {
                 trend(rows, trendUnit),
                 versionCells(rows),
                 fieldAccuracy,
-                fields,
                 group(rows, f -> f.getCardNo() >= 1 && f.getCardNo() <= 10 ? "카드 " + ROMAN.get(f.getCardNo() - 1) : "?",
                         f -> f.isModified(), true),
                 confidence,

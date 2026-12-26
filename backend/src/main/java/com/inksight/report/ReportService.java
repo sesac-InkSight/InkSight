@@ -10,6 +10,7 @@ import com.inksight.score.ExamSummaryDto;
 import com.inksight.score.ScoreService;
 import com.inksight.score.ExamSummaryRepository;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -46,10 +47,31 @@ public class ReportService {
         this.summaryRepository = summaryRepository;
     }
 
-    /** 구조적 요약 값(고친 값 반영) */
+    /** 영역별 항목 순서. 화면(frontend SummarySection의 GROUPS)과 같게 둔다. 저장된 순서는 영역에 따라 뒤섞여 있다 */
+    private static final Map<String, List<String>> ITEM_ORDER = Map.of(
+            "core", List.of("R", "L", "EB", "EA", "EBPer", "eb", "es", "D", "Adj es", "Adj D", "FM", "m", "SumC'", "SumT", "SumV", "SumY"),
+            "ideation", List.of("a:p", "Ma:Mp", "2AB+Art+Ay", "MOR", "Sum6", "Lv2", "WSum6", "M-", "Mnone"),
+            "affect", List.of("FC:CF+C", "Pure C", "SumC':WSumC", "Afr", "S", "Blends:R", "CP"),
+            "mediation", List.of("XA%", "WDA%", "X-%", "S-", "P", "X+%", "Xu%"),
+            "processing", List.of("Zf", "Zd", "W:D:Dd", "W:M", "PSV", "DQ+", "DQv"),
+            "interpersonal", List.of("COP", "AG", "GHR:PHR", "a:p", "Food", "SumT", "Human Cont", "Pure H", "PER", "Iso Index"),
+            "selfPerception", List.of("3r+(2)/R", "Fr+rF", "SumV", "FD", "An+Xy", "H:(H)+Hd+(Hd)"),
+            "specialIndices", List.of("PTI", "DEPI", "CDI", "S-CON", "HVI", "OBS"));
+
+    /** 구조적 요약 값(고친 값 반영). 항목은 화면과 같은 순서로 돌려준다 */
     public static Map<String, Object> effectiveSummary(ExamDocument doc) {
-        Map<String, Map<String, Object>> sections = doc.getSummary().sections();
-        Map<String, Object> m = new LinkedHashMap<>(sections);
+        Map<String, Object> m = new LinkedHashMap<>();
+        doc.getSummary().sections().forEach((name, section) -> {
+            List<String> order = ITEM_ORDER.get(name);
+            if (order == null || section == null) {
+                m.put(name, section);
+                return;
+            }
+            Map<String, Object> sorted = new LinkedHashMap<>();
+            order.stream().filter(section::containsKey).forEach(k -> sorted.put(k, section.get(k)));
+            section.forEach(sorted::putIfAbsent); // 순서를 모르는 항목은 뒤에
+            m.put(name, sorted);
+        });
         return m;
     }
 
