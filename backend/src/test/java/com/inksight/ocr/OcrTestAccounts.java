@@ -14,7 +14,16 @@ import org.springframework.test.web.servlet.MockMvc;
 final class OcrTestAccounts {
     private OcrTestAccounts() {}
 
+    /** 사진을 올릴 수 있게 개인정보 수집 동의까지 마친 계정 */
     static MockHttpSession signUp(MockMvc mvc, String role) throws Exception {
+        MockHttpSession session = signUpWithoutConsent(mvc, role);
+        var login = TestSecurityContextHolder.getContext().getAuthentication();
+        mvc.perform(post("/api/ocr/consent").with(csrf()).session(session));
+        TestSecurityContextHolder.setAuthentication(login); // 요청이 끝나면 지워지므로 다시 둔다
+        return session;
+    }
+
+    static MockHttpSession signUpWithoutConsent(MockMvc mvc, String role) throws Exception {
         TestSecurityContextHolder.clearContext(); // 앞 사람의 로그인 상태가 남아 있으면 새 세션이 무효가 된다
         String email = UUID.randomUUID().toString().substring(0, 8) + "@hospital.com";
         MockHttpSession session = new MockHttpSession();

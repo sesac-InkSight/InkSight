@@ -55,6 +55,8 @@ class OcrControllerTest {
 
         me = new TestingAuthenticationToken(email, null, "ROLE_USER");
         TestSecurityContextHolder.setAuthentication(me);
+        mvc.perform(post("/api/ocr/consent").with(csrf()).session(here)).andExpect(status().isNoContent());
+        TestSecurityContextHolder.setAuthentication(me); // 요청이 끝나면 지워지므로 다시 둔다
     }
 
     private static byte[] png(int w, int h) throws Exception {

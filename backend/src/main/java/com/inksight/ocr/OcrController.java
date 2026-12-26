@@ -1,6 +1,7 @@
 package com.inksight.ocr;
 
 import com.inksight.admin.AdminUser;
+import com.inksight.admin.AdminUserRepository;
 import com.inksight.common.ApiException;
 import com.inksight.common.AppProperties;
 import jakarta.validation.Valid;
@@ -8,6 +9,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -32,7 +34,10 @@ public class OcrController {
     private final AppProperties props;
     private final OcrQuota quota;
 
-    public OcrController(OcrService service, AppProperties props, OcrQuota quota) {
+    private final AdminUserRepository users;
+
+    public OcrController(OcrService service, AppProperties props, OcrQuota quota, AdminUserRepository users) {
+        this.users = users;
         this.service = service;
         this.props = props;
         this.quota = quota;
@@ -47,32 +52,52 @@ public class OcrController {
         return loggedIn(auth) && auth.getAuthorities().stream().anyMatch(a -> ("ROLE_" + AdminUser.ROLE_ADMIN).equals(a.getAuthority()));
     }
 
+    private static final String CONSENT_REQUIRED = "OCR_CONSENT_REQUIRED";
+
+    private boolean consented(Authentication auth) {
+        return users.findByEmail(auth.getName()).map(u -> u.getOcrConsentAt() != null).orElse(false);
+    }
+
     /**
      * reason: LOGIN_REQUIRED(로그인하지 않음) | PROVIDER_OFF(OCR이 AI 서버에 연결되어 있지 않음, 더미 모드) | OCR_LIMIT_REACHED(횟수를 모두 씀).
-     * available이 true일 때만 null. limit: 계정당 사진 읽기 한도(0이면 제한 없음, 관리자는 늘 0), used: 이 계정이 쓴 횟수
+     * available이 true일 때만 null. limit: 계정당 사진 읽기 한도(0이면 제한 없음, 관리자는 늘 0), used: 이 계정이 쓴 횟수,
+     * consented: 사진 읽기 개인정보 수집에 이미 동의했는지
      */
-    public record Availability(boolean available, String reason, int limit, int used) {}
+    public record Availability(boolean available, String reason, int limit, int used, boolean consented) {}
 
     /** 화면이 "검사지 사진으로 입력"을 열기 전에 실제 AI로 읽을 수 있는 환경인지 확인한다. */
     @GetMapping("/ocr/status")
     public Availability status(Authentication auth) {
         if (!loggedIn(auth)) {
-            return new Availability(false, "LOGIN_REQUIRED", 0, 0);
+            return new Availability(false, "LOGIN_REQUIRED", 0, 0, false);
         }
         int limit = admin(auth) ? 0 : quota.limit();
         int used = quota.used("account:" + auth.getName());
+        boolean consented = consented(auth);
         if (quota.exhausted()) {
-            return new Availability(false, OcrQuota.PROVIDER_EXHAUSTED, limit, used);
+            return new Availability(false, OcrQuota.PROVIDER_EXHAUSTED, limit, used, consented);
         }
         if (props.ai() == null || !"server".equals(props.ai().ocrProvider())) {
-            return new Availability(false, "PROVIDER_OFF", limit, used);
+            return new Availability(false, "PROVIDER_OFF", limit, used, consented);
         }
         if (limit > 0 && used >= limit) {
-            return new Availability(false, OcrQuota.LIMIT_REACHED, limit, used);
+            return new Availability(false, OcrQuota.LIMIT_REACHED, limit, used, consented);
         }
-        return new Availability(true, null, limit, used);
+        return new Availability(true, null, limit, used, consented);
     }
 
+
+    /** 개인정보 수집 동의를 계정에 남긴다. 처음 동의한 때를 그대로 둔다 */
+    @PostMapping("/ocr/consent")
+    public ResponseEntity<Void> consent(Authentication auth) {
+        AdminUser u = users.findByEmail(auth.getName())
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."));
+        if (u.getOcrConsentAt() == null) {
+            u.setOcrConsentAt(LocalDateTime.now());
+            users.save(u);
+        }
+        return ResponseEntity.noContent().build();
+    }
 
     /** 사진을 올린다. 저장하고 바로 작업 번호를 돌려주며, 읽기는 뒤에서 한다. */
     @PostMapping("/ocr")
@@ -89,6 +114,9 @@ public class OcrController {
     }
 
     private ResponseEntity<OcrDtos.Job> accept(Long examId, MultipartFile file, String batch, Authentication auth, boolean document) {
+        if (!consented(auth)) { // 동의 창을 거치지 않고 API를 직접 불러도 파일을 받지 않는다
+            throw new ApiException(HttpStatus.FORBIDDEN, CONSENT_REQUIRED, "사진 읽기와 불러오기를 쓰려면 먼저 개인정보 수집에 동의해 주세요.");
+        }
         if (quota.exhausted()) { // 횟수를 쓰기 전에 거절한다. AI는 이미 바닥이라 불러도 실패한다
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, OcrQuota.PROVIDER_EXHAUSTED, OcrQuota.EXHAUSTED_MESSAGE);
         }

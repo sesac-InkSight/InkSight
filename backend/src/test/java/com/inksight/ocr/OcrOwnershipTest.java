@@ -42,7 +42,10 @@ class OcrOwnershipTest {
         MockHttpSession session = new MockHttpSession();
         mvc.perform(post("/api/account/signup").with(csrf()).session(session).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"" + email + "\",\"password\":\"test1234\"}")).andExpect(status().isOk());
-        TestSecurityContextHolder.setAuthentication(new TestingAuthenticationToken(email, null, "ROLE_USER"));
+        var login = new TestingAuthenticationToken(email, null, "ROLE_USER");
+        TestSecurityContextHolder.setAuthentication(login);
+        mvc.perform(post("/api/ocr/consent").with(csrf()).session(session)).andExpect(status().isNoContent());
+        TestSecurityContextHolder.setAuthentication(login); // 요청이 끝나면 지워지므로 다시 둔다
         return session;
     }
 
