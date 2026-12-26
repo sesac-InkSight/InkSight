@@ -47,6 +47,9 @@ class Settings:
     ocr_budget: float = 170.0
     # 모델이 스스로 "확실"이라 해도 신뢰도가 이 값 미만이면 확인 필요로 본다(몸→봄 같은 자신 있는 오독을 잡으려는 것). 0이면 끔, 1이면 사실상 전 행
     ocr_review_confidence: float = 0.95
+    # 반응 하나의 부호 제안에 쓰는 전체 시간(초, 다시 요청·다시 묻기 포함). 백엔드의 timeout-seconds(200)보다 작아야 한다.
+    # 넘기면 Spring이 먼저 끊고 분석 전체가 실패한다
+    budget: float = 180.0
 
 
 def _int(name, default):
@@ -107,6 +110,7 @@ def load_settings(**override) -> Settings:
         or DEFAULT_OCR_MODELS[ocr_provider],
         ocr_max_tokens=_int("AI_OCR_MAX_TOKENS", 16000),
         ocr_budget=_float("AI_OCR_BUDGET_SECONDS", 170),
+        budget=_float("AI_CODING_BUDGET_SECONDS", 180),
         ocr_review_confidence=_float("AI_OCR_REVIEW_CONFIDENCE", 0.95),
     )
     values.update(override)

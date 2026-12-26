@@ -69,6 +69,12 @@ if [ "$SPRING_PROFILES_ACTIVE" = "mysql" ] || [ "$SPRING_PROFILES_ACTIVE" = "loc
   nc -z localhost 3306 2>/dev/null || { echo "[오류] MySQL(3306)에 연결할 수 없습니다. MySQL을 켜 주세요."; exit 1; }
 fi
 
+# AI 서버는 AI_PROVIDER가 없으면 시작하지 않는다. 설정 파일 없이 개발할 때만 가짜 AI를 명시해서 켠다.
+if [ -z "$AI_PROVIDER" ] && [ ! -f ai-server/.env ]; then
+  export AI_PROVIDER=fake
+  echo "[알림] ai-server/.env가 없어 가짜 AI(fake)로 켭니다. 부호 제안은 실제 값이 아닙니다."
+fi
+
 # 각 줄 앞에 이름을 붙여 한 화면에서 구분한다
 tag() { awk -v t="$1" '{ print "[" t "] " $0; fflush() }'; }
 

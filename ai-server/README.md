@@ -141,11 +141,12 @@ API 키는 실제 `.env`에만 입력하며 GitHub에 올리지 않는다.
 | `AI_JUDGE_PROVIDER` | 보고서 평가(LLM Judge) 제공 회사: openai 또는 fake. 아래 "보고서 평가 설정" 참고 |
 | `AI_API_KEY_OPENAI` | OpenAI API 키 |
 | `AI_LLM_TIMEOUT_SECONDS` | 공통 LLM 호출 시간 제한 |
+| `AI_CODING_BUDGET_SECONDS` | 반응 하나의 부호 제안 전체 시간 제한. 기본 180초이며 백엔드 제한(200초)보다 작아야 함 |
 | `AI_RETRY_BACKOFF_SECONDS` | 재시도 전 초기 대기 시간 |
 
 보고서 AI는 최초 호출을 포함하여 최대 2회 요청하며, 최대 출력 토큰은 4,096으로 설정한다. Reasoning effort는 별도로 지정하지 않는다.
 
-공통 AI 서버를 실행한다.
+공통 AI 서버를 실행한다. `ai-server/.env`나 환경 변수에 `AI_PROVIDER`가 없으면 시작하지 않는다.
 
 ```bash
 uvicorn app.main:app --port 8000

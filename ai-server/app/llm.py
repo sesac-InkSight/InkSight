@@ -140,9 +140,11 @@ class AnthropicClient(LLMClient):
         except a.APIStatusError as e:
             if _is_quota(e):
                 raise QuotaExceededError(f"HTTP {e.status_code} 사용 한도 초과") from e
-            if isinstance(e, (a.RateLimitError, a.InternalServerError)):
+            if e.status_code == 429:
+                raise _rate_limited(e) from e
+            if isinstance(e, a.InternalServerError):
                 raise RetryableLLMError(type(e).__name__) from e
-            if e.status_code == 429 or e.status_code >= 500:
+            if e.status_code >= 500:
                 raise RetryableLLMError(f"HTTP {e.status_code}") from e
             raise FatalLLMError(f"HTTP {e.status_code}") from e
         except (a.APITimeoutError, a.APIConnectionError) as e:
@@ -232,9 +234,11 @@ class OpenAIClient(LLMClient):
         except o.APIStatusError as e:
             if _is_quota(e):
                 raise QuotaExceededError(f"HTTP {e.status_code} 사용 한도 초과") from e
-            if isinstance(e, (o.RateLimitError, o.InternalServerError)):
+            if e.status_code == 429:
+                raise _rate_limited(e) from e
+            if isinstance(e, o.InternalServerError):
                 raise RetryableLLMError(type(e).__name__) from e
-            if e.status_code == 429 or e.status_code >= 500:
+            if e.status_code >= 500:
                 raise RetryableLLMError(f"HTTP {e.status_code}") from e
             raise FatalLLMError(f"HTTP {e.status_code}") from e
         except (o.APITimeoutError, o.APIConnectionError) as e:

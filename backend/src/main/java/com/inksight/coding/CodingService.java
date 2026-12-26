@@ -264,13 +264,29 @@ public class CodingService {
             Thread.currentThread().interrupt();
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, AI_DOWN);
         }
+        // 다시 분석했는데 모든 반응이 제안에 실패했으면(키 오류, AI 회사 장애 등) 기존 부호를 빈 결과로 덮어쓰지 않는다
+        if (responses.stream().anyMatch(r -> r.getCoding() != null && r.getCoding().getCode() != null)
+                && results.stream().allMatch(c -> c.getCode() == null)) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, AI_DOWN);
+        }
         // 분석하는 동안 검사 기록을 고쳤으면(다른 탭 등) 읽어 둔 옛 반응으로 덮어쓰지 않고 결과를 버린다
         if (!exams.claimRecordVersion(examId, doc.getRecordVersion())) {
             throw ApiException.conflict("분석하는 동안 검사 기록이 바뀌어 결과를 버렸습니다. 다시 분석해 주세요.");
         }
         doc.setRecordVersion(doc.getRecordVersion() + 1); // 위에서 올린 번호와 맞춘다. 안 맞추면 save()가 기록이 바뀐 것으로 보고 막는다
         for (int i = 0; i < responses.size(); i++) {
-            responses.get(i).setCoding(results.get(i));
+            // 일부만 실패하면 그 반응은 옛 부호를 남긴다. 분석을 시작한 뒤에는 기록을 못 고치고, 기록으로 돌아가면 부호가 지워지므로 지금 반응과 맞는다
+            Coding old = responses.get(i).getCoding();
+            if (results.get(i).getCode() != null || old == null || old.getCode() == null) {
+                responses.get(i).setCoding(results.get(i));
+                continue;
+            }
+            List<String> issues = new ArrayList<>(old.getRuleIssues() == null ? List.of() : old.getRuleIssues());
+            if (!issues.contains(KEPT_OLD_CODE)) {
+                issues.add(KEPT_OLD_CODE);
+            }
+            old.setRuleIssues(issues);
+            old.setStatus(statusOf(old));
         }
         markPerseveration(responses);
         doc.setSummary(null);
@@ -280,6 +296,7 @@ public class CodingService {
         return doc;
     }
 
+    static final String KEPT_OLD_CODE = "다시 분석: AI 제안을 받지 못해 이전 부호를 남겼습니다.";
     static final String CODE_ONE_FAILED = "프로그램 오류로 AI 제안을 정리하지 못했습니다. 부호를 직접 입력해 주세요.";
 
     /**
@@ -408,7 +425,10 @@ public class CodingService {
             }
             if (sameForPerseveration(a, b) && !b.getAiCode().contains("PSV")) {
                 List<String> issues = new ArrayList<>(b.getRuleIssues() == null ? List.of() : b.getRuleIssues());
-                issues.add("특수점수: 같은 카드의 바로 앞 반응과 채점이 같습니다(PSV 후보)");
+                String psv = "특수점수: 같은 카드의 바로 앞 반응과 채점이 같습니다(PSV 후보)";
+                if (!issues.contains(psv)) { // 다시 분석에서 남긴 옛 부호에는 이미 있을 수 있다
+                    issues.add(psv);
+                }
                 b.setRuleIssues(issues);
                 b.setStatus(statusOf(b));
             }
@@ -456,7 +476,7 @@ public class CodingService {
         if (c.isLocationUncertain()) {
             return CHECK;
         }
-        if (c.getRuleIssues() != null && c.getRuleIssues().stream().anyMatch(i -> i.startsWith("흰 공간:"))) {
+        if (c.getRuleIssues() != null && c.getRuleIssues().stream().anyMatch(i -> i.startsWith("흰 공간:") || i.equals(KEPT_OLD_CODE))) {
             return CHECK;
         }
         if (c.getRuleIssues() != null && c.getRuleIssues().stream().anyMatch(i -> !i.startsWith("반응영역"))) {
