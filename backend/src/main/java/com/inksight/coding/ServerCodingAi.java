@@ -116,7 +116,7 @@ public class ServerCodingAi implements CodingAi {
         return new Suggestion(r.dq, r.determinants, r.fq, r.pair, r.contents, r.popular, r.zActivity,
                 r.specials == null ? List.of() : r.specials, r.space, r.evidence, r.confidence,
                 r.responseMasked, r.reasonMasked, r.aiModel, r.promptVersion == null ? null : r.promptVersion.toString(), r.fqItem,
-                "list".equals(r.pSource) || "table".equals(r.pSource), uncertain, reviewAlternatives(r.alternatives, uncertain));
+                uncertain, reviewAlternatives(r.alternatives, uncertain));
     }
 
     /** 확인 필요 칸으로 받는 이름. AI 서버 출력 스키마(coding-v7 uncertain)와 같다 */
@@ -190,8 +190,6 @@ public class ServerCodingAi implements CodingAi {
         public Integer promptVersion;
         @JsonProperty("fq_item")
         public String fqItem;
-        @JsonProperty("p_source")
-        public String pSource;
         @JsonProperty("uncertain_fields")
         public List<String> uncertainFields;
         public List<Alternative> alternatives;

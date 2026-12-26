@@ -44,6 +44,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -68,6 +69,7 @@ public class DocxExporter {
     private static final int PAGE_WIDTH = 11906; // A4 너비(twip, 1/20pt)
     private static final int MARGIN = 1134; // 2cm
     private static final int CONTENT_WIDTH = PAGE_WIDTH - 2 * MARGIN;
+    static final String LOGO = "/report/inksight-logo.png";
     private static final String NOT_YET = "아직 작성되지 않음";
     static final Map<String, String> SUMMARY_LABELS = Map.ofEntries(
         Map.entry("location", "반응영역"), Map.entry("fq", "형태질"), Map.entry("determinants", "결정인"),
@@ -103,6 +105,14 @@ public class DocxExporter {
         }
         String draft = c.getCode() != null ? c.getCode() : c.getAiCode();
         return draft == null || draft.isBlank() ? "" : draft + " (확정 전)";
+    }
+
+    /** 카드 칸의 글자. 돌려 본 카드는 기록 화면과 같은 기호(&lt; &gt; ∨)를 붙인다 */
+    static String cardText(ExamDocument.Response r) {
+        if (r.getRotation() == null) {
+            return r.getCard();
+        }
+        return r.getCard() + " " + ("v".equals(r.getRotation()) ? "∨" : r.getRotation());
     }
 
     private static void heading(String font, XWPFDocument d, String text) {
@@ -161,7 +171,7 @@ public class DocxExporter {
         logo.setBorderTop(Borders.SINGLE);
         logo.setSpacingBefore(480);
         logo.setKeepNext(true); // 로고와 문구가 쪽을 가르며 떨어지지 않게
-        try (InputStream in = DocxExporter.class.getResourceAsStream("/report/inksight-logo.png")) {
+        try (InputStream in = DocxExporter.class.getResourceAsStream(LOGO)) {
             if (in != null) {
                 double size = LOGO_CM / 2.54 * 72;
                 logo.createRun().addPicture(in, XWPFDocument.PICTURE_TYPE_PNG, "inksight-logo.png",
@@ -229,7 +239,14 @@ public class DocxExporter {
         setFont(font, r.getCTR().isSetRPr() ? r.getCTR().getRPr() : r.getCTR().addNewRPr());
         r.setFontSize(size);
         r.setBold(bold);
-        r.setText(text == null ? "" : text);
+        // w:t 안의 줄바꿈 글자는 Word에서 공백으로 보이므로 줄마다 나눠 줄바꿈을 넣는다. 그 밖의 제어 문자는 지운다
+        String[] lines = (text == null ? "" : text).split("\\r\\n|[\\r\\n\\u000B\\u2028]", -1);
+        for (int i = 0; i < lines.length; i++) {
+            if (i > 0) {
+                r.addBreak();
+            }
+            r.setText(lines[i].replaceAll("[\\p{Cc}&&[^\t]]", ""), i); // i번째 글 칸(없으면 줄바꿈 뒤에 새로 생긴다)
+        }
     }
 
     /**
@@ -413,6 +430,7 @@ public class DocxExporter {
         }
         fullWidth(t, percents);
         borders(t);
+        t.getRow(0).setRepeatHeader(true);
         for (XWPFTableCell head : t.getRow(0).getTableCells()) {
             head.setColor("F2F2F2");
         }
@@ -485,6 +503,7 @@ public class DocxExporter {
                     fullWidth(codes, 7, 7, 26, 22, 38);
                 }
                 borders(codes);
+                codes.getRow(0).setRepeatHeader(true);
                 for (XWPFTableCell head : codes.getRow(0).getTableCells()) {
                     head.setColor("F2F2F2"); // 머리줄은 옅은 회색
                 }
@@ -500,7 +519,7 @@ public class DocxExporter {
                 for (int i = 0; i < doc.getResponses().size(); i++) {
                     ExamDocument.Response r = doc.getResponses().get(i);
                     cell(font, codes, i + 1, 0, String.valueOf(r.getNo()), false);
-                    cell(font, codes, i + 1, 1, r.getCard(), false);
+                    cell(font, codes, i + 1, 1, cardText(r), false);
                     if (!picture(codes, i + 1, r)) {
                         missing++;
                     }
@@ -568,10 +587,11 @@ public class DocxExporter {
      */
     private boolean picture(XWPFTable t, int row, ExamDocument.Response r) {
         byte[] png = cards.render(r);
-        double aspect = cards.aspect(r);
-        if (png == null || aspect <= 0) {
+        if (png == null) {
             return false;
         }
+        ByteBuffer pixels = ByteBuffer.wrap(png, 16, 8); // PNG 머리(IHDR)의 가로·세로
+        double aspect = (double) pixels.getInt() / pixels.getInt();
         double w = IMAGE_CM / 2.54 * 72; // pt
         try {
             XWPFParagraph holder = t.getRow(row).getCell(2).getParagraphs().getFirst();

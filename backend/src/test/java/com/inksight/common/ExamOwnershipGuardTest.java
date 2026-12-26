@@ -61,6 +61,8 @@ class ExamOwnershipGuardTest {
             c("PUT /api/exams/{id}/report", "/api/exams/{exam}/report", "{\"text\":\"x\"}"),
             c("POST /api/exams/{id}/report/confirm", "/api/exams/{exam}/report/confirm", null),
             c("POST /api/exams/{id}/report/reopen", "/api/exams/{exam}/report/reopen", null),
+            c("POST /api/exams/{id}/report/judge", "/api/exams/{exam}/report/judge", null),
+            c("GET /api/exams/{id}/report/judge", "/api/exams/{exam}/report/judge", null),
             c("GET /api/exams/{id}/report.docx", "/api/exams/{exam}/report.docx", null),
             c("GET /api/exams/{id}/report.hwpx", "/api/exams/{exam}/report.hwpx", null),
             c("POST /api/exams/{id}/analysis", "/api/exams/{exam}/analysis", null),

@@ -135,4 +135,11 @@ class CodeLineTest {
         assertEquals(java.util.List.of("DV1"), CodeLine.parse("Do Fo A DV DV1").specials);
         bad("I", "Do Fo A DV3");
     }
+
+    @Test
+    void workbookWhiteSpaceNotationIsAccepted() {
+        // 화면과 워크북은 흰 공간 영역을 DS5, DdS26처럼 적는다. 서비스 표기(D5S)로 저장한다
+        assertEquals("D5So Fo A", CodeLine.parse("DS5o Fo A").format());
+        assertEquals("Dd26S+ Fo A", CodeLine.parse("DdS26 + Fo A").format());
+    }
 }

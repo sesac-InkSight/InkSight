@@ -57,24 +57,6 @@ class ServerCodingAiTest {
 
         assertThat(s.fqItem()).isEqualTo("박쥐");
         assertThat(s.promptVersion()).isEqualTo("5");
-        assertThat(s.popularFromList()).isTrue();
-        server.verify();
-    }
-
-    @Test
-    void popularDecidedByTableIsNotRecheckedBySpring() {
-        CodingAi.Request req = new CodingAi.Request(12, 3, "VIII", "곰", "", "W", List.of(), false, false, 0,
-                List.of(), null, List.of(new CodingAi.PopularEntry("D1을 전체동물 형상으로 지각한 반응", List.of("A"))),
-                List.of());
-        server.expect(requestTo("http://ai/coding/suggest"))
-                .andRespond(withSuccess("""
-                        {"exam_id":12,"response_no":3,"dq":"+","determinants":["FMa"],"fq":"o","pair":false,
-                         "contents":["A"],"popular":true,"z_activity":"ZW","specials":[],"space":false,
-                         "evidence":"곰","confidence":0.9,"response_masked":"곰","reason_masked":"",
-                         "ai_model":"gpt-6.1-terra","prompt_version":4,"p_source":"table"}""",
-                        MediaType.APPLICATION_JSON));
-
-        assertThat(ai.suggest(req).popularFromList()).isTrue();
         server.verify();
     }
 

@@ -53,7 +53,7 @@ class CodeOneFallbackTest {
                 public Suggestion suggest(Request req) {
                     List<String> dets = "고장".equals(req.response()) ? null : List.of("F");
                     return new Suggestion("o", dets, "o", false, List.of("A"), false, null, List.of(), false,
-                            "근거", 0.8, req.response(), req.inquiry(), "test-ai", "1", null, false);
+                            "근거", 0.8, req.response(), req.inquiry(), "test-ai", "1", null);
                 }
 
                 @Override

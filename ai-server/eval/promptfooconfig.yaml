@@ -1,6 +1,7 @@
 # 정답 세트로 프롬프트·모델을 한 번에 비교한다.
 #   cd ai-server/eval
 #   ../.venv/Scripts/python make_tests.py     (Mac: ../.venv/bin/python)
+#   export PROMPTFOO_PYTHON=../.venv/bin/python    (Windows PowerShell: $env:PROMPTFOO_PYTHON="..\.venv\Scripts\python.exe")
 #   npx promptfoo eval                         # 결과 표: npx promptfoo view
 # 실제 모델은 AI_API_KEY가 필요하고 비용이 든다. 지금은 gpt-5.6-luna v1·v2를 나란히 비교하도록 켜 두었다.
 # 회사가 다른 두 모델을 함께 비교하려면 키가 각각 필요하다: 한 번에 한 회사씩 돌리고 결과를 비교한다.
@@ -17,7 +18,6 @@ providers:
       model: gpt-5.6-luna
       prompt_version: 1
       effort: low
-      pythonExecutable: ../.venv/Scripts/python.exe
   - id: file://promptfoo_provider.py
     label: gpt-5.6-luna-v2
     config:
@@ -25,14 +25,12 @@ providers:
       model: gpt-5.6-luna
       prompt_version: 2
       effort: low
-      pythonExecutable: ../.venv/Scripts/python.exe
   # 키 없이 흐름만 볼 때
   # - id: file://promptfoo_provider.py
   #   label: fake-v1
   #   config:
   #     provider: fake
   #     prompt_version: 1
-  #     pythonExecutable: ../.venv/Scripts/python.exe
   # - id: file://promptfoo_provider.py
   #   label: sonnet-5.5-v1
   #   config:
@@ -40,7 +38,6 @@ providers:
   #     model: claude-sonnet-5-5
   #     prompt_version: 1
   #     effort: low
-  #     pythonExecutable: ../.venv/Scripts/python.exe
   # - id: file://promptfoo_provider.py
   #   label: gpt-6.2-sol-v1
   #   config:
@@ -48,7 +45,6 @@ providers:
   #     model: gpt-6.2-sol
   #     prompt_version: 1
   #     effort: low
-  #     pythonExecutable: ../.venv/Scripts/python.exe
   # - id: file://promptfoo_provider.py
   #   label: gpt-6.2-sol-v2
   #   config:
@@ -56,7 +52,6 @@ providers:
   #     model: gpt-6.2-sol
   #     prompt_version: 2
   #     effort: low
-  #     pythonExecutable: ../.venv/Scripts/python.exe
 
 defaultTest:
   assert:

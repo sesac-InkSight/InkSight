@@ -169,10 +169,10 @@ export default function AdminNoticesPage() {
                   </td>
                   <td>
                     <div className={styles.buttons}>
-                      <button id={`edit-${n.id}`} className="btn sm" onClick={(e) => open(e, { ...n })}>
+                      <button id={`edit-${n.id}`} className="btn sm" onClick={(e) => open(e, { ...n })} aria-label={`고치기, ${n.title}`}>
                         고치기
                       </button>
-                      <button className="btn sm danger" onClick={() => remove(n)}>
+                      <button className="btn sm danger" onClick={() => remove(n)} aria-label={`삭제, ${n.title}`}>
                         삭제
                       </button>
                     </div>

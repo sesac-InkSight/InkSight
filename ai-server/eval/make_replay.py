@@ -1,7 +1,7 @@
 """저장된 평가 결과 여러 개를 Promptfoo에서 나란히 보는 설정을 만든다(모델을 다시 부르지 않음, 비용 없음).
 
     cd ai-server/eval
-    ../.venv/Scripts/python make_replay.py 이름=results/파일1.json 이름=results/파일2.json ...
+    ../.venv/Scripts/python make_replay.py 이름=results/파일1.json 이름=results/파일2.json ...   (Mac: ../.venv/bin/python)
     npx promptfoo eval -c promptfoo-replay.yaml
     npx promptfoo view
 
@@ -29,7 +29,7 @@ def main(args: list[str]):
              "", "prompts:", '  - "{{id}}"', "", "providers:"]
     for name, path in pairs:
         lines += ["  - id: file://promptfoo_replay.py", f"    label: {name}", "    config:",
-                  f"      result_file: {path}", "      pythonExecutable: ../.venv/Scripts/python.exe"]
+                  f"      result_file: {path}"]
     lines += ["", "defaultTest:", "  assert:", "    - type: python",
               "      value: file://../../private-data/gold/promptfoo_assert.py", "",
               "tests: file://out/replay-tests.jsonl", "", "evaluateOptions:", "  maxConcurrency: 5",

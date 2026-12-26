@@ -18,6 +18,7 @@ PAGE_W, PAGE_H = round(210 * MM), round(297 * MM)
 MARGIN = round(20 * MM)
 CONTENT_W = PAGE_W - 2 * MARGIN
 DEFAULT_FONT = "맑은 고딕"
+NOT_YET = "아직 작성되지 않음"  # DocxExporter 와 같은 문구
 DISCLAIMER = "※ 이 결과지의 해석은 가설이며, 다른 검사 결과와 임상 면담을 종합하여 판단해야 합니다."
 
 
@@ -47,6 +48,7 @@ class HwpxRequest(BaseModel):
     summary_note: str | None = None
     report: str = ""
     font: str = DEFAULT_FONT
+    logo_b64: str | None = Field(None, max_length=1_000_000, description="맨 끝 로고(PNG)")
 
 
 def build(req: HwpxRequest) -> bytes:
@@ -58,11 +60,12 @@ def build(req: HwpxRequest) -> bytes:
     def run(size, bold=False):
         return st.ensure_run(font=req.font, size=size, bold=bold)
 
-    def para(align="LEFT", spacing=150):
-        return st.ensure_paragraph_format(alignment=align, line_spacing=spacing)
+    def para(align="LEFT", spacing=150, keep=False):
+        return st.ensure_paragraph_format(alignment=align, line_spacing=spacing,
+                                          break_setting={"keep_with_next": True} if keep else None)
 
-    def text(s, size=11, bold=False, align="LEFT", spacing=150):
-        doc.add_paragraph(s, para_pr_id_ref=para(align, spacing), char_pr_id_ref=run(size, bold))
+    def text(s, size=11, bold=False, align="LEFT", spacing=150, keep=False):
+        doc.add_paragraph(s, para_pr_id_ref=para(align, spacing, keep), char_pr_id_ref=run(size, bold))
 
     def table(rows, cols, weights, head=False):
         t = doc.add_table(rows, cols, width=CONTENT_W, header_rows=1 if head else None)
@@ -84,24 +87,30 @@ def build(req: HwpxRequest) -> bytes:
         text(req.draft_note, 9)
 
     text("1. 반응과 부호", 13, True)
-    weights = [6, 6, 24, 18, 27, 19] if req.has_codes else [7, 7, 26, 22, 38]
-    heads = ["번호", "카드", "표시 위치", "반응", "질문 단계"] + (["부호"] if req.has_codes else [])
-    t = table(len(req.responses) + 1, len(heads), weights, head=True)
-    for c, h in enumerate(heads):
-        cell(t, 0, c, h, bold=True)
-        t.set_cell_shading(0, c, "#F2F2F2")
-    for i, r in enumerate(req.responses, start=1):
-        vals = [str(r.no), r.card, "", r.response, r.inquiry] + ([r.codes] if req.has_codes else [])
-        for c, v in enumerate(vals):
-            cell(t, i, c, v)
-        if r.image_b64:
-            _picture(doc, t, i, 2, r.image_b64)
-        else:
-            cell(t, i, 2, "(그림 없음)")
+    if not req.responses:
+        text(NOT_YET, 10)
+    else:
+        weights = [6, 6, 24, 18, 27, 19] if req.has_codes else [7, 7, 26, 22, 38]
+        heads = ["번호", "카드", "표시 위치", "반응", "질문 단계"] + (["부호"] if req.has_codes else [])
+        t = table(len(req.responses) + 1, len(heads), weights, head=True)
+        t.treat_as_char = False  # 한글은 "글자처럼 취급"인 표를 쪽에서 나누지 않는다
+        for c, h in enumerate(heads):
+            cell(t, 0, c, h, bold=True)
+            t.set_cell_shading(0, c, "#F2F2F2")
+        for i, r in enumerate(req.responses, start=1):
+            vals = [str(r.no), r.card, "", r.response, r.inquiry] + ([r.codes] if req.has_codes else [])
+            for c, v in enumerate(vals):
+                cell(t, i, c, v)
+            if r.image_b64:
+                _picture(doc, t, i, 2, r.image_b64)
+            else:
+                cell(t, i, 2, "(그림 없음)")
 
     text("2. 구조적 요약 (주요 값)", 13, True)
+    if not req.sections and not req.summary_note:
+        text(NOT_YET, 10)
     for sec in req.sections:
-        text(sec.label, 10, True, spacing=120)
+        text(sec.label, 10, True, spacing=120, keep=True)  # 소제목만 쪽 끝에 남지 않게
         if sec.pairs:
             _pairs(sec.rows, table, cell)
         elif sec.rows:
@@ -122,12 +131,39 @@ def build(req: HwpxRequest) -> bytes:
 
     text("3. 해석", 13, True)
     lines = [ln for ln in req.report.splitlines() if ln.strip()]
-    for ln in lines or ["(아직 작성되지 않았습니다.)"]:
+    for ln in lines:
         text(ln)
+    if not lines:
+        text(NOT_YET, 10)
     text(DISCLAIMER, 9)
+    _signature(doc, req)
 
     doc.page.set_page_number(target="footer", alignment="CENTER")
     return doc.to_bytes()
+
+
+def _signature(doc, req):
+    """문서 맨 끝: 가는 선 아래에 로고, "InkSight", 작성 안내를 가운데에(DocxExporter.signature 와 같다)."""
+    st = doc.styles
+
+    def add(s, size, color=None, bold=False, spacing=150, **para):
+        return doc.add_paragraph(
+            s, para_pr_id_ref=st.ensure_paragraph_format(alignment="CENTER", line_spacing=spacing, **para),
+            char_pr_id_ref=st.ensure_run(font=req.font, size=size, color=color, bold=bold))
+
+    keep = {"keep_with_next": True}  # 로고와 문구가 쪽을 가르며 떨어지지 않게
+    line = st.ensure_border_fill(active_borders=["top"], border_color="#000000")
+    logo = add("", 9, spacing=100, border={"borderFillIDRef": line}, break_setting=keep, margins={"prev": 2400})
+    if req.logo_b64:
+        try:
+            item = add_image(doc, base64.b64decode(req.logo_b64, validate=True), "png")
+            logo.add_picture(str(item), width=round(12 * MM), height=round(12 * MM))
+        except Exception:
+            log.warning("결과지 로고를 넣지 못했습니다")
+    name = add("Ink", 13, break_setting=keep)
+    # 화면 로고처럼 "Sight"만 강조색(보라)
+    name.add_run("Sight", char_pr_id_ref=st.ensure_run(font=req.font, size=13, color="#4F46E5", bold=True))
+    add("이 보고서는 InkSight에서 작성되었습니다.", 9, color="#667085")
 
 
 def _pairs(rows, table, cell):
