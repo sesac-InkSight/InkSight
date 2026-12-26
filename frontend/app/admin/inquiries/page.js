@@ -79,11 +79,11 @@ export default function AdminInquiriesPage() {
         </select>
       </div>
       <div className={styles.tabs} style={{ marginBottom: 12 }}>
-        <button className={`btn sm ${state === "" ? styles.on : ""}`} onClick={() => pick("")}>
+        <button className={`btn sm ${state === "" ? styles.on : ""}`} onClick={() => pick("")} aria-pressed={state === ""}>
           전체 {total}
         </button>
         {INQUIRY_STATES.map((s) => (
-          <button key={s.key} className={`btn sm ${state === s.key ? styles.on : ""}`} onClick={() => pick(s.key)}>
+          <button key={s.key} className={`btn sm ${state === s.key ? styles.on : ""}`} onClick={() => pick(s.key)} aria-pressed={state === s.key}>
             {s.label} {counts?.[s.key] ?? 0}
           </button>
         ))}

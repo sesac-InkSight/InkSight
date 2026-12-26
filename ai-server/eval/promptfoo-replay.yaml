@@ -9,12 +9,10 @@ providers:
     label: 옛표
     config:
       result_file: results/20261212-223153_openai_gpt-6.1-terra_v7.json
-      pythonExecutable: ../.venv/Scripts/python.exe
   - id: file://promptfoo_replay.py
     label: 새표
     config:
       result_file: results/20261213-005240_openai_gpt-6.1-terra_v7.json
-      pythonExecutable: ../.venv/Scripts/python.exe
 
 defaultTest:
   assert:

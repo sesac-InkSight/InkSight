@@ -25,6 +25,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import tools.jackson.databind.json.JsonMapper;
@@ -115,7 +116,22 @@ public class SecurityConfig {
 
     @Bean
     PasswordEncoder passwordEncoder() {
-        return PasswordEncoderFactories.createDelegatingPasswordEncoder();
+        PasswordEncoder bcrypt = PasswordEncoderFactories.createDelegatingPasswordEncoder();
+        // bcrypt는 72바이트를 넘으면 예외를 던진다(한글은 한 글자가 3바이트). 저장하는 모든 곳이 여기를 거치므로 여기서 이유를 알린다
+        return new PasswordEncoder() {
+            @Override
+            public String encode(CharSequence raw) {
+                if (raw.toString().getBytes(StandardCharsets.UTF_8).length > 72) {
+                    throw ApiException.badRequest("비밀번호가 너무 깁니다. 영문·숫자는 72자까지이고, 한글은 한 글자가 3자로 계산됩니다.");
+                }
+                return bcrypt.encode(raw);
+            }
+
+            @Override
+            public boolean matches(CharSequence raw, String encoded) {
+                return bcrypt.matches(raw, encoded);
+            }
+        };
     }
 
     @Bean

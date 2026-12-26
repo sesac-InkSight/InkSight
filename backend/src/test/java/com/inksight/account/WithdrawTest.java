@@ -17,7 +17,13 @@ import org.springframework.security.test.context.TestSecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.UUID;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import static org.mockito.Mockito.doThrow;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -39,8 +45,12 @@ public class WithdrawTest {
     private ExamService exams;
     @Autowired
     private ExamCodingRepository codings;
-    @Autowired
+    @MockitoSpyBean
     private ExamStorage storage;
+    @Autowired
+    private AccountService accounts;
+    @Autowired
+    private TransactionTemplate tx;
 
     private String email;
     private MockHttpSession here;
@@ -97,6 +107,35 @@ public class WithdrawTest {
 
         assertEquals(0, codings.countByExamId(id));
         assertFalse(storage.exists(fileName));
+    }
+
+    @Test
+    @DisplayName("탈퇴가 롤백되면 검사 파일은 남는다")
+    void rolledBackWithdrawKeepsFiles() {
+        String clientCode = "W-" + System.nanoTime();
+        String fileName = ExamStorage.fileNameOf(null, clientCode, createExam(clientCode));
+
+        tx.executeWithoutResult(s -> {
+            accounts.withdraw(email, PASSWORD);
+            s.setRollbackOnly();
+        });
+
+        assertTrue(storage.exists(fileName));
+    }
+
+    @Test
+    @DisplayName("파일 하나를 지우지 못해도 탈퇴는 끝나고 나머지 파일은 지운다")
+    void oneFailedFileDeleteDoesNotStopTheRest() throws Exception {
+        String codeA = "W-" + System.nanoTime();
+        String fileA = ExamStorage.fileNameOf(null, codeA, createExam(codeA));
+        String codeB = "W-" + System.nanoTime();
+        String fileB = ExamStorage.fileNameOf(null, codeB, createExam(codeB));
+        doThrow(new UncheckedIOException(new IOException("disk"))).when(storage).delete(fileA);
+
+        withdraw(PASSWORD).andExpect(status().isOk());
+
+        assertFalse(storage.exists(fileB));
+        login().andExpect(status().is4xxClientError());
     }
 
     /** 서비스를 직접 부를 때만 인증 정보를 넣고, 이후 요청에 섞이지 않도록 바로 비운다. */
