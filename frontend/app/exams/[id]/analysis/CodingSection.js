@@ -115,6 +115,21 @@ export default function CodingSection({ doc, setDoc, busy, run, onLeaveWarning }
     // 화면을 처음 열 때 한 번만 확인한다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // 수락하면 그 입력칸이 없어지므로 다음에 할 일로 포커스를 옮긴다: 아래쪽부터 찾은 미확정 칸, 없으면 [부호 확정]
+  const finishRef = useRef(null);
+  const toFinish = useRef(false);
+  useEffect(() => {
+    if (busy || !toFinish.current) return; // [부호 확정]은 저장이 끝나야 눌리고 포커스를 받는다
+    toFinish.current = false;
+    finishRef.current?.focus();
+  }, [busy]);
+  const accepted = (next, rid) => {
+    setDoc(next);
+    const i = next.responses.findIndex((x) => x.id === rid);
+    const todo = [...next.responses.slice(i + 1), ...next.responses.slice(0, i)].find((x) => !x.coding?.confirmed);
+    if (todo) document.getElementById(`code-${todo.id}`)?.focus();
+    else toFinish.current = true;
+  };
 
   const accept = (r) =>
     run(async () => {
@@ -123,11 +138,11 @@ export default function CodingSection({ doc, setDoc, busy, run, onLeaveWarning }
       // 안 고친 부호도 화면에 보이는 것을 보낸다. 서버에 있는 것을 확정하면, 다른 탭에서 다시 분석해 바뀐 부호가 확정된다
       const submit = (reviewedWarnings) => api.updateCode(id, r.id, draft, reviewedWarnings);
       try {
-        setDoc(await submit());
+        accepted(await submit(), r.id);
       } catch (error) {
         if (error.code !== "CODING_WARNINGS") throw error;
         if (window.confirm(`${error.message}\n\n이 경고를 확인하고 입력한 부호를 확정할까요?`)) {
-          setDoc(await submit(error.message));
+          accepted(await submit(error.message), r.id);
         }
       }
     });
@@ -263,7 +278,7 @@ export default function CodingSection({ doc, setDoc, busy, run, onLeaveWarning }
                 <button className="btn sm" disabled={busy} onClick={() => analyze(false)}>
                   다시 분석
                 </button>
-                <button className="btn pri" disabled={busy || confirmedCount < total} onClick={confirmAll}>
+                <button ref={finishRef} className="btn pri" disabled={busy || confirmedCount < total} onClick={confirmAll}>
                   부호 확정
                 </button>
               </>
