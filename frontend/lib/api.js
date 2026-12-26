@@ -167,9 +167,11 @@ export const api = {
     request("POST", "/api/record/submit", { examId: Number(examId), responses, baseVersion }),
   // 검사지 사진 읽기(OCR). 올리면 작업이 만들어지고, 결과는 getOcr로 상태를 확인해 가져온다
   // 사진은 고르는 즉시 화면에서 줄여 두므로(lib/shrinkImage) 여기서는 받은 파일을 그대로 올린다
-  uploadOcr: (examId, file) => {
+  // batch: [이미지 분석]을 한 번 누를 때 함께 올리는 사진들의 번호. 서버가 이 번호 하나를 1회로 센다
+  uploadOcr: (examId, file, batch) => {
     const form = new FormData();
     form.append("examId", examId);
+    form.append("batch", batch);
     form.append("file", file);
     return request("POST", "/api/ocr", form, "사진을 올리지 못했습니다.");
   },

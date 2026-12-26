@@ -17,6 +17,8 @@ import styles from "./ocr.module.css";
 const STATUS_LABEL = { PENDING: "대기 중", RUNNING: "읽는 중", DONE: "읽기 완료", FAILED: "실패", CONFIRMED: "기록에 추가함" };
 const UNKNOWN = 0; // 카드 번호를 읽지 못한 행을 모아 보는 칸
 const MAX_PHOTOS = 10;
+// 함께 올리는 사진을 묶는 번호. randomUUID는 http로 접속하면 없어서 쓰지 않는다
+const newBatch = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 const POLL_MS = 1500;
 const POLL_RETRY_MS = [1500, 3000, 6000, 8000, 8000]; // 상태 확인이 실패하면 이만큼씩 쉬었다가 다시 확인한다(모두 실패해야 멈춘다)
 const ACCEPTED_TYPES = ["image/jpeg", "image/png"];
@@ -225,7 +227,7 @@ export default function OcrPage() {
       });
   };
 
-  const readOne = async (it) => {
+  const readOne = async (it, batch) => {
     clearTimeout(timers.current[it.id]);
     // 이미 올린 작업이 있으면 새로 올리기 전에 그 작업의 상태부터 본다(같은 사진이 두 번 읽히는 것을 막는다)
     if (it.job && it.job.status !== "FAILED") {
@@ -247,7 +249,7 @@ export default function OcrPage() {
     patch(it.id, { job: null, rows: [], error: "" });
     try {
       await cleanup.current;
-      const j = await api.uploadOcr(id, it.file);
+      const j = await api.uploadOcr(id, it.file, batch);
       patch(it.id, { job: j, startedAt: Date.now() });
       poll(it.id, j.id);
     } catch (e) {
@@ -261,7 +263,8 @@ export default function OcrPage() {
     askNotifyPermission(); // 다른 탭에서 기다려도 끝나면 알려 줄 수 있게 허용을 묻는다
     setAdded(null);
     setError("");
-    items.filter((it) => !it.job && !it.error).forEach(readOne);
+    const batch = newBatch();
+    items.filter((it) => !it.job && !it.error).forEach((it) => readOne(it, batch));
     draftRef.current?.focus(); // 누른 [이미지 분석]이 꺼진다
   };
 
@@ -582,7 +585,7 @@ export default function OcrPage() {
                         disabled={!!blocked && !(it.job && it.job.status !== "FAILED")}
                         onClick={(e) => {
                           e.currentTarget.parentElement.querySelector("b").focus(); // 누른 버튼이 없어지므로 사진 제목으로 옮긴다
-                          readOne(it);
+                          readOne(it, newBatch()); // 다시 읽기는 새로 1회다
                         }}
                         aria-label={`${i + 1}번 사진 ${it.job && it.job.status !== "FAILED" ? "상태 다시 확인" : "다시 읽기"}`}
                       >
