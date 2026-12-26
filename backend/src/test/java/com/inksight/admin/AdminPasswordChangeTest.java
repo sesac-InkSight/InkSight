@@ -44,6 +44,8 @@ class AdminPasswordChangeTest {
 
         change(here, "wrongpass1", "NewPassw0rd1").andExpect(status().isBadRequest());
         change(here, "Passw0rdA", "short").andExpect(status().isBadRequest());
+        change(here, "Passw0rdA", "11111111").andExpect(status().isBadRequest()); // 숫자만
+        change(here, "Passw0rdA", "abcdefgh").andExpect(status().isBadRequest()); // 영문만
         change(here, "Passw0rdA", "Passw0rdA").andExpect(status().isBadRequest());
         change(here, "Passw0rdA", "NewPassw0rd1").andExpect(status().isOk());
 

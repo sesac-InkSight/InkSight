@@ -277,7 +277,7 @@ export const INQUIRY_STATES = [
   { key: "RESOLVED", label: "해결", pill: "p-ok" },
 ];
 
-// 임상심리사 비밀번호 규칙(서버와 같다): 영문과 숫자를 모두 넣어 8~72자
+// 임상심리사·관리자 비밀번호 규칙(서버와 같다): 영문과 숫자를 모두 넣어 8~72자
 export const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d).{8,72}$/;
 export const PASSWORD_HINT = "영문과 숫자를 모두 넣어 8자 이상";
 
