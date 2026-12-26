@@ -3,6 +3,7 @@
 
 실행: uvicorn app.main:app --port 8000
 """
+import asyncio
 import hmac
 import logging
 import os
@@ -117,7 +118,8 @@ def create_app(
     async def report_hwpx(req: hwpx_export.HwpxRequest):
         """결과지를 HWPX 파일로 만들어 돌려준다. 요약 값은 Spring 이 글자로 풀어 보낸다."""
         try:
-            data = hwpx_export.build(req)
+            # 만드는 데 1초 넘게 걸릴 수 있어 별도 스레드에서 돌린다(다른 요청이 멈추지 않게)
+            data = await asyncio.to_thread(hwpx_export.build, req)
         except Exception:
             log.exception("HWPX 결과지 생성 실패")
             return JSONResponse(status_code=500, content={"message": "HWPX 결과지를 만들지 못했습니다."})

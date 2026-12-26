@@ -2,12 +2,13 @@
 
 이전 수동 검증은 ReportError 객체만 봤다. 여기서는 앱을 거쳐
 - HTTP 500, {"error": {"code": "RAG_PREPARATION_FAILED", "message": 기존 문구}} 그대로
-- 원인: 전문 지식·규칙·벡터 파일 누락, JSON 손상, 벡터 불일치(해시·ID·차원·원소·검색 문장),
+- 원인: 전문 지식·규칙 파일 누락, JSON 손상,
   준비 단계 4곳에서 RuntimeError·AttributeError·ZeroDivisionError·IndexError·InvalidOperation,
   JSON 직렬화 실패(NaN 유사도)
 - LLM 호출 0회(재시도 없음), v6 등 다른 버전으로 자동 전환 없음(사용자 메시지 생성·프롬프트 재로딩 없음)
 - 로그에 요약표 값·예외 메시지 원문·파일 경로가 남지 않고 예외 종류만 남음
 - 실패 뒤 같은 앱에서 정상 v7 생성 유지
+- 벡터 파일 문제(누락·손상·불일치)는 실패가 아니라 의미 검색만 건너뛴다
 
 실제 report_knowledge 파일은 손대지 않는다: 손상 시험은 tmp_path에 복사본을 만들고
 KNOWLEDGE_DIR만 그 복사본으로 바꾼다(monkeypatch, 시험 뒤 원래대로). 실제 API 호출 없음.
@@ -104,7 +105,7 @@ def assert_rag_failure(e, response, exc_type_name: str, hidden: list[str]):
         assert secret not in text
 
 
-# ---- 1. 파일 누락·JSON 손상·벡터 불일치 ----
+# ---- 1. 파일 누락·JSON 손상 / 벡터 불일치 ----
 
 def edit_json(path, fn):
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -129,14 +130,18 @@ def set_first_vector_element(path, text):
 FILE_CASES = {
     "missing-rules": (lambda d: (d / "control.json").unlink(), "FileNotFoundError"),
     "missing-context": (lambda d: (d / "control_context.json").unlink(), "FileNotFoundError"),
-    "missing-vectors": (lambda d: (d / "control_vectors.json").unlink(), "FileNotFoundError"),
-    "missing-query": (lambda d: (d / "control_query_vector.json").unlink(), "FileNotFoundError"),
     "broken-rules": (lambda d: truncate(d / "control.json"), "JSONDecodeError"),
     "broken-context": (lambda d: truncate(d / "control_context.json"), "JSONDecodeError"),
-    "broken-vectors": (lambda d: truncate(d / "control_vectors.json"), "JSONDecodeError"),
-    "broken-query": (lambda d: truncate(d / "control_query_vector.json"), "JSONDecodeError"),
     "duplicate-context-id": (lambda d: edit_json(d / "control_context.json", lambda k: k["entries"].append(
         dict(k["entries"][0]))), "ValueError"),
+}
+
+# 벡터가 없거나 안 맞아도 필수 지식은 전부 들어가므로 보고서는 만든다(값은 (망가뜨리기, 로그에 남는 예외 종류))
+VECTOR_CASES = {
+    "missing-vectors": (lambda d: (d / "control_vectors.json").unlink(), "FileNotFoundError"),
+    "missing-query": (lambda d: (d / "control_query_vector.json").unlink(), "FileNotFoundError"),
+    "broken-vectors": (lambda d: truncate(d / "control_vectors.json"), "JSONDecodeError"),
+    "broken-query": (lambda d: truncate(d / "control_query_vector.json"), "JSONDecodeError"),
     "knowledge-changed-hash": (lambda d: edit_json(d / "control_context.json", lambda k: k["entries"][0].update(
         description="바뀐 설명")), "ValueError"),
     "vector-model": (lambda d: edit_json(d / "control_vectors.json", lambda v: v.update(
@@ -167,6 +172,28 @@ def test_rag_file_problems_return_500_over_http(env, tmp_path, name):
     env.monkeypatch.setattr(interpretation_rules, "KNOWLEDGE_DIR", copy)
     r = post(env)
     assert_rag_failure(env, r, exc_name, hidden=[str(tmp_path), "report_knowledge", "control_"])
+
+
+@pytest.mark.parametrize("name", list(VECTOR_CASES))
+def test_stale_vectors_still_generate_report(env, tmp_path, name):
+    copy = tmp_path / "report_knowledge"
+    copy.mkdir()
+    for f in FILES:
+        shutil.copyfile(REAL_DIR / f, copy / f)
+    mutate, exc_name = VECTOR_CASES[name]
+    mutate(copy)
+    env.monkeypatch.setattr(report_retriever, "KNOWLEDGE_DIR", copy)
+    env.monkeypatch.setattr(interpretation_rules, "KNOWLEDGE_DIR", copy)
+    r = post(env)
+    assert r.status_code == 200, r.text
+    assert env.fake.calls == 1
+    contexts, _ = json.JSONDecoder().raw_decode(env.fake.last_user.partition("[전문 지식 검색 결과]\n")[2])
+    assert [c["knowledge_id"] for c in contexts] == ["CONTROL_CONTEXT_001", "CONTROL_CONTEXT_002",
+                                                     "CONTROL_CONTEXT_003"]
+    assert {c["retrieval_method"] for c in contexts} == {"required_context"}
+    warnings = [r.getMessage() for r in env.caplog.records if r.name == "inksight.report" and r.levelno == logging.WARNING]
+    assert warnings == [f"전문 지식 의미 검색을 건너뜀: {exc_name}"]
+    assert str(tmp_path) not in env.caplog.text
 
 
 # ---- 2. 준비 단계 예외 ----
