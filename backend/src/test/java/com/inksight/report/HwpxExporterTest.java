@@ -31,4 +31,17 @@ class HwpxExporterTest {
         assertTrue(((List<?>) p.get("sections")).isEmpty());
         assertTrue(p.containsKey("draft_note"), "완료 전이면 작성 중 안내가 있다");
     }
+
+    @Test
+    void cardDirectionIsSentWithTheCard() {
+        ExamDocument doc = new ExamDocument();
+        ExamDocument.Response r = new ExamDocument.Response();
+        r.setCard("I");
+        r.setRotation("v");
+        doc.getResponses().add(r);
+
+        Map<String, Object> p = new HwpxExporter(new CardImageRenderer(Path.of("../frontend/public/cards")), (org.springframework.web.client.RestClient) null).payload(doc);
+
+        assertEquals("I ∨", ((List<Map<String, Object>>) p.get("responses")).getFirst().get("card"));
+    }
 }
