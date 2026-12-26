@@ -168,7 +168,7 @@ export default function OcrPage() {
     if (previews.current[itemId]) URL.revokeObjectURL(previews.current[itemId]);
     delete previews.current[itemId];
     flushSync(() => setItems((list) => list.filter((it) => it.id !== itemId)));
-    fileRef.current?.focus(); // 누른 [삭제]가 없어진다. 사진 선택 칸은 사진 수가 바뀌면 새로 그려지므로 그린 뒤에 옮긴다
+    fileRef.current?.focus(); // 누른 [삭제]가 없어진다. 꺼져 있던 사진 선택 칸이 켜질 수 있어 그린 뒤에 옮긴다
   };
 
   const move = (itemId, dir) =>
