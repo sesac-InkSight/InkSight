@@ -13,6 +13,7 @@ vi.mock("@/components/Toast", () => ({ useToast: () => () => {} }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const doc = { id: 1, state: "ENCODING", responses: [] };
+const saved = { responses: [] }; // updateCode가 돌려주는 검사. 화면이 다음 칸을 찾으려고 responses를 읽는다
 let root;
 let host;
 
@@ -60,7 +61,7 @@ describe("화면을 열었을 때", () => {
 describe("[수락]", () => {
   it("화면에 보이는 부호를 보낸다. 서버에 지금 있는 부호를 확정해 달라고 하지 않는다", async () => {
     api.analysisStatus.mockResolvedValue({ status: "NONE" });
-    api.updateCode.mockResolvedValue("새 결과");
+    api.updateCode.mockResolvedValue(saved);
     const response = { id: "r1", no: 1, card: "I", response: "나비", marks: [], coding: { code: "Do Fo A", status: "PENDING" } };
     const setDoc = vi.fn();
     await render(setDoc, { id: 1, state: "ENCODING", responses: [response] });
@@ -70,7 +71,7 @@ describe("[수락]", () => {
 
     expect(api.updateCode).toHaveBeenCalledWith(1, "r1", "Do Fo A", undefined);
     expect(api.acceptCode).not.toHaveBeenCalled();
-    expect(setDoc).toHaveBeenCalledWith("새 결과");
+    expect(setDoc).toHaveBeenCalledWith(saved);
   });
 });
 
@@ -139,14 +140,14 @@ describe("확정 흐름", () => {
 
   it("부호 경고는 확인을 받은 뒤에 같은 부호와 경고 문구로 다시 보낸다", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
-    api.updateCode.mockRejectedValueOnce(warning()).mockResolvedValueOnce("새 결과");
+    api.updateCode.mockRejectedValueOnce(warning()).mockResolvedValueOnce(saved);
     const setDoc = await open(exam(row("r1", "Do Fo A")));
 
     await click("수락");
 
     expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("발달질을 확인해 주세요."));
     expect(api.updateCode).toHaveBeenLastCalledWith(1, "r1", "Do Fo A", "발달질을 확인해 주세요.");
-    expect(setDoc).toHaveBeenCalledWith("새 결과");
+    expect(setDoc).toHaveBeenCalledWith(saved);
   });
 
   it("부호 경고에서 취소하면 다시 보내지 않는다", async () => {
