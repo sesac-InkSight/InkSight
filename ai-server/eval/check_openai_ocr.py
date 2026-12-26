@@ -1,7 +1,7 @@
 """사진 읽기(OCR)를 OpenAI로 쓰기 전에, 가짜 데이터 사진 한 장으로 실제 호출이 되는지 확인한다.
 
 OpenAIClient.read_image는 키 없이 짠 코드라 실제 호출로 시험한 적이 없다. 이 스크립트가 그 시험이다.
-돈이 드는 호출을 딱 한 번(1차 읽기만, 다시 읽기 없음) 보낸다.
+돈이 드는 호출을 딱 한 번 보낸다.
 
 사용: ai-server 폴더에서
     AI_API_KEY_OPENAI=... .venv/bin/python eval/check_openai_ocr.py 사진.jpg
@@ -56,8 +56,12 @@ def summarize(text: str) -> tuple[list[str], dict | None]:
             if not isinstance(r, dict) or not isinstance(r.get("responseText"), str):
                 problems.append("반응에 responseText 글이 없습니다")
             elif not isinstance(r.get("rowBox"), dict):
-                problems.append("반응에 rowBox가 없습니다(다시 읽기에 쓰는 값)")
+                problems.append("반응에 rowBox가 없습니다")
     return sorted(set(problems)), draft
+
+
+def _list(value) -> list:
+    return value if isinstance(value, list) else []
 
 
 async def check(jpeg: bytes, client: LLMClient) -> int:
@@ -73,11 +77,12 @@ async def check(jpeg: bytes, client: LLMClient) -> int:
     print(f"호출 성공: 모델 {client.ocr_model}, {time.monotonic() - t0:.1f}초, 토큰 {result.usage}")
     problems, draft = summarize(result.text)
     if draft is not None:
-        cards = [c for c in draft.get("cards", []) if isinstance(c, dict)]
-        rows = sum(len(c.get("responses") or []) for c in cards)
+        # 모양이 틀린 답도 여기까지 온다. 목록과 객체만 골라 보여 주고, 틀린 점은 아래에서 알린다
+        cards = [c for c in _list(draft.get("cards")) if isinstance(c, dict)]
+        rows = sum(len(_list(c.get("responses"))) for c in cards)
         print(f"읽은 카드 {len(cards)}장, 반응 {rows}행 (카드 번호: {[c.get('cardNo') for c in cards]})")
         for c in cards[:2]:
-            for r in (c.get("responses") or [])[:2]:
+            for r in [r for r in _list(c.get("responses")) if isinstance(r, dict)][:2]:
                 print(f"  - {str(r.get('responseText'))[:40]!r} / {str(r.get('inquiryText'))[:40]!r}")
     if problems:
         print("서비스가 기대하는 모양과 다릅니다:")

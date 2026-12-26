@@ -4,6 +4,7 @@ import com.inksight.admin.AdminService;
 import com.inksight.admin.AdminUser;
 import com.inksight.admin.AdminUserRepository;
 import com.inksight.common.ApiException;
+import com.inksight.common.RateLimiter;
 import com.inksight.exam.ExamFile;
 import com.inksight.exam.ExamFileRepository;
 import com.inksight.exam.ExamStorage;
@@ -14,20 +15,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /** 임상심리사 계정: 가입, 로그인, 비밀번호 찾기(재설정 링크 메일), 비밀번호 변경 */
 @Service
 public class AccountService {
-    /** 같은 이메일로 비밀번호 찾기를 다시 하려면 1분 기다린다 */
-    private static final Duration RESET_GAP = Duration.ofMinutes(1);
-    /** 이 수를 넘으면 1분이 지난 기록을 지운다. 기록은 1분만 의미가 있어 개수는 1분 동안 들어온 요청 수를 넘지 않는다 */
-    private static final int MAX_TRACKED = 1_000;
-
+    // 열려 있는 세션으로 지금 비밀번호를 계속 맞춰 보지 못하게 한다. 비밀번호 변경과 탈퇴를 합쳐서 센다
+    private final RateLimiter passwordChecks = new RateLimiter(5, Duration.ofMinutes(5));
     private final AdminUserRepository users;
     private final AdminService logins;
     private final PasswordEncoder encoder;
@@ -37,7 +32,9 @@ public class AccountService {
     private final String frontendUrl;
     private final ExamFileRepository exams;
     private final ExamStorage storage;
-    private final Map<String, Instant> lastReset = new ConcurrentHashMap<>();
+    // 남의 메일함에 재설정 메일을 쏟아붓지 못하게, 같은 이메일은 1분에 한 번이고 1시간에 5번까지다
+    private final RateLimiter resetPerMinute = new RateLimiter(1, Duration.ofMinutes(1));
+    private final RateLimiter resetPerHour = new RateLimiter(5, Duration.ofHours(1));
 
     public AccountService(AdminUserRepository users, AdminService logins, PasswordEncoder encoder,
                           PasswordMailer mailer, ResetToken tokens, SessionRevoker sessions,
@@ -57,7 +54,7 @@ public class AccountService {
         return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
     }
 
-    @Transactional
+    // @Transactional을 붙이면 잠금이 풀린 뒤에 commit되어 동시 가입이 둘 다 중복 확인을 통과한다. save()가 잠금 안에서 commit한다.
     public synchronized AdminUser signup(String email, String password, String work) {
         String id = normalize(email);
         if (users.existsByEmail(id)) {
@@ -88,16 +85,11 @@ public class AccountService {
      * 가입하지 않은 이메일이어도 같은 응답을 돌려줘서, 어떤 이메일이 가입했는지 알 수 없게 한다.
      */
     public void resetPassword(String email) {
+        mailer.checkAvailable(); // 사용자를 찾기 전에 확인해야 모든 이메일이 같은 답을 받는다
         String id = normalize(email);
-        Instant now = Instant.now();
-        Instant last = lastReset.get(id);
-        if (last != null && now.isBefore(last.plus(RESET_GAP))) {
-            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "잠시 후 다시 시도해 주세요. 메일은 1분에 한 번 보낼 수 있습니다.");
+        if (!resetPerMinute.allow(id) || !resetPerHour.allow(id)) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "메일 요청이 너무 잦습니다. 잠시 후 다시 시도해 주세요.");
         }
-        if (lastReset.size() > MAX_TRACKED) {
-            lastReset.values().removeIf(t -> now.isAfter(t.plus(RESET_GAP))); // 기록이 계속 쌓이지 않게 지난 것은 지운다
-        }
-        lastReset.put(id, now);
         AdminUser u = users.findByEmail(id).filter(x -> AdminUser.ROLE_USER.equals(x.getRole())).orElse(null);
         if (u == null) {
             return;
@@ -127,9 +119,7 @@ public class AccountService {
     @Transactional
     public AdminUser changePassword(String email, String currentPassword, String newPassword) {
         AdminUser u = find(email);
-        if (!encoder.matches(currentPassword, u.getPassword())) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "지금 비밀번호가 맞지 않습니다.");
-        }
+        checkCurrentPassword(u, currentPassword);
         if (currentPassword.equals(newPassword)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "지금 비밀번호와 다른 비밀번호를 입력해 주세요.");
         }
@@ -139,13 +129,20 @@ public class AccountService {
         return saved;
     }
 
+    private void checkCurrentPassword(AdminUser u, String password) {
+        if (!passwordChecks.allow(u.getEmail())) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "비밀번호 확인을 여러 번 시도했습니다. 5분 뒤에 다시 시도해 주세요.");
+        }
+        if (!encoder.matches(password, u.getPassword())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "지금 비밀번호가 맞지 않습니다.");
+        }
+    }
+
     /** 비밀번호가 일치하면 회원 탈퇴 진행 */
     @Transactional
     public void withdraw(String email, String password) {
         AdminUser u = find(email);
-        if (!encoder.matches(password, u.getPassword())) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "지금 비밀번호가 맞지 않습니다.");
-        }
+        checkCurrentPassword(u, password);
 
         // 유저를 지우면 조회할 수 없으므로 검사 목록을 먼저 읽는다
         List<ExamFile> files = exams.findByUserId(u.getId());
