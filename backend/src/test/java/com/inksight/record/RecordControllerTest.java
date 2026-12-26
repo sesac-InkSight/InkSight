@@ -115,6 +115,31 @@ class RecordControllerTest {
         org.junit.jupiter.api.Assertions.assertEquals("날개가 곤충 같다", r.getInquiry());
     }
 
+    /** 검사 기록은 200자를 넘는 반응도 저장한다. 그런 반응이 있어도 단어 대체는 돼야 한다(더 길어지지만 않으면) */
+    @Test
+    void patchWordsWorksWithAlreadyLongResponses() throws Exception {
+        long id = exams.create(new CreateExamRequest("T-" + System.nanoTime(), null, "2026-12-11")).getId();
+        String untouched = "가".repeat(201);
+        String named = "홍길동" + "나".repeat(200);
+        mvc.perform(post("/api/record").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"examId\":" + id + ",\"responses\":[{\"card\":\"I\",\"response\":\"" + untouched
+                                + "\"},{\"card\":\"II\",\"response\":\"" + named + "\"}]}"))
+                .andExpect(status().isOk());
+
+        words(id, "홍길동", "A씨").andExpect(status().isOk()).andExpect(jsonPath("$.replaced").value(1));
+        org.junit.jupiter.api.Assertions.assertEquals("A씨" + "나".repeat(200),
+                exams.get(id).getResponses().get(1).getResponse());
+
+        // 200자를 넘는 쪽으로 더 늘리는 대체는 그대로 거절한다
+        words(id, "A씨", "어떤 사람").andExpect(status().isBadRequest());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions words(long id, String from, String to) throws Exception {
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/record/words")
+                .with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"examId\":" + id + ",\"words\":[{\"from\":\"" + from + "\",\"to\":\"" + to + "\"}]}"));
+    }
+
     @Test
     void getRecordAndAnalysisTakeExamIdQuery() throws Exception {
         long id = exams.create(new CreateExamRequest("T-" + System.nanoTime(), null, "2026-12-11")).getId();

@@ -17,8 +17,8 @@ from .llm import FatalLLMError, make_client
 from .prompts import load_prompt
 
 # [보고서 추가] 보고서 전용 설정 및 API 라우터
-from .report import report_settings
-from .report_api import create_report_router
+from .report import ReportError, report_settings
+from .report_api import create_report_router, report_error_handler
 
 from .schemas import ErrorBody, OcrResponse, SuggestRequest, SuggestResponse
 
@@ -82,6 +82,9 @@ def create_app(
             log.warning("인증 실패: %s %s", request.method, request.url.path)
             return JSONResponse(status_code=401, content={"message": "인증이 필요합니다."})
         return await call_next(request)
+
+    # 보고서 라우터 밖에서 ReportError가 나도 같은 형식으로 돌려준다
+    app.add_exception_handler(ReportError, report_error_handler)
 
     @app.exception_handler(RequestValidationError)
     async def invalid(_: Request, exc: RequestValidationError):

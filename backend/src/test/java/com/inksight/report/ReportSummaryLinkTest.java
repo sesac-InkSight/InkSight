@@ -278,7 +278,7 @@ class ReportSummaryLinkTest {
             Map<String, Object> depi = (Map<String, Object>) ((Map<String, Object>) m.get("specialIndices")).get("DEPI");
             assertThat(depi).containsEntry("score", 6).containsEntry("met", List.of("수정됨"));
             assertThat((Map<String, Object>) m.get("core")).doesNotContainEntry("R", 14).doesNotContainEntry("EB", ratio(3, 2.5));
-            verify(summaries, times(1)).findByExamId(ID);
+            verify(summaries, times(2)).findByExamId(ID); // AI에 보내기 전, 저장 전 비교
         }
 
         @Test
