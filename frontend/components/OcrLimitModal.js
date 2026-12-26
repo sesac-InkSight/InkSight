@@ -16,7 +16,7 @@ export default function OcrLimitModal({ limit, used, onClose }) {
         </p>
         <p>
           [이미지 분석]을 한 번 누를 때 1회로 세며(사진은 한 번에 10장까지), 올린 사진을 지워도 돌아오지 않습니다. [다시 읽기]도 1회가 더 듭니다.
-          서버를 다시 켜면 횟수는 처음으로 돌아갑니다.
+          서버를 다시 켜도 횟수는 그대로입니다.
         </p>
         <div className={styles.buttons}>
           <button className="btn pri" onClick={onClose} autoFocus>
