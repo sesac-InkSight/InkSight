@@ -37,6 +37,7 @@ public class AdminUserController {
         admins.changePassword(auth.getName(), body.currentPassword(), body.newPassword());
         sessions.revokeAll(auth.getName());
         sessions.markLogin(req.getSession(true));
+        req.changeSessionId(); // 세션 번호를 도난당했어도 비밀번호를 바꾸면 그 번호는 더 쓸 수 없다
         return new AdminDtos.Me(true, auth.getName());
     }
 

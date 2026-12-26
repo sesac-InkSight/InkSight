@@ -10,7 +10,7 @@ public final class AccountDtos {
     private AccountDtos() {}
 
     /** 영문과 숫자를 모두 넣은 8~72자(72자는 bcrypt 한도) */
-    static final String PASSWORD_RULE = "^(?=.*[A-Za-z])(?=.*\\d).{8,72}$";
+    public static final String PASSWORD_RULE = "^(?=.*[A-Za-z])(?=.*\\d).{8,72}$";
     static final String PASSWORD_MESSAGE = "비밀번호는 영문과 숫자를 모두 넣어 8~72자로 입력해 주세요.";
     static final String EMAIL_MESSAGE = "올바른 이메일 주소를 입력해 주세요.";
 

@@ -38,6 +38,13 @@ public class PasswordMailer {
         this.logFallback = logFallback;
     }
 
+    /** 메일을 보낼 수 없는 설정이면 실패를 알린다. 뒤에서 도는 sendResetLink의 예외는 요청한 사람에게 가지 않아서 따로 확인한다 */
+    public void checkAvailable() {
+        if (!logFallback && sender.getIfAvailable() == null) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "지금은 메일을 보낼 수 없습니다.");
+        }
+    }
+
     /**
      * 뒤에서 보낸다. 요청 안에서 보내면 가입한 이메일만 응답이 느려져서, 응답 시간으로 가입 여부를 알 수 있다.
      * 그래서 보내지 못해도 요청한 사람에게는 알리지 못한다. 실패는 서버 로그에 남는다(메일 서버 설정을 확인한다).
@@ -48,9 +55,10 @@ public class PasswordMailer {
         if (mail == null) {
             if (logFallback) {
                 log.warn("[개발용] 메일 서버 설정이 없어 메일을 보내지 않았습니다. {} 의 비밀번호 재설정 링크: {}", to, link);
-                return;
+            } else {
+                log.warn("메일 서버가 설정되지 않아 비밀번호 재설정 메일을 보내지 못했습니다."); // 링크는 로그에 남기지 않는다
             }
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "메일 서버가 설정되지 않아 재설정 링크를 보낼 수 없습니다.");
+            return;
         }
         try {
             MimeMessage m = mail.createMimeMessage();
@@ -64,7 +72,6 @@ public class PasswordMailer {
             mail.send(m);
         } catch (MailException | MessagingException | UnsupportedEncodingException e) {
             log.warn("비밀번호 재설정 메일 발송 실패: {}", e.getMessage()); // 링크는 로그에 남기지 않는다
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.");
         }
     }
 
@@ -73,12 +80,12 @@ public class PasswordMailer {
         return """
                 InkSight 비밀번호 재설정을 요청하셨습니다.
 
-                아래 링크에서 새 비밀번호를 정해 주세요. 링크는 30분 동안만 쓸 수 있고, 한 번 쓰면 못 씁니다.
+                아래 링크에서 새 비밀번호를 정해 주세요. 링크는 %d분 동안만 쓸 수 있고, 한 번 쓰면 못 씁니다.
                 %s
 
                 직접 요청하지 않았다면 이 메일을 무시하세요. 링크를 누르기 전에는 비밀번호가 바뀌지 않습니다.
                 이 메일은 발신 전용이라 답장을 받지 않습니다.
-                """.formatted(link);
+                """.formatted(ResetToken.TTL.toMinutes(), link);
     }
 
     /** 표와 인라인 스타일만 쓴다. 메일 앱은 외부 CSS와 스크립트를 무시한다 */
@@ -92,9 +99,9 @@ public class PasswordMailer {
                 <tr><td style="font-size:20px;font-weight:bold;padding-bottom:16px;">Ink<span style="color:#4f46e5;">Sight</span></td></tr>
                 <tr><td style="font-size:15px;line-height:1.6;padding-bottom:8px;">비밀번호 재설정을 요청하셨습니다.<br>아래 버튼을 눌러 새 비밀번호를 정해 주세요.</td></tr>
                 <tr><td align="center" style="padding:24px 0 8px;"><a href="%s" style="display:inline-block;padding:12px 28px;background:#4f46e5;color:#ffffff;text-decoration:none;border-radius:6px;font-size:15px;">비밀번호 재설정</a></td></tr>
-                <tr><td style="font-size:13px;line-height:1.6;color:#667085;padding-top:16px;">링크는 30분 동안만 쓸 수 있고, 한 번 쓰면 못 씁니다.<br>버튼이 눌리지 않으면 아래 주소를 브라우저에 붙여 넣어 주세요.<br><span style="word-break:break-all;">%s</span></td></tr>
+                <tr><td style="font-size:13px;line-height:1.6;color:#667085;padding-top:16px;">링크는 %d분 동안만 쓸 수 있고, 한 번 쓰면 못 씁니다.<br>버튼이 눌리지 않으면 아래 주소를 브라우저에 붙여 넣어 주세요.<br><span style="word-break:break-all;">%s</span></td></tr>
                 <tr><td style="font-size:12px;line-height:1.6;color:#667085;padding-top:24px;">직접 요청하지 않았다면 이 메일을 무시하세요. 링크를 누르기 전에는 비밀번호가 바뀌지 않습니다.<br>이 메일은 발신 전용이라 답장을 받지 않습니다.</td></tr>
                 </table></td></tr></table></body></html>
-                """.formatted(url, url);
+                """.formatted(url, ResetToken.TTL.toMinutes(), url);
     }
 }
