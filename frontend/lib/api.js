@@ -17,26 +17,20 @@ const needsCsrf = (method, path) => !["GET", "HEAD", "OPTIONS"].includes(method)
 async function csrfToken() {
   if (!csrf) {
     const res = await fetch(API_BASE + "/api/account/csrf", { credentials: "include" });
+    if (!res.ok) throw await failure(res); // 실패한 응답은 토큰으로 저장하지 않는다
     csrf = await res.json();
   }
-  const row = document.cookie.split("; ").find(c => c.startsWith("XSRF-TOKEN="));
-  csrf.cookie = row ? row.split("XSRF-TOKEN=")[1] : null;
+  return csrf;
 }
-
-export const resetCsrf = () => {
-  csrf = null;
-};
 
 async function send(method, path, body) {
   const headers = {};
   // 파일을 올릴 때(FormData)는 브라우저가 경계 문자열이 든 Content-Type을 직접 붙이므로 우리가 정하지 않는다
   const upload = body instanceof FormData;
   if (body !== undefined && !upload) headers["Content-Type"] = "application/json";
-  if (!csrf) {
-    await csrfToken();
-  }
   if (needsCsrf(method, path)) {
-    headers[csrf.headerName] = csrf.cookie;
+    const { headerName, token } = await csrfToken();
+    headers[headerName] = token; // 쿠키는 다른 도메인이면 읽을 수 없어서 응답 본문의 토큰을 쓴다
   }
   return fetch(API_BASE + path, {
     method,
@@ -62,8 +56,8 @@ async function failure(res, fallback = "요청을 처리하지 못했습니다."
 
 // 로그인 상태를 묻거나 로그인·가입·재설정을 하는 요청은 401이 "틀린 입력"이나 "로그인 안 됨"이라는 정상 답이라 화면을 옮기지 않는다
 const AUTH_FLOW = /^\/api\/(auth|account)\/(me|login|logout|signup|signup-open|password\/reset)/;
-// 검사 기록 화면은 입력 중인 내용을 지키려고 옮기지 않는다. 화면이 안내를 띄우고, 다른 탭에서 로그인하면 저장이 이어진다
-const AUTH_PAGES = /^\/((admin\/)?(login|signup|forgot-password|reset-password)|exams\/\d+\/(record|analysis))(\/|$)/;
+// 검사 기록·분석·공지 관리 화면은 입력 중인 내용을 지키려고 옮기지 않는다. 화면이 안내를 띄우고, 다른 탭에서 로그인하면 저장이 이어진다
+const AUTH_PAGES = /^\/((admin\/)?(login|signup|forgot-password|reset-password)|exams\/\d+\/(record|analysis)|admin\/notices)(\/|$)/;
 
 // 로그인이 풀린 채 다른 요청이 401을 받으면 해당 로그인 화면으로 보낸다. 이미 로그인 관련 화면이면 그대로 둔다
 function redirectToLogin(path) {
@@ -77,10 +71,11 @@ async function request(method, path, body, fallback) {
     res = await send(method, path, body);
     // 세션이 바뀌어 토큰이 낡았으면 한 번만 새 토큰으로 다시 보낸다
     if (res.status === 403 && needsCsrf(method, path)) {
-      resetCsrf();
+      csrf = null;
       res = await send(method, path, body);
     }
-  } catch {
+  } catch (e) {
+    if (e instanceof ApiError) throw e; // 토큰을 받다가 서버가 알려 준 실패
     throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
   }
   if (!res.ok) {
@@ -107,7 +102,10 @@ async function saveFile(path, fallbackName, failMessage) {
   } catch {
     throw new ApiError(0, "서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.");
   }
-  if (!res.ok) throw await failure(res, failMessage);
+  if (!res.ok) {
+    if (res.status === 401) redirectToLogin(path);
+    throw await failure(res, failMessage);
+  }
   const blob = await res.blob();
   const cd = res.headers.get("Content-Disposition") || "";
   const star = /filename\*=UTF-8''([^;]+)/i.exec(cd);
@@ -199,24 +197,10 @@ export const api = {
 
   // 임상심리사 계정(이메일이 곧 아이디)
   accountMe: () => request("GET", "/api/account/me"),
-  accountSignup: async (body) => {
-    const r = await request("POST", "/api/account/signup", body);
-    resetCsrf();
-    return r;
-  },
-  accountLogin: async (body) => {
-    const r = await request("POST", "/api/account/login", body);
-    resetCsrf();
-    return r;
-  },
-  accountLogout: async () => {
-    await request("POST", "/api/account/logout");
-    resetCsrf();
-  },
-  accountWithdraw: async (body) => {
-    await request("DELETE", "/api/account/withdraw", body);
-    resetCsrf();
-  },
+  accountSignup: (body) => request("POST", "/api/account/signup", body),
+  accountLogin: (body) => request("POST", "/api/account/login", body),
+  accountLogout: () => request("POST", "/api/account/logout"),
+  accountWithdraw: (body) => request("DELETE", "/api/account/withdraw", body),
   resetPassword: (email) => request("POST", "/api/account/password/reset", { email }),
   confirmReset: (token, newPassword) => request("POST", "/api/account/password/reset/confirm", { token, newPassword }),
   changePassword: (body) => request("POST", "/api/account/password", body),
@@ -225,20 +209,9 @@ export const api = {
   // 관리자 로그인
   me: () => request("GET", "/api/auth/me"),
   signupOpen: () => request("GET", "/api/auth/signup-open"),
-  signup: async (body) => {
-    const r = await request("POST", "/api/auth/signup", body);
-    resetCsrf();
-    return r;
-  },
-  login: async (body) => {
-    const r = await request("POST", "/api/auth/login", body);
-    resetCsrf();
-    return r;
-  },
-  logout: async () => {
-    await request("POST", "/api/auth/logout");
-    resetCsrf();
-  },
+  signup: (body) => request("POST", "/api/auth/signup", body),
+  login: (body) => request("POST", "/api/auth/login", body),
+  logout: () => request("POST", "/api/auth/logout"),
 
   // 관리자 전용
   adminInquiries: ({ state, category, page = 0, size = 10 } = {}) =>
