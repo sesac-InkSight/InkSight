@@ -255,6 +255,7 @@ export const api = {
   addAdmin: (body) => request("POST", "/api/admin/users", body),
   forceLogout: (loginId) => request("POST", "/api/admin/users/logout/" + encodeURIComponent(loginId) + "/force"),
   forceLogoutAll: () => request("POST", "/api/admin/users/logout/force/all"),
+  deleteAdmin: (id) => request("DELETE", `/api/admin/users/${id}`),
   // AI 정확도: 수락률·항목별/카드별 수정률·확신도별·버전별
   aiAccuracy: ({ from, to, model, promptVersion } = {}) =>
     request("GET", `/api/admin/ai/accuracy?${qs({ from, to, model, promptVersion })}`),
