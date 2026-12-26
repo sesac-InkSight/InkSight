@@ -90,6 +90,8 @@ export default function OcrPage() {
   const saveRef = useRef(null);
   const recordLinkRef = useRef(null);
   const previews = useRef({});
+  const fileRef = useRef(null); // 사진 선택 칸
+  const addRowRef = useRef(null);
 
   useEffect(() => {
     alive.current = true; // 개발 모드(StrictMode)는 효과를 한 번 지웠다 다시 켠다
@@ -165,7 +167,8 @@ export default function OcrPage() {
     gone.current.add(itemId);
     if (previews.current[itemId]) URL.revokeObjectURL(previews.current[itemId]);
     delete previews.current[itemId];
-    setItems((list) => list.filter((it) => it.id !== itemId));
+    flushSync(() => setItems((list) => list.filter((it) => it.id !== itemId)));
+    fileRef.current?.focus(); // 누른 [삭제]가 없어진다. 사진 선택 칸은 사진 수가 바뀌면 새로 그려지므로 그린 뒤에 옮긴다
   };
 
   const move = (itemId, dir) =>
@@ -271,7 +274,16 @@ export default function OcrPage() {
 
   const editRow = (itemId, key, p) =>
     patch(itemId, (it) => ({ rows: it.rows.map((r) => (r.key === key ? { ...r, ...p } : r)) }));
-  const removeRow = (itemId, key) => patch(itemId, (it) => ({ rows: it.rows.filter((r) => r.key !== key) }));
+  const focusRow = (key) => document.getElementById(`ocr-${key}`)?.focus();
+  const removeRow = (itemId, key) => {
+    const list = shown.filter((r) => !r.locked);
+    const i = list.findIndex((r) => r.key === key);
+    const near = list[i + 1] ?? list[i - 1];
+    // 누른 [삭제]가 없어지므로 옆 행으로, 이 카드에 남는 행이 없으면 [+ 행 추가]로 옮긴다(표까지 사라지면 사진 선택으로)
+    if (near) focusRow(near.key);
+    else (rows.length > 1 ? addRowRef : fileRef).current?.focus();
+    patch(itemId, (it) => ({ rows: it.rows.filter((r) => r.key !== key) }));
+  };
   const addRow = () => {
     const target = items.find((it) => it.job?.status === "DONE");
     if (!target) return;
@@ -462,6 +474,7 @@ export default function OcrPage() {
             <b>{isDragging ? "여기에 놓으세요" : "사진 선택"}</b>
             <span className={styles.pickSub}>클릭하거나 사진을 여기로 끌어다 놓으세요 (JPEG·PNG)</span>
             <input
+              ref={fileRef}
               type="file"
               multiple
               accept="image/jpeg,image/png"
@@ -660,7 +673,10 @@ export default function OcrPage() {
                         {r.needsReview && editable && !r.locked && (
                           <button
                             className="btn sm"
-                            onClick={() => editRow(r.itemId, r.key, { needsReview: false })}
+                            onClick={() => {
+                              focusRow(r.key); // 누른 버튼이 없어지므로 그 행의 반응 칸으로 옮긴다
+                              editRow(r.itemId, r.key, { needsReview: false });
+                            }}
                             aria-label={`${i + 1}번 반응 확인했음`}
                           >
                             확인했음
@@ -675,6 +691,7 @@ export default function OcrPage() {
                       <label className={styles.field}>
                         <span>반응</span>
                         <input
+                          id={`ocr-${r.key}`}
                           className={styles.input}
                           aria-label={`${i + 1}번 반응`}
                           value={r.responseText}
@@ -699,7 +716,7 @@ export default function OcrPage() {
 
                 {editable && (
                   <div className={styles.actions}>
-                    <button className="btn sm" onClick={addRow}>
+                    <button ref={addRowRef} className="btn sm" onClick={addRow}>
                       + 이 카드에 행 추가
                     </button>
                     <span className="sp" />

@@ -133,6 +133,11 @@
   background: #fafbfc;
 }
 
+/* Tab으로 옮긴 버튼이 상단 막대나 이 막대 뒤에 숨지 않게, 브라우저가 화면을 밀 때 위아래를 비워 둔다 */
+html:has(.footer) {
+  scroll-padding: var(--topbar-h) 0 80px;
+}
+
 .finish {
   min-width: 320px;
   justify-content: center;
