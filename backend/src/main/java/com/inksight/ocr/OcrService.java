@@ -8,6 +8,7 @@ import com.inksight.exam.ExamFileRepository;
 import com.inksight.exam.ExamService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -188,12 +189,21 @@ public class OcrService {
     static final Duration STALE_AFTER = Duration.ofHours(24);
     private static final List<OcrStatus> OPEN = List.of(OcrStatus.PENDING, OcrStatus.RUNNING, OcrStatus.DONE);
 
+    /**
+     * 읽기를 기다리는 사진의 상한(모든 계정 합계). 실행기가 8장씩 읽으므로, 한 장에 30초면 마지막 사람이 2~3분 기다리는 양이다.
+     * shortcut: 세고 저장하는 사이에 다른 업로드가 끼면 몇 장 넘을 수 있다. 실제 읽기 시간을 재면 값을 조정한다.
+     */
+    static final int MAX_WAITING = 40;
+
     public OcrJob create(Long examId, MultipartFile file) {
         ExamFile exam = ownedExam(examId);
         if (jobs.countByExam_IdAndStatusInAndCreatedAtAfter(examId, OPEN, LocalDateTime.now().minus(OPEN_WINDOW))
                 >= MAX_OPEN_PHOTOS) {
             throw ApiException.conflict("한 번에 올릴 수 있는 사진은 최대 " + MAX_OPEN_PHOTOS
                     + "장입니다. 읽은 사진을 기록에 추가하거나 화면에서 삭제한 뒤 올려 주세요.");
+        }
+        if (jobs.countByStatus(OcrStatus.PENDING) >= MAX_WAITING) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "지금 이용자가 많아요. 잠시 뒤 다시 올려 주세요.");
         }
         if (file == null || file.isEmpty()) {
             throw ApiException.badRequest("사진 파일이 없습니다");
@@ -215,7 +225,7 @@ public class OcrService {
     /**
      * jpeg/png만 받는다(파일 앞부분으로 확인). 긴 변이 MAX_SIDE를 넘으면 줄이고, 투명 배경은 흰색으로 채워 JPEG로 만든다.
      */
-    byte[] toJpeg(MultipartFile file) {
+    public static byte[] toJpeg(MultipartFile file) {
         try {
             byte[] raw = file.getBytes();
             boolean jpg = raw.length > 3 && (raw[0] & 0xFF) == 0xFF && (raw[1] & 0xFF) == 0xD8;
@@ -371,13 +381,19 @@ public class OcrService {
      */
     @Async
     public void run(Long id, Runnable refund) { // refund: 쓴 횟수를 돌려주는 동작. 관리자처럼 세지 않았으면 null
+        // 차례를 기다리는 동안 시간 초과로 실패 처리됐으면 AI를 부르지 않는다. 확인과 변경을 한 번에 해야 그 사이에 바뀌지 않는다
+        boolean claimed = jobs.claim(id, OcrStatus.PENDING, OcrStatus.RUNNING, LocalDateTime.now()) == 1;
         OcrJob job = jobs.findById(id).orElse(null);
         if (job == null) {
             return;
         }
-        job.setStatus(OcrStatus.RUNNING);
-        job.setUpdatedAt(LocalDateTime.now());
-        jobs.save(job);
+        if (!claimed) {
+            if (refund != null) {
+                refund.run();
+            }
+            deleteImage(job);
+            return;
+        }
         try {
             OcrAi.Result r = ai.read(crypto.decryptBytes(Files.readAllBytes(Path.of(job.getImagePath()))));
             quota.clearExhausted();

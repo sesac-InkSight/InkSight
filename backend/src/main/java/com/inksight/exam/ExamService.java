@@ -1,5 +1,6 @@
 package com.inksight.exam;
 
+import com.inksight.ocr.OcrImages;
 import com.inksight.admin.CurrentUser;
 import com.inksight.common.ApiException;
 import org.springframework.http.HttpStatus;
@@ -48,9 +49,12 @@ public class ExamService {
     private final CurrentUser currentUser;
     private final ObjectMapper mapper = JsonMapper.builder().build();
 
+    private final OcrImages ocrImages;
+
     public ExamService(ExamFileRepository repository, ExamStorage storage, ExamCodingRepository codings,
                        CurrentUser currentUser,
-                       ExamReportStorage reports) {
+                       ExamReportStorage reports, OcrImages ocrImages) {
+        this.ocrImages = ocrImages;
         this.repository = repository;
         this.storage = storage;
         this.codings = codings;
@@ -434,6 +438,7 @@ public class ExamService {
     @Transactional
     public void delete(long id) {
         ExamFile f = locked(id);
+        ocrImages.deleteAfterCommit(id);
         repository.delete(f);
         storage.deleteAfterCommit(id, f.getFileName());
     }

@@ -113,6 +113,7 @@ export default function AdminInquiriesPage() {
                     <button className={styles.preview} onClick={() => setDetail(i)} title="눌러서 문의 전체 보기">
                       {i.text}
                     </button>
+                    {i.imageIds?.length > 0 && <div className="ex">이미지 {i.imageIds.length}장</div>}
                   </td>
                   <td>
                     {i.writer}
@@ -189,7 +190,16 @@ function InquiryDetail({ item, onClose, onChange }) {
             </select>
           </dd>
         </dl>
-        <div className={styles.fullText}>{item.text}</div>
+        <div className={styles.fullText}>
+          {item.text}
+          {item.imageIds?.map((id, n) => (
+            // 누르면 새 탭에서 원래 크기로 본다
+            <a key={id} href={api.inquiryImageUrl(id)} target="_blank" rel="noreferrer">
+              {/* eslint-disable-next-line @next/next/no-img-element -- 관리자 세션 쿠키로 받는 이미지라 next/image를 거칠 수 없다 */}
+              <img src={api.inquiryImageUrl(id)} alt={`첨부 이미지 ${n + 1}`} style={{ display: "block", maxWidth: "100%", marginTop: 8 }} />
+            </a>
+          ))}
+        </div>
       </div>
     </ModalShell>
   );
