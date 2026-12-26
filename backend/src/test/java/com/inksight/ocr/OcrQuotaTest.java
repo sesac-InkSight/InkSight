@@ -41,6 +41,14 @@ class OcrQuotaTest {
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Test
+    void consentIsRememberedPerAccount() throws Exception {
+        mvc.perform(get("/api/ocr/status").session(here)).andExpect(jsonPath("$.consented").value(false));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/ocr/consent").with(csrf()).session(here))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/ocr/status").session(here)).andExpect(jsonPath("$.consented").value(true));
+    }
+
+    @Test
     void usesSurviveARestart() {
         new OcrQuota(1, jdbc).use("account:restart", "run1");
 

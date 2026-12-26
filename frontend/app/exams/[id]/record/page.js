@@ -7,7 +7,7 @@ import { flushSync } from "react-dom";
 import CardCanvas from "@/components/CardCanvas";
 import ExamSteps from "@/components/ExamSteps";
 import ModalShell, { modalOpen } from "@/components/ModalShell";
-import OcrConsentModal, { allowOcrOnce } from "@/components/OcrConsentModal";
+import OcrConsentModal from "@/components/OcrConsentModal";
 import OcrUnavailableModal from "@/components/OcrUnavailableModal";
 import ReplaceWordsModal from "@/components/ReplaceWordsModal";
 import TopBar from "@/components/TopBar";
@@ -69,8 +69,9 @@ export default function RecordPage() {
     setCheckingOcr(true);
     try {
       const s = await api.getOcrStatus();
-      if (s.available) setAskConsent(true);
-      else setOcrBlocked(s.reason || "UNKNOWN");
+      if (!s.available) setOcrBlocked(s.reason || "UNKNOWN");
+      else if (s.consented) router.push(`/exams/${id}/ocr`);
+      else setAskConsent(true);
     } catch {
       setOcrBlocked("UNKNOWN");
     } finally {
@@ -345,7 +346,6 @@ export default function RecordPage() {
         <OcrConsentModal
           onRefuse={() => setAskConsent(false)}
           onAgree={() => {
-            allowOcrOnce();
             setAskConsent(false);
             router.push(`/exams/${id}/ocr`);
           }}

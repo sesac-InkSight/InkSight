@@ -177,6 +177,8 @@ export const api = {
   },
   // 이 서버에서 실제 AI로 사진을 읽을 수 있는지(키·연결 설정)
   getOcrStatus: () => request("GET", "/api/ocr/status"),
+  // 사진 읽기 개인정보 수집 동의를 계정에 저장한다. 다음부터는 동의 창을 띄우지 않는다
+  agreeOcr: () => request("POST", "/api/ocr/consent", undefined, "동의를 저장하지 못했습니다."),
   // 화면에 들어올 때 이전에 남은(기록에 추가하지 않은) 작업과 사진을 지운다
   discardOpenOcr: (examId) => request("DELETE", `/api/ocr?examId=${Number(examId)}`),
   // 화면에서 사진을 지울 때 서버의 작업과 사진 파일도 지운다(10장 제한에서도 빠진다)

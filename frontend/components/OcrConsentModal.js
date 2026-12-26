@@ -3,18 +3,27 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import ModalShell from "@/components/ModalShell";
+import { api } from "@/lib/api";
 import styles from "./OcrUnavailableModal.module.css";
-
-// 기록 화면에서 방금 동의했으면 사진 읽기 화면에서 다시 묻지 않는다.
-// 메모리에만 두므로 새로고침하거나 주소를 직접 치고 들어오면 다시 묻는다.
-let allowed = false;
-export const allowOcrOnce = () => {
-  allowed = true;
-};
 
 export default function OcrConsentModal({ onAgree, onRefuse }) {
   const [checked, setChecked] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
   const title = "개인정보 수집 동의";
+
+  // 서버에 저장된 뒤에야 넘어간다
+  const agree = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await api.agreeOcr();
+      onAgree();
+    } catch (e) {
+      setError(e.message);
+      setSaving(false);
+    }
+  };
   return (
     <ModalShell role="alertdialog" label={title} onClose={onRefuse}>
       <div className={styles.modal}>
@@ -27,11 +36,12 @@ export default function OcrConsentModal({ onAgree, onRefuse }) {
             동의합니다.
           </label>
         </p>
+        {error && <p role="alert">{error}</p>}
         <div className={styles.buttons} style={{ gap: 8 }}>
           <button className="btn" onClick={onRefuse}>
             거부
           </button>
-          <button className="btn pri" disabled={!checked} onClick={onAgree}>
+          <button className="btn pri" disabled={!checked || saving} onClick={agree}>
             동의하고 계속
           </button>
         </div>
@@ -40,12 +50,16 @@ export default function OcrConsentModal({ onAgree, onRefuse }) {
   );
 }
 
-// 동의하기 전에는 빈 화면에 창만 띄운다. 거부하면 처음 화면으로 보낸다.
+// 동의한 적이 없으면 빈 화면에 창만 띄운다. 거부하면 처음 화면으로 보낸다.
 export function OcrConsentGate({ children }) {
   const router = useRouter();
-  const [agreed, setAgreed] = useState(() => allowed);
+  const [agreed, setAgreed] = useState(null); // null: 동의했는지 확인하는 중
   useEffect(() => {
-    allowed = false; // 한 번 들어왔으면 다음에는 다시 묻는다
+    api
+      .getOcrStatus()
+      .then((s) => setAgreed(!!s.consented))
+      .catch(() => setAgreed(false));
   }, []);
+  if (agreed === null) return null;
   return agreed ? children : <OcrConsentModal onAgree={() => setAgreed(true)} onRefuse={() => router.replace("/")} />;
 }
