@@ -10,6 +10,9 @@ import styles from "./InquiryWidget.module.css";
 import board from "./Board.module.css";
 
 const EMPTY = { category: "기타", targetFunc: "", writer: "", text: "" };
+// 서버(InquiryService)와 같은 한도
+const MAX_IMAGES = 3;
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 // 모든 화면 우하단의 문의 버튼과 문의 창(로그인 없이). 소속 병원은 직접 쓰거나 추천에서 고르고, 비우면 익명.
 export default function InquiryWidget() {
@@ -18,6 +21,8 @@ export default function InquiryWidget() {
   const toast = useToast();
   const [options, setOptions] = useState(null);
   const [form, setForm] = useState(EMPTY);
+  const [images, setImages] = useState([]);
+  const [imageError, setImageError] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -30,6 +35,19 @@ export default function InquiryWidget() {
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
+  const addImages = (e) => {
+    const next = [...images, ...e.target.files];
+    e.target.value = ""; // 뺀 파일을 다시 고를 수 있게 비운다
+    const problem =
+      next.length > MAX_IMAGES
+        ? `이미지는 ${MAX_IMAGES}장까지 첨부할 수 있습니다.`
+        : next.reduce((sum, f) => sum + f.size, 0) > MAX_IMAGE_BYTES
+          ? "이미지는 합쳐서 10MB까지 첨부할 수 있습니다."
+          : "";
+    setImageError(problem);
+    if (!problem) setImages(next);
+  };
+
   const submit = async (e) => {
     e.preventDefault();
     setSaving(true);
@@ -39,9 +57,11 @@ export default function InquiryWidget() {
         targetFunc: form.targetFunc || null,
         writer: form.writer.trim() || null,
         text: form.text,
-      });
+      }, images);
       toast(`문의를 보냈습니다. 접수 번호 ${r.id}`);
       setForm(EMPTY);
+      setImages([]);
+      setImageError("");
       setShow(false);
     } catch (err) {
       toast(err.message, "error");
@@ -117,6 +137,22 @@ export default function InquiryWidget() {
                 onChange={set("text")}
               />
             </label>
+            <div className={board.field}>
+              <label htmlFor="inquiry-images">
+                <span>이미지 첨부 (선택, JPEG·PNG {MAX_IMAGES}장까지, 합쳐서 10MB)</span>
+              </label>
+              <input id="inquiry-images" type="file" accept="image/jpeg,image/png" multiple onChange={addImages} />
+              <span className="ex">내담자 정보가 보이는 화면은 가리고 올려 주세요.</span>
+              {imageError && <div className="error" role="alert">{imageError}</div>}
+              {images.map((f, i) => (
+                <div key={i}>
+                  {f.name}{" "}
+                  <button type="button" className="btn sm" aria-label={`${f.name} 빼기`} onClick={() => setImages(images.filter((x) => x !== f))}>
+                    빼기
+                  </button>
+                </div>
+              ))}
+            </div>
             <div className={board.buttons}>
               <span className="ex" style={{ marginRight: "auto" }}>
                 {form.text.length} / 4000

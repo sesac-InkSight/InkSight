@@ -194,7 +194,15 @@ export const api = {
   getNotice: (id) => request("GET", `/api/notices/${id}`),
   inquiryOptions: () => request("GET", "/api/inquiries/options"),
   searchHospitals: (q, limit = 20) => request("GET", `/api/hospitals?${qs({ q, limit })}`),
-  createInquiry: (body) => request("POST", "/api/inquiries", body),
+  // 이미지가 있으면 내용(JSON)과 함께 multipart로 보낸다
+  createInquiry: (body, images = []) => {
+    if (images.length === 0) return request("POST", "/api/inquiries", body);
+    const form = new FormData();
+    form.append("inquiry", new Blob([JSON.stringify(body)], { type: "application/json" }));
+    images.forEach((image) => form.append("images", image));
+    return request("POST", "/api/inquiries", form, "문의를 보내지 못했습니다.");
+  },
+  inquiryImageUrl: (imageId) => `${API_BASE}/api/admin/inquiries/images/${imageId}`,
 
   // 임상심리사 계정(이메일이 곧 아이디)
   accountMe: () => request("GET", "/api/account/me"),

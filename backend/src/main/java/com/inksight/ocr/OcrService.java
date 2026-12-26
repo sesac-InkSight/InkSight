@@ -215,7 +215,7 @@ public class OcrService {
     /**
      * jpeg/png만 받는다(파일 앞부분으로 확인). 긴 변이 MAX_SIDE를 넘으면 줄이고, 투명 배경은 흰색으로 채워 JPEG로 만든다.
      */
-    byte[] toJpeg(MultipartFile file) {
+    public static byte[] toJpeg(MultipartFile file) {
         try {
             byte[] raw = file.getBytes();
             boolean jpg = raw.length > 3 && (raw[0] & 0xFF) == 0xFF && (raw[1] & 0xFF) == 0xD8;
