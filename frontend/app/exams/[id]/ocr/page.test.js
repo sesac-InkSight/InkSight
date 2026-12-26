@@ -51,7 +51,7 @@ const click = async (el) => {
 // 사진을 올리고 읽기가 끝날 때까지 간다
 const readPhoto = async () => {
   const input = host.querySelector('input[type="file"]');
-  Object.defineProperty(input, "files", { value: [new File(["x"], "a.jpg", { type: "image/jpeg" })] });
+  Object.defineProperty(input, "files", { value: [new File(["x"], "a.jpg", { type: "image/jpeg" })], configurable: true });
   await act(async () => {
     input.dispatchEvent(new Event("change", { bubbles: true }));
   });
