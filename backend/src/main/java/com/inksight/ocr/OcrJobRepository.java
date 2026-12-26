@@ -13,6 +13,9 @@ public interface OcrJobRepository extends JpaRepository<OcrJob, Long> {
 
     List<OcrJob> findByExam_IdAndStatusNot(Long examId, OcrStatus status);
 
+    @Query("select j.imagePath from OcrJob j where j.exam.id = :examId")
+    List<String> findImagePaths(@Param("examId") Long examId);
+
     /** 읽는 중(PENDING·RUNNING)인데 before보다 전에 시작된 작업을 실패로 바꾼다. 바꾼 수를 돌려준다. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update OcrJob j set j.status = :to, j.error = :message, j.updatedAt = :now "
