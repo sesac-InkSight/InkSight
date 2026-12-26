@@ -80,10 +80,10 @@ class OcrQueueTest {
     @Test
     void jobAlreadyFailedWhileWaitingIsSkippedAndTheCountIsRefunded() {
         OcrJob j = job(exam(), OcrStatus.FAILED);
-        quota.use("account:waiter");
+        Runnable refund = quota.use("account:waiter", "run1");
         OcrService direct = AopTestUtils.getUltimateTargetObject(service); // @Async를 거치지 않고 바로 실행한다
 
-        direct.run(j.getId(), "account:waiter");
+        direct.run(j.getId(), refund);
 
         verifyNoInteractions(ai);
         assertThat(jobs.findById(j.getId()).orElseThrow().getStatus()).isEqualTo(OcrStatus.FAILED);

@@ -11,11 +11,11 @@ export default function OcrLimitModal({ limit, used, onClose }) {
       <div className={styles.modal}>
         <h2>{title}</h2>
         <p>
-          AI 사용량(토큰)을 아끼려고 계정당 사진 <b>{limit}장</b>까지만 읽을 수 있습니다. 지금까지 {used}장을 썼고,{" "}
-          <b>{Math.max(0, limit - used)}장</b> 남았습니다.
+          AI 사용량(토큰)을 아끼려고 계정당 사진 읽기는 <b>{limit}회</b>까지만 쓸 수 있습니다. 지금까지 {used}회를 썼고,{" "}
+          <b>{Math.max(0, limit - used)}회</b> 남았습니다.
         </p>
         <p>
-          사진을 한 장 올릴 때마다 1회로 세며, 올린 사진을 지워도 돌아오지 않습니다. 같은 사진을 다시 읽어도 1회가 더 듭니다.
+          [이미지 분석]을 한 번 누를 때 1회로 세며(사진은 한 번에 10장까지), 올린 사진을 지워도 돌아오지 않습니다. [다시 읽기]도 1회가 더 듭니다.
           서버를 다시 켜면 횟수는 처음으로 돌아갑니다.
         </p>
         <div className={styles.buttons}>

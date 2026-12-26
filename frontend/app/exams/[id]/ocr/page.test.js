@@ -20,7 +20,7 @@ vi.mock("@/components/TopBar", async () => {
 vi.mock("@/lib/shrinkImage", () => ({ shrinkImage: async (f) => f }));
 vi.mock("@/lib/notify", () => ({ askNotifyPermission: () => {}, notify: () => {} }));
 // 서버 상태. quotaOut이면 사진 읽기 AI 사용량이 바닥난 것이고, 그때 올린 사진은 읽지 못한다
-const server = vi.hoisted(() => ({ quotaOut: false, jobs: 0 }));
+const server = vi.hoisted(() => ({ quotaOut: false, jobs: 0, batches: [] }));
 vi.mock("@/lib/api", () => ({
   CARDS: ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"],
   api: {
@@ -28,7 +28,7 @@ vi.mock("@/lib/api", () => ({
       server.quotaOut ? { available: false, reason: "AI_QUOTA_EXHAUSTED", limit: 0, used: 0 } : { available: true, limit: 0, used: 0 },
     discardOpenOcr: async () => {},
     deleteOcr: async () => {},
-    uploadOcr: async () => ({ id: ++server.jobs, status: "PENDING" }),
+    uploadOcr: async (_, __, batch) => (server.batches.push(batch), { id: ++server.jobs, status: "PENDING" }),
     getOcr: async (id) =>
       server.quotaOut
         ? { id, status: "FAILED", error: "AI 사용량을 모두 썼습니다" }
@@ -140,4 +140,24 @@ describe("AI 사용량이 바닥날 때", () => {
     expect(host.textContent).toContain("AI 사용량을 모두 써서 사진을 읽을 수 없습니다");
     expect(host.querySelector('input[type="file"]')).toBeNull();
   });
+});
+
+it("한 번 누른 [이미지 분석]의 사진들은 같은 번호로 올려 1회로 센다", async () => {
+  server.batches.length = 0;
+  const pickAndRead = async (...names) => {
+    const input = host.querySelector('input[type="file"]');
+    Object.defineProperty(input, "files", { value: names.map((n) => new File(["x"], n, { type: "image/jpeg" })), configurable: true });
+    await act(async () => {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await click(button("이미지 분석"));
+  };
+
+  await pickAndRead("a.jpg", "b.jpg");
+  await pickAndRead("c.jpg");
+
+  const [first, second, third] = server.batches;
+  expect(first).toBeTruthy();
+  expect(second).toBe(first);
+  expect(third).not.toBe(first);
 });
