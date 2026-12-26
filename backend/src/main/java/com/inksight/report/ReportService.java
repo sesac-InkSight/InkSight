@@ -141,6 +141,13 @@ public class ReportService {
                 );
             }
 
+            // 초안을 쓰는 동안 다른 탭에서 고쳤을 수 있다. 처음 읽은 문서를 저장하면 그 수정이 되돌아간다.
+            doc = exams.get(examId);
+            if (doc.getState() != ExamState.SUMMARY
+                    || !loadLatestSummary(doc).sections().equals(latestSummary.sections())) {
+                throw ApiException.conflict("보고서를 만드는 동안 검사가 바뀌어 초안을 버렸습니다. 새로 고친 뒤 점수를 다시 확정해 주세요.");
+            }
+
             // AI 생성 성공 후 사용한 최종 요약표를 검사 문서에 보존한다.
             latestSummary.setConfirmed(true);
             doc.setSummary(latestSummary);
