@@ -23,13 +23,14 @@ export default function AdminFrame({ children, centered = false }) {
   const toast = useToast();
   const [me, setMe] = useState(null);
   const [reloading, setReloading] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     api
       .me()
       .then((m) => (m.loggedIn ? setMe(m) : router.replace("/admin/login")))
-      .catch((e) => toast(e.message, "error"));
-  }, [router, toast]);
+      .catch((e) => setError(e.message));
+  }, [router]);
 
   const logout = async () => {
     try {
@@ -54,7 +55,20 @@ export default function AdminFrame({ children, centered = false }) {
     }
   };
 
-  if (!me) return <TopBar />;
+  if (!me)
+    return (
+      <>
+        <TopBar />
+        {error && (
+          <main id="main" className="wrap">
+            <div className="error" role="alert">{error}</div>
+            <button type="button" className="btn pri sm" onClick={() => window.location.reload()}>
+              다시 시도
+            </button>
+          </main>
+        )}
+      </>
+    );
   return (
     <>
       <TopBar>

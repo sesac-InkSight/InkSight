@@ -13,6 +13,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface ExamFileRepository extends JpaRepository<ExamFile, Long> {
 
+    boolean existsByUserId(Long userId);
+
     @Query("""
             select distinct f.clientCode from ExamFile f
             where f.userId = :userId and lower(f.clientCode) like lower(concat('%', :q, '%'))
