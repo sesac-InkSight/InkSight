@@ -87,38 +87,40 @@ export default function NoticesPage() {
   return (
     <>
       <TopBar />
-      <section className={styles.hero}>
-        <p className={styles.eyebrow}>NOTICE</p>
-        <h1>InkSight 공지사항</h1>
-        <p className={styles.lead}>서비스 소식, 점검 일정, 기능 변경을 가장 먼저 알려 드립니다.</p>
-        <p className={styles.sub}>
-          중요한 공지가 위에 보입니다. 궁금한 점은 오른쪽 아래 [문의하기]로 남겨 주세요.
-        </p>
-        <ul className={styles.legend} aria-label="중요도 구분">
-          {[1, 2, 3, 4].map((v) => (
-            <li key={v}>
-              <span className={`${styles.dot} tone-${v}`} />
-              {priorityOf(v).label}
-            </li>
-          ))}
-        </ul>
-      </section>
+      <main id="main">
+        <section className={styles.hero}>
+          <p className={styles.eyebrow}>NOTICE</p>
+          <h1>InkSight 공지사항</h1>
+          <p className={styles.lead}>서비스 소식, 점검 일정, 기능 변경을 가장 먼저 알려 드립니다.</p>
+          <p className={styles.sub}>
+            중요한 공지가 위에 보입니다. 궁금한 점은 오른쪽 아래 [문의하기]로 남겨 주세요.
+          </p>
+          <ul className={styles.legend} aria-label="중요도 구분">
+            {[1, 2, 3, 4].map((v) => (
+              <li key={v}>
+                <span className={`${styles.dot} tone-${v}`} />
+                {priorityOf(v).label}
+              </li>
+            ))}
+          </ul>
+        </section>
 
-      <main id="main" className={styles.wrap}>
-        {error && <div className="error" role="alert">{error}</div>}
-        {pinned && !pinnedInList && (
+        <div className={styles.wrap}>
+          {error && <div className="error" role="alert">{error}</div>}
+          {pinned && !pinnedInList && (
+            <div className={styles.list}>
+              <NoticeRow n={pinned} open={open === pinned.id} onToggle={() => toggle(pinned.id)} />
+            </div>
+          )}
           <div className={styles.list}>
-            <NoticeRow n={pinned} open={open === pinned.id} onToggle={() => toggle(pinned.id)} />
+            {data?.items.map((n) => (
+              <NoticeRow key={n.id} n={n} open={open === n.id} onToggle={() => toggle(n.id)} />
+            ))}
+            {data && data.items.length === 0 && <div className={styles.empty}>아직 공지사항이 없습니다.</div>}
+            {!data && !error && <div className={styles.empty}>불러오는 중…</div>}
           </div>
-        )}
-        <div className={styles.list}>
-          {data?.items.map((n) => (
-            <NoticeRow key={n.id} n={n} open={open === n.id} onToggle={() => toggle(n.id)} />
-          ))}
-          {data && data.items.length === 0 && <div className={styles.empty}>아직 공지사항이 없습니다.</div>}
-          {!data && !error && <div className={styles.empty}>불러오는 중…</div>}
+          <Pager data={data} page={page} setPage={setPage} />
         </div>
-        <Pager data={data} page={page} setPage={setPage} />
       </main>
     </>
   );

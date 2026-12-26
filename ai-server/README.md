@@ -92,6 +92,7 @@ npx promptfoo eval      # 결과 보기: npx promptfoo view
 ## 시험
 
 ```bash
+python -m pip install -r requirements-report-test.txt
 python -m pytest
 ```
 
