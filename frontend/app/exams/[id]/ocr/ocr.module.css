@@ -213,10 +213,6 @@
   border-color: var(--accent);
   color: #fff;
 }
-.tab.done:not(.on) {
-  border-color: #10b981;
-  color: #047857;
-}
 .mark {
   margin-right: 4px;
   font-weight: 800;
