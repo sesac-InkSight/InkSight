@@ -101,6 +101,17 @@ class OcrQuotaTest {
         mvc.perform(get("/api/ocr/status").session(here)).andExpect(jsonPath("$.used").value(1));
     }
 
+    @Test
+    void documentsOfOneRunCountOnce() throws Exception {
+        long exam = exams.create(new CreateExamRequest("I-" + System.nanoTime(), null, "2026-12-13")).getId();
+        for (int i = 0; i < 3; i++) {
+            mvc.perform(multipart("/api/ocr/import").with(csrf()).session(here).param("examId", String.valueOf(exam)).param("batch", "run1")
+                            .file(new MockMultipartFile("file", "a.txt", "text/plain", "I".getBytes())))
+                    .andExpect(status().isAccepted());
+        }
+        mvc.perform(get("/api/ocr/status").session(here)).andExpect(jsonPath("$.used").value(1));
+    }
+
     private void upload(long exam, byte[] bytes) throws Exception {
         mvc.perform(multipart("/api/ocr").with(csrf()).session(here).param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", bytes)));
     }

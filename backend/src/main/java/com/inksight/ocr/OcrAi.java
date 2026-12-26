@@ -7,4 +7,7 @@ public interface OcrAi {
     record Result(String rawText, String model, long inputTokens, long outputTokens) {}
 
     Result read(byte[] jpeg);
+
+    /** 불러오기: 문서 파일(docx·hwpx·pdf·txt)을 읽는다. 결과 형식은 사진 읽기와 같다. */
+    Result readDocument(byte[] file, String ext);
 }

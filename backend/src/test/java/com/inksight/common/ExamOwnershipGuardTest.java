@@ -79,6 +79,7 @@ class ExamOwnershipGuardTest {
             c("POST /api/record/submit", "/api/record/submit", RECORD),
             c("GET /api/analysis", "/api/analysis?examId={exam}", null),
             c("POST /api/ocr", "/api/ocr?examId={exam}", "multipart"),
+            c("POST /api/ocr/import", "/api/ocr/import?examId={exam}", "multipart"),
             c("DELETE /api/ocr", "/api/ocr?examId={exam}", null),
             c("GET /api/ocr/{jobId}", "/api/ocr/{job}", null),
             c("GET /api/ocr/{jobId}/image", "/api/ocr/{job}/image", null),

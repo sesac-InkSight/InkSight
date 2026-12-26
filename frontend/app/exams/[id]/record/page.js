@@ -62,14 +62,14 @@ export default function RecordPage() {
   const [ocrBlocked, setOcrBlocked] = useState(null); // 사진 읽기를 쓸 수 없을 때 그 이유
   const [checkingOcr, setCheckingOcr] = useState(false);
 
-  const [askConsent, setAskConsent] = useState(false); // 사진 읽기 화면으로 가기 전 동의 창
+  const [askConsent, setAskConsent] = useState(null); // 동의를 받고 갈 화면: "ocr"(사진 읽기) | "import"(불러오기)
 
   // 이 서버에서 사진 읽기(AI)를 쓸 수 있을 때만 다음 화면으로 넘어간다
-  const openOcr = async () => {
+  const openOcr = async (target) => {
     setCheckingOcr(true);
     try {
       const s = await api.getOcrStatus();
-      if (s.available) setAskConsent(true);
+      if (s.available) setAskConsent(target);
       else setOcrBlocked(s.reason || "UNKNOWN");
     } catch {
       setOcrBlocked("UNKNOWN");
@@ -343,11 +343,12 @@ export default function RecordPage() {
       {ocrBlocked && <OcrUnavailableModal reason={ocrBlocked} onClose={() => setOcrBlocked(null)} />}
       {askConsent && (
         <OcrConsentModal
-          onRefuse={() => setAskConsent(false)}
+          importMode={askConsent === "import"}
+          onRefuse={() => setAskConsent(null)}
           onAgree={() => {
             allowOcrOnce();
-            setAskConsent(false);
-            router.push(`/exams/${id}/ocr`);
+            setAskConsent(null);
+            router.push(`/exams/${id}/${askConsent}`);
           }}
         />
       )}
@@ -407,9 +408,12 @@ export default function RecordPage() {
         )}
 
         {editable && (
-          <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
-            <button className="btn sm" disabled={checkingOcr} onClick={openOcr}>
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginBottom: 8 }}>
+            <button className="btn sm" disabled={checkingOcr} onClick={() => openOcr("ocr")}>
               검사지 사진으로 입력 (시험)
+            </button>
+            <button className="btn sm" disabled={checkingOcr} onClick={() => openOcr("import")}>
+              불러오기 (Import)
             </button>
           </div>
         )}

@@ -54,3 +54,57 @@ def mask(text: str | None) -> str | None:
     text = _ORG.sub(lambda m: m.group(0) if m.group(0) in _GENERIC_ORGS else "[기관]", text)
     text = _NAME.sub(_name, text)
     return text
+
+
+# ── 불러온 문서 ──
+# 호칭 없는 이름은 일반 낱말("나비", "정원")과 구분할 수 없어, "이름:"처럼 이름을 적는 칸 옆에서만 찾는다.
+# shortcut: 칸 이름 없이 본문에만 적힌 이름은 가리지 못한다. 그런 양식이 실제로 있으면 이름을 직접 입력받는다
+_NAME_LABEL = re.compile(r"^\s*(?:(이름|성명|성함|(?:내담자|수검자|피검자|환자|검사자|평가자|보호자|의뢰인|의뢰자|작성자|상담자|담당자)\s?명)"
+                         r"|(내담자|수검자|피검자|환자|검사자|평가자|보호자|의뢰인|의뢰자|작성자|상담자|담당자))(?![가-힣])\s*[:：]?\s*(.*)$")
+_SURNAMES = set("김이박최정강조윤장임한오서신권황안송류유전홍고문양손배백허남심노하곽성차주우구민진나지엄채원천방공현함변염여추도소석선설마길연위표명기반라왕금옥육인맹제모탁국어은편용")
+_DOUBLE_SURNAMES = ("남궁", "황보", "선우", "제갈", "사공", "서문", "독고")
+# 이름 칸 옆에 올 수 있는 다른 칸 이름
+_HEADERS = {"나이", "성별", "연령", "생년월일", "소속", "번호", "직업", "학력", "주소", "연락처", "검사일", "반응", "질문"}
+
+
+def _person(value: str, shortest: int) -> str | None:
+    """칸 값의 앞부분이 사람 이름처럼 생겼으면 그 이름(띄어 쓴 그대로)."""
+    head = re.split(r"[(,/·\[]|\d|\s{2,}", value.strip(), maxsplit=1)[0].strip()
+    name = head.replace(" ", "")
+    spaced = " " in head and not all(len(part) == 1 for part in head.split())
+    longest = 5 if name.startswith(_DOUBLE_SURNAMES) else 4
+    if (spaced or not re.fullmatch(r"[가-힣]+", name) or not shortest <= len(name) <= longest
+            or name[0] not in _SURNAMES and not name.startswith(_DOUBLE_SURNAMES)
+            or name in _NOT_NAMES or name in _HEADERS):
+        return None
+    return head
+
+
+def _labelled_names(text: str) -> set[str]:
+    rows = [line.split("|") for line in text.split("\n")]
+    names = set()
+    for i, cells in enumerate(rows):
+        for j, cell in enumerate(cells):
+            m = _NAME_LABEL.match(cell)
+            if not m:
+                continue
+            explicit, role, value = m.groups()
+            # "수검자: 나비"처럼 말하는 사람 표시로도 쓰는 칸은 세 글자 이상만 이름으로 본다
+            shortest = 2 if explicit else 3
+            if not value.strip():
+                after = cells[j + 1].strip() if j + 1 < len(cells) else ""
+                if after and after not in _HEADERS and not _NAME_LABEL.match(after):
+                    value = after  # 오른쪽 칸
+                elif i + 1 < len(rows) and j < len(rows[i + 1]):
+                    value = rows[i + 1][j]  # 머리글 아래 칸
+            name = _person(value, shortest)
+            if name:
+                names.add(name)
+    return names
+
+
+def mask_document(text: str) -> str:
+    """불러온 문서 전체를 가린다. 이름 칸에서 찾은 이름은 문서 어디에 있든 가린 뒤 mask를 적용한다."""
+    for name in sorted(_labelled_names(text), key=len, reverse=True):
+        text = re.sub(rf"(?<![가-힣]){re.escape(name)}{_PARTICLE}", "[이름]", text, flags=re.MULTILINE)
+    return mask(text)

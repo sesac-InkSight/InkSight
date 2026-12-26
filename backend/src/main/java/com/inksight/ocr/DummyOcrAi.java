@@ -22,4 +22,9 @@ public class DummyOcrAi implements OcrAi {
     public Result read(byte[] jpeg) {
         return new Result(SAMPLE, "dummy", 0, 0);
     }
+
+    @Override
+    public Result readDocument(byte[] file, String ext) {
+        return new Result(SAMPLE, "dummy", 0, 0);
+    }
 }
