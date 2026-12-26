@@ -27,7 +27,7 @@ def suggest(version, table_fq, model_fq):
 
     out, _, _ = asyncio.run(coding.suggest_raw(req, SimpleNamespace(complete=complete),
                                                load_prompt(ROOT / "prompts", PRIVATE, version),
-                                               SimpleNamespace(backoff=0, max_attempts=1)))
+                                               SimpleNamespace(backoff=0, max_attempts=1, budget=60)))
     return out["fq"]
 
 
