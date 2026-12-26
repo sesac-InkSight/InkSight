@@ -46,9 +46,11 @@ public class AdminAiController {
     @GetMapping("/feedback/export")
     public ResponseEntity<byte[]> export(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String model,
+            @RequestParam(required = false) Integer promptVersion) {
         StringBuilder sb = new StringBuilder();
-        for (AiFeedback f : service.latest(from, to, null, null)) {
+        for (AiFeedback f : service.latest(from, to, model, promptVersion)) {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("feedback_id", f.getId());
             row.put("exam_id", f.getExamId());

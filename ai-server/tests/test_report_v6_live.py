@@ -37,7 +37,7 @@ from app.report import (
 from app.report_main import create_app
 from app.report_prompts import PROMPT_VERSION, load_report_prompt
 from app.report_schemas import REPORT_OUTPUT_SCHEMA, LLMReportOutput, ReportDraftRequest
-from tests.report_prompt_pin import assert_v6_user_message, pin_app_report_prompt
+from tests.report_prompt_pin import LEGACY_REPORT_MODEL, assert_v6_user_message, pin_app_report_prompt
 from tests.test_report import BACKEND_REQUEST, BACKEND_SUMMARY, DRAFT_URL
 
 DATA = Path(__file__).parent / "data" / "pr31_live_response_v6.json"
@@ -75,11 +75,13 @@ def clean_env(monkeypatch):
 
 @pytest.fixture
 def fake():
-    return FakeClient(report_settings(backoff=0.0), script=[])
+    # 보존한 응답을 받은 모델을 명시한다(현재 기본 모델은 gpt-6.1-terra)
+    return FakeClient(report_settings(model=LEGACY_REPORT_MODEL, backoff=0.0), script=[])
 
 
 @pytest.fixture
-def client(fake):
+def client(fake, clean_env):
+    pin_app_report_prompt(clean_env, 7)  # 평면 요약표의 근거 검사는 이전 기본 버전 v7을 명시해 확인한다
     return TestClient(create_app(report_settings(backoff=0.0), fake))
 
 
@@ -113,7 +115,7 @@ def all_scores(out: dict) -> list:
 def test_fixture_metadata():
     assert list(LIVE_V6) == FIXTURE_KEYS
     assert LIVE_V6["prompt_label"] == "v6" == load_report_prompt(PROMPTS, 6).label
-    assert PROMPT_VERSION != LIVE_V6["prompt_label"]  # 기본 버전(v7)과는 다르다 → 재생 시 v6 고정 필요
+    assert PROMPT_VERSION != LIVE_V6["prompt_label"]  # 기본 버전(v12)과는 다르다 → 재생 시 v6 고정 필요
     assert LIVE_V6["prompt_fingerprint"] == V6_FINGERPRINT == load_report_prompt(PROMPTS, 6).fingerprint
     assert LIVE_V6["model"] == "gpt-4.1-mini-2025-04-14"
     assert LIVE_V6["status"] == "completed"
@@ -165,7 +167,7 @@ def test_fixture_matches_report_schema():
 # ---- 2. 실제 응답 재생: HTTP 200, 본문 그대로 ----
 
 def test_live_v6_replay_is_200(fake, clean_env):
-    # 실제 호출 당시와 같은 v6 프롬프트로 앱을 고정해 재생한다(운영 기본은 v7)
+    # 실제 호출 당시와 같은 v6 프롬프트로 앱을 고정해 재생한다(운영 기본은 v12)
     pin_app_report_prompt(clean_env, 6)
     client = TestClient(create_app(report_settings(backoff=0.0), fake))
     r = replay(client, fake)
@@ -254,6 +256,7 @@ def test_array_entry_added_to_live_v6_is_rejected_502(client, fake):
     r = replay(client, fake, json.dumps(out, ensure_ascii=False))
     assert r.status_code == 502
     assert r.json()["error"]["code"] == "OUTPUT_CHECK_FAILED"
+    assert fake.calls == 1  # LLM 응답을 받은 뒤의 근거 검사에서 걸렸는지
 
 
 @pytest.mark.parametrize("mutate", [
@@ -268,6 +271,7 @@ def test_tampered_live_v6_is_rejected_502(client, fake, mutate):
     r = replay(client, fake, json.dumps(out, ensure_ascii=False))
     assert r.status_code == 502
     assert r.json()["error"]["code"] == "OUTPUT_CHECK_FAILED"
+    assert fake.calls == 1  # LLM 응답을 받은 뒤의 근거 검사에서 걸렸는지
 
 
 # ---- 5. 보고서 기본 최대 출력 토큰 = 4096 ----
@@ -294,7 +298,7 @@ def test_openai_sdk_receives_max_output_tokens_4096_and_replays_live_v6(clean_en
     """팀 OpenAIClient 경로: SDK에 실제로 max_output_tokens=4096이 넘어가고,
     보존한 실제 응답을 SDK 응답 자리에 넣으면 실제 HTTP 본문과 같은 결과가 나온다."""
     clean_env.setenv("AI_API_KEY_OPENAI", "test-key")
-    s = report_settings(backoff=0.0)
+    s = report_settings(model=LEGACY_REPORT_MODEL, backoff=0.0)
     c = report.make_report_client(s)
     u = LIVE_V6["usage"]
     create = AsyncMock(return_value=SimpleNamespace(

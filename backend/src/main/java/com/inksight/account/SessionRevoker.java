@@ -18,6 +18,8 @@ public class SessionRevoker {
 
     private final Map<String, Instant> revokedBefore = new ConcurrentHashMap<>();
 
+    private volatile Instant allRevokedBefore = Instant.MIN;
+
     /** 로그인할 때 세션에 시각을 적어 둔다. */
     public void markLogin(HttpSession session) {
         session.setAttribute(LOGIN_AT, Instant.now());
@@ -28,9 +30,15 @@ public class SessionRevoker {
         revokedBefore.put(loginId, Instant.now());
     }
 
+    public void revokeAllUser() {
+        allRevokedBefore = Instant.now();
+    }
+
     public boolean isRevoked(String loginId, HttpSession session) {
-        Instant cutoff = revokedBefore.get(loginId);
-        if (cutoff == null) {
+        Instant all = allRevokedBefore;
+        Instant own = revokedBefore.getOrDefault(loginId, Instant.MIN);
+        Instant cutoff = own.isAfter(all) ? own : all;
+        if (cutoff.equals(Instant.MIN)) {
             return false;
         }
         return !(session.getAttribute(LOGIN_AT) instanceof Instant at) || at.isBefore(cutoff);

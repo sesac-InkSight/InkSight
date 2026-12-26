@@ -1,10 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import AdminFrame from "@/components/AdminFrame";
 import { useToast } from "@/components/Toast";
-import { api } from "@/lib/api";
+import { api, PASSWORD_HINT, PASSWORD_RULE } from "@/lib/api";
 import styles from "@/components/Board.module.css";
 
 // 관리자 비밀번호 변경. 바꾸면 다른 기기의 관리자 로그인은 끊기고 이 기기는 이어진다. 규칙은 백엔드 ChangePasswordRequest와 같다.
@@ -15,13 +15,19 @@ export default function AdminPasswordPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const [loginId, setLoginId] = useState("");
+
+  useEffect(() => {
+    // 비밀번호 관리 도구에 알려 줄 아이디. 못 받아도 비밀번호는 바꿀 수 있고, 로그인 확인은 AdminFrame이 한다
+    api.me().then((m) => setLoginId(m.loginId || "")).catch(() => {});
+  }, []);
 
   const submit = async (e) => {
     e.preventDefault();
     const problem = !form.currentPassword
       ? "지금 비밀번호를 입력해 주세요."
-      : form.newPassword.length < 8 || form.newPassword.length > 72
-        ? "새 비밀번호는 8~72자입니다."
+      : !PASSWORD_RULE.test(form.newPassword)
+        ? `새 비밀번호는 ${PASSWORD_HINT}로 입력해 주세요.`
         : form.newPassword !== form.confirm
           ? "새 비밀번호가 서로 다릅니다."
           : "";
@@ -52,12 +58,14 @@ export default function AdminPasswordPage() {
             {error}
           </div>
         )}
+        {/* 화면에는 안 보인다. 비밀번호 관리 도구가 어느 계정의 비밀번호인지 알게 한다 */}
+        <input type="text" name="username" autoComplete="username" value={loginId} readOnly hidden />
         <label className={styles.field}>
           <span>지금 비밀번호</span>
           <input className="input" type="password" autoComplete="current-password" autoFocus value={form.currentPassword} onChange={set("currentPassword")} />
         </label>
         <label className={styles.field}>
-          <span>새 비밀번호 (8자 이상)</span>
+          <span>새 비밀번호 ({PASSWORD_HINT})</span>
           <input className="input" type="password" autoComplete="new-password" value={form.newPassword} onChange={set("newPassword")} />
         </label>
         <label className={styles.field}>
