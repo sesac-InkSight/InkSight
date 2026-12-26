@@ -275,6 +275,14 @@ export default function OcrPage() {
   const anyBusy = items.some(busyOf);
   const anyFailed = items.some((it) => it.job?.status === "FAILED" || it.error);
   const notStarted = items.some((it) => !it.job && !it.error);
+  // 스크린 리더에 알릴 말. 진행 상자는 0.5초마다 글자가 바뀌어 알림 영역으로 쓰지 않는다. 실패는 아래 role="alert" 문구가 알린다
+  const announce = anyBusy
+    ? "사진을 읽고 있습니다."
+    : added
+      ? `반응 ${added.n}개를 기록에 추가했습니다.`
+      : reviewing
+        ? "사진 읽기가 끝났습니다."
+        : "";
 
   // 읽은 결과를 기록에 추가하기 전에 화면을 떠나려 하면 경고한다.
   // 기록 화면 링크는 아래의 안내 창(OcrLeaveModal)이 묻으므로 제외한다
@@ -383,6 +391,10 @@ export default function OcrPage() {
       {leaveAsk && <OcrLeaveModal onCancel={() => setLeaveAsk(false)} onLeave={() => router.push(`/exams/${id}/record`)} />}
       {quotaNotice && <OcrLimitModal limit={quota.limit} used={quota.used} onClose={() => setQuotaNotice(false)} />}
       <main id="main" className="wrap">
+        {/* 내용이 바뀌기 전부터 화면에 있어야 읽힌다 */}
+        <div className="sr-only" role="status">
+          {announce}
+        </div>
         <div className={styles.head}>
           <h1>검사지 사진으로 입력</h1>
           {quota.limit > 0 && (
@@ -464,7 +476,7 @@ export default function OcrPage() {
             AI 사용량(토큰)을 모두 써서 더는 사진을 읽을 수 없습니다. 이미 읽은 결과는 읽지 못한 사진을 삭제한 뒤 기록에 추가할 수 있습니다.
           </div>
         )}
-        {error && <div className={styles.err}>{error}</div>}
+        {error && <div className={styles.err} role="alert">{error}</div>}
         {dummy && (
           <div className={styles.err}>
             <b>시험용 더미 모드입니다.</b> 서버가 AI를 호출하지 않고 고정된 예시 결과를 돌려줍니다. 올린 사진을 읽은 결과가 아닙니다. 실제로 읽으려면 AI 서버(ai-server)를 켜고,
@@ -473,7 +485,7 @@ export default function OcrPage() {
         )}
 
         {anyBusy && (
-          <div className={styles.reading} role="status" aria-live="polite">
+          <div className={styles.reading}>
             <svg className={styles.blob} viewBox="0 0 64 64" aria-hidden="true">
               <path className={styles.blobBody} d="M32 4C32 4 12 26 12 40a20 20 0 0 0 40 0C52 26 32 4 32 4z" />
               <g className={styles.eyes}>
@@ -562,8 +574,8 @@ export default function OcrPage() {
             <h2>AI가 읽은 초안 {confirmedAll && <span className={`${styles.badge} ${styles.CONFIRMED}`}>기록에 추가함</span>}</h2>
             {items.length === 0 && <p className={styles.hint}>아직 읽은 결과가 없습니다.</p>}
             {anyBusy && <p className={styles.hint}>사진을 읽는 중입니다. 잠시 기다려 주세요…</p>}
-            {anyFailed && <div className={styles.err}>읽지 못한 사진이 있습니다. {blocked ? "삭제해야" : "다시 읽거나 삭제해야"} 기록에 추가할 수 있습니다.</div>}
-            {everyRowBlank && <div className={styles.err}>사진에서 글을 읽지 못했습니다. 더 밝고 선명하게 다시 찍어 올려 주세요.</div>}
+            {anyFailed && <div className={styles.err} role="alert">읽지 못한 사진이 있습니다. {blocked ? "삭제해야" : "다시 읽거나 삭제해야"} 기록에 추가할 수 있습니다.</div>}
+            {everyRowBlank && <div className={styles.err} role="alert">사진에서 글을 읽지 못했습니다. 더 밝고 선명하게 다시 찍어 올려 주세요.</div>}
             {reviewing && !anyBusy && rows.length === 0 && <p className={styles.hint}>읽은 반응이 없습니다.</p>}
 
             {(reviewing || confirmedAll) && rows.length > 0 && (
@@ -579,6 +591,7 @@ export default function OcrPage() {
                     >
                       {label}
                       {count(n) > 0 && <span className={styles.cnt}>{count(n)}</span>}
+                      {needsCheck(n) && <span className="sr-only">, 확인 필요</span>}
                     </button>
                   ))}
                 </div>

@@ -15,8 +15,9 @@ import app.report as report
 from app.config import load_settings
 from app.llm import FakeClient, FatalLLMError, QuotaExceededError, RetryableLLMError
 from app.main import create_app
-from app.report_prompts import PROMPT_VERSION, load_report_prompt
+from app.report_prompts import load_report_prompt
 from app.report_schemas import ReportDraftRequest
+from tests.report_profiles import PROFILE_NAMES, make_profile
 
 URL = "/internal/reports/draft"
 TOKEN = "pr31-internal-token-SECRET-9c1d"
@@ -24,29 +25,52 @@ API_KEY = "sk-pr31-fake-key-DO-NOT-LEAK-4f2e"
 SUMMARY_MARK = "SUMMARY-RAW-MARK-77a1"
 CONTENT_MARK = "REPORT-BODY-MARK-91bf"
 REQ = {"examId": 31, "summary": {"core": {"EB": SUMMARY_MARK, "R": 20}}}
-GOOD = ('{"content": "' + CONTENT_MARK + ' 본문", "evidenceScores": '
-        '[{"section": "핵심", "scores": [{"name": "core.R", "value": 20}]}]}')
+# 응답 자리표: 실제 글은 프로필(v7 / 현재 기본값)의 요약표에 맞춰 make_app에서 만든다
+GOOD = "<<GOOD>>"
+WRONG_TYPE = "<<WRONG_TYPE>>"
 ENV = ["AI_PROVIDER", "AI_MODEL", "AI_API_KEY", "AI_API_KEY_OPENAI", "AI_API_KEY_ANTHROPIC", "AI_MODEL_OPENAI",
        "AI_REPORT_PROVIDER", "AI_REPORT_MODEL", "AI_OCR_PROVIDER", "AI_SERVER_TOKEN",
        "AI_LLM_TIMEOUT_SECONDS", "AI_RETRY_BACKOFF_SECONDS"]
 
 
-@pytest.fixture(autouse=True)
-def clean_env(monkeypatch):
+@pytest.fixture(autouse=True, params=PROFILE_NAMES)
+def profile(request, monkeypatch):
+    """모든 시험을 이전 기본값(v7 + gpt-4.1-mini)과 현재 기본값에서 각각 돌린다."""
+    global PROFILE
     for n in ENV:
         monkeypatch.delenv(n, raising=False)
+    PROFILE = make_profile(request.param, monkeypatch, REQ["summary"], {"core.R": 20},
+                           extra={"memo": {"note": SUMMARY_MARK}})
+    yield PROFILE
+    PROFILE = None
+
+
+PROFILE = None
+
+
+def resolve(item):
+    if item == GOOD:
+        return PROFILE.output(content=CONTENT_MARK + " 본문", section="핵심")
+    if item == WRONG_TYPE:
+        changed = {"core__R": "20"} if PROFILE.name == "v7" else {"core__FM": "6"}
+        return PROFILE.output(content=CONTENT_MARK, section="핵심", **changed)
+    return item
 
 
 def make_app(script=None, client=None):
     cfg = report.report_settings(backoff=0.0)
-    rep = client if client is not None else FakeClient(cfg, script=list(script or []))
+    rep = client if client is not None else FakeClient(cfg, script=[resolve(x) for x in script or []])
     app = create_app(settings=load_settings(provider="fake", backoff=0.0, prompt_version=1),
                      client=FakeClient(script=[]), token=TOKEN, report_config=cfg, report_client=rep)
     return TestClient(app), rep
 
 
+def request_body():
+    return {"examId": REQ["examId"], "summary": PROFILE.summary}
+
+
 def post(http):
-    return http.post(URL, json=REQ, headers={"X-Internal-Token": TOKEN})
+    return http.post(URL, json=request_body(), headers={"X-Internal-Token": TOKEN})
 
 
 def assert_no_secret(*texts):
@@ -63,8 +87,7 @@ def assert_no_secret(*texts):
     ([RetryableLLMError("HTTP 500"), RetryableLLMError("HTTP 500"), GOOD], 502, "LLM_CALL_FAILED", 2),
     (['{"content": "x"}'], 502, "OUTPUT_CHECK_FAILED", 1),           # 근거 점수 누락
     (["JSON 아님"], 502, "OUTPUT_CHECK_FAILED", 1),
-    (['{"content": "' + CONTENT_MARK + '", "evidenceScores": '
-      '[{"section": "핵심", "scores": [{"name": "core.R", "value": "20"}]}]}'], 502, "OUTPUT_CHECK_FAILED", 1),  # 자료형 다름
+    ([WRONG_TYPE], 502, "OUTPUT_CHECK_FAILED", 1),  # 자료형 다름
 ])
 def test_error_mapping_and_no_leak(script, status, code, calls, caplog):
     caplog.set_level(logging.DEBUG)
@@ -158,7 +181,7 @@ def test_missing_api_key_is_502_and_server_still_up(caplog):
 
 def test_wrong_internal_token_401_no_llm_call():
     http, rep = make_app([GOOD])
-    r = http.post(URL, json=REQ, headers={"X-Internal-Token": "wrong"})
+    r = http.post(URL, json=request_body(), headers={"X-Internal-Token": "wrong"})
     assert r.status_code == 401 and rep.calls == 0
     assert SUMMARY_MARK not in r.text
 
@@ -168,18 +191,22 @@ def test_success_log_has_no_summary_or_body(caplog):
     http, _ = make_app([GOOD])
     r = post(http)
     assert r.status_code == 200
-    assert r.json()["promptVersion"] == PROMPT_VERSION == "v7"
+    assert r.json()["promptVersion"] == {"v7": "v7", "default": "v16"}[PROFILE.name]
+    assert r.json()["model"] == {"v7": "gpt-4.1-mini", "default": "gpt-6.1-terra"}[PROFILE.name]
     for secret in (API_KEY, TOKEN, SUMMARY_MARK, CONTENT_MARK):
         assert secret not in caplog.text
 
 
 def test_prompt_version_label_kept():
     s = report.report_settings(provider="fake", backoff=0.0)
-    p = load_report_prompt(s.prompts_dir)
-    assert p.label == "v7" and len(p.fingerprint) == 12
+    # v7은 버전을 명시해 읽고, 현재 기본값은 버전 없이 읽는다
+    p = load_report_prompt(s.prompts_dir, 7) if PROFILE.name == "v7" else load_report_prompt(s.prompts_dir)
+    label = {"v7": "v7", "default": "v16"}[PROFILE.name]
+    summary = {"core": {"R": 20}} if PROFILE.name == "v7" else PROFILE.summary
+    assert p.label == label and len(p.fingerprint) == 12
     draft = asyncio.run(report.generate_report_draft(
-        ReportDraftRequest(examId=1, summary={"core": {"R": 20}}), report.make_report_client(s), p, s))
-    assert draft.promptVersion == "v7"
+        ReportDraftRequest(examId=1, summary=summary), report.make_report_client(s), p, s))
+    assert draft.promptVersion == label
 
 
 # ---- PR #31 추가 수정: Spring이 읽는 503 QUOTA_EXCEEDED 본문 계약 ----
@@ -211,8 +238,9 @@ def test_quota_exceeded_error_object():
 ])
 def test_non_quota_failures_never_use_quota_code(script):
     """한도 초과가 아닌 실패는 503 QUOTA_EXCEEDED로 보이면 안 된다(Spring이 한도 안내를 잘못 띄움)."""
-    http, _ = make_app(script)
+    http, rep = make_app(script)
     r = post(http)
+    assert rep.calls == len(script)  # LLM 실패까지 갔는지 확인(그 전에 멈춘 502로 통과하지 않게)
     assert r.status_code == 502
     assert r.json()["error"]["code"] != "QUOTA_EXCEEDED"
 
@@ -220,7 +248,7 @@ def test_non_quota_failures_never_use_quota_code(script):
 def test_wrong_token_401_body_has_no_quota_code_and_no_secret():
     """401은 Spring에서 AI_SERVER_AUTH_FAILED로 바뀐다. 본문엔 토큰·요약 원문이 없어야 한다."""
     http, rep = make_app([GOOD])
-    r = http.post(URL, json=REQ, headers={"X-Internal-Token": "wrong-" + TOKEN})
+    r = http.post(URL, json=request_body(), headers={"X-Internal-Token": "wrong-" + TOKEN})
     assert r.status_code == 401 and rep.calls == 0
     assert "QUOTA_EXCEEDED" not in r.text
     assert_no_secret(r.text)

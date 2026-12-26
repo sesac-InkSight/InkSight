@@ -18,6 +18,8 @@ from . import report
 from .config import Settings
 from .llm import FatalLLMError, LLMClient
 from .report_prompts import load_report_prompt
+from .report_judge_api import create_report_judge_router
+from .report_judge_runner import judge_settings
 from .report_schemas import ReportDraftRequest, ReportDraftResponse
 
 log = logging.getLogger("inksight.report")
@@ -75,7 +77,11 @@ class ReportRoute(APIRoute):
         return route_handler
 
 
-def create_report_router(settings: Settings | None = None, client: LLMClient | None = None) -> APIRouter:
+def create_report_router(
+    settings: Settings | None = None,
+    client: LLMClient | None = None,
+    judge_client: LLMClient | None = None,
+) -> APIRouter:
     s = settings or report.report_settings()
     prompt = load_report_prompt(s.prompts_dir)
     log.info("보고서 API 준비: provider=%s model=%s prompt=%s (%s)",
@@ -101,5 +107,8 @@ def create_report_router(settings: Settings | None = None, client: LLMClient | N
     )
     async def generate_report(request: ReportDraftRequest):
         return await report.generate_report_draft(request, get_client(), prompt, s)
+
+    router.include_router(create_report_judge_router(
+        judge_client, judge_settings(report_provider=s.provider)))
 
     return router

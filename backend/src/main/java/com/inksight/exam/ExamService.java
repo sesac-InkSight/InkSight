@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import com.inksight.exam.ExamDtos.CreateExamRequest;
 import com.inksight.exam.ExamDtos.ExamListItem;
 import com.inksight.exam.ExamDtos.PageResult;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -35,19 +36,25 @@ public class ExamService {
     /** 새 검사의 내담자 코드가 같은 계정에 이미 있을 때의 오류 코드 */
     public static final String DUPLICATE_CLIENT_CODE = "DUPLICATE_CLIENT_CODE";
 
+    /** 읽은 보고서가 DB 행이 아니라 파일의 예전 보고서였다는 표시 */
+    private static final Long REPORT_IN_FILE = -1L;
+
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ExamService.class);
 
     private final ExamFileRepository repository;
     private final ExamStorage storage;
     private final ExamCodingRepository codings;
+    private final ExamReportStorage reports;
     private final CurrentUser currentUser;
     private final ObjectMapper mapper = JsonMapper.builder().build();
 
     public ExamService(ExamFileRepository repository, ExamStorage storage, ExamCodingRepository codings,
-                       CurrentUser currentUser) {
+                       CurrentUser currentUser,
+                       ExamReportStorage reports) {
         this.repository = repository;
         this.storage = storage;
         this.codings = codings;
+        this.reports = reports;
         this.currentUser = currentUser;
     }
 
@@ -133,9 +140,14 @@ public class ExamService {
         ExamDocument doc = storage.read(f.getFileName());
         doc.setState(f.getState()); // 상태는 DB가 기준이다(JSON 파일은 늦게 갱신될 수 있다)
         doc.setRecordVersion(f.getRecordVersion());
-        // 반응과 부호는 DB(EXAM_CODING)가 기준이다. JSON 파일에는 요약표와 보고서만 있다
+        // 반응과 부호는 DB(EXAM_CODING)가 기준이다.
         doc.setResponses(new ArrayList<>(
                 codings.findByExamIdOrderByCardNoAscResponseNoAsc(id).stream().map(this::toResponse).toList()));
+        // 보고서는 DB(EXAM_REPORT)가 기준이다. DB에 없는데 파일에 있으면 아직 옮기지 못한 예전 보고서다(#97)
+        Long reportId = reports.idOf(id);
+        doc.setLoadedReportId(reportId != null ? reportId : doc.getReport() != null ? REPORT_IN_FILE : null);
+        doc.setReport(reports.find(id).orElse(doc.getReport()));
+        doc.setReportInDb(null);
         return doc;
     }
 
@@ -385,6 +397,7 @@ public class ExamService {
 
     @Transactional
     public void complete(long id) {
+        locked(id);
         ExamDocument doc = get(id);
         if (doc.getState() != ExamState.WRITING) {
             return;
@@ -402,6 +415,7 @@ public class ExamService {
      */
     @Transactional
     public ExamDocument reopenRecord(long id) {
+        locked(id);
         ExamDocument doc = get(id);
         if (!doc.getState().atLeast(ExamState.ENCODING)) {
             return doc;
@@ -419,7 +433,7 @@ public class ExamService {
 
     @Transactional
     public void delete(long id) {
-        ExamFile f = file(id);
+        ExamFile f = locked(id);
         repository.delete(f);
         deleteFileAfterCommit(id, f.getFileName());
     }
@@ -439,12 +453,55 @@ public class ExamService {
         });
     }
 
+    /** 파일을 쓴 뒤 트랜잭션이 끝나면 할 일 */
+    private static void afterTransaction(long id, Runnable committed, Runnable rolledBack) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            committed.run();
+            return;
+        }
+        FileChanges changes = TransactionSynchronizationManager.getSynchronizations().stream()
+                .filter(FileChanges.class::isInstance).map(FileChanges.class::cast).findFirst().orElse(null);
+        if (changes == null) {
+            changes = new FileChanges();
+            TransactionSynchronizationManager.registerSynchronization(changes);
+        }
+        changes.all.add(new FileChange(id, committed, rolledBack));
+    }
+
+    private record FileChange(long examId, Runnable committed, Runnable rolledBack) {}
+
     /**
-     * 내담자 이름을 고친다. 파일명에 이름이 들어 있으므로 새 이름의 파일을 먼저 쓰고, DB 변경이 커밋된 뒤 옛 파일을 지운다.
+     * 한 트랜잭션에서 바꾼 파일들. 롤백되면 마지막 것부터 거꾸로 되돌려야 맨 처음 내용으로 돌아간다(#97).
+     * 커밋 결과를 알 수 없을 때(STATUS_UNKNOWN)는 아무것도 하지 않는다.
+     */
+    private static final class FileChanges implements TransactionSynchronization {
+        private final List<FileChange> all = new ArrayList<>();
+
+        @Override
+        public void afterCompletion(int status) {
+            if (status == STATUS_COMMITTED) {
+                all.forEach(c -> run(c, c.committed()));
+            } else if (status == STATUS_ROLLED_BACK) {
+                all.reversed().forEach(c -> run(c, c.rolledBack()));
+            }
+        }
+
+        private static void run(FileChange change, Runnable work) {
+            try {
+                work.run();
+            } catch (RuntimeException e) {
+                log.warn("검사 {}의 기록 파일을 정리하지 못했습니다: {}", change.examId(), e.getClass().getSimpleName());
+            }
+        }
+    }
+
+    /**
+     * 내담자 이름을 고친다. 파일명에 이름이 들어 있으므로 새 이름의 파일을 먼저 쓰고, DB 커밋이 끝난 뒤 옛 파일을 지운다.
+     * 롤백되면 옛 파일이 그대로 남고 새 파일을 지운다.
      */
     @Transactional
     public ExamDtos.ClientNameRequest rename(long id, String clientName) {
-        ExamFile f = file(id);
+        ExamFile f = locked(id);
         if (!storage.exists(f.getFileName())) {
             throw ApiException.notFound("검사 기록 파일을 찾을 수 없습니다.");
         }
@@ -454,35 +511,99 @@ public class ExamService {
 
         ExamDocument doc = storage.read(oldFile);
         doc.setClientName(name);
+        String before = storage.raw(oldFile);
         storage.write(newFile, doc);
+        if (newFile.equals(oldFile)) {
+            String after = storage.raw(newFile);
+            afterTransaction(id, () -> { }, () -> storage.restore(oldFile, after, before));
+        } else {
+            afterTransaction(id, () -> storage.moved(oldFile, newFile), () -> storage.discard(newFile));
+        }
         f.setClientName(name);
         f.setFileName(newFile);
         f.setUpdatedAt(LocalDateTime.now());
         repository.save(f);
-        if (!newFile.equals(oldFile)) {
-            deleteFileAfterCommit(id, oldFile);
-        }
         return new ExamDtos.ClientNameRequest(name);
     }
 
     /**
-     * 부호와 상태는 DB에, 요약표와 보고서는 JSON 파일에 저장한다. 반응 글은 여기서 바꾸지 않는다(saveResponses가 한다).
+     * 부호와 상태 및 보고서는 DB에 저장한다. 요약표의 기존 저장 방식은 유지한다. 반응 글은 여기서 바꾸지 않는다(saveResponses가 한다).
      * 문서를 읽은 뒤 검사 기록이 바뀌었으면(예: AI 분석이 도는 동안 반응을 고침) 다른 반응에 부호가 붙지 않도록 409로 막는다.
      */
     @Transactional
     public void save(ExamDocument doc) {
-        ExamFile f = file(doc.getId());
+        ExamFile f = locked(doc.getId());
+        String file = f.getFileName();
         saveCodings(f, doc);
+        ExamDocument old = storage.exists(file) ? storage.read(file) : null;
+        ExamDocument.Report legacy = old == null ? null : old.getReport();
+        saveReport(f, doc, legacy, old == null ? null : old.getReportInDb());
         f.setState(doc.getState());
         f.setUpdatedAt(LocalDateTime.now());
         repository.save(f);
         List<ExamDocument.Response> responses = doc.getResponses();
+        ExamDocument.Report report = doc.getReport();
         doc.setResponses(new ArrayList<>()); // 반응과 부호는 파일에 남기지 않는다
+        // 보고서는 DB에만 저장한다. 예전 원본(#97)은 다음에 켜서 DB를 확인할 때까지 그대로 두고, 보고서를 지울 때는
+        // 커밋 전에 함께 지운다. 그래야 지운 보고서가 원본에서 되살아나지 않는다
+        boolean keep = report != null && legacy != null;
+        doc.setReport(keep ? legacy : null);
+        doc.setReportInDb(keep ? ExamReportStorage.hash(legacy) : null);
         try {
-            storage.write(f.getFileName(), doc);
+            String before = old == null ? null : storage.raw(file);
+            storage.write(file, doc);
+            if (before != null) {
+                String after = storage.raw(file);
+                Runnable committed = () -> { };
+                if (keep) {
+                    // 커밋된 뒤에는 남겨 둔 원본도 방금 저장한 보고서로 바꾼다. DB가 커밋을 잃어도 옛 보고서로 돌아가지 않는다
+                    doc.setReport(report);
+                    doc.setReportInDb(ExamReportStorage.hash(report));
+                    String latest = storage.seal(doc);
+                    committed = () -> storage.restore(file, after, latest);
+                }
+                afterTransaction(f.getId(), committed, () -> storage.restore(file, after, before));
+            }
         } finally {
             doc.setResponses(responses);
+            doc.setReport(report);
+            doc.setReportInDb(null);
         }
+        doc.setLoadedReportId(reports.idOf(f.getId()));
+    }
+
+    /** 보고서를 DB에 저장한다. 읽은 뒤 지워진 보고서를 되살리거나, 아직 옮기지 못한 예전 보고서를 잃는 저장은 막는다 */
+    private void saveReport(ExamFile f, ExamDocument doc, ExamDocument.Report legacy, String mark) {
+        ExamDocument.Report report = doc.getReport();
+        Long current = reports.idOf(f.getId());
+        Long loaded = doc.getLoadedReportId();
+        boolean deletedMeanwhile = REPORT_IN_FILE.equals(loaded)
+                ? current != null || legacy == null // 그사이 다른 요청이 DB에 저장했거나 지웠다
+                : loaded != null && !loaded.equals(current);
+        if (report != null && deletedMeanwhile) {
+            throw ApiException.conflict("그사이 보고서가 바뀌거나 지워져 저장하지 않았습니다. 새로 고친 뒤 다시 시도해 주세요.");
+        }
+        String hash = legacy == null ? null : ExamReportStorage.hash(legacy);
+        if (hash == null || hash.equals(mark)) {
+            reports.save(f, report);
+            return;
+        }
+        // 파일에 아직 옮기지 못한 예전 보고서가 있다
+        boolean safe = current == null
+                ? report != null
+                : hash.equals(reports.find(f.getId()).map(ExamReportStorage::hash).orElse(null));
+        if (!safe) {
+            throw legacyNotMoved();
+        }
+        try {
+            reports.save(f, report);
+        } catch (DataIntegrityViolationException e) {
+            throw legacyNotMoved();
+        }
+    }
+
+    private static ApiException legacyNotMoved() {
+        return ApiException.conflict("예전 보고서를 아직 새 저장소로 옮기지 못해 이 검사를 바꿀 수 없습니다. 관리자에게 문의해 주세요.");
     }
 
     private void saveCodings(ExamFile f, ExamDocument doc) {
@@ -516,6 +637,11 @@ public class ExamService {
             throw ApiException.forbidden("해당 검사에 접근할 권한이 없습니다.");
         }
         return f;
+    }
+
+    /** 트랜잭션이 끝날 때까지 이 검사의 다른 저장·삭제를 기다리게 하고 읽는다 */
+    private ExamFile locked(long id) {
+        return repository.findForUpdate(id).orElseThrow(() -> ApiException.notFound("검사를 찾을 수 없습니다."));
     }
 
     private ExamFile file(long id) {

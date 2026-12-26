@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.0",
+  "cluster": "control",
+  "cluster_name": "통제와 스트레스 내성",
+  "policy_type": "required_evidence",
+  "policy_version": "v1",
+  "clinical_review_status": "pending",
+  "entries": [
+    {
+      "knowledge_id": "CONTROL_CONTEXT_001",
+      "indicator": "EA",
+      "required_paths": [
+        "core.EA",
+        "core.Adj D"
+      ],
+      "reason": "EA의 실제 점수를 서술하고 Adj D와 함께 검토하기 위해 필요하다."
+    },
+    {
+      "knowledge_id": "CONTROL_CONTEXT_002",
+      "indicator": "EB",
+      "required_paths": [
+        "core.EB.left",
+        "core.EB.right"
+      ],
+      "reason": "EB의 양쪽 구성값을 함께 확인하고 한쪽 값이 0인지 판단하기 위해 필요하다."
+    },
+    {
+      "knowledge_id": "CONTROL_CONTEXT_003",
+      "indicator": "Lambda",
+      "required_paths": [
+        "core.L",
+        "core.R",
+        "core.EA"
+      ],
+      "reason": "Lambda를 전체 반응 수 및 EA와 함께 검토하기 위해 필요하다."
+    }
+  ]
+}
