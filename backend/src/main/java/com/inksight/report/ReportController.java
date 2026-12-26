@@ -45,11 +45,11 @@ public class ReportController {
         return reports.backToSummary(id);
     }
 
-    public record TextRequest(String text) {}
+    public record TextRequest(String text, String baseText) {}
 
     @PutMapping("/report")
     public ExamDocument saveReport(@PathVariable long id, @RequestBody TextRequest req) {
-        return reports.saveText(id, req.text());
+        return reports.saveText(id, req.text(), req.baseText());
     }
 
     /** [보고서 확정] → 작성 완료 */
