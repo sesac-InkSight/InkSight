@@ -251,15 +251,17 @@ export const api = {
   changeAdminPassword: (body) => request("POST", "/api/admin/users/password", body),
   // 비공개 참고 자료 파일을 다시 읽는다. 파일별로 준비되었는지({이름: true/false})를 돌려준다
   reloadReference: () => request("POST", "/api/admin/reference/reload"),
-  adminUsers: () => request("GET", "/api/admin/users"),
+  adminUsers: (role) => request("GET", `/api/admin/users?${qs({ role })}`),
   addAdmin: (body) => request("POST", "/api/admin/users", body),
+  forceLogout: (loginId) => request("POST", "/api/admin/users/logout/" + encodeURIComponent(loginId) + "/force"),
+  forceLogoutAll: () => request("POST", "/api/admin/users/logout/force/all"),
   deleteAdmin: (id) => request("DELETE", `/api/admin/users/${id}`),
   // AI 정확도: 수락률·항목별/카드별 수정률·확신도별·버전별
   aiAccuracy: ({ from, to, model, promptVersion } = {}) =>
     request("GET", `/api/admin/ai/accuracy?${qs({ from, to, model, promptVersion })}`),
   // 사용 기록(JSON Lines) 내려받기. ai-server/eval/feedback_report.py로 분석한다
-  downloadAiFeedback: ({ from, to } = {}) =>
-    saveFile(`/api/admin/ai/feedback/export?${qs({ from, to })}`, "ai-feedback.jsonl", "기록을 내려받지 못했습니다."),
+  downloadAiFeedback: ({ from, to, model, promptVersion } = {}) =>
+    saveFile(`/api/admin/ai/feedback/export?${qs({ from, to, model, promptVersion })}`, "ai-feedback.jsonl", "기록을 내려받지 못했습니다."),
 };
 
 export const PRIORITIES = [
@@ -276,7 +278,7 @@ export const INQUIRY_STATES = [
   { key: "RESOLVED", label: "해결", pill: "p-ok" },
 ];
 
-// 임상심리사 비밀번호 규칙(서버와 같다): 영문과 숫자를 모두 넣어 8~72자
+// 임상심리사·관리자 비밀번호 규칙(서버와 같다): 영문과 숫자를 모두 넣어 8~72자
 export const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d).{8,72}$/;
 export const PASSWORD_HINT = "영문과 숫자를 모두 넣어 8자 이상";
 

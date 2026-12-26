@@ -89,6 +89,26 @@ class AdminAccessTest {
 
     @Test
     @WithMockUser(roles = "ADMIN")
+    void weakAdminPasswordIsRejected() throws Exception {
+        for (String weak : new String[] {"11111111", "abcdefgh", "abc1234"}) {
+            mvc.perform(post("/api/admin/users").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"loginId\":\"weak1\",\"password\":\"" + weak + "\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void invalidAdminIdIsRejected() throws Exception {
+        for (String bad : new String[] {"", "abc", "a".repeat(46), "관리자계정", "has space", "me@example.com"}) {
+            mvc.perform(post("/api/admin/users").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"loginId\":\"" + bad + "\",\"password\":\"test1234\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
     void adminCanAddAnotherAdminButNotTheSameIdTwice() throws Exception {
         mvc.perform(post("/api/admin/users").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(NEW_ADMIN))
                 .andExpect(status().isCreated());

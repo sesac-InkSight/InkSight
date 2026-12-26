@@ -1,4 +1,4 @@
-// 실행: node --test --experimental-test-module-mocks lib/useLeaveWarning.test.mjs
+// 실행: npm test
 import assert from "node:assert/strict";
 import test, { mock } from "node:test";
 

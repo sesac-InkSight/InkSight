@@ -1,6 +1,7 @@
 package com.inksight.admin;
 
 import com.inksight.common.ApiException;
+import com.inksight.common.RateLimiter;
 import com.inksight.exam.ExamFileRepository;
 import java.time.Duration;
 import java.time.Instant;
@@ -30,6 +31,8 @@ public class AdminService {
     private static final Duration FAILURE_WINDOW = Duration.ofMinutes(10);
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
+    /** 열려 있는 세션으로 지금 비밀번호를 계속 맞춰 보지 못하게 한다 */
+    private final RateLimiter passwordChecks = new RateLimiter(5, Duration.ofMinutes(5));
     private final AdminUserRepository users;
     private final PasswordEncoder encoder;
     /** 로그인 실패 기록(서버를 다시 켜면 초기화). 지난 기록은 지우고 개수에 상한을 둔다. */
@@ -159,6 +162,9 @@ public class AdminService {
     public void changePassword(String loginId, String currentPassword, String newPassword) {
         AdminUser u = users.findByEmail(loginId).filter(x -> AdminUser.ROLE_ADMIN.equals(x.getRole()))
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "관리자 로그인이 필요합니다."));
+        if (!passwordChecks.allow(u.getEmail())) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "비밀번호 확인을 여러 번 시도했습니다. 5분 뒤에 다시 시도해 주세요.");
+        }
         if (!encoder.matches(currentPassword, u.getPassword())) {
             throw ApiException.badRequest("지금 비밀번호가 맞지 않습니다.");
         }
@@ -169,8 +175,9 @@ public class AdminService {
         users.save(u);
     }
 
-    public List<AdminDtos.AdminItem> list() {
-        return users.findAllByRoleOrderByIdAsc(AdminUser.ROLE_ADMIN).stream()
+    public List<AdminDtos.AdminItem> list(String role) {
+
+        return users.findAllByRoleOrderByIdAsc(role.equals(AdminUser.ROLE_ADMIN) ? AdminUser.ROLE_ADMIN : AdminUser.ROLE_USER).stream()
                 .map(u -> new AdminDtos.AdminItem(u.getId(), u.getEmail(), u.getRole(), FMT.format(u.getEnrollAt())))
                 .toList();
     }

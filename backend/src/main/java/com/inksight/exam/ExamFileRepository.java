@@ -1,9 +1,12 @@
 package com.inksight.exam;
 
+import jakarta.persistence.LockModeType;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -35,6 +38,11 @@ public interface ExamFileRepository extends JpaRepository<ExamFile, Long> {
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update ExamFile f set f.recordVersion = f.recordVersion + 1 where f.id = :id and f.recordVersion = :base")
     int bumpRecordVersionIf(@Param("id") long id, @Param("base") long base);
+
+    /** 검사 행을 잠그고 읽는다. 같은 검사의 저장·이름 변경·삭제가 한 번에 하나씩 파일을 만지게 한다 */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select f from ExamFile f where f.id = :id")
+    Optional<ExamFile> findForUpdate(@Param("id") long id);
 
     boolean existsByClientCode(String clientCode);
 

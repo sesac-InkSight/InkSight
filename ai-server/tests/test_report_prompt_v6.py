@@ -37,7 +37,7 @@ from app.report_prompts import (
     load_report_prompt,
 )
 from app.report_schemas import REPORT_OUTPUT_SCHEMA, LLMReportOutput, ReportDraftRequest
-from tests.report_prompt_pin import V7_ONLY_HEADING, assert_v6_user_message, pin_app_report_prompt
+from tests.report_prompt_pin import LEGACY_REPORT_MODEL, V7_ONLY_HEADING, assert_v6_user_message, pin_app_report_prompt
 from tests.test_report import BACKEND_REQUEST, BACKEND_SUMMARY, DRAFT_URL, EXISTS, MISMATCH
 
 PROMPTS = ROOT / "prompts"
@@ -96,11 +96,12 @@ V6_BLOCKS = json_blocks(V6)
 def fake(monkeypatch):
     for name in ("AI_REPORT_PROVIDER", "AI_REPORT_MODEL"):
         monkeypatch.delenv(name, raising=False)
-    return FakeClient(report_settings(backoff=0.0), script=[])
+    # v6·v7 시절 모델을 명시한다(현재 기본 모델은 gpt-6.1-terra)
+    return FakeClient(report_settings(model=LEGACY_REPORT_MODEL, backoff=0.0), script=[])
 
 
 # 버전 공통 HTTP 시험: 허용 목록 생성·근거 점수 검사·LLM 0회 처리는 v6에서 들어와 v7에서도 같아야 한다.
-# 기본 앱(v7)에 기대지 않고 v6·v7 앱을 각각 명시해 둘 다 확인한다. v6 전용 시험은 v6_client를 쓴다.
+# 기본 앱(v12)에 기대지 않고 v6·v7 앱을 각각 명시해 둘 다 확인한다. v6 전용 시험은 v6_client를 쓴다.
 COMMON_VERSIONS = [6, 7]
 
 
@@ -147,7 +148,7 @@ def post_output(client, fake, output, request=BACKEND_REQUEST):
 
 
 def v6_client(monkeypatch, fake):
-    """앱 프롬프트를 v6으로 고정한 HTTP 클라이언트(운영 기본은 v7)."""
+    """앱 프롬프트를 v6으로 고정한 HTTP 클라이언트(운영 기본은 v16)."""
     pin_app_report_prompt(monkeypatch, 6)
     return TestClient(create_app(report_settings(backoff=0.0), fake))
 
@@ -160,8 +161,8 @@ def ok_output(scores):
 # ---- 1. v6 fingerprint(버전 명시), JSON 예시·스키마 ----
 
 def test_v6_prompt_loads_explicitly_with_fingerprint():
-    # v7 이후 기본 버전은 v7이므로 v6은 버전을 명시해 불러온다
-    assert REPORT_PROMPT_VERSION == 7 and PROMPT_VERSION == "v7"
+    # 현재 기본 버전은 v16이므로 v6은 버전을 명시해 불러온다
+    assert REPORT_PROMPT_VERSION == 16 and PROMPT_VERSION == "v16"
     p = load_report_prompt(PROMPTS, 6)
     assert (p.version, p.label, p.fingerprint) == (6, "v6", V6_FINGERPRINT)
     assert p.text == V6

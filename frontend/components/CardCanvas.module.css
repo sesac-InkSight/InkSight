@@ -53,6 +53,8 @@
   width: 100%;
   height: 100%;
   overflow: visible;
+  /* 빨간 선이 빨간 잉크에 묻히지 않게 선 둘레에 흰 테를 두른다 */
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff);
 }
 
 .ellipse {
