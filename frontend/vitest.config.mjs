@@ -14,5 +14,7 @@ export default defineConfig({
       },
     },
   ],
+  // jsconfig.json의 "@/..." 경로를 테스트에서도 읽게 한다
+  resolve: { alias: { "@": new URL(".", import.meta.url).pathname } },
   test: { environment: "jsdom", include: ["**/*.test.js"], exclude: ["node_modules/**", ".next/**"] },
 });

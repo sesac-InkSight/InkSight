@@ -65,12 +65,14 @@ public class ServerOcrAi implements OcrAi {
         try {
             r = http.post().uri("/ocr/read").contentType(MediaType.IMAGE_JPEG).body(jpeg).retrieve().body(Reply.class);
         } catch (ResourceAccessException e) {
-            throw new ApiException(HttpStatus.BAD_GATEWAY, "AI 서버에 연결하지 못했거나 시간 제한을 넘겼습니다.");
+            String message = "AI 서버에 연결하지 못했거나 시간 제한을 넘겼습니다.";
+            throw neverConnected(e) ? new ApiException(HttpStatus.BAD_GATEWAY, OcrQuota.AI_NOT_CALLED, message)
+                    : new ApiException(HttpStatus.BAD_GATEWAY, message);
         } catch (RestClientResponseException e) {
             // AI 서버가 {"message": "..."}로 사용자에게 보여 줄 이유를 준다(분량 초과, 거절, 한도 초과 등)
             log.warn("AI 서버 OCR 오류 {}", e.getStatusCode().value());
             if (e.getStatusCode().value() == 401) {
-                throw new ApiException(HttpStatus.BAD_GATEWAY,
+                throw new ApiException(HttpStatus.BAD_GATEWAY, OcrQuota.AI_NOT_CALLED,
                         "AI 서버 인증에 실패했습니다. 백엔드와 AI 서버의 AI_SERVER_TOKEN이 같은지 확인해 주세요.");
             }
             if (e.getStatusCode().value() == 503) { // AI 서버는 회사의 한도·잔액이 바닥났을 때만 503을 준다
@@ -83,6 +85,16 @@ public class ServerOcrAi implements OcrAi {
         }
         return new Result(r.rawText(), r.model() == null ? "server" : r.model(),
                 r.inputTokens() == null ? 0 : r.inputTokens(), r.outputTokens() == null ? 0 : r.outputTokens());
+    }
+
+    /** 연결 자체가 안 됐으면 true. 연결한 뒤의 시간 초과·끊김은 AI를 이미 불렀을 수 있어 false */
+    private static boolean neverConnected(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof java.net.ConnectException || t instanceof java.net.http.HttpConnectTimeoutException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String messageOf(RestClientResponseException e) {

@@ -255,7 +255,7 @@ def apply_popular(out: dict, req: SuggestRequest) -> dict:
 
 def mentions(text: str, name: str) -> bool:
     """이름이 글에 나오는지. 한 글자 이름(게 등)은 낱말로 쓰였을 때만(뒤에 조사 한 글자까지) 본다.
-    Spring RuleChecker.mentions, eval/fq_table._mentions와 같은 규칙(바닷가재의 '게'를 잡지 않으려고)."""
+    Spring RuleChecker.mentions와 같은 규칙(바닷가재의 '게'를 잡지 않으려고)."""
     if len(name) >= 2:
         return name in text
     return any(t.startswith(name) and len(t) <= 2 for t in re.split(r"[\s,.!?]+", text))

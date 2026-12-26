@@ -370,7 +370,7 @@ public class OcrService {
      * 뒤에서 AI를 부른다. 실패는 작업 상태(FAILED)에 남기고 예외를 밖으로 던지지 않는다.
      */
     @Async
-    public void run(Long id) {
+    public void run(Long id, String quotaKey) { // quotaKey: 횟수를 쓴 계정. 관리자처럼 세지 않았으면 null
         OcrJob job = jobs.findById(id).orElse(null);
         if (job == null) {
             return;
@@ -398,6 +398,9 @@ public class OcrService {
             log.warn("OCR job {} 실패: {}", id, e.getMessage());
             if (OcrQuota.PROVIDER_EXHAUSTED.equals(e.getCode())) {
                 quota.markExhausted(); // 이후 업로드는 쿨다운 동안 AI를 부르지 않고 바로 거절한다
+            }
+            if (quotaKey != null && OcrQuota.AI_NOT_CALLED.equals(e.getCode())) {
+                quota.refund(quotaKey);
             }
             job.setStatus(OcrStatus.FAILED);
             job.setError(e.getMessage());

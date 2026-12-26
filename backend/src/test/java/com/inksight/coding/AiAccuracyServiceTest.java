@@ -46,8 +46,8 @@ class AiAccuracyServiceTest {
         assertThat(s.accepted().total()).isEqualTo(3);
         assertThat(s.accepted().count()).isEqualTo(2);
         assertThat(s.noSuggestion().count()).isEqualTo(1);
-        assertThat(s.fields().get(0).label()).isEqualTo("결정인");
-        assertThat(s.fields().get(0).count()).isEqualTo(1);
+        assertThat(s.fieldAccuracy().get(0).label()).isEqualTo("결정인"); // 가장 낮은 칸이 맨 앞
+        assertThat(s.fieldAccuracy().get(0).count()).isEqualTo(2);
         assertThat(s.directions()).hasSize(1);
         assertThat(s.directions().get(0).ai()).isEqualTo("F");
         assertThat(s.directions().get(0).fin()).isEqualTo("FC");

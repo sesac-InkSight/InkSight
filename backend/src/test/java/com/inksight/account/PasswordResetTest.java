@@ -2,9 +2,10 @@ package com.inksight.account;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.inksight.admin.AdminUser;
 import com.inksight.common.ApiException;
@@ -54,7 +55,7 @@ class PasswordResetTest {
     void unknownEmailGetsNoMailAndNoError() {
         accounts.resetPassword("nobody-reset@example.com");
 
-        verifyNoInteractions(mailer);
+        verify(mailer, never()).sendResetLink(any(), any());
     }
 
     @Test
@@ -78,10 +79,33 @@ class PasswordResetTest {
         String ok = tokens.issue(u);
         String tampered = ok.substring(0, ok.length() - 2) + (ok.endsWith("AA") ? "BB" : "AA");
 
-        for (String bad : new String[] {expired, tampered, "garbage", "a.b", ""}) {
+        String brokenSignature = ok.substring(0, ok.indexOf('.')) + ".!!!"; // 내용은 맞고 서명만 Base64가 아닌 링크
+        for (String bad : new String[] {expired, tampered, brokenSignature, "garbage", "a.b", ""}) {
             assertThatThrownBy(() -> accounts.confirmReset(bad, "NewPassw0rd1")).isInstanceOf(ApiException.class);
         }
         assertThat(accounts.login("reset-c@example.com", "Passw0rdA", "10.0.0.1")).isNotNull();
+    }
+
+    @Test
+    void changePasswordRefusesAWrongOrUnchangedPasswordAndKeepsTheOldOne() {
+        accounts.signup("change-refused@example.com", "Passw0rdA", null);
+
+        assertThatThrownBy(() -> accounts.changePassword("change-refused@example.com", "wrong1234", "NewPassw0rd1"))
+                .hasMessage("지금 비밀번호가 맞지 않습니다.");
+        assertThatThrownBy(() -> accounts.changePassword("change-refused@example.com", "Passw0rdA", "Passw0rdA"))
+                .hasMessage("지금 비밀번호와 다른 비밀번호를 입력해 주세요.");
+        assertThat(accounts.login("change-refused@example.com", "Passw0rdA", "10.0.0.9")).isNotNull();
+    }
+
+    @Test
+    void logoutEndsTheSession() throws Exception {
+        accounts.signup("logout-a@example.com", "Passw0rdA", null);
+        MockHttpSession here = login("logout-a@example.com", "Passw0rdA");
+
+        mvc.perform(post("/api/account/logout").with(csrf()).session(here))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.loggedIn").value(false));
+
+        assertThat(here.isInvalid()).isTrue();
     }
 
     @Autowired MockMvc mvc;

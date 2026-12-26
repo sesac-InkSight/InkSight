@@ -296,8 +296,10 @@ class ReportSummaryLinkIntegrationTest {
         // 8. note 유지, confirmed=true
         assertThat(file.getSummary().getNote()).isEqualTo("검사 파일 note");
         assertThat(file.getSummary().isConfirmed()).isTrue();
-        assertThat(file.getReport().getText()).isEqualTo("모의 초안 EB=9:1.0");
-        assertThat(file.getReport().getBasis()).containsEntry("핵심 / EB", "9:1.0");
+        // 보고서는 DB(exam_report)에만 있다(#97)
+        assertThat(file.getReport()).isNull();
+        assertThat(exams.get(id).getReport().getText()).isEqualTo("모의 초안 EB=9:1.0");
+        assertThat(exams.get(id).getReport().getBasis()).containsEntry("핵심 / EB", "9:1.0");
         // DB 요약표는 그대로
         assertThat((JsonNode) JSON.valueToTree(dbSummary(id).sections())).isEqualTo(sent);
     }
@@ -431,10 +433,10 @@ class ReportSummaryLinkIntegrationTest {
         // 11. 저장 → 확정 → (10. COMPLETE) → 재개 → 저장
         mvc.perform(put("/api/exams/" + id + "/report").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"text\":\"수정한 보고서\"}")).andExpect(status().isOk());
-        assertThat(fileDoc(id).getReport().getText()).isEqualTo("수정한 보고서");
+        assertThat(exams.get(id).getReport().getText()).isEqualTo("수정한 보고서");
         mvc.perform(post("/api/exams/" + id + "/report/confirm").with(csrf()).session(here)).andExpect(status().isOk());
         assertThat(files.findById(id).orElseThrow().getState()).isEqualTo(ExamState.COMPLETE);
-        assertThat(fileDoc(id).getReport().isConfirmed()).isTrue();
+        assertThat(exams.get(id).getReport().isConfirmed()).isTrue();
         String w3 = word(id);
         assertThat(w3).containsPattern("EB\\s+9:1").contains("수정한 보고서").doesNotContain("5:5");
         mvc.perform(post("/api/exams/" + id + "/report/reopen").with(csrf()).session(here)).andExpect(status().isOk());
@@ -443,8 +445,10 @@ class ReportSummaryLinkIntegrationTest {
         mvc.perform(put("/api/exams/" + id + "/report").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"text\":\"다시 고친 보고서\"}")).andExpect(status().isOk());
         ExamDocument f = fileDoc(id);
-        assertThat(f.getReport().getText()).isEqualTo("다시 고친 보고서");
-        assertThat(f.getReport().getAiDraft()).isEqualTo("모의 초안 EB=9:1.0");
+        assertThat(f.getReport()).isNull();
+        ExamDocument.Report saved = exams.get(id).getReport();
+        assertThat(saved.getText()).isEqualTo("다시 고친 보고서");
+        assertThat(saved.getAiDraft()).isEqualTo("모의 초안 EB=9:1.0");
         assertThat(f.getSummary().getCore()).containsEntry("EB", eb("9", "1"));
         assertThat(f.getSummary().isConfirmed()).isTrue();
         assertThat(BODIES).as("저장·확정·재개·내려받기는 AI를 부르지 않는다").hasSize(1);
@@ -454,6 +458,6 @@ class ReportSummaryLinkIntegrationTest {
         assertThat(word(id)).containsPattern("EB\\s+5:5").doesNotContain("9:1");
         assertThat(confirmSummary(id)).isEqualTo(200);
         assertThat(JSON.readTree(BODIES.get(1)).get("summary").get("core").get("EB")).isEqualTo(JSON.valueToTree(eb("5", "5")));
-        assertThat(fileDoc(id).getReport().getText()).isEqualTo("모의 초안 EB=5:5.0");
+        assertThat(exams.get(id).getReport().getText()).isEqualTo("모의 초안 EB=5:5.0");
     }
 }

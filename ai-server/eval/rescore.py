@@ -31,6 +31,24 @@ def fixes(correct_list):
     return round(st.mean(sum(not c[f] for f in FIELDS) for c in correct_list), 3)
 
 
+def reapply(r: dict, it: dict, prompt) -> dict:
+    """저장된 답에 지금 프로그램 규칙을 다시 적용한 모델 출력."""
+    out = {**r["pred"], "z": r["pred"]["z"] or "none", "fq_item": r.get("fq_item"),
+           "confidence": r.get("confidence")}
+    if r.get("fq_source") == "table" and r.get("fq_ai"):
+        out["fq"] = r["fq_ai"]  # 표를 적용하기 전 모델의 형태질
+    if r.get("p_source") == "list" or prompt.popular_list:
+        pass  # v5: 모델이 목록 번호로 정한 P는 그대로
+    elif r.get("p_ai") is not None:
+        out["p"] = r["p_ai"]
+    req = to_request(it)
+    if prompt.fq_table:
+        out = coding.apply_fq_table(out, req, prompt.fq_rotation, prompt.fq_lowest)
+    if not prompt.popular_list:
+        out = coding.apply_popular_table(out, req)
+    return out
+
+
 def rescore(path: Path) -> dict:
     data = json.loads(path.read_text(encoding="utf-8"))
     prompt = load_prompt(S.prompts_dir, S.private_data_dir, data["meta"]["prompt_version"])
@@ -42,19 +60,7 @@ def rescore(path: Path) -> dict:
         it = BY_ID[r["id"]]
         old.append(r["correct"])
         score_only.append(GOLD.score(r["pred"], it))
-        out = {**r["pred"], "z": r["pred"]["z"] or "none", "fq_item": r.get("fq_item"),
-               "confidence": r.get("confidence")}
-        if r.get("fq_source") == "table" and r.get("fq_ai"):
-            out["fq"] = r["fq_ai"]  # 표를 적용하기 전 모델의 형태질
-        if r.get("p_source") == "list" or prompt.popular_list:
-            pass  # v5: 모델이 목록 번호로 정한 P는 그대로
-        elif r.get("p_ai") is not None:
-            out["p"] = r["p_ai"]
-        req = to_request(it)
-        if prompt.fq_table:
-            out = coding.apply_fq_table(out, req, prompt.fq_rotation, prompt.fq_lowest)
-        if not prompt.popular_list:
-            out = coding.apply_popular_table(out, req)
+        out = reapply(r, it, prompt)
         pred = to_pred(out)
         c = GOLD.score(pred, it)
         full.append(c)
