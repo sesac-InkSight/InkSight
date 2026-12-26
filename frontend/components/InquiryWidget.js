@@ -149,7 +149,7 @@ export default function InquiryWidget() {
               />
             </label>
             {/* board.field는 안의 span을 모두 작은 제목 글씨로 바꿔서 쓰지 않는다 */}
-            <div>
+            <div style={{ display: "grid", gap: 10 }}>
               <div className="ex">이미지 첨부 (선택)</div>
               <label
                 className={`${pick.pick} ${isDragging ? pick.dragging : ""} ${images.length >= MAX_IMAGES ? pick.pickOff : ""}`}
