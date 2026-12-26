@@ -1,6 +1,7 @@
 package com.inksight.account;
 
 import com.inksight.ocr.OcrImages;
+import com.inksight.ocr.OcrQuota;
 import com.inksight.admin.AdminService;
 import com.inksight.admin.AdminUser;
 import com.inksight.admin.AdminUserRepository;
@@ -39,10 +40,12 @@ public class AccountService {
     private final RateLimiter resetPerHour = new RateLimiter(5, Duration.ofHours(1));
 
     private final OcrImages ocrImages;
+    private final OcrQuota ocrQuota;
 
     public AccountService(AdminUserRepository users, AdminService logins, PasswordEncoder encoder,
                           PasswordMailer mailer, ResetToken tokens, SessionRevoker sessions,
-                          @Value("${inksight.frontend-url:${inksight.cors-origins:http://localhost:3000}}") String frontend, ExamFileRepository exams, ExamStorage storage, OcrImages ocrImages) {
+                          @Value("${inksight.frontend-url:${inksight.cors-origins:http://localhost:3000}}") String frontend, ExamFileRepository exams, ExamStorage storage, OcrImages ocrImages, OcrQuota ocrQuota) {
+        this.ocrQuota = ocrQuota;
         this.ocrImages = ocrImages;
         this.users = users;
         this.logins = logins;
@@ -158,6 +161,8 @@ public class AccountService {
         List<ExamFile> files = exams.findByUserId(u.getId());
 
         files.forEach(f -> ocrImages.deleteAfterCommit(f.getId())); // 작업 행이 지워지기 전에 사진 경로를 읽는다
+
+        ocrQuota.forget("account:" + u.getEmail()); // 이메일이 남지 않게 사용 횟수도 지운다
 
         // 유저 삭제
         users.delete(u);

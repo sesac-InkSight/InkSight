@@ -1,19 +1,19 @@
 package com.inksight.ocr;
 
 import com.inksight.common.ApiException;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
  * 개발·시험 기간에 AI 토큰이 한꺼번에 나가지 않게, 계정당 사진 읽기 횟수를 제한한다.
  * [이미지 분석]을 한 번 누른 것이 1회다. 화면은 그때 올리는 사진에 같은 번호(batch)를 붙이고, 한 번호로는
  * 사진을 {@link OcrService#MAX_OPEN_PHOTOS}장까지만 받는다. 올린 사진을 지워도 돌려주지 않는다(AI는 이미 불렀다). 0이면 제한이 없다.
- * shortcut: 횟수를 서버 메모리에 두므로 서버를 다시 켜면 0으로 돌아간다. 운영에서 제한이 필요하면 DB로 옮긴다.
+ * 횟수는 DB(ocr_usage)에 둬서 서버를 다시 켜도 남는다. 다시 쓰게 하려면 그 계정의 행을 지운다.
+ * shortcut: 세고 넣는 것을 서버 한 대 안에서만 차례대로 한다(synchronized). 여러 대로 늘리면 DB 잠금이 필요하다.
  */
 @Component
 public class OcrQuota {
@@ -29,11 +29,11 @@ public class OcrQuota {
     private volatile java.time.Instant exhaustedAt;
 
     private final int limit;
-    // 계정 → (번호 → 그 번호로 받은 사진 수). 값은 compute 안에서 새로 만들어 바꿔 끼운다
-    private final Map<String, Map<String, Integer>> used = new ConcurrentHashMap<>();
+    private final JdbcTemplate jdbc;
 
-    public OcrQuota(@Value("${inksight.ocr-limit-per-account:5}") int limit) {
+    public OcrQuota(@Value("${inksight.ocr-limit-per-account:5}") int limit, JdbcTemplate jdbc) {
         this.limit = Math.max(0, limit);
+        this.jdbc = jdbc;
     }
 
     public int limit() {
@@ -41,7 +41,7 @@ public class OcrQuota {
     }
 
     public int used(String key) {
-        return used.getOrDefault(key, Map.of()).size();
+        return jdbc.queryForObject("select count(*) from ocr_usage where account = ?", Integer.class, key);
     }
 
     public void markExhausted() {
@@ -65,27 +65,34 @@ public class OcrQuota {
      * 사진 한 장을 받기 전에 부른다. 처음 보는 번호면 1회를 쓰고, 한도를 넘으면 429로 거절한다.
      * 돌려주는 것은 이 사진을 AI에 보내지 못했을 때 부를 취소 동작이다. 그 번호의 사진이 모두 취소되면 1회를 돌려준다.
      */
-    public Runnable use(String key, String batch) {
+    public synchronized Runnable use(String key, String batch) {
         if (limit == 0) {
             return () -> {};
         }
         // 번호가 없거나 너무 길면 한 장을 1회로 센다
         String id = batch == null || batch.isBlank() || batch.length() > 64 ? UUID.randomUUID().toString() : batch;
-        used.compute(key, (k, batches) -> {
-            Map<String, Integer> next = batches == null ? new HashMap<>() : new HashMap<>(batches);
-            if (!next.containsKey(id) && next.size() >= limit) {
+        List<Integer> photos = jdbc.queryForList("select photos from ocr_usage where account = ? and batch = ?", Integer.class, key, id);
+        if (photos.isEmpty()) {
+            if (used(key) >= limit) {
                 throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, LIMIT_REACHED, "개발·시험 중이라 계정당 사진 읽기는 "
                         + limit + "회까지 쓸 수 있습니다. 한도를 모두 썼습니다.");
             }
-            if (next.merge(id, 1, Integer::sum) > OcrService.MAX_OPEN_PHOTOS) {
-                throw ApiException.conflict("한 번에 올릴 수 있는 사진은 최대 " + OcrService.MAX_OPEN_PHOTOS + "장입니다.");
-            }
-            return next;
-        });
-        return () -> used.computeIfPresent(key, (k, batches) -> {
-            Map<String, Integer> next = new HashMap<>(batches);
-            next.computeIfPresent(id, (b, photos) -> photos > 1 ? photos - 1 : null);
-            return next;
-        });
+            jdbc.update("insert into ocr_usage (account, batch, photos) values (?, ?, 1)", key, id);
+        } else if (photos.getFirst() >= OcrService.MAX_OPEN_PHOTOS) {
+            throw ApiException.conflict("한 번에 올릴 수 있는 사진은 최대 " + OcrService.MAX_OPEN_PHOTOS + "장입니다.");
+        } else {
+            jdbc.update("update ocr_usage set photos = photos + 1 where account = ? and batch = ?", key, id);
+        }
+        return () -> refund(key, id);
+    }
+
+    private synchronized void refund(String key, String batch) {
+        jdbc.update("update ocr_usage set photos = photos - 1 where account = ? and batch = ?", key, batch);
+        jdbc.update("delete from ocr_usage where account = ? and batch = ? and photos <= 0", key, batch);
+    }
+
+    /** 탈퇴할 때 부른다. */
+    public void forget(String key) {
+        jdbc.update("delete from ocr_usage where account = ?", key);
     }
 }

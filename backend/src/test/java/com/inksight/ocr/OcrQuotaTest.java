@@ -38,10 +38,33 @@ class OcrQuotaTest {
     }
 
     @Autowired ExamService exams;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @Test
+    void usesSurviveARestart() {
+        new OcrQuota(1, jdbc).use("account:restart", "run1");
+
+        OcrQuota restarted = new OcrQuota(1, jdbc); // 서버를 다시 켠 것과 같다
+        assertThat(restarted.used("account:restart")).isEqualTo(1);
+        assertThatThrownBy(() -> restarted.use("account:restart", "run2")).isInstanceOf(ApiException.class).hasMessageContaining("1회");
+    }
+
+    @Test
+    void withdrawingRemovesTheUsageRows() throws Exception {
+        long exam = exams.create(new CreateExamRequest("W-" + System.nanoTime(), null, "2026-12-13")).getId();
+        upload(exam, png());
+        String key = "account:" + org.springframework.security.test.context.TestSecurityContextHolder.getContext().getAuthentication().getName();
+        assertThat(quota.used(key)).isEqualTo(1);
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/account/withdraw").with(csrf()).session(here)
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content("{\"password\":\"test1234\"}")).andExpect(status().isOk());
+
+        assertThat(quota.used(key)).isZero(); // 탈퇴한 사람의 이메일이 남지 않는다
+    }
 
     @Test
     void oneRunIsOneUseHoweverManyPhotos() {
-        OcrQuota q = new OcrQuota(2);
+        OcrQuota q = new OcrQuota(2, jdbc);
         for (int i = 0; i < 10; i++) {
             q.use("a", "run1");
         }
@@ -60,11 +83,11 @@ class OcrQuotaTest {
         q.use("a", null); // 번호가 없으면 한 장이 1회
         assertThat(q.used("a")).isEqualTo(2);
 
-        OcrQuota free = new OcrQuota(0);
+        OcrQuota free = new OcrQuota(0, jdbc);
         for (int i = 0; i < 100; i++) {
-            free.use("a", null);
+            free.use("free", null);
         }
-        assertThat(free.used("a")).isZero();
+        assertThat(free.used("free")).isZero();
     }
 
     @Test
