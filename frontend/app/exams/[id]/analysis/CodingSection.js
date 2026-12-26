@@ -6,12 +6,13 @@ import CodingRow from "./CodingRow";
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
 import { pollAnalysis as runPoll } from "@/lib/pollAnalysis";
+import { useLeaveWarning } from "@/lib/useLeaveWarning";
 import styles from "./analysis.module.css";
 
 // v7 정답 세트(130문항)에서 틀린 칸의 약 82%가 이 네 칸이었다(12-21)
 const OFTEN_WRONG = "결정인 · 반응내용 · 특수점수 · 형태질";
 // ① 부호 검토. AI가 제안한 부호를 반응마다 확인하고 확정한다(한꺼번에 수락하는 버튼은 두지 않는다).
-export default function CodingSection({ doc, setDoc, busy, run }) {
+export default function CodingSection({ doc, setDoc, busy, run, onLeaveWarning }) {
   const toast = useToast();
   const [drafts, setDrafts] = useState({});
   const [open, setOpen] = useState(() => new Set());
@@ -44,6 +45,16 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
     });
   }, [doc]);
 
+  // 고치고 아직 확정하지 않은 부호는 화면에만 있어서, 벗어나기 전에 묻는다
+  const unsaved =
+    editing && doc.responses.some((r) => !r.coding?.confirmed && r.id in drafts && drafts[r.id].trim() !== (r.coding?.code || ""));
+  const leaveMessage = "고치고 확정하지 않은 부호가 있습니다. 저장하지 않고 이동할까요?";
+  useLeaveWarning(unsaved, leaveMessage, undefined, true);
+  // 로그아웃 버튼은 위쪽 막대에 있어서 화면에 알려 준다
+  useEffect(() => {
+    onLeaveWarning?.(unsaved ? leaveMessage : undefined);
+  }, [unsaved, onLeaveWarning]);
+
   const toggle = (rid) => {
     const next = new Set(open);
     next.has(rid) ? next.delete(rid) : next.add(rid);
@@ -58,17 +69,17 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
       alive.current = false;
     };
   }, []);
-  const startAnalysis = async (force) => {
+  const startAnalysis = async (start) => {
     setProgress({ total: doc.responses.length, done: 0, receivedAt: Date.now() });
     try {
-      await pollAnalysis(force);
+      await pollAnalysis(start);
     } finally {
       if (alive.current) setProgress(null);
     }
   };
-  const pollAnalysis = async (force) => {
+  const pollAnalysis = async (start) => {
     const done = await runPoll({
-      start: () => api.analyze(id, force),
+      start,
       status: () => api.analysisStatus(id),
       fetchResult: () => api.getAnalysis(id),
       onProgress: (s) => setProgress({ ...s, receivedAt: Date.now() }),
@@ -80,11 +91,11 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
   const analyze = (force) =>
     run(async () => {
       try {
-        await startAnalysis(force);
+        await startAnalysis(() => api.analyze(id, force));
         toast("AI 부호 제안을 받았습니다. 반응마다 확인해 주세요.");
       } catch (e) {
         if (e.status === 409 && !force && window.confirm(e.message)) {
-          await startAnalysis(true);
+          await startAnalysis(() => api.analyze(id, true));
           toast("다시 분석했습니다.");
         } else if (e.status !== 409) {
           throw e;
@@ -92,6 +103,18 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
       }
     });
 
+  // 새로 고쳤거나 다른 탭에서 시작한 분석이 돌고 있으면 이어서 기다린다. 새로 시작하지는 않는다
+  const checked = useRef(false);
+  useEffect(() => {
+    if (checked.current || (doc.state !== "EXAMINATION" && doc.state !== "ENCODING")) return;
+    checked.current = true;
+    api
+      .analysisStatus(id)
+      .then((s) => s.status === "RUNNING" && run(() => startAnalysis(() => {})))
+      .catch(() => {}); // 확인하지 못해도 화면은 쓸 수 있다. 분석 중의 저장은 서버가 막는다
+    // 화면을 처음 열 때 한 번만 확인한다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // 수락하면 그 입력칸이 없어지므로 다음에 할 일로 포커스를 옮긴다: 아래쪽부터 찾은 미확정 칸, 없으면 [부호 확정]
   const finishRef = useRef(null);
   const toFinish = useRef(false);
@@ -112,9 +135,8 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
     run(async () => {
       const draft = (drafts[r.id] || "").trim();
       if (!draft) return;
-      const submit = (reviewedWarnings) => draft !== r.coding?.code
-        ? api.updateCode(id, r.id, draft, reviewedWarnings)
-        : api.acceptCode(id, r.id, Boolean(r.coding?.locationUncertain), reviewedWarnings);
+      // 안 고친 부호도 화면에 보이는 것을 보낸다. 서버에 있는 것을 확정하면, 다른 탭에서 다시 분석해 바뀐 부호가 확정된다
+      const submit = (reviewedWarnings) => api.updateCode(id, r.id, draft, reviewedWarnings);
       try {
         accepted(await submit(), r.id);
       } catch (error) {
