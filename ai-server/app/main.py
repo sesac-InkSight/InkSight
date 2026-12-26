@@ -21,7 +21,7 @@ from .prompts import load_prompt
 from .report import ReportError, report_settings
 from .report_api import create_report_router, report_error_handler
 
-from .masking import mask
+from .masking import mask_document
 from .schemas import ErrorBody, OcrResponse, SuggestRequest, SuggestResponse
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -165,7 +165,7 @@ def create_app(
             text = await asyncio.to_thread(document.extract, data, ext)
         except document.DocumentError as e:
             return JSONResponse(status_code=422, content={"message": str(e)})
-        return await read_with_ocr_model(None, mask(text))
+        return await read_with_ocr_model(None, mask_document(text))
 
     async def read_with_ocr_model(jpeg: bytes | None, text: str | None = None):
         try:

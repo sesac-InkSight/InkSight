@@ -9,6 +9,7 @@ from app.config import load_settings
 from app.document import DocumentError, extract
 from app.llm import FakeClient
 from app.main import create_app
+from app.masking import mask_document
 
 
 def zipped(**files):
@@ -94,3 +95,35 @@ def test_pdf_without_readable_korean_is_refused(monkeypatch):
     monkeypatch.setattr("app.document.pypdfium2.PdfDocument", lambda data: Pdf([Page()]))
     with pytest.raises(DocumentError, match="한글"):
         extract(b"%PDF", "pdf")
+
+
+@pytest.mark.parametrize("text", [
+    "이름: 김민수",
+    "성명 : 김 민 수",
+    "내담자명 | 김민수 | 나이 | 32",
+    "수검자: 김민수 (남, 32세)",
+    "이름\n김민수",
+    "번호 | 이름 | 나이\n1 | 김민수 | 32",
+    "검사자: 김민수 / 검사일: 2026-12-26",
+])
+def test_labelled_names_are_masked(text):
+    masked = mask_document(text)
+    assert "김민수" not in masked and "김 민 수" not in masked
+    assert "[이름]" in masked
+
+
+def test_found_name_is_masked_everywhere_in_the_document():
+    masked = mask_document("성명: 남궁민수\nI | 남궁민수가 본 박쥐\n메모 | 남궁민수, 협조적")
+    assert "남궁민수" not in masked
+    assert "[이름]가 본 박쥐" in masked
+
+
+@pytest.mark.parametrize("text", [
+    "I | 나비 | 고양이 얼굴",
+    "이름 | 나이 | 성별",
+    "수검자: 고양이\n검사자: 어디가 그렇게 보였나요?",
+    "이름 모를 꽃이에요",
+    "수검자: 나비\nI | 나비",
+])
+def test_responses_are_not_mistaken_for_names(text):
+    assert mask_document(text) == text
