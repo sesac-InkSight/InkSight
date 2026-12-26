@@ -168,7 +168,7 @@ assert r.status_code == 200 and r.json()["promptVersion"] == "v16", r.text
 assert called == []
 """
     env = {k: v for k, v in os.environ.items() if not k.startswith(("AI_", "OPENAI_", "ANTHROPIC_"))}
-    done = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env={**env, "PYTHONUTF8": "1"},
+    done = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env={**env, "PYTHONUTF8": "1", "AI_PROVIDER": "fake"},
                           capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert done.returncode == 0, done.stderr[-2000:]
 

@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from app import coding
 from app.config import load_settings
-from app.llm import FakeClient, FatalLLMError, QuotaExceededError, RetryableLLMError, _is_quota
+from app.llm import AnthropicClient, FakeClient, OpenAIClient, FatalLLMError, QuotaExceededError, RetryableLLMError, _is_quota
 from app.main import create_app
 from app.masking import mask
 from app.prompts import load_prompt
@@ -56,6 +56,48 @@ def test_gives_up_after_three_attempts():
     assert r.status_code == 502
     assert r.json() == {"message": "AI 부호 제안을 만들지 못했습니다."}
     assert fake.calls == 3
+
+
+def rate_limited_client(monkeypatch, sdk_name, client_cls, headers):
+    """SDK가 429를 던지는 실제 클라이언트와, 기다린 시간 기록"""
+    import importlib
+
+    import httpx
+
+    sdk = importlib.import_module(sdk_name)
+    s = load_settings(provider=sdk_name, api_key="test-key", backoff=1.0)
+    llm = client_cls(s)
+
+    async def raise_429(**kwargs):
+        resp = httpx.Response(429, headers=headers, request=httpx.Request("POST", "https://invalid.local/v1"))
+        raise sdk.RateLimitError("rate limit", response=resp, body={"error": {"code": "rate_limit_exceeded"}})
+
+    api = llm._client.responses if sdk_name == "openai" else llm._client.messages
+    monkeypatch.setattr(api, "create", raise_429)
+    waits = []
+
+    async def record(seconds):
+        waits.append(seconds)
+
+    monkeypatch.setattr(coding.asyncio, "sleep", record)
+    return llm, s, waits
+
+
+@pytest.mark.parametrize("sdk_name,client_cls", [("openai", OpenAIClient), ("anthropic", AnthropicClient)])
+@pytest.mark.parametrize("headers,low", [
+    ({"retry-after": "30"}, (30, 30)),
+    ({"retry-after-ms": "45000"}, (45, 45)),
+    ({}, (10, 20)),                        # 알려 주지 않으면 10초, 20초
+    ({"retry-after": "3600"}, (60, 60)),   # 너무 긴 값은 60초까지만
+])
+def test_rate_limit_waits_before_retrying(monkeypatch, sdk_name, client_cls, headers, low):
+    llm, s, waits = rate_limited_client(monkeypatch, sdk_name, client_cls, headers)
+    prompt = load_prompt(s.prompts_dir, s.private_data_dir, 1)
+    with pytest.raises(coding.SuggestFailed):
+        asyncio.run(coding.suggest_raw(SuggestRequest(**BODY), llm, prompt, s))
+    assert len(waits) == 2
+    # 동시에 걸린 요청이 한꺼번에 다시 몰리지 않게 25%까지 늦춘다
+    assert all(base <= w <= base * 1.25 for w, base in zip(waits, low))
 
 
 def test_no_retry_on_refusal_or_auth():
@@ -142,6 +184,25 @@ def test_prompt_includes_private_rules():
     ("메일 a.b@test.co.kr", "메일 [연락처]"),
     ("900101-1234567", "[번호]"),
     ("나비 같아요", "나비 같아요"),
+    # 반응에 나온 대상은 이름·기관으로 보지 않는다
+    ("민들레씨가 날리는 모습", "민들레씨가 날리는 모습"),
+    ("호박씨 같아요", "호박씨 같아요"),
+    ("복숭아씨를 반으로 자른 것", "복숭아씨를 반으로 자른 것"),
+    ("해바라기씨", "해바라기씨"),
+    ("마음씨 좋은 사람", "마음씨 좋은 사람"),
+    ("도깨비님 얼굴", "도깨비님 얼굴"),
+    ("용왕님이 앉아 있어요", "용왕님이 앉아 있어요"),
+    ("산타님 같아요", "산타님 같아요"),
+    ("토끼님이 인사해요", "토끼님이 인사해요"),
+    ("목사님 옷", "목사님 옷"),
+    ("신부님 같아요", "신부님 같아요"),
+    ("국회의원 두 명", "국회의원 두 명"),
+    ("동물병원 간판", "동물병원 간판"),
+    ("보험회사 건물", "보험회사 건물"),
+    # 사람 이름과 고유한 기관명은 계속 가린다
+    ("지영 님 같아요", "[이름] 님 같아요"),
+    ("이선녀씨가 말했어요", "[이름]씨가 말했어요"),
+    ("우리병원 의사", "[기관] 의사"),
 ])
 def test_masking(text, expected):
     assert mask(text) == expected
@@ -205,6 +266,17 @@ def test_missing_api_key_exits_with_one_line_message():
     assert "Traceback" not in r.stderr
     assert r.stderr.strip().count("\n") == 0
     assert "AI_API_KEY_ANTHROPIC" in r.stderr and ".env" in r.stderr
+
+
+def test_missing_provider_does_not_start_fake_llm():
+    # .env를 빠뜨린 서버가 가짜 부호를 돌려주면 안 된다. 빈 값을 넘기면 .env의 값도 덮지 않는다
+    r = _import_main(AI_PROVIDER="")
+    assert r.returncode == 1 and "Traceback" not in r.stderr
+    assert "AI_PROVIDER=fake" in r.stderr
+
+
+def test_fake_llm_starts_when_asked_for():
+    assert _import_main(AI_PROVIDER="fake").returncode == 0
 
 
 def test_unknown_provider_exits_with_one_line_message():

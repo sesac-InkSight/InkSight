@@ -6,10 +6,13 @@
 - 다시 요청: 요청 과다(429), LLM 서버 오류(5xx), 시간 초과, 출력 형식 오류.
 - 다시 요청하지 않음: 요청 오류(400), 인증 실패(401·403), 답변 거절.
 - 기다리는 간격은 AI_RETRY_BACKOFF_SECONDS에서 시작해 두 배씩 늘린다.
+  요청 과다(429)는 그 10배(기본 10초, 20초)와 회사가 알려 준 시간(최대 60초) 가운데 긴 쪽을 기다린다.
+- 반응 하나의 전체 시간은 AI_CODING_BUDGET_SECONDS를 넘지 않는다. 다시 묻기 중에 넘으면 첫 답을 쓴다.
 """
 import asyncio
 import json
 import logging
+import random
 import re
 import time
 from dataclasses import dataclass, field
@@ -20,11 +23,12 @@ from .masking import mask
 from .prompts import Prompt
 from .schemas import SuggestRequest, SuggestResponse
 from . import cues, rules
-from .symbols import ROMAN, OutputFormatError, output_schema, validate_output
+from .symbols import MAX_UNCERTAIN, ROMAN, OutputFormatError, output_schema, validate_output
 
 log = logging.getLogger("inksight.coding")
 
 LOW_CONFIDENCE_NO_REASON = 0.3
+MAX_RETRY_AFTER = 60.0
 
 
 class SuggestFailed(Exception):
@@ -72,11 +76,9 @@ def norm_rotation(rot: str | None) -> str | None:
     return None
 
 
-def visible_fq_table(req: SuggestRequest, by_rotation: bool) -> list:
-    """모델에 보여 줄 형태질 표 항목(v5 fq_rotation). 카드를 돌리지 않았으면 돌린 위치 전용 항목은 뺀다.
-    돌렸으면 그 방향 항목과 방향 표시 없는 항목을 함께 둔다."""
-    if not by_rotation:
-        return list(req.fq_table)
+def visible_fq_table(req: SuggestRequest) -> list:
+    """모델에 보여 줄 형태질 표 항목. 카드를 돌리지 않았으면 돌린 위치 전용 항목은 뺀다.
+    돌렸으면 그 방향 항목과 방향 표시 없는 항목을 함께 둔다. 프롬프트 옵션과 상관없이 항상 거른다."""
     rot = norm_rotation(req.rotation)
     return [e for e in req.fq_table if e.rot is None or e.rot == rot]
 
@@ -126,7 +128,7 @@ def user_message(req: SuggestRequest, response_masked: str, reason_masked: str |
     if prompt and prompt.cues:
         lines.append(cues.render(card, response_masked, reason_masked))
     if show_fq_table:
-        names = list(dict.fromkeys(e.item for e in visible_fq_table(req, by_rotation)))
+        names = list(dict.fromkeys(e.item for e in visible_fq_table(req)))
         lines += ["형태질 표 항목(이 영역):", " / ".join(names) if names else "(없음)"]
     if prompt and prompt.popular_list:
         lines += ["평범반응 목록(이 영역):", *popular_lines(req)]
@@ -185,7 +187,11 @@ async def _ask(client: LLMClient, prompt: Prompt, s: Settings, user: str, trace:
                 message = f"{user}\n\n이전 답의 형식 문제: {e}. 이 문제를 고쳐서 전체 JSON을 다시 내세요."
             if attempt == s.max_attempts:
                 raise SuggestFailed(str(e)) from e
-            await asyncio.sleep(delay)
+            wait = delay
+            if getattr(e, "rate_limited", False):
+                # 분당 한도는 몇 초 안에 풀리지 않는다. 동시에 걸린 요청이 한꺼번에 몰리지 않게 조금씩 흩는다
+                wait = max(delay * 10, min(e.retry_after, MAX_RETRY_AFTER)) * (1 + random.random() / 4)
+            await asyncio.sleep(wait)
             delay *= 2
     raise SuggestFailed("요청 횟수 초과")  # pragma: no cover
 
@@ -206,10 +212,11 @@ def _norm(item: str) -> str:
 _FQ_RANK = {"-": 0, "u": 1, "o": 2}  # 낮을수록 나쁘다. +와 none은 표 값을 낮추지 않는다
 
 
-def apply_fq_table(out: dict, req: SuggestRequest, by_rotation: bool = False, lowest: bool = False) -> dict:
+def apply_fq_table(out: dict, req: SuggestRequest, lowest: bool = False) -> dict:
     """모델이 고른 표 항목(fq_item)의 형태질을 표에서 꺼내 쓴다(v4~).
 
-    - 목록에 없는 항목 이름이면 버리고(fq_item=None) 모델의 형태질을 그대로 둔다.
+    - 목록에 없는 항목 이름이면 버리고(fq_item=None) 모델의 형태질을 그대로 두되, 형태질을 확인 필요 칸에 넣는다.
+      프롬프트가 항목을 골랐으면 fq에 임시로 o를 쓰라고 해서, 그 값은 모델의 판단이 아닐 수 있다.
     - 형태가 없는 결정인만 있으면(fq none) 건드리지 않는다.
     - 표가 o이고 모델이 +이면 +를 둔다(+는 o 가운데 정교한 것).
     - lowest(v12~): 모델 값이 표 값보다 낮으면 모델 값을 둔다. 중심이 아닌 대상의 형태질은 모델만 안다.
@@ -219,13 +226,15 @@ def apply_fq_table(out: dict, req: SuggestRequest, by_rotation: bool = False, lo
     if not item:
         return out
     # 같은 이름이 방향별로 따로 있으면 카드 방향과 같은 항목, 없으면 방향 표시 없는 항목을 쓴다.
-    # (12-12 고침: 전에는 v5에서만 방향을 봐서, v4는 표에서 먼저 나온 줄을 썼다. 예: II D1 "개" 바로 봄 o / 거꾸로 u)
+    # 다른 방향 전용 항목은 visible_fq_table이 뺐으므로 쓰지 않는다
     rot = norm_rotation(req.rotation)
-    same = [e for e in visible_fq_table(req, by_rotation) if _norm(e.item) == _norm(item)]
-    entry = (next((e for e in same if e.rot == rot), None) or next((e for e in same if e.rot is None), None)
-             or next(iter(same), None))
+    same = [e for e in visible_fq_table(req) if _norm(e.item) == _norm(item)]
+    entry = next((e for e in same if e.rot == rot), None) or next(iter(same), None)
     if entry is None:
         out["fq_item"] = None
+        if out["fq"] != "none":
+            rest = [f for f in out.get("uncertain", []) if f != "fq"]
+            out["uncertain"] = ["fq", *rest][:MAX_UNCERTAIN]  # 뒤에서 잘리지 않게 맨 앞에
         return out
     out["fq_item"] = entry.item
     if all(rules.base_of(d) in rules.NO_FORM for d in out["det"]):
@@ -290,7 +299,7 @@ async def suggest_raw(req: SuggestRequest, client: LLMClient, prompt: Prompt, s:
     def finish(answer: dict) -> dict:
         answer = _program_rules(answer, req)
         if prompt.fq_table:
-            answer = apply_fq_table(answer, req, prompt.fq_rotation, prompt.fq_lowest)
+            answer = apply_fq_table(answer, req, lowest=prompt.fq_lowest)
         if prompt.popular_list:
             answer = apply_popular(answer, req)
         else:
@@ -300,7 +309,11 @@ async def suggest_raw(req: SuggestRequest, client: LLMClient, prompt: Prompt, s:
     location = None if req.location.uncertain else req.location.code
     t0 = time.perf_counter()
     try:
-        out = finish(await _ask(client, prompt, s, user, trace))
+        try:
+            out = finish(await asyncio.wait_for(_ask(client, prompt, s, user, trace), s.budget))
+        except asyncio.TimeoutError:
+            trace.errors.append("전체 시간 초과")
+            raise SuggestFailed("전체 시간 초과") from None
         trace.issues_first = rules.check(out, req.card_no, location)
         trace.issues = trace.issues_first
         if trace.issues_first and prompt.rule_recheck:
@@ -308,12 +321,13 @@ async def suggest_raw(req: SuggestRequest, client: LLMClient, prompt: Prompt, s:
             trace.first = dict(out)
             trace.rechecked = True
             try:
-                second = finish(await _ask(client, prompt, s, recheck_message(user, out, trace.issues_first), trace))
+                again = _ask(client, prompt, s, recheck_message(user, out, trace.issues_first), trace)
+                second = finish(await asyncio.wait_for(again, s.budget - (time.perf_counter() - t0)))
                 issues2 = rules.check(second, req.card_no, location)
                 if len(issues2) <= len(trace.issues_first):
                     out, trace.issues = second, issues2
-            except SuggestFailed as e:
-                trace.errors.append(f"다시 묻기 실패(첫 답 사용): {e}")
+            except (SuggestFailed, asyncio.TimeoutError) as e:
+                trace.errors.append(f"다시 묻기 실패(첫 답 사용): {str(e) or '전체 시간 초과'}")
     finally:
         trace.seconds = time.perf_counter() - t0
     return out, response_masked, reason_masked
