@@ -51,7 +51,7 @@ class AnalysisAiFailureTest {
                         throw new NoSuggestionException("AI 서버 502");
                     }
                     return new Suggestion("o", List.of("F"), "o", false, List.of("A"), false, null, List.of(), false,
-                            "근거", 0.8, req.response(), req.inquiry(), "test-ai", "1", null, false);
+                            "근거", 0.8, req.response(), req.inquiry(), "test-ai", "1", null);
                 }
 
                 @Override
