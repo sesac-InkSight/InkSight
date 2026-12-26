@@ -1,4 +1,4 @@
-from app.interpretation_rules import RuleResult, evaluate_control_001
+from app.interpretation_rules import RuleResult
 
 def test_rule_result_creation():
     result = RuleResult(
@@ -58,33 +58,3 @@ def test_rule_result_undetermined():
     assert result.interpretation is None
     assert result.evidence == {}
     assert result.review_required is True
-
-def test_control_001_matched():
-    result = evaluate_control_001(
-        adj_d=0,
-        cdi=3,
-    )
-
-    assert result.matched is True
-    assert result.rule_id == "CONTROL_001"
-    assert result.cluster == "통제와 스트레스 내성"
-    assert result.interpretation == (
-        "통제능력과 스트레스 내성이 "
-        "대부분의 사람들과 유사할 가능성이 있다."
-    )
-    assert result.evidence == {"Adj D": 0, "CDI": 3}
-    assert result.review_required is False
-    assert result.source == "로르샤하 해석 입문 48~49쪽"
-    assert result.rule_version == "v1"
-    assert result.verification_status == "unverified"
-
-def test_control_001_not_matched():
-    result = evaluate_control_001(
-        adj_d=0,
-        cdi=4,
-    )
-
-    assert result.matched is False
-    assert result.interpretation is None
-    assert result.evidence == {"Adj D": 0, "CDI": 4}
-    assert result.review_required is False

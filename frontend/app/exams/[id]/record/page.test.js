@@ -43,7 +43,7 @@ it("반응 칸 안에서 누른 방향키는 카드를 넘기지 않는다", asy
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
   await act(async () => root.render(createElement(RecordPage)));
-  const card = () => host.querySelector("h4").textContent.match(/카드 ([IVX]+)/)[1];
+  const card = () => host.querySelector("h2").textContent.match(/카드 ([IVX]+)/)[1];
   const press = (el) => act(() => el.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
 
   await press(host.querySelector('[role="group"][aria-label="카드 방향"] button'));

@@ -173,9 +173,6 @@ spring:
     hikari:
       # user는 H2의 예약어라 표 이름으로 쓸 수 있게 허용한다(접속할 때마다 적용)
       connection-init-sql: SET NON_KEYWORDS USER
-  jpa:
-    hibernate:
-      ddl-auto: none
 inksight:
   crypto-key: ZGV2LW9ubHktaW5rc2lnaHQta2V5LTMyYnl0ZXMhISE=
   mail-log-fallback: true

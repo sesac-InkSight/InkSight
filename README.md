@@ -33,7 +33,7 @@ git clone <저장소 주소> && cd InkSight
 | 파일                  | 언제 필요한가                                                | 주요 값                                                                      |
 | --------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------- |
 | `frontend/.env.local` | 항상(없으면 `dev.sh`/`run.bat`이 만든다)                     | `NEXT_PUBLIC_API_BASE_URL`(백엔드 주소, 기본 `http://localhost:8080`)        |
-| `ai-server/.env`      | AI 서버를 실제 모델로 쓸 때. 없으면 부호 제안·사진 읽기는 `fake`. **보고서·평가는 `openai`가 기본**이라 `AI_REPORT_PROVIDER=fake`를 넣어야 가짜 응답 | `AI_PROVIDER`, `AI_API_KEY_ANTHROPIC`/`AI_API_KEY_OPENAI`, `AI_OCR_PROVIDER` |
+| `ai-server/.env`      | AI 서버를 실제 모델로 쓸 때. 없으면 `dev.sh`만 부호 제안·사진 읽기를 `fake`로 켠다. **보고서·평가는 `openai`가 기본**이라 `AI_REPORT_PROVIDER=fake`를 넣어야 가짜 응답 | `AI_PROVIDER`, `AI_API_KEY_ANTHROPIC`/`AI_API_KEY_OPENAI`, `AI_OCR_PROVIDER` |
 | `.env`(저장소 맨 위)  | MySQL을 쓰거나 암호화 키·메일을 바꿀 때. `./dev.sh`만 읽는다 | `DB_USERNAME`, `DB_PASSWORD`, `INKSIGHT_CRYPTO_KEY` 등                       |
 
 - **API 키는 `ai-server/.env`에만** 넣는다. 백엔드(Spring)는 키를 모르고 AI 서버를 부를 뿐이다. 키를 채팅·문서·커밋에 적지 않는다.
@@ -103,7 +103,7 @@ cd backend
   | `V11__exam_report.sql` | 보고서(`exam_report`) |
   | `V12__exam_report_judge.sql` | 보고서 평가 이력(`exam_report_judge`) |
 
-- **구조를 바꿀 때는 이미 있는 파일을 고치지 말고** 다음 번호로 새 파일을 추가한다(적용된 파일을 고치면 서버가 시작되지 않는다). 엔티티(`@Entity`)도 같이 고친다. 팀 레포와 번호가 겹치지 않게 미리 맞춘다.
+- **구조를 바꿀 때는 이미 있는 파일을 고치지 말고** 다음 번호로 새 파일을 추가한다(적용된 파일을 고치면 서버가 시작되지 않는다). 엔티티(`@Entity`)도 같이 고친다. 팀 레포와 번호가 겹치지 않게 미리 맞춘다. 새 파일을 추가하면 `MigrationChecksumTest`에도 한 줄을 더한다.
 - `ddl-auto`는 `validate`다. 엔티티와 DB 구조가 다르면 어느 컬럼인지 알려 주며 서버가 멈춘다. TEXT 칸에는 `@Lob`을 붙이지 않는다(H2에서 타입이 달라 멈춘다).
 - 12-22에 V1~V7을 새 V1 하나로 합쳤다. 그 전에 만든 DB로는 서버가 시작되지 않으니 지우고 새로 만든다. H2는 `backend/data/db/` 폴더, MySQL은 `inksight` 데이터베이스를 지운다. 검사 JSON(`backend/data/exams/`, `backend/data/local/`)도 같이 지운다(파일 이름에 검사 번호가 들어가 새 검사와 섞일 수 있다).
 - 12-23에 부호화 결과를 검사 JSON에서 DB(`exam_coding`, V9)로 옮겼다. 그 전에 분석한 검사는 부호가 옮겨지지 않아 비어 보인다. 위와 같이 DB와 검사 JSON을 지우고 새로 시작한다.

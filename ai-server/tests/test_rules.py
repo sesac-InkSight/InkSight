@@ -116,6 +116,43 @@ def test_v2_keeps_first_answer_when_recheck_is_worse_or_fails():
     assert out["z"] == "ZA" and any("다시 묻기 실패" in e for e in tr.errors)
 
 
+class Hangs(Spy):
+    """answers 개수만큼 답한 뒤에는 응답하지 않는 LLM"""
+    def __init__(self, answers):
+        super().__init__(answers)
+        self.answers = len(answers)
+
+    async def complete(self, system, user, schema=OUTPUT_SCHEMA):
+        if self.calls >= self.answers:
+            await asyncio.sleep(5)
+        return await super().complete(system, user, schema)
+
+
+def run_with_budget(answers, budget=0.2):
+    s = load_settings(provider="fake", backoff=0.0, budget=budget)
+    tr = coding.Trace()
+    llm = Hangs(answers)
+    prompt = load_prompt(s.prompts_dir, s.private_data_dir, 2)
+    out, _, _ = asyncio.run(coding.suggest_raw(SuggestRequest(**REQ_D), llm, prompt, s, tr))
+    return out, tr
+
+
+def test_recheck_that_runs_out_of_time_keeps_first_answer():
+    out, tr = run_with_budget([BAD])
+    assert out["z"] == "ZA" and tr.seconds < 2
+    assert any("다시 묻기 실패" in e for e in tr.errors)
+
+
+def test_first_answer_that_runs_out_of_time_fails_this_response_only():
+    with pytest.raises(coding.SuggestFailed):
+        run_with_budget([])
+
+
+def test_default_budget_is_shorter_than_spring_timeout():
+    # backend application.yml의 inksight.ai.timeout-seconds(200)
+    assert load_settings(provider="fake").budget < 200
+
+
 def test_v2_no_recheck_when_valid():
     _, tr, spy = run(2, [dict(OK, z="none")])
     assert spy.calls == 1 and not tr.rechecked

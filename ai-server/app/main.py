@@ -3,6 +3,7 @@
 
 실행: uvicorn app.main:app --port 8000
 """
+import asyncio
 import hmac
 import logging
 import os
@@ -117,7 +118,8 @@ def create_app(
     async def report_hwpx(req: hwpx_export.HwpxRequest):
         """결과지를 HWPX 파일로 만들어 돌려준다. 요약 값은 Spring 이 글자로 풀어 보낸다."""
         try:
-            data = hwpx_export.build(req)
+            # 만드는 데 1초 넘게 걸릴 수 있어 별도 스레드에서 돌린다(다른 요청이 멈추지 않게)
+            data = await asyncio.to_thread(hwpx_export.build, req)
         except Exception:
             log.exception("HWPX 결과지 생성 실패")
             return JSONResponse(status_code=500, content={"message": "HWPX 결과지를 만들지 못했습니다."})
@@ -164,6 +166,9 @@ def create_app(
 def _create_app_or_exit() -> FastAPI:
     """설정이 잘못돼 시작하지 못하면 트레이스백 대신 무엇을 고칠지 한 줄로 알리고 끝낸다(팀원이 덜 헤매게)."""
     try:
+        # 값이 없으면 가짜 LLM이 되는데, .env를 빠뜨린 서버가 가짜 부호를 돌려주지 않게 시작을 거절한다
+        if not os.getenv("AI_PROVIDER"):
+            raise ValueError("AI_PROVIDER가 비어 있습니다(키 없이 시험하려면 AI_PROVIDER=fake)")
         return create_app()
     except (FatalLLMError, ValueError, FileNotFoundError) as e:
         raise SystemExit(f"AI 서버를 시작하지 못했습니다: {e} → ai-server/.env를 확인하세요(.env.example 참고)") from None

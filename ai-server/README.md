@@ -92,6 +92,7 @@ npx promptfoo eval      # 결과 보기: npx promptfoo view
 ## 시험
 
 ```bash
+python -m pip install -r requirements-report-test.txt
 python -m pytest
 ```
 
@@ -140,11 +141,12 @@ API 키는 실제 `.env`에만 입력하며 GitHub에 올리지 않는다.
 | `AI_JUDGE_PROVIDER` | 보고서 평가(LLM Judge) 제공 회사: openai 또는 fake. 아래 "보고서 평가 설정" 참고 |
 | `AI_API_KEY_OPENAI` | OpenAI API 키 |
 | `AI_LLM_TIMEOUT_SECONDS` | 공통 LLM 호출 시간 제한 |
+| `AI_CODING_BUDGET_SECONDS` | 반응 하나의 부호 제안 전체 시간 제한. 기본 180초이며 백엔드 제한(200초)보다 작아야 함 |
 | `AI_RETRY_BACKOFF_SECONDS` | 재시도 전 초기 대기 시간 |
 
 보고서 AI는 최초 호출을 포함하여 최대 2회 요청하며, 최대 출력 토큰은 4,096으로 설정한다. Reasoning effort는 별도로 지정하지 않는다.
 
-공통 AI 서버를 실행한다.
+공통 AI 서버를 실행한다. `ai-server/.env`나 환경 변수에 `AI_PROVIDER`가 없으면 시작하지 않는다.
 
 ```bash
 uvicorn app.main:app --port 8000
@@ -720,6 +722,6 @@ v7~v11:
 
 - 규칙 판단은 조건 충족, 불충족, 판단 불가를 구분한다.
 - v7부터는 null 근거 지표를 제외하고 원본 요약표의 null은 유지한다. 0, 0.0, False는 유효한 값이다.
-- v7~v11의 전문 지식이나 검색 질의를 바꾸면 벡터를 다시 만들어야 한다. 의미 검색이 품질을 높이는지는 입증하지 않았다.
+- v7~v11의 전문 지식이나 검색 질의를 바꾸면 벡터를 다시 만들어야 한다. 벡터가 맞지 않으면 경고를 남기고 의미 검색 없이 필수 지식만으로 만든다. 의미 검색이 품질을 높이는지는 입증하지 않았다.
 - 출처 확인은 임상적 타당성 검증 완료를 의미하지 않는다.
 - 기존 v1~v15 프롬프트와 내부 API 응답 형식을 유지한다.

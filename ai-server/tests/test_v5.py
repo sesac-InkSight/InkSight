@@ -47,19 +47,26 @@ def test_cues_color_on_achromatic_card_is_cp_candidate():
 
 def test_rotation_filters_table():
     assert norm_rotation("∨") == "v" and norm_rotation("∧") is None and norm_rotation("<") == "<"
-    upright = visible_fq_table(req(table=TABLE), True)
+    upright = visible_fq_table(req(table=TABLE))
     assert [(e.item, e.rot) for e in upright] == [("새", None)]
-    sideways = visible_fq_table(req(">", table=TABLE), True)
+    sideways = visible_fq_table(req(">", table=TABLE))
     assert [(e.item, e.rot) for e in sideways] == [("새", None), ("새", ">")]
-    # v4(방향 무시)는 예전처럼 전부
-    assert len(visible_fq_table(req(table=TABLE), False)) == 3
+
+
+def test_rotated_only_entries_are_excluded_without_fq_rotation_option():
+    v7 = load_prompt(ROOT / "prompts", ROOT.parent / "private-data", 7)
+    assert not v7.fq_rotation
+    assert "괴물" not in user_message(req(table=TABLE), "새", None, True, v7)
+    assert "괴물" in user_message(req("v", table=TABLE), "새", None, True, v7)
+    r = apply_fq_table(out(fq_item="괴물", fq="-"), req(table=TABLE))
+    assert r["fq_item"] is None and r["fq"] == "-"
 
 
 def test_same_name_prefers_card_rotation():
-    assert apply_fq_table(out(fq_item="새"), req(">", table=TABLE), True)["fq"] == "u"
-    assert apply_fq_table(out(fq_item="새"), req(None, table=TABLE), True)["fq"] == "o"
+    assert apply_fq_table(out(fq_item="새"), req(">", table=TABLE))["fq"] == "u"
+    assert apply_fq_table(out(fq_item="새"), req(None, table=TABLE))["fq"] == "o"
     # 바로 본 카드에서 거꾸로 전용 항목을 골랐으면 표에 없는 것으로 본다
-    r = apply_fq_table(out(fq_item="괴물", fq="-"), req(None, table=TABLE), True)
+    r = apply_fq_table(out(fq_item="괴물", fq="-"), req(None, table=TABLE))
     assert r["fq_item"] is None and r["fq"] == "-"
 
 

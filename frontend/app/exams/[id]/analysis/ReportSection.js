@@ -32,7 +32,28 @@ function withErrorReason(message, error) {
   return message;
 }
 
-// ③ 보고서 작성. AI 초안을 임상심리사가 수정한 뒤 확정한다. 글은 확정할 때 저장한다.
+// 로그인은 30분 동안 요청이 없으면 풀린다. 글을 고치는 동안에는 요청이 없어서, 저장이나 확정에서 처음 알게 된다.
+const LOGIN_AGAIN = "로그인이 풀렸습니다. 이 화면은 그대로 두고 새 탭에서 로그인한 뒤 다시 눌러 주세요.";
+const isLoggedOut = (error) => error instanceof ApiError && error.status === 401;
+
+// 근거 이름은 "영역 / core.R"처럼 온다. 요약표의 묶음 이름(core 등)은 떼고 보여 준다.
+const SUMMARY_GROUP =
+  /(^|\/ )(?:location|fq|determinants|contents|approach|specialScores|core|ideation|affect|mediation|processing|interpersonal|selfPerception|specialIndices)\./;
+const shortName = (key) =>
+  key.replace(SUMMARY_GROUP, "$1").replace(/\.score$/, "").replace(/\.left$/, " 왼쪽").replace(/\.right$/, " 오른쪽");
+
+// 표에 보일 [이름, 값]. 묶음을 떼면 다른 지표와 같아지는 이름(a:p 등)은 구분되게 원래 이름을 둔다.
+function basisRows(basis) {
+  const entries = Object.entries(basis || {});
+  const names = entries.map(([key]) => shortName(key));
+  return entries.map(([key, value], i) => [
+    key,
+    names.indexOf(names[i]) === names.lastIndexOf(names[i]) ? names[i] : key,
+    value,
+  ]);
+}
+
+// ③ 보고서 작성. AI 초안을 임상심리사가 수정한 뒤 확정한다. 글은 임시 저장하거나 확정할 때 저장한다.
 export default function ReportSection({ doc, setDoc, busy, run, onLeaveWarning }) {
   const report = doc.report;
 
@@ -60,7 +81,9 @@ function ReportEditor({ doc, setDoc, busy, run, onLeaveWarning }) {
   const [saveUncertain, setSaveUncertain] = useState(false);
   const [confirmFailed, setConfirmFailed] = useState(false);
   const [confirmUncertain, setConfirmUncertain] = useState(false);
+  const [loggedOut, setLoggedOut] = useState(false);
 
+  const unsure = useRef(new Set()); // 응답을 못 받아 저장됐는지 모르는 글
   const actionLock = useRef(false);
   const active = useRef(false);
 
@@ -121,7 +144,14 @@ function ReportEditor({ doc, setDoc, busy, run, onLeaveWarning }) {
   // 서버 저장에 성공한 경우에만 저장 완료 상태로 변경한다.
   const persist = async (value) => {
     try {
-      const updated = await api.saveReport(doc.id, value);
+      // 서버는 고치기 시작한 글이 그대로일 때만 저장한다. 응답을 못 받은 저장이 실은 들어갔으면 그 글이 기준이다.
+      let base = savedText;
+      if (unsure.current.size) {
+        const latest = await api.getAnalysis(doc.id);
+        if (unsure.current.has(latest?.report?.text)) base = latest.report.text;
+      }
+
+      const updated = await api.saveReport(doc.id, value, base);
 
       if (!active.current) {
         return { success: false, error: null };
@@ -136,8 +166,10 @@ function ReportEditor({ doc, setDoc, busy, run, onLeaveWarning }) {
         throw new Error("저장 응답이 요청한 보고서 내용과 일치하지 않습니다.");
       }
 
+      unsure.current.clear();
       setDoc(updated);
       setSavedText(updated.report.text);
+      setLoggedOut(false);
       setSaveFailed(false);
       setSaveUncertain(false);
       setConfirmFailed(false);
@@ -147,10 +179,12 @@ function ReportEditor({ doc, setDoc, busy, run, onLeaveWarning }) {
     } catch (error) {
       if (active.current) {
         setSaveFailed(true);
+        setLoggedOut(isLoggedOut(error));
 
         // 요청 거절은 새로운 불확실성을 만들지 않는다.
         // 이전 요청의 불확실성은 정상 저장이 확인될 때까지 유지한다.
         if (!isRejectedRequest(error)) {
+          unsure.current.add(value);
           setSaveUncertain(true);
         }
 
@@ -167,12 +201,15 @@ function ReportEditor({ doc, setDoc, busy, run, onLeaveWarning }) {
 
     try {
       latest = await api.getAnalysis(doc.id);
-    } catch {
+    } catch (error) {
       if (!active.current) return "inactive";
-      return "unknown";
+      if (!isLoggedOut(error)) return "unknown";
+      setLoggedOut(true);
+      return "loggedOut";
     }
 
     if (!active.current) return "inactive";
+    setLoggedOut(false);
 
     if (
       !latest ||
@@ -216,6 +253,8 @@ function ReportEditor({ doc, setDoc, busy, run, onLeaveWarning }) {
 
         if (!active.current || result === "inactive") return;
 
+        if (result === "loggedOut") throw new Error(LOGIN_AGAIN);
+
         if (result === "complete") {
           toast("보고서가 확정된 것을 확인했습니다.");
           return;
@@ -240,6 +279,8 @@ function ReportEditor({ doc, setDoc, busy, run, onLeaveWarning }) {
       if (!active.current) return;
 
       if (!saved.success) {
+        if (isLoggedOut(saved.error)) throw new Error(LOGIN_AGAIN);
+
         throw new Error(
           withErrorReason(
             "보고서를 저장하지 못해 확정하지 않았습니다. 다시 시도해 주세요.",
@@ -265,6 +306,12 @@ function ReportEditor({ doc, setDoc, busy, run, onLeaveWarning }) {
         }
       } catch (error) {
         if (!active.current) return;
+
+        // 401은 서버가 요청을 처리하기 전에 거절한 것이라 확정 결과를 따질 필요가 없다.
+        if (isLoggedOut(error)) {
+          setLoggedOut(true);
+          throw new Error(LOGIN_AGAIN);
+        }
 
         // 4xx 응답이어도 이미 확정되었을 수 있으므로 재조회를 유지한다.
         const result = await reconcileConfirmation(text);
@@ -298,12 +345,31 @@ function ReportEditor({ doc, setDoc, busy, run, onLeaveWarning }) {
 
       if (!active.current) return;
 
+      setLoggedOut(false);
       setConfirmFailed(false);
       setConfirmUncertain(false);
       setDoc(updated);
       toast("보고서를 확정했습니다. 이제 내려받을 수 있습니다.");
     });
   };
+
+  // 확정하지 않고 지금까지 고친 글만 저장한다.
+  const save = () =>
+    execute("saving", async () => {
+      const result = await persist(text);
+
+      if (!active.current) return;
+
+      if (!result.success) {
+        if (isLoggedOut(result.error)) throw new Error(LOGIN_AGAIN);
+
+        throw new Error(
+          withErrorReason("보고서를 저장하지 못했습니다. 다시 시도해 주세요.", result.error),
+        );
+      }
+
+      toast("임시 저장했습니다.");
+    });
 
   const reopen = () =>
     execute("reopening", async () => {
@@ -334,6 +400,7 @@ function ReportEditor({ doc, setDoc, busy, run, onLeaveWarning }) {
 
   const statusText =
     operation === "confirming" ? "확정 처리 중"
+    : operation === "saving" ? "저장 중"
     : confirmUncertain ? "확정 결과 확인 필요"
     : saveFailed ? "저장 실패"
     : saveUncertain ? "저장 결과 확인 필요 · 다시 확정해 주세요"
@@ -388,6 +455,14 @@ function ReportEditor({ doc, setDoc, busy, run, onLeaveWarning }) {
           <h3 className={styles.docTitle}>
             해석 보고서 {editing ? "초안 (직접 고칠 수 있음)" : ""}
           </h3>
+          {editing && loggedOut && (
+            <div className="error" role="alert">
+              {LOGIN_AGAIN}{" "}
+              <a className="btn sm pri" href="/login" target="_blank" rel="noopener noreferrer">
+                새 탭에서 로그인
+              </a>
+            </div>
+          )}
           <div className={styles.repGrid}>
             <div>
               {editing ? (
@@ -407,9 +482,9 @@ function ReportEditor({ doc, setDoc, busy, run, onLeaveWarning }) {
               <h5>초안이 근거로 쓴 점수</h5>
               <table>
                 <tbody>
-                  {Object.entries(report.basis || {}).map(([k, v]) => (
+                  {basisRows(report.basis).map(([k, name, v]) => (
                     <tr key={k}>
-                      <td>{k}</td>
+                      <td>{name}</td>
                       <td className="code">{v}</td>
                     </tr>
                   ))}
@@ -430,7 +505,7 @@ function ReportEditor({ doc, setDoc, busy, run, onLeaveWarning }) {
               <span className={styles.note}>
                 {confirmUncertain
                   ? "확정 상태를 확인한 뒤 보고서를 수정하거나 확정해 주세요."
-                  : "수정한 내용은 보고서를 확정할 때 함께 저장됩니다. 확정한 보고서만 내려받을 수 있습니다."}
+                  : "[임시 저장]을 누르거나 보고서를 확정하면 저장됩니다. 확정한 보고서만 내려받을 수 있습니다."}
               </span>
 
               {text !== report.aiDraft && (
@@ -442,6 +517,14 @@ function ReportEditor({ doc, setDoc, busy, run, onLeaveWarning }) {
                   AI 초안으로 되돌리기
                 </button>
               )}
+
+              <button
+                className="btn sm"
+                disabled={blocked || confirmUncertain || !dirty}
+                onClick={save}
+              >
+                임시 저장
+              </button>
 
               <button
                 className="btn ok"
