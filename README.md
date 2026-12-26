@@ -23,6 +23,7 @@ git clone <저장소 주소> && cd InkSight
 ./dev.sh          # Mac. 백엔드(8080) + 프런트엔드(3000) + AI 서버(8000)를 함께 켠다. Ctrl+C로 모두 끈다
 ```
 
+- `./dev.sh`와 `run.bat`은 켤 때마다 `ai-server/requirements.txt`에서 빠진 패키지를 설치한다.
 - Windows는 `run.bat`이 백엔드와 프런트엔드만 켠다. AI 서버는 `ai-server`에서 따로 켜야 한다(`ai-server/README.md`). 켜지 않으면 사진 읽기는 쓸 수 없다고 안내된다.
 - 처음 켤 때 패키지를 설치하고 `frontend/.env.local`을 만든다. 브라우저는 <http://localhost:3000> 이다.
 - 이전에 켠 서버가 남아 "포트를 이미 쓰고 있습니다"가 나오면 `./dev.sh stop`.

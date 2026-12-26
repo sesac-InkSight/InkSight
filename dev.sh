@@ -48,10 +48,10 @@ for p in $PORTS; do
   fi
 done
 
-if [ ! -d ai-server/.venv ]; then
-  echo "[준비] AI 서버 패키지를 설치합니다(처음 한 번)..."
-  python3 -m venv ai-server/.venv && ai-server/.venv/bin/pip install -q -r ai-server/requirements.txt || exit 1
-fi
+[ -x ai-server/.venv/bin/pip ] || python3 -m venv ai-server/.venv || exit 1
+# 켤 때마다 확인한다. 이미 있는 패키지는 건너뛰므로(인터넷도 안 쓴다) requirements.txt에 새로 추가된 것만 설치된다.
+echo "[준비] AI 서버 패키지를 확인합니다(처음이거나 새 패키지가 있으면 설치합니다)..."
+ai-server/.venv/bin/pip install -q --disable-pip-version-check -r ai-server/requirements.txt || { echo "[오류] AI 서버 패키지를 설치하지 못했습니다. 위 메시지와 인터넷 연결을 확인해 주세요."; exit 1; }
 [ -d frontend/node_modules ] || { echo "[준비] 프런트엔드 패키지를 설치합니다(처음 한 번)..."; (cd frontend && npm install) || exit 1; }
 [ -f frontend/.env.local ] || [ ! -f frontend/.env.example ] || cp frontend/.env.example frontend/.env.local
 
