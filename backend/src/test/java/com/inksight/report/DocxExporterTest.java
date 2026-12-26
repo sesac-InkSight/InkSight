@@ -100,7 +100,32 @@ class DocxExporterTest {
 
         try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(new DocxExporter(renderer).export(doc)))) {
             assertEquals(3, out.getAllPictures().size(), "카드 그림 2장 + 맨 끝 로고 1장");
+            var size = out.getTables().getFirst().getRow(1).getCell(2).getParagraphs().getFirst().getRuns().getFirst()
+                    .getCTR().getDrawingArray(0).getInlineArray(0).getExtent();
+            var image = javax.imageio.ImageIO.read(new ByteArrayInputStream(marked));
+            assertEquals((double) image.getWidth() / image.getHeight(), (double) size.getCx() / size.getCy(), 0.001,
+                    "그림이 찌그러지지 않아야 합니다");
         }
+    }
+
+    @Test
+    void wholeResponseImageKeepsTheMarksDrawnWithIt() {
+        // W 반응에서도 눈이나 입처럼 짚은 부분을 함께 그릴 수 있고 화면에는 둘 다 보인다
+        CardImageRenderer renderer = new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards"));
+        ExamDocument.Response r = new ExamDocument.Response();
+        r.setNo(1);
+        r.setCard("I");
+        r.setWholeW(true);
+        byte[] wholeOnly = renderer.render(r);
+
+        ExamDocument.Mark m = new ExamDocument.Mark();
+        m.setCenterX(0.5);
+        m.setCenterY(0.5);
+        m.setRadiusX(0.1);
+        m.setRadiusY(0.1);
+        r.getMarks().add(m);
+
+        assertFalse(Arrays.equals(wholeOnly, renderer.render(r)), "W 그림에도 함께 그린 표시가 있어야 합니다");
     }
 
     @Test
@@ -204,6 +229,185 @@ class DocxExporterTest {
             assertEquals("부호", table.getRow(0).getCell(5).getText());
             assertEquals("F Wo W 1.2", table.getRow(1).getCell(5).getText());
         }
+    }
+
+    @Test
+    void cardColumnShowsHowTheCardWasTurned() throws Exception {
+        ExamDocument doc = new ExamDocument();
+        doc.setClientCode("C-1");
+        doc.setExamDate("2026-12-13");
+        for (String rotation : new String[]{null, "<", ">", "v"}) {
+            ExamDocument.Response r = new ExamDocument.Response();
+            r.setCard("I");
+            r.setRotation(rotation);
+            doc.getResponses().add(r);
+        }
+        DocxExporter exporter = new DocxExporter(new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards")));
+
+        try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(exporter.export(doc)))) {
+            var rows = out.getTables().getFirst().getRows();
+            // 화면처럼 바로 본 카드는 표시 없이, 돌려 본 카드만 방향을 붙인다
+            assertEquals(java.util.List.of("I", "I <", "I >", "I ∨"),
+                    rows.stream().skip(1).map(row -> row.getCell(1).getText()).toList());
+        }
+    }
+
+    @Test
+    void lineBreaksSurviveAndControlCharactersAreDropped() throws Exception {
+        ExamDocument doc = new ExamDocument();
+        doc.setClientCode("C-1");
+        doc.setExamDate("2026-12-13");
+        ExamDocument.Response r = new ExamDocument.Response();
+        r.setCard("I");
+        // 줄바꿈 세 가지(\r\n, \n, 워드에서 붙여 넣은 세로 탭)와 화면에 안 보이는 제어 문자
+        r.setResponse("첫 줄\r\n둘째\n셋째\u000B넷째\u0001끝");
+        doc.getResponses().add(r);
+        DocxExporter exporter = new DocxExporter(new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards")));
+
+        try (XWPFDocument out = new XWPFDocument(new ByteArrayInputStream(exporter.export(doc)))) {
+            var cell = out.getTables().getFirst().getRow(1).getCell(3);
+            var run = cell.getParagraphs().getFirst().getRuns().getFirst().getCTR();
+            assertEquals(3, run.sizeOfBrArray(), "줄마다 Word의 줄바꿈이 있어야 합니다");
+            assertEquals(java.util.List.of("첫 줄", "둘째", "셋째", "넷째끝"),
+                    run.getTList().stream().map(t -> t.getStringValue()).toList());
+        }
+    }
+
+    @Test
+    void repeatsHeaderRowOnEveryPage() throws Exception {
+        var doc = new ExamDocument();
+        var response = new ExamDocument.Response();
+        response.setCard("I");
+        response.setResponse("나비");
+        doc.getResponses().add(response);
+        var summary = new com.inksight.score.ExamSummaryDto();
+        summary.setFq(java.util.Map.of("FQx", java.util.Map.of("+", 1)));
+        doc.setSummary(summary);
+
+        byte[] file = new DocxExporter(new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards")))
+                .export(doc);
+
+        try (var d = new org.apache.poi.xwpf.usermodel.XWPFDocument(new java.io.ByteArrayInputStream(file))) {
+            var headed = d.getTables().stream()
+                    .filter(t -> "F2F2F2".equals(t.getRow(0).getCell(0).getColor()))
+                    .toList();
+            assertEquals(2, headed.size(), "반응 표와 형태질 표");
+            headed.forEach(t -> assertTrue(t.getRow(0).isRepeatHeader(), "머리줄이 다음 쪽에도 나와야 합니다"));
+        }
+    }
+
+    @Test
+    void bodyShowsEveryValueUnderItsOwnHeading() throws Exception {
+        var doc = new ExamDocument();
+        doc.setClientCode("C-7");
+        doc.setClientName("홍길동");
+        doc.setExamDate("2026-12-13");
+        doc.setState(com.inksight.exam.ExamState.REPORT);
+
+        var coding = new ExamDocument.Coding();
+        coding.setCode("Wo 1 Fo A P 1.0");
+        var first = new ExamDocument.Response();
+        first.setNo(1);
+        first.setCard("I");
+        first.setResponse("나비");
+        first.setInquiry("날개 모양이요");
+        first.setCoding(coding);
+        var second = new ExamDocument.Response();
+        second.setNo(2);
+        second.setCard("II");
+        second.setResponse("곰 두 마리");
+        second.setInquiry("마주 보고 있어요");
+        doc.getResponses().add(first);
+        doc.getResponses().add(second);
+
+        var summary = new com.inksight.score.ExamSummaryDto();
+        summary.setLocation(ordered("Zf", 3, "DQ", ordered("+", 1)));
+        summary.setFq(ordered("FQx", ordered("+", 1, "o", 2), "MQual", ordered("+", 0, "o", 4)));
+        summary.setDeterminants(ordered("blends", java.util.List.of(), "single", ordered("M", 5), "pair", 6));
+        // 저장된 순서와 달리 화면 순서(R, L, EB)로 나와야 한다
+        summary.setCore(ordered("EB", ordered("left", 7, "right", 4.0), "R", 14, "L", null));
+        summary.setSpecialIndices(ordered("PTI", ordered("score", 4, "positive", true),
+                "OBS", ordered("positive", false)));
+        summary.setNote("추가로 볼 것");
+        doc.setSummary(summary);
+
+        var report = new ExamDocument.Report();
+        report.setText("첫 단락입니다.\n\n둘째 단락입니다.");
+        doc.setReport(report);
+
+        assertEquals(java.util.List.of(
+                "로르샤흐 검사 결과지",
+                "내담자 코드: C-7    내담자: 홍길동    검사일: 2026-12-13    진행 단계: 보고서 작성",
+                "※ 작성 중인 결과지입니다. 확정되지 않은 내용이 있을 수 있습니다.",
+                "1. 반응과 부호",
+                "번호 | 카드 | 표시 위치 | 반응 | 질문 단계 | 부호",
+                "1 | I |  | 나비 | 날개 모양이요 | Wo 1 Fo A P 1.0 (확정 전)",
+                "2 | II |  | 곰 두 마리 | 마주 보고 있어요 | ",
+                "2. 구조적 요약 (주요 값)",
+                "반응영역",
+                "Zf | 3 | DQ + | 1 |  | ",
+                "형태질",
+                " | FQx | MQual",
+                "+ | 1 | 0",
+                "o | 2 | 4",
+                "결정인",
+                "혼합 | 없음 | M | 5 | (2) | 6",
+                "핵심 (Core)",
+                "R | 14 | L | - | EB | 7:4",
+                "특수지표",
+                "PTI | 4 (해당) | OBS | 해당 없음 |  | ",
+                "※ 추가로 볼 것",
+                "3. 해석",
+                "첫 단락입니다.",
+                "둘째 단락입니다.",
+                "※ 이 결과지의 해석은 가설이며, 다른 검사 결과와 임상 면담을 종합하여 판단해야 합니다."),
+                body(doc));
+    }
+
+    @Test
+    void emptyExamSaysWhatIsNotWrittenYet() throws Exception {
+        var doc = new ExamDocument();
+        doc.setClientCode("C-7");
+        doc.setExamDate("2026-12-13");
+        doc.setState(com.inksight.exam.ExamState.COMPLETE); // 완료된 검사에는 "작성 중" 안내가 없다
+
+        assertEquals(java.util.List.of(
+                "로르샤흐 검사 결과지",
+                "내담자 코드: C-7    검사일: 2026-12-13    진행 단계: 작성 완료",
+                "1. 반응과 부호",
+                "아직 작성되지 않음",
+                "2. 구조적 요약 (주요 값)",
+                "아직 작성되지 않음",
+                "3. 해석",
+                "아직 작성되지 않음",
+                "※ 이 결과지의 해석은 가설이며, 다른 검사 결과와 임상 면담을 종합하여 판단해야 합니다."),
+                body(doc));
+    }
+
+    /** 문서의 글을 위에서부터 읽는다. 표는 한 줄이 한 항목이다. 맨 끝 로고와 작성 안내는 뺀다. */
+    private static java.util.List<String> body(ExamDocument doc) throws Exception {
+        byte[] file = new DocxExporter(new CardImageRenderer(java.nio.file.Path.of("../frontend/public/cards")))
+                .export(doc);
+        var lines = new java.util.ArrayList<String>();
+        try (var d = new XWPFDocument(new ByteArrayInputStream(file))) {
+            for (var element : d.getBodyElements()) {
+                if (element instanceof XWPFTable table) {
+                    table.getRows().forEach(row -> lines.add(row.getTableCells().stream()
+                            .map(c -> c.getText()).collect(java.util.stream.Collectors.joining(" | "))));
+                } else if (element instanceof org.apache.poi.xwpf.usermodel.XWPFParagraph p && !p.getText().isBlank()) {
+                    lines.add(p.getText());
+                }
+            }
+        }
+        return lines.subList(0, lines.size() - 2);
+    }
+
+    private static java.util.Map<String, Object> ordered(Object... pairs) {
+        var map = new java.util.LinkedHashMap<String, Object>();
+        for (int i = 0; i < pairs.length; i += 2) {
+            map.put((String) pairs[i], pairs[i + 1]);
+        }
+        return map;
     }
 
     @Test

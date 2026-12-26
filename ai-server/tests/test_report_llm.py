@@ -49,10 +49,10 @@ def openai_response(output_text, input_tokens=3000, output_tokens=1000, cached_t
     )
 
 
-def openai_client_with(monkeypatch, create):
+def openai_client_with(monkeypatch, create, model=None):
     """팀 OpenAIClient를 만들고 SDK 호출만 가짜로 바꾼다(네트워크·비용 없음)."""
     monkeypatch.setenv("AI_API_KEY_OPENAI", "test-key")
-    client = report.make_report_client(settings())
+    client = report.make_report_client(settings(model=model))
     client._client.responses.create = create
     return client
 
@@ -82,18 +82,21 @@ def test_get_client_without_api_key():
         report.make_report_client(settings())
 
 
-def test_get_client_with_api_key(clean_env):
+@pytest.mark.parametrize("model", ["gpt-4.1-mini", None], ids=["gpt-4.1-mini", "default"])
+def test_get_client_with_api_key(clean_env, model):
+    # 모델을 명시하면 그 모델, 명시하지 않으면 현재 기본 모델
     clean_env.setenv("AI_API_KEY_OPENAI", "test-key")
 
-    client = report.make_report_client(settings())
+    client = report.make_report_client(settings(model=model))
 
     assert isinstance(client, OpenAIClient)
-    assert client.model == "gpt-4.1-mini"
+    assert client.model == (model or "gpt-6.1-terra")
 
 
-def test_call_llm(monkeypatch):
+@pytest.mark.parametrize("model", ["gpt-4.1-mini", None], ids=["gpt-4.1-mini", "default"])
+def test_call_llm(monkeypatch, model):
     create = AsyncMock(return_value=openai_response("테스트 보고서"))
-    client = openai_client_with(monkeypatch, create)
+    client = openai_client_with(monkeypatch, create, model)
 
     result = call(client)
 
@@ -101,13 +104,13 @@ def test_call_llm(monkeypatch):
 
     create.assert_called_once()
     kwargs = create.call_args.kwargs
-    assert kwargs["model"] == "gpt-4.1-mini"
+    assert kwargs["model"] == (model or "gpt-6.1-terra")
     assert kwargs["instructions"] == "시스템 프롬프트"
     assert kwargs["input"] == "사용자 프롬프트"
     assert kwargs["store"] is False
     # 팀 호출 규격: 구조화 출력(JSON Schema)으로 보고서 형식을 강제한다
     assert kwargs["text"]["format"]["schema"] == REPORT_OUTPUT_SCHEMA
-    # gpt-4.1-mini는 reasoning 옵션을 받지 않으므로 보내지 않는다
+    # gpt-4.1-mini는 reasoning 옵션을 받지 않으므로 보내지 않는다. 보고서 설정(effort="")은 기본 모델에서도 같다
     assert "reasoning" not in kwargs
 
 
@@ -159,15 +162,16 @@ def test_call_llm_usage_logging(caplog):
     assert "elapsed_time=" in caplog.text
 
 
-def test_calculate_cost():
+@pytest.mark.parametrize("model, expected", [("gpt-4.1-mini", 0.0025), ("gpt-6.1-terra", 0.00705)])
+def test_calculate_cost(model, expected):
     cost = report.calculate_cost(
-        model="gpt-4.1-mini",
+        model=model,
         input_tokens=3000,
         output_tokens=1000,
         cached_tokens=1000,
     )
 
-    assert cost == pytest.approx(0.0025)
+    assert cost == pytest.approx(expected)
 
 
 def test_calculate_cost_unknown_model():
@@ -180,11 +184,12 @@ def test_calculate_cost_unknown_model():
     assert cost is None
 
 
-def test_call_llm_cost_logging(monkeypatch, caplog):
+@pytest.mark.parametrize("model, cost", [("gpt-4.1-mini", 0.0025), (None, 0.00705)], ids=["gpt-4.1-mini", "default"])
+def test_call_llm_cost_logging(monkeypatch, caplog, model, cost):
     # OpenAI 응답(입력 3000 중 캐시 1000) → 팀 OpenAIClient 사용량 → report 로그까지 한 번에 본다
     create = AsyncMock(return_value=openai_response(
         "테스트 보고서", input_tokens=3000, output_tokens=1000, cached_tokens=1000))
-    client = openai_client_with(monkeypatch, create)
+    client = openai_client_with(monkeypatch, create, model)
 
     with caplog.at_level("INFO"):
         call(client)
@@ -192,7 +197,7 @@ def test_call_llm_cost_logging(monkeypatch, caplog):
     assert "input_tokens=3000" in caplog.text
     assert "total_tokens=4000" in caplog.text
     assert "cached_tokens=1000" in caplog.text
-    assert "cost_usd=0.0025" in caplog.text
+    assert f"cost_usd={cost}" in caplog.text
 
 
 @pytest.mark.parametrize("output_text", ["", "   ", "\n\n"])
@@ -263,7 +268,7 @@ def test_fatal_and_quota_errors_are_not_retried(error, status, code):
 
 def test_report_settings_defaults():
     s = settings()
-    assert (s.provider, s.model, s.effort, s.max_attempts) == ("openai", "gpt-4.1-mini", "", 2)
+    assert (s.provider, s.model, s.effort, s.max_attempts) == ("openai", "gpt-6.1-terra", "", 2)
     assert s.llm_timeout == 60.0
     assert s.max_tokens == report.REPORT_MAX_TOKENS
 
@@ -279,7 +284,8 @@ def test_fake_report_provider_returns_valid_report():
     assert client.model == "fake-report"
     request = ReportDraftRequest(examId=1, summary={"core": {"EB": "3:2", "R": 20}})
 
-    draft = asyncio.run(report.generate_report_draft(request, client, load_report_prompt(s.prompts_dir), s))
+    # 첫 지표 하나를 근거로 돌려주는 것은 v7까지의 가짜 LLM 동작이라 v7을 명시한다(v12는 test_report_v12_generation.py)
+    draft = asyncio.run(report.generate_report_draft(request, client, load_report_prompt(s.prompts_dir, 7), s))
 
     assert draft.content
     assert draft.model == "fake-report"

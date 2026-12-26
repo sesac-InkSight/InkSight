@@ -27,20 +27,7 @@ def rescore_rows(data):
             out_rows[r["id"]] = None
             continue
         it = R.BY_ID[r["id"]]
-        out = {**r["pred"], "z": r["pred"]["z"] or "none", "fq_item": r.get("fq_item"),
-               "confidence": r.get("confidence")}
-        if r.get("fq_source") == "table" and r.get("fq_ai"):
-            out["fq"] = r["fq_ai"]
-        if r.get("p_source") == "list" or prompt.popular_list:
-            pass
-        elif r.get("p_ai") is not None:
-            out["p"] = r["p_ai"]
-        req = R.to_request(it)
-        if prompt.fq_table:
-            out = R.coding.apply_fq_table(out, req)
-        if not prompt.popular_list:
-            out = R.coding.apply_popular_table(out, req)
-        out_rows[r["id"]] = R.GOLD.score(R.to_pred(out), it)
+        out_rows[r["id"]] = R.GOLD.score(R.to_pred(R.reapply(r, it, prompt)), it)
     return out_rows
 
 

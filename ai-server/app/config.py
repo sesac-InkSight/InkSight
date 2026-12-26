@@ -23,13 +23,6 @@ DEFAULT_OCR_MODELS = {
     "fake": "fake-ocr",
 }
 
-# "확인 필요" 행만 다시 읽는 모델. 비우면 다시 읽지 않는다(지금은 모두 끔. 1차가 Sonnet이라 같은 모델로 또 읽는 건 이득이 작다). AI_OCR_REVIEW_MODEL_{회사}로 켠다
-DEFAULT_OCR_REVIEW_MODELS = {
-    "anthropic": "",
-    "openai": "",
-    "gemini": "",
-    "fake": "fake-review",
-}
 
 
 @dataclass(frozen=True)
@@ -49,13 +42,11 @@ class Settings:
     ocr_model: str = ""  # 사진 읽기에 쓰는 모델
     # 한 장에서 읽을 수 있는 분량의 상한. 반응 한 행이 출력 약 200토큰이라 한 장에 70행 안팎까지 들어간다
     ocr_max_tokens: int = 16000
-    ocr_review_model: str = ""  # 확인 필요 행을 다시 읽는 모델. 비우면 사용 안 함
     # 사진 한 장을 읽는 데 쓸 수 있는 전체 시간(초). 백엔드의 ocr-timeout-seconds(200)보다 작아야 한다.
-    # 넘으면 1차 읽기는 실패 처리하고, 다시 읽기는 거기서 멈춘 채 1차 결과를 돌려준다
+    # 넘으면 읽기를 실패 처리한다
     ocr_budget: float = 170.0
-    # 1차 모델이 스스로 "확실"이라 해도 신뢰도가 이 값 미만이면 확인 필요로 본다(몸→봄 같은 자신 있는 오독을 잡으려는 것). 0이면 끔, 1이면 사실상 전 행
+    # 모델이 스스로 "확실"이라 해도 신뢰도가 이 값 미만이면 확인 필요로 본다(몸→봄 같은 자신 있는 오독을 잡으려는 것). 0이면 끔, 1이면 사실상 전 행
     ocr_review_confidence: float = 0.95
-    ocr_review_max_rows: int = 15  # 한 장에서 다시 읽을 최대 행 수(비용 상한). 넘는 행은 1차 결과 그대로 "확인 필요"로 둔다
     # 반응 하나의 부호 제안에 쓰는 전체 시간(초, 다시 요청·다시 묻기 포함). 백엔드의 timeout-seconds(200)보다 작아야 한다.
     # 넘기면 Spring이 먼저 끊고 분석 전체가 실패한다
     budget: float = 180.0
@@ -101,10 +92,6 @@ def load_settings(**override) -> Settings:
     ocr_provider = (os.getenv("AI_OCR_PROVIDER") or provider).lower()
     if ocr_provider not in DEFAULT_MODELS:
         raise ValueError(f"AI_OCR_PROVIDER는 {', '.join(DEFAULT_MODELS)} 중 하나여야 합니다: {ocr_provider}")
-    # 비워 두면(설정은 했으나 값 없음) 다시 읽기를 끈다. 설정하지 않으면 기본 모델을 쓴다
-    review_env = os.getenv(f"AI_OCR_REVIEW_MODEL_{ocr_provider.upper()}")
-    review_model = override.pop("ocr_review_model") if "ocr_review_model" in override else (
-        DEFAULT_OCR_REVIEW_MODELS[ocr_provider] if review_env is None else review_env)
     values = dict(
         provider=provider,
         model=override.pop("model", None) or model or DEFAULT_MODELS[provider],
@@ -122,11 +109,9 @@ def load_settings(**override) -> Settings:
         or ("" if ocr_provider == "fake" else _company_env("AI_OCR_MODEL", ocr_provider))
         or DEFAULT_OCR_MODELS[ocr_provider],
         ocr_max_tokens=_int("AI_OCR_MAX_TOKENS", 16000),
-        ocr_review_model=review_model,
         ocr_budget=_float("AI_OCR_BUDGET_SECONDS", 170),
         budget=_float("AI_CODING_BUDGET_SECONDS", 180),
         ocr_review_confidence=_float("AI_OCR_REVIEW_CONFIDENCE", 0.95),
-        ocr_review_max_rows=_int("AI_OCR_REVIEW_MAX_ROWS", 15),
     )
     values.update(override)
     return Settings(**values)

@@ -57,7 +57,11 @@ a.st:hover {
 }
 
 .locked {
-  color: #b0b5bf;
+  /* 이름은 읽을 수 있게 두고, 열린 단계와는 배경 없는 점선 테두리로 구분한다 */
+  color: var(--muted);
+  background: transparent;
+  outline: 1px dashed #b0b5bf;
+  outline-offset: -1px;
   cursor: not-allowed;
 }
 

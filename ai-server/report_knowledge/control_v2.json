@@ -1,0 +1,1070 @@
+{
+  "schema_version": "2.0",
+  "cluster": "control",
+  "cluster_name": "통제와 스트레스 내성",
+  "rules": [
+    {
+      "rule_id": "CONTROL_001",
+      "step": 1,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "indicator": "Adj D",
+            "path": "core.Adj D",
+            "value_type": "signed_integer_string",
+            "operator": "eq",
+            "value": 0
+          },
+          {
+            "indicator": "CDI",
+            "path": "specialIndices.CDI.score",
+            "value_type": "integer",
+            "operator": "lt",
+            "value": 4,
+            "minimum": 0,
+            "maximum": 5
+          }
+        ]
+      },
+      "interpretation": "통제능력과 스트레스 내성이 대부분의 사람들과 유사할 가능성이 있다.",
+      "interpretation_type": "provisional",
+      "limitations": [
+        "초기 해석 가설을 최종 해석으로 확정하지 않는다.",
+        "후속 단계에서 가설의 타당성을 검토한다."
+      ],
+      "next_step": 2,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_page": 48,
+        "pdf_page": 49
+      },
+      "rule_version": "v1",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_002",
+      "step": 1,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "indicator": "Adj D",
+            "path": "core.Adj D",
+            "value_type": "signed_integer_string",
+            "operator": "eq",
+            "value": 0
+          },
+          {
+            "indicator": "CDI",
+            "path": "specialIndices.CDI.score",
+            "value_type": "integer",
+            "operator": "ge",
+            "value": 4,
+            "minimum": 0,
+            "maximum": 5
+          }
+        ]
+      },
+      "interpretation": "일상생활의 문제에 대처하는 능력이 상대적으로 취약할 가능성이 있으며, 특히 대인관계에서 어려움이 나타날 수 있다.",
+      "interpretation_type": "provisional",
+      "limitations": [
+        "CDI 상승만으로 성격의 미성숙이나 적응 문제를 확정하지 않는다.",
+        "대인관계에서의 어려움과 통제 문제를 함께 검토한다.",
+        "후속 단계에서 가설의 타당성을 검토한다."
+      ],
+      "next_step": 2,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_page": 48,
+        "pdf_page": 49
+      },
+      "rule_version": "v1",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_003",
+      "step": 1,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "indicator": "Adj D",
+            "path": "core.Adj D",
+            "value_type": "signed_integer_string",
+            "operator": "gt",
+            "value": 0
+          }
+        ]
+      },
+      "interpretation": "스트레스에 대한 내성과 행동을 조절하는 능력이 상대적으로 높을 가능성이 있다.",
+      "interpretation_type": "provisional",
+      "limitations": [
+        "CDI 점수와 관계없이 적용되는 초기 가설이다.",
+        "높은 스트레스 내성을 전반적인 적응 수준이나 심리적 건강과 동일시하지 않는다.",
+        "후속 단계에서 가설의 타당성을 검토한다."
+      ],
+      "next_step": 2,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_page": 48,
+        "pdf_page": 49
+      },
+      "rule_version": "v1",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_004",
+      "step": 1,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "indicator": "Adj D",
+            "path": "core.Adj D",
+            "value_type": "signed_integer_string",
+            "operator": "eq",
+            "value": -1
+          }
+        ]
+      },
+      "interpretation": "지속적인 심리적 부담으로 인해 스트레스 대처와 행동 조절에 어려움이 발생할 가능성이 있다.",
+      "interpretation_type": "provisional",
+      "limitations": [
+        "CDI 점수와 관계없이 적용되는 초기 가설이다.",
+        "충동적인 행동이나 통제력 상실이 실제로 발생했다고 단정하지 않는다.",
+        "환경의 구조화 수준과 예측 가능성을 함께 고려한다.",
+        "후속 단계에서 가설의 타당성을 검토한다."
+      ],
+      "next_step": 2,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_page": 49,
+        "pdf_page": 50
+      },
+      "rule_version": "v1",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_005",
+      "step": 1,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "indicator": "Adj D",
+            "path": "core.Adj D",
+            "value_type": "signed_integer_string",
+            "operator": "lt",
+            "value": -1
+          }
+        ]
+      },
+      "interpretation": "스트레스가 증가하는 상황에서 심리적 과부하와 행동 조절의 어려움이 나타날 위험이 상대적으로 높을 가능성이 있다.",
+      "interpretation_type": "provisional",
+      "limitations": [
+        "CDI 점수와 관계없이 적용되는 초기 가설이다.",
+        "과거의 부적응 행동이나 현재의 심리적 혼란을 점수만으로 확정하지 않는다.",
+        "구조화된 환경에서의 기능 수준을 함께 고려한다.",
+        "개인력과 교육적 또는 직업적 성취 정보를 함께 검토한다.",
+        "후속 단계에서 가설의 타당성을 검토한다."
+      ],
+      "next_step": 2,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_page": 49,
+        "pdf_page": 50
+      },
+      "rule_version": "v1",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_006",
+      "step": 2,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "path": "normative.EA_status",
+            "operator": "eq",
+            "value": "average"
+          },
+          {
+            "path": "core.Adj D",
+            "operator": "eq",
+            "value": 0
+          }
+        ]
+      },
+      "action": "support",
+      "interpretation": "EA와 Adj D가 나타내는 통제능력 평가의 신뢰성을 지지한다.",
+      "requires_age": true,
+      "automatic_application": false,
+      "limitations": [
+        "연령 정보가 없으므로 연령별 규준을 자동 적용하지 않는다."
+      ],
+      "stop_cluster": false,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_pages": [
+          50
+        ]
+      },
+      "rule_version": "v2",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_007",
+      "step": 2,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "path": "normative.EA_status",
+            "operator": "eq",
+            "value": "average"
+          },
+          {
+            "path": "core.Adj D",
+            "operator": "gt",
+            "value": 0
+          }
+        ]
+      },
+      "action": "reassess",
+      "interpretation": "평균 범위의 심리적 자원에 비해 조정된 자극 요구량이 낮을 가능성이 있다.",
+      "requires_age": true,
+      "automatic_application": false,
+      "limitations": [
+        "연령 정보가 없으므로 연령별 규준을 자동 적용하지 않는다.",
+        "4단계에서 es와 Adj es를 검토한다."
+      ],
+      "stop_cluster": false,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_pages": [
+          50,
+          51
+        ]
+      },
+      "rule_version": "v2",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_008",
+      "step": 2,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "path": "normative.EA_status",
+            "operator": "in",
+            "value": [
+              "average",
+              "above_average"
+            ]
+          },
+          {
+            "path": "core.Adj D",
+            "operator": "lt",
+            "value": 0
+          }
+        ]
+      },
+      "action": "defer",
+      "interpretation": "현재 단계에서는 통제능력에 관한 초기 가설의 신뢰성 판단을 유보한다.",
+      "requires_age": true,
+      "automatic_application": false,
+      "limitations": [
+        "연령 정보가 없으므로 연령별 규준을 자동 적용하지 않는다.",
+        "Adj D의 신뢰성 판단은 4단계 이후로 유보한다."
+      ],
+      "stop_cluster": false,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_pages": [
+          51
+        ]
+      },
+      "rule_version": "v2",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_009",
+      "step": 2,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "path": "normative.EA_status",
+            "operator": "eq",
+            "value": "above_average"
+          },
+          {
+            "path": "core.Adj D",
+            "operator": "gt",
+            "value": 0
+          }
+        ]
+      },
+      "action": "support",
+      "interpretation": "심리적 자원의 양과 Adj D에 근거한 통제능력 평가의 타당성을 지지한다.",
+      "requires_age": true,
+      "automatic_application": false,
+      "limitations": [
+        "연령 정보가 없으므로 연령별 규준을 자동 적용하지 않는다."
+      ],
+      "stop_cluster": false,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_pages": [
+          51
+        ]
+      },
+      "rule_version": "v2",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_010",
+      "step": 2,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "path": "normative.EA_status",
+            "operator": "eq",
+            "value": "above_average"
+          },
+          {
+            "path": "core.Adj D",
+            "operator": "eq",
+            "value": 0
+          },
+          {
+            "path": "normative.Adj_es_status",
+            "operator": "eq",
+            "value": "above_average"
+          }
+        ]
+      },
+      "action": "reassess",
+      "interpretation": "Adj D가 실제 통제능력을 과소평가하고 있을 가능성이 있다.",
+      "requires_age": true,
+      "automatic_application": false,
+      "limitations": [
+        "연령 정보가 없으므로 연령별 규준을 자동 적용하지 않는다.",
+        "4단계에서 조정된 자극 요구량을 검토한다."
+      ],
+      "stop_cluster": false,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_pages": [
+          51
+        ]
+      },
+      "rule_version": "v2",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_011",
+      "step": 2,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "path": "normative.EA_status",
+            "operator": "eq",
+            "value": "meaningfully_below_average"
+          }
+        ]
+      },
+      "action": "reassess",
+      "interpretation": "활용 가능한 심리적 자원이 제한되어 있을 가능성이 있다.",
+      "requires_age": true,
+      "automatic_application": false,
+      "limitations": [
+        "연령 정보가 없으므로 연령별 규준을 자동 적용하지 않는다.",
+        "Adj D가 0 이상이더라도 충분한 통제능력을 의미하지 않을 수 있다.",
+        "아동에게는 동일한 해석을 일률적으로 적용하지 않는다.",
+        "연령이 확인되지 않으므로 자동 규준 해석을 수행하지 않는다."
+      ],
+      "stop_cluster": false,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_pages": [
+          51,
+          52
+        ]
+      },
+      "rule_version": "v2",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_012",
+      "step": 3,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "operator": "and",
+            "items": [
+              {
+                "path": "core.EB.left",
+                "operator": "gt",
+                "value": 0
+              },
+              {
+                "path": "core.EB.right",
+                "operator": "gt",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "operator": "or",
+            "items": [
+              {
+                "operator": "and",
+                "items": [
+                  {
+                    "path": "core.L",
+                    "operator": "lt",
+                    "value": 1.0
+                  },
+                  {
+                    "path": "core.EA",
+                    "operator": "gt",
+                    "value": 3.5
+                  }
+                ]
+              },
+              {
+                "operator": "and",
+                "items": [
+                  {
+                    "path": "core.L",
+                    "operator": "gt",
+                    "value": 0.99
+                  },
+                  {
+                    "path": "core.EA",
+                    "operator": "gt",
+                    "value": 6.0
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "action": "support",
+      "interpretation": "EA는 신뢰할 수 있는 자원량 지표이며 Adj D가 통제능력을 반영할 가능성이 있다.",
+      "requires_age": false,
+      "automatic_application": true,
+      "limitations": [
+        "후속 단계에서 Adj es의 영향을 검토한다.",
+        "통제능력에 관한 초기 가설이 최종적으로 확정된 것은 아니다."
+      ],
+      "stop_cluster": false,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_pages": [
+          54
+        ]
+      },
+      "rule_version": "v2",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_013",
+      "step": 3,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "operator": "and",
+            "items": [
+              {
+                "path": "core.EB.left",
+                "operator": "gt",
+                "value": 0
+              },
+              {
+                "path": "core.EB.right",
+                "operator": "gt",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "path": "core.EA",
+            "operator": "lt",
+            "value": 4.0
+          },
+          {
+            "path": "core.L",
+            "operator": "lt",
+            "value": 0.99
+          }
+        ]
+      },
+      "action": "reassess",
+      "interpretation": "EA는 해석 가능한 자원량 지표이나 Adj D의 신뢰성에는 의문이 제기된다.",
+      "requires_age": false,
+      "automatic_application": true,
+      "limitations": [
+        "4단계와 5단계의 검토를 통해 초기 가설을 재평가한다."
+      ],
+      "stop_cluster": false,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_pages": [
+          54
+        ]
+      },
+      "rule_version": "v2",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_014",
+      "step": 3,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "operator": "and",
+            "items": [
+              {
+                "path": "core.EB.left",
+                "operator": "gt",
+                "value": 0
+              },
+              {
+                "path": "core.EB.right",
+                "operator": "gt",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "path": "core.L",
+            "operator": "ge",
+            "value": 1.0
+          },
+          {
+            "operator": "or",
+            "items": [
+              {
+                "operator": "and",
+                "items": [
+                  {
+                    "path": "normative.age_group",
+                    "operator": "eq",
+                    "value": "adult"
+                  },
+                  {
+                    "path": "core.EA",
+                    "operator": "gt",
+                    "value": 3.5
+                  },
+                  {
+                    "path": "core.EA",
+                    "operator": "lt",
+                    "value": 6.5
+                  }
+                ]
+              },
+              {
+                "operator": "and",
+                "items": [
+                  {
+                    "path": "normative.age_group",
+                    "operator": "eq",
+                    "value": "child"
+                  },
+                  {
+                    "path": "normative.EA_status",
+                    "operator": "eq",
+                    "value": "below_average"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "action": "reassess",
+      "interpretation": "EA는 해석할 수 있으나 Adj D가 실제 통제능력을 부정확하게 반영할 가능성이 있다.",
+      "requires_age": true,
+      "automatic_application": false,
+      "limitations": [
+        "연령 정보가 없으므로 연령별 규준을 자동 적용하지 않는다.",
+        "Adj D가 양수이면 5단계 검토 이후 초기 가설의 수정 여부를 판단한다."
+      ],
+      "stop_cluster": false,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_pages": [
+          54
+        ]
+      },
+      "rule_version": "v2",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_015",
+      "step": 3,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "path": "core.EA",
+            "operator": "lt",
+            "value": 4.0
+          },
+          {
+            "path": "core.L",
+            "operator": "ge",
+            "value": 1.0
+          }
+        ]
+      },
+      "action": "abandon",
+      "interpretation": "EA와 Adj D에 기반한 통제능력 평가를 포기한다.",
+      "stop_cluster": true,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_pages": [
+          54
+        ]
+      },
+      "rule_version": "v2",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_016",
+      "step": 3,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "path": "core.EB.left",
+            "operator": "eq",
+            "value": 0
+          },
+          {
+            "path": "core.EB.right",
+            "operator": "gt",
+            "value": 3.5
+          }
+        ]
+      },
+      "action": "discard",
+      "interpretation": "정서적 자극에 압도되어 현재의 행동 조절이 불안정할 가능성이 있다.",
+      "stop_cluster": true,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_pages": [
+          54,
+          55
+        ]
+      },
+      "rule_version": "v2",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_017",
+      "step": 3,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "path": "core.EB.right",
+            "operator": "eq",
+            "value": 0
+          },
+          {
+            "path": "core.EB.left",
+            "operator": "gt",
+            "value": 3
+          }
+        ]
+      },
+      "action": "discard",
+      "interpretation": "정서적 경험과 표현을 과도하게 억제하는 경향이 시사된다.",
+      "stop_cluster": true,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_pages": [
+          56
+        ]
+      },
+      "rule_version": "v2",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_018",
+      "step": 4,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "path": "normative.Adj_es_status",
+            "operator": "eq",
+            "value": "average"
+          },
+          {
+            "path": "assessment.EA_reliable",
+            "operator": "eq",
+            "value": true
+          }
+        ]
+      },
+      "action": "support",
+      "interpretation": "EA의 신뢰성이 확보된 경우 Adj D에 근거한 통제능력 평가를 지지한다.",
+      "requires_age": true,
+      "automatic_application": false,
+      "limitations": [
+        "연령 정보가 없으므로 연령별 규준을 자동 적용하지 않는다."
+      ],
+      "stop_cluster": false,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_pages": [
+          57
+        ]
+      },
+      "rule_version": "v2",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_019",
+      "step": 4,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "path": "normative.Adj_es_status",
+            "operator": "eq",
+            "value": "above_average"
+          },
+          {
+            "path": "assessment.EA_reliable",
+            "operator": "eq",
+            "value": true
+          }
+        ]
+      },
+      "action": "revise",
+      "interpretation": "Adj D가 실제 통제능력을 과소평가하고 있을 가능성이 있다.",
+      "requires_age": true,
+      "automatic_application": false,
+      "limitations": [
+        "연령 정보가 없으므로 연령별 규준을 자동 적용하지 않는다."
+      ],
+      "stop_cluster": false,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_pages": [
+          57
+        ]
+      },
+      "rule_version": "v2",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_020",
+      "step": 4,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "path": "normative.Adj_es_status",
+            "operator": "eq",
+            "value": "below_average"
+          }
+        ]
+      },
+      "action": "revise",
+      "interpretation": "Adj D가 실제 통제능력을 과대평가하고 있을 가능성이 있다.",
+      "requires_age": true,
+      "automatic_application": false,
+      "limitations": [
+        "연령 정보가 없으므로 연령별 규준을 자동 적용하지 않는다.",
+        "특히 Adj D가 양수인 경우 주의한다."
+      ],
+      "stop_cluster": false,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_pages": [
+          57
+        ]
+      },
+      "rule_version": "v2",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_021",
+      "step": 5,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "path": "core.eb.right",
+            "operator": "gt",
+            "value_path": "core.eb.left"
+          },
+          {
+            "path": "core.es",
+            "operator": "ge",
+            "value": 4
+          }
+        ]
+      },
+      "action": "supplement",
+      "interpretation": "정서적 부담과 관련된 주관적 불편감을 경험하고 있을 가능성이 있다.",
+      "limitations": [
+        "주관적 불편감이 반드시 통제능력의 저하를 의미하지는 않는다."
+      ],
+      "stop_cluster": false,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_pages": [
+          58
+        ]
+      },
+      "rule_version": "v2",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_022",
+      "step": 5,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "path": "core.FM",
+            "operator": "gt",
+            "value": 5
+          }
+        ]
+      },
+      "action": "supplement",
+      "interpretation": "주의가 분산되고 사고에 집중하는 데 어려움을 경험할 가능성이 있다.",
+      "limitations": [],
+      "stop_cluster": false,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_pages": [
+          58
+        ]
+      },
+      "rule_version": "v2",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_023",
+      "step": 5,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "path": "core.FM",
+            "operator": "lt",
+            "value": 2
+          }
+        ]
+      },
+      "action": "supplement",
+      "interpretation": "욕구를 경험하거나 처리하는 방식이 비전형적이거나 욕구가 긴급하게 작용할 가능성이 있다.",
+      "limitations": [
+        "두 가지 가능성 중 어느 하나를 점수만으로 확정하지 않는다."
+      ],
+      "stop_cluster": false,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_pages": [
+          58
+        ]
+      },
+      "rule_version": "v2",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_024",
+      "step": 5,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "path": "core.SumC'",
+            "operator": "gt",
+            "value": 2
+          }
+        ]
+      },
+      "action": "supplement",
+      "interpretation": "정서적 경험을 내재화하고 감정을 내부에 억제하는 경향이 시사된다.",
+      "limitations": [],
+      "stop_cluster": false,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_pages": [
+          58,
+          59
+        ]
+      },
+      "rule_version": "v2",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_025",
+      "step": 5,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "path": "core.SumV",
+            "operator": "gt",
+            "value": 0
+          }
+        ]
+      },
+      "action": "supplement",
+      "interpretation": "자신의 부정적인 측면에 주의를 기울이며 자기비판적인 사고를 경험할 가능성이 있다.",
+      "limitations": [
+        "개인력 없이 이러한 경험의 상황적 원인을 확정하지 않는다.",
+        "개인력 정보가 없으므로 대안적 Adj D를 산출하지 않는다."
+      ],
+      "stop_cluster": false,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_pages": [
+          59
+        ]
+      },
+      "rule_version": "v2",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    },
+    {
+      "rule_id": "CONTROL_026",
+      "step": 5,
+      "conditions": {
+        "operator": "and",
+        "items": [
+          {
+            "path": "core.SumT",
+            "operator": "gt",
+            "value": 1
+          }
+        ]
+      },
+      "action": "supplement",
+      "interpretation": "정서적 친밀감에 대한 욕구나 정서적 결핍감이 나타날 가능성이 있다.",
+      "limitations": [
+        "최근 상실 경험을 점수만으로 추정하지 않는다.",
+        "개인력 정보가 없으므로 T를 변경하거나 Adj D를 재계산하지 않는다."
+      ],
+      "stop_cluster": false,
+      "source": {
+        "title": "로르샤하 해석 입문",
+        "chapter": 2,
+        "printed_pages": [
+          59,
+          60
+        ]
+      },
+      "rule_version": "v2",
+      "verification_status": "source_verified",
+      "clinical_review_status": "pending"
+    }
+  ],
+  "normative_policy": {
+    "age_collected": false,
+    "assume_adult": false,
+    "automatic_normative_interpretation": false,
+    "missing_age_policy": "skip_age_dependent_rules",
+    "clinical_review_status": "pending"
+  },
+  "normative_reference": {
+    "EA": {
+      "adult_and_adolescent": [
+        7,
+        11
+      ],
+      "child_10_to_12": [
+        6,
+        10
+      ],
+      "child_10_or_younger": [
+        4,
+        9
+      ],
+      "printed_page": 50,
+      "ambiguities": [
+        "10세의 연령별 규준 범위가 중복된다.",
+        "EA 7.0에 대한 교재의 예시와 규준 설명이 일치하지 않는다."
+      ],
+      "automatic_application": false
+    },
+    "Adj es": {
+      "general_expected_range": [
+        5,
+        9
+      ],
+      "age_12_or_younger": "slightly_lower",
+      "printed_page": 57,
+      "automatic_application": false
+    }
+  }
+}
