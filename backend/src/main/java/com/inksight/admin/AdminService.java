@@ -117,7 +117,7 @@ public class AdminService {
     public AdminUser authenticate(String loginId, String password, String role, String ip) {
         String addr = ip == null || ip.isBlank() ? "unknown" : ip;
         // MySQL은 대소문자·끝 공백을 무시하고 계정을 찾으므로, 잠금 키도 같게 맞춰야 표기를 바꿔 한도를 피하지 못한다
-        String account = role + ":" + loginId.strip().toLowerCase(java.util.Locale.ROOT);
+        String account = accountKey(role, loginId);
         String pair = account + "|" + addr;
         // 비교하기 전에 시도를 먼저 센다. 비교한 뒤에 세면 동시에 보낸 요청이 모두 한도를 통과한다
         if (!reserve(pair, addr, account)) {
@@ -138,6 +138,17 @@ public class AdminService {
         ips.release(addr); // IP의 지난 실패는 남기고 이번 시도만 뺀다
         log.info("로그인 성공 role={} user_id={} ip={}", role, userId, addr);
         return u;
+    }
+
+    /** 이 계정의 로그인 잠금을 푼다. 여러 계정을 돌려 가며 틀리는 것을 막는 IP 잠금은 그대로 둔다 */
+    public void unlock(String loginId, String role) {
+        String account = accountKey(role, loginId);
+        accounts.clear(account);
+        pairs.map.keySet().removeIf(k -> k.startsWith(account + "|"));
+    }
+
+    private static String accountKey(String role, String loginId) {
+        return role + ":" + loginId.strip().toLowerCase(java.util.Locale.ROOT);
     }
 
     /** 세 기준 모두에 시도 하나를 잡는다. 하나라도 잠겨 있으면 잡은 것을 돌려놓고 false */
