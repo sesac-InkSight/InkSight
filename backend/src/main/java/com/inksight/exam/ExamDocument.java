@@ -1,6 +1,8 @@
 package com.inksight.exam;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import java.util.ArrayList;
@@ -10,6 +12,8 @@ import java.util.Map;
 
 import com.inksight.score.ExamSummaryDto;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
 
 /** 검사 1건의 전체 내용. 반응과 부호는 DB(exam_coding)에, 요약표와 보고서는 검사 JSON 파일에 저장한다 */
 @Data
@@ -25,6 +29,17 @@ public class ExamDocument {
     private String updatedAt;
     /** 검사 기록의 고침 번호(DB가 기준). 화면이 자동 저장 때 되돌려 보내 두 탭의 덮어쓰기를 막는다 */
     private long recordVersion;
+    /**
+     * DB로 옮긴 뒤에도 파일의 report에 남겨 둔 예전 보고서의 해시(#97). 이 값이 report와 맞으면 원본은 이미 DB로 옮긴 것이다.
+     * 검사 파일에만 쓴다. ExamService.get()이 비우므로 API 응답에는 나오지 않는다.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String reportInDb;
+    /** 읽을 때 본 보고서 행 번호. 읽은 뒤 지워진 보고서를 저장이 되살리지 않게 비교한다. 파일과 응답에는 없다 */
+    @JsonIgnore
+    @EqualsAndHashCode.Exclude
+    @ToString.Exclude
+    private Long loadedReportId;
 
     /** 반응 1개: 기록 화면에서 입력한 내용과 부호 */
     @Data

@@ -14,6 +14,8 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class OcrQuota {
+    /** AI를 부르기 전에 실패했다(AI 서버에 연결 실패, 인증 거절). 쓴 횟수를 돌려준다 */
+    public static final String AI_NOT_CALLED = "AI_NOT_CALLED";
     public static final String LIMIT_REACHED = "OCR_LIMIT_REACHED";
     /** AI 회사의 사용 한도·잔액이 바닥났다(AI 서버가 503). 모든 계정이 쓸 수 없다 */
     public static final String PROVIDER_EXHAUSTED = "AI_QUOTA_EXHAUSTED";

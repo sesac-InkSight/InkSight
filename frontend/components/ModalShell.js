@@ -20,6 +20,8 @@ export function useModalBehavior(ref, onClose) {
 
     const onKey = (e) => {
       if (e.key === "Escape") {
+        // 추천 목록이 열린 입력칸의 Esc는 목록만 닫는 것이라 그 입력칸(SuggestInput)에 맡긴다
+        if (e.target.matches?.('[role="combobox"][aria-expanded="true"]')) return;
         if (closeRef.current && !e.isComposing) {
           e.preventDefault();
           e.stopPropagation(); // 뒤에 깔린 화면의 Esc 처리(예: 문의 창)가 같이 반응하지 않게

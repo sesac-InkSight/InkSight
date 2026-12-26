@@ -42,24 +42,27 @@ public class ResetToken {
 
     /** 토큰에 적힌 이메일. 서명 확인은 그 계정의 현재 비밀번호 해시로 {@link #verify}에서 한다. */
     public String emailOf(String token) {
-        return parts(token)[0].split("\\|", 2)[0];
+        return parts(token).payload().split("\\|", 2)[0];
     }
 
     public void verify(String token, AdminUser u) {
-        String[] p = parts(token);
-        String[] fields = p[0].split("\\|", 2);
+        Parts p = parts(token);
+        String[] fields = p.payload().split("\\|", 2);
         boolean ok = fields.length == 2 && fields[0].equals(u.getEmail())
-                && MessageDigest.isEqual(sign(p[0], u.getPassword()), Base64.getUrlDecoder().decode(p[1]));
+                && MessageDigest.isEqual(sign(p.payload(), u.getPassword()), p.signature());
         if (!ok || Instant.now().getEpochSecond() > Long.parseLong(fields[1])) {
             throw invalid();
         }
     }
 
-    /** [페이로드 문자열, 서명(Base64URL)] */
-    private static String[] parts(String token) {
+    private record Parts(String payload, byte[] signature) {}
+
+    /** 토큰을 풀어 둔다. 모양이 깨졌으면(잘린 링크 등) 여기서 거절한다 */
+    private static Parts parts(String token) {
         try {
             String[] t = token.split("\\.", 2);
-            return new String[] {new String(Base64.getUrlDecoder().decode(t[0]), StandardCharsets.UTF_8), t[1]};
+            return new Parts(new String(Base64.getUrlDecoder().decode(t[0]), StandardCharsets.UTF_8),
+                    Base64.getUrlDecoder().decode(t[1]));
         } catch (RuntimeException e) {
             throw invalid();
         }
