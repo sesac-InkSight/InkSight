@@ -7,6 +7,7 @@ import { flushSync } from "react-dom";
 import CardCanvas from "@/components/CardCanvas";
 import ExamSteps from "@/components/ExamSteps";
 import ModalShell, { modalOpen } from "@/components/ModalShell";
+import OcrConsentModal, { allowOcrOnce } from "@/components/OcrConsentModal";
 import OcrUnavailableModal from "@/components/OcrUnavailableModal";
 import ReplaceWordsModal from "@/components/ReplaceWordsModal";
 import TopBar from "@/components/TopBar";
@@ -61,12 +62,14 @@ export default function RecordPage() {
   const [ocrBlocked, setOcrBlocked] = useState(null); // 사진 읽기를 쓸 수 없을 때 그 이유
   const [checkingOcr, setCheckingOcr] = useState(false);
 
+  const [askConsent, setAskConsent] = useState(false); // 사진 읽기 화면으로 가기 전 동의 창
+
   // 이 서버에서 사진 읽기(AI)를 쓸 수 있을 때만 다음 화면으로 넘어간다
   const openOcr = async () => {
     setCheckingOcr(true);
     try {
       const s = await api.getOcrStatus();
-      if (s.available) router.push(`/exams/${id}/ocr`);
+      if (s.available) setAskConsent(true);
       else setOcrBlocked(s.reason || "UNKNOWN");
     } catch {
       setOcrBlocked("UNKNOWN");
@@ -338,6 +341,16 @@ export default function RecordPage() {
         <ReplaceWordsModal examId={id} allowEmpty onClose={cancelMove} onDone={() => router.push(savedTo)} />
       )}
       {ocrBlocked && <OcrUnavailableModal reason={ocrBlocked} onClose={() => setOcrBlocked(null)} />}
+      {askConsent && (
+        <OcrConsentModal
+          onRefuse={() => setAskConsent(false)}
+          onAgree={() => {
+            allowOcrOnce();
+            setAskConsent(false);
+            router.push(`/exams/${id}/ocr`);
+          }}
+        />
+      )}
       <ExamSteps id={id} state={doc.state} current="record" beforeGo={saveWordThenGo} />
       <main id="main" className="wrap" style={editable ? { paddingBottom: 80 } : undefined}>
         <h1 className="sr-only">검사 기록</h1>
