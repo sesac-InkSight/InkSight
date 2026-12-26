@@ -69,6 +69,7 @@ public class DocxExporter {
     private static final int PAGE_WIDTH = 11906; // A4 너비(twip, 1/20pt)
     private static final int MARGIN = 1134; // 2cm
     private static final int CONTENT_WIDTH = PAGE_WIDTH - 2 * MARGIN;
+    static final String LOGO = "/report/inksight-logo.png";
     private static final String NOT_YET = "아직 작성되지 않음";
     static final Map<String, String> SUMMARY_LABELS = Map.ofEntries(
         Map.entry("location", "반응영역"), Map.entry("fq", "형태질"), Map.entry("determinants", "결정인"),
@@ -170,7 +171,7 @@ public class DocxExporter {
         logo.setBorderTop(Borders.SINGLE);
         logo.setSpacingBefore(480);
         logo.setKeepNext(true); // 로고와 문구가 쪽을 가르며 떨어지지 않게
-        try (InputStream in = DocxExporter.class.getResourceAsStream("/report/inksight-logo.png")) {
+        try (InputStream in = DocxExporter.class.getResourceAsStream(LOGO)) {
             if (in != null) {
                 double size = LOGO_CM / 2.54 * 72;
                 logo.createRun().addPicture(in, XWPFDocument.PICTURE_TYPE_PNG, "inksight-logo.png",

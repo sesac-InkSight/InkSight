@@ -4,6 +4,8 @@ import com.inksight.common.ApiException;
 import com.inksight.common.AppProperties;
 import com.inksight.exam.ExamDocument;
 import com.inksight.exam.ExamState;
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -121,6 +123,7 @@ public class HwpxExporter {
         }
         p.put("sections", sections);
         p.put("report", doc.getReport() == null ? "" : nz(doc.getReport().getText()));
+        p.put("logo_b64", logo());
         return p;
     }
 
@@ -149,6 +152,15 @@ public class HwpxExporter {
         s.put("pairs", true);
         s.put("rows", pairs.stream().map(List::of).toList());
         return s;
+    }
+
+    /** 맨 끝에 넣는 로고. 못 읽어도 문서는 만든다 */
+    private static String logo() {
+        try (InputStream in = HwpxExporter.class.getResourceAsStream(DocxExporter.LOGO)) {
+            return in == null ? null : Base64.getEncoder().encodeToString(in.readAllBytes());
+        } catch (IOException e) {
+            return null;
+        }
     }
 
     private static String nz(String v) {
