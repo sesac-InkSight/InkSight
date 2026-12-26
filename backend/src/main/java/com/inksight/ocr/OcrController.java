@@ -95,7 +95,7 @@ public class OcrController {
             }
             throw e;
         }
-        service.run(job.getId());
+        service.run(job.getId(), counted ? key : null);
         return ResponseEntity.accepted().body(dto(job));
     }
 

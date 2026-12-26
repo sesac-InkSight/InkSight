@@ -1,8 +1,6 @@
-"""형태질 표 A 적용 (평가용).
+"""평가에서 AI 서버에 보낼 형태질 표 A 항목과 평범반응 목록을 만든다.
 
-Spring RuleChecker.findFq와 같은 방법으로 표 A에서 형태질을 찾는다.
-v4부터 서비스는 표에서 찾은 형태질을 AI 답 대신 쓴다(표에 없을 때만 AI 값).
-평가에서도 같은 처리를 해야 "서비스가 실제로 내는 답"을 잰다.
+서비스에서는 Spring이 표시한 영역의 것을 골라 보낸다. 평가에서도 같은 목록을 보내야 "서비스가 실제로 내는 답"을 잰다.
 
 표 파일은 private-data/fq-table.json (Spring refdata와 같은 파일).
 """
@@ -18,17 +16,6 @@ TABLE = Path(__file__).resolve().parents[2] / "private-data" / "fq-table.json"
 @lru_cache(maxsize=1)
 def _cards() -> dict:
     return json.loads(TABLE.read_text(encoding="utf-8"))["cards"]
-
-
-def _mentions(text: str, head: str) -> bool:
-    """한 글자 항목(새, 배 등)은 낱말로 쓰였을 때만(뒤에 조사 한 글자까지) 맞는 것으로 본다."""
-    if len(head) >= 2:
-        return head in text
-    return any(t.startswith(head) and len(t) <= 2 for t in re.split(r"[\s,.!?]+", text))
-
-
-def _head(item: str) -> str:
-    return re.split(r"[(,，]", item)[0].strip()
 
 
 def area_codes(area: str, space: bool) -> list[str]:
@@ -79,20 +66,3 @@ def populars(card: str, location: str, area_codes: list[str]) -> list[dict]:
             out.append({"description": p.get("description", ""), "contents": p.get("contents", []),
                         "names": p.get("keywords", []) if p.get("nameRequired") else []})
     return out
-
-
-def find(card: str, areas: list[str], text: str):
-    """표 A에서 (영역, 항목, 형태질)을 찾는다. 여러 개 맞으면 가장 긴 항목 이름. 없으면 None."""
-    card_node = _cards().get(card, {})
-    best = None
-    for area in areas:
-        entries = card_node.get(area)
-        if entries is None:
-            entries = next((v for k, v in card_node.items() if area in k.split("/")), [])
-        for e in entries:
-            head = _head(e.get("item", ""))
-            if not head or not _mentions(text, head):
-                continue
-            if best is None or len(head) > len(_head(best[1])):
-                best = (area, e["item"], e.get("fq", "-"))
-    return best

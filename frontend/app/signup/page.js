@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import AuthCard, { AuthField, authStyles as s } from "@/components/AuthCard";
+import { flushSync } from "react-dom";
+import AuthCard, { AuthField, authStyles as s, focusInvalid } from "@/components/AuthCard";
 import HospitalInput from "@/components/HospitalInput";
 import { useToast } from "@/components/Toast";
 import { api, PASSWORD_HINT, PASSWORD_RULE } from "@/lib/api";
@@ -49,7 +50,7 @@ export default function SignupPage() {
       : email.length > 255
         ? "이메일은 255자 이하로 입력해 주세요."
         : "",
-    password: PASSWORD_RULE.test(form.password) ? "" : `비밀번호는 ${PASSWORD_HINT}로 입력해 주세요.`,
+    password: PASSWORD_RULE.test(form.password) ? "" : `비밀번호는 ${PASSWORD_HINT}으로 입력해 주세요.`,
     confirm: form.confirm === form.password ? "" : "비밀번호가 서로 다릅니다.",
   };
   const valid = !problems.email && !problems.password && !problems.confirm;
@@ -59,8 +60,9 @@ export default function SignupPage() {
 
   const submit = async (e) => {
     e.preventDefault();
-    setTouched({ email: true, password: true, confirm: true });
-    if (!valid) return;
+    // 오류 표시가 화면에 그려진 뒤에 초점을 옮긴다
+    flushSync(() => setTouched({ email: true, password: true, confirm: true }));
+    if (!valid) return focusInvalid(e.target);
     setError("");
     setBusy(true);
     try {
@@ -126,6 +128,7 @@ export default function SignupPage() {
           />
         </AuthField>
         <AuthField
+          htmlFor="work"
           label={
             <>
               소속 병원<small>(선택)</small>
@@ -133,6 +136,7 @@ export default function SignupPage() {
           }
         >
           <HospitalInput
+            id="work"
             className={s.input}
             placeholder="예: OO대학교병원 정신건강의학과"
             maxLength={100}

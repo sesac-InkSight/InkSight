@@ -332,6 +332,7 @@ export default function RecordPage() {
       {ocrBlocked && <OcrUnavailableModal reason={ocrBlocked} onClose={() => setOcrBlocked(null)} />}
       <ExamSteps id={id} state={doc.state} current="record" beforeGo={saveWordThenGo} />
       <main id="main" className="wrap" style={editable ? { paddingBottom: 80 } : undefined}>
+        <h1 className="sr-only">검사 기록</h1>
         {loggedOut && (
           <div className={styles.notice} role="alert">
             <span>
@@ -402,7 +403,7 @@ export default function RecordPage() {
           >
             ‹
           </button>
-          <span className={styles.slider} style={{ "--i": cardIndex }}>
+          <span className={styles.slider} style={{ "--i": cardIndex }} aria-hidden="true">
             {card}
           </span>
           {CARDS.map((c) => (
@@ -410,6 +411,8 @@ export default function RecordPage() {
               key={c}
               className={`${styles.c} ${c === card ? styles.on : cardsWithResponses.has(c) ? styles.done : ""}`}
               onClick={() => setCard(c)}
+              aria-current={c === card ? "true" : undefined}
+              aria-label={cardsWithResponses.has(c) ? `카드 ${c}, 반응 있음` : `카드 ${c}`}
             >
               {c}
             </button>
@@ -452,6 +455,7 @@ export default function RecordPage() {
                   <button
                     className={`btn sm ${r.wholeW ? "pri" : ""}`}
                     onClick={() => change(r.id, { wholeW: !r.wholeW })}
+                    aria-pressed={!!r.wholeW}
                     title="잉크 반점 전체를 썼을 때만 누릅니다(흰 바탕 제외, 일부라도 빼면 W 아님)"
                   >
                     전체(W)
@@ -466,6 +470,7 @@ export default function RecordPage() {
                         key={o.label}
                         className={`btn sm ${(r.rotation ?? null) === o.value ? "pri" : ""}`}
                         title={o.title}
+                        aria-label={o.title}
                         aria-pressed={(r.rotation ?? null) === o.value}
                         onClick={() => change(r.id, { rotation: o.value })}
                       >
