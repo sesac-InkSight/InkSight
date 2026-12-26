@@ -136,18 +136,23 @@ export default function InquiryWidget() {
                 onChange={(v) => setForm({ ...form, writer: v })}
               />
             </div>
-            <label className={board.field}>
-              <span>내용</span>
-              <textarea
-                className="input"
-                rows={8}
-                required
-                maxLength={4000}
-                placeholder="내담자 이름 등 개인정보는 적지 마세요."
-                value={form.text}
-                onChange={set("text")}
-              />
-            </label>
+            <div>
+              <label className={board.field}>
+                <span>내용</span>
+                <textarea
+                  className="input"
+                  rows={8}
+                  required
+                  maxLength={4000}
+                  placeholder="내담자 이름 등 개인정보는 적지 마세요."
+                  value={form.text}
+                  onChange={set("text")}
+                />
+              </label>
+              <div className="ex" style={{ textAlign: "right" }}>
+                {form.text.length} / 4000
+              </div>
+            </div>
             {/* board.field는 안의 span을 모두 작은 제목 글씨로 바꿔서 쓰지 않는다 */}
             <div style={{ display: "grid", gap: 10 }}>
               <div className="ex">이미지 첨부 (선택)</div>
@@ -191,9 +196,6 @@ export default function InquiryWidget() {
               ))}
             </div>
             <div className={board.buttons}>
-              <span className="ex" style={{ marginRight: "auto" }}>
-                {form.text.length} / 4000
-              </span>
               <button className="btn pri" disabled={saving || !form.text.trim()}>
                 문의 보내기
               </button>
