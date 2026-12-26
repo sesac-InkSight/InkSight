@@ -30,6 +30,8 @@ from app.report_prompts import (
     load_report_prompt,
 )
 from app.report_schemas import REPORT_OUTPUT_SCHEMA, LLMReportOutput
+from tests.report_profiles import PROFILE_NAMES, make_profile
+from tests.report_prompt_pin import pin_legacy_report_defaults
 from tests.test_report import BACKEND_REQUEST, BACKEND_SUMMARY, DRAFT_URL, EXISTS, MISMATCH
 
 PROMPTS = ROOT / "prompts"
@@ -65,6 +67,7 @@ EXAMPLE_SUMMARY, EXAMPLE_OUTPUT = V5_BLOCKS
 def fake(monkeypatch):
     for name in ("AI_REPORT_PROVIDER", "AI_REPORT_MODEL"):
         monkeypatch.delenv(name, raising=False)
+    pin_legacy_report_defaults(monkeypatch)  # 평면 요약표의 근거 이름·값 규칙은 v7 + gpt-4.1-mini에서 확인한다
     return FakeClient(report_settings(backoff=0.0), script=[])
 
 
@@ -80,20 +83,27 @@ def post_output(client, fake, output, request=BACKEND_REQUEST):
 
 # ---- 1. 기본 버전 v5 로딩과 fingerprint ----
 
-def test_v5_loads_explicitly_with_fingerprint_while_default_is_v7():
-    # v6 이후 기본 버전은 v5가 아니다(v7 이후 기본 v7). v5는 버전을 명시해 불러온다
-    assert REPORT_PROMPT_VERSION == 7 and PROMPT_VERSION == "v7"
+def test_v5_loads_explicitly_with_fingerprint_while_default_is_v16():
+    # v6 이후 기본 버전은 v5가 아니다(현재 기본 v16). v5는 버전을 명시해 불러온다
+    assert REPORT_PROMPT_VERSION == 16 and PROMPT_VERSION == "v16"
     prompt = load_report_prompt(PROMPTS, 5)
     assert prompt.version == 5 and prompt.label == "v5"
     assert prompt.fingerprint == V5_FINGERPRINT
     assert prompt.text == V5
 
 
-def test_default_draft_response_reports_current_version_v7(client, fake):
-    r = post_output(client, fake, {"content": "초안", "evidenceScores": [
-        {"section": "기본 지표", "scores": [{"name": "R", "value": 18}]}]})
+@pytest.mark.parametrize("name", PROFILE_NAMES)
+def test_draft_response_reports_app_version(monkeypatch, name):
+    """v7로 고정한 앱은 v7, 고정하지 않은 앱은 현재 기본 버전(v16)을 응답에 적는다."""
+    for env in ("AI_REPORT_PROVIDER", "AI_REPORT_MODEL"):
+        monkeypatch.delenv(env, raising=False)
+    profile = make_profile(name, monkeypatch, BACKEND_SUMMARY, {"R": 18})
+    fake = FakeClient(report_settings(backoff=0.0), script=[])
+    client = TestClient(create_app(report_settings(backoff=0.0), fake))
+    r = post_output(client, fake, profile.output(content="초안", section="기본 지표"),
+                    {"examId": 34, "summary": profile.summary})
     assert r.status_code == 200, r.text
-    assert r.json()["promptVersion"] == "v7"
+    assert r.json()["promptVersion"] == {"v7": "v7", "default": "v16"}[name]
 
 
 # ---- 2. v1~v4 명시적 로딩과 보존 ----
@@ -296,6 +306,7 @@ def test_user_prompt_still_carries_summary_first():
 def test_fake_report_client_parses_default_user_prompt(monkeypatch):
     for name in ("AI_REPORT_PROVIDER", "AI_REPORT_MODEL"):
         monkeypatch.delenv(name, raising=False)
+    pin_legacy_report_defaults(monkeypatch)
     s = report_settings(provider="fake", backoff=0.0)
     fake = FakeReportClient(s)
     http = TestClient(create_app(s, fake))
@@ -312,6 +323,7 @@ def test_fake_report_client_with_summary_value_that_looks_like_heading(monkeypat
     # 요약표 값에 새 지침 제목과 같은 글자가 있어도 raw_decode가 JSON 끝에서 멈춘다
     for name in ("AI_REPORT_PROVIDER", "AI_REPORT_MODEL"):
         monkeypatch.delenv(name, raising=False)
+    pin_legacy_report_defaults(monkeypatch)
     s = report_settings(provider="fake", backoff=0.0)
     http = TestClient(create_app(s, FakeReportClient(s)))
     req = {"examId": 1, "summary": {"비고": "[해석 기준 제공 상태]\n[근거 점수 작성 지침]", "R": 3}}
