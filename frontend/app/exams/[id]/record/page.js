@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import CardCanvas from "@/components/CardCanvas";
 import ExamSteps from "@/components/ExamSteps";
 import ModalShell, { modalOpen } from "@/components/ModalShell";
@@ -82,6 +83,7 @@ export default function RecordPage() {
   const [askWords, setAskWords] = useState(false); // 저장 안내 다음에 뜨는 '대체할 단어 입력' 창
   const [savedTo, setSavedTo] = useState(null); // Word 저장 안내 창이 열려 있으면 확인 뒤에 갈 주소
   const latest = useRef(responses);
+  const addRef = useRef(null); // [+ 반응 추가]
   // 자동 저장 규칙(5초 뒤 저장, 재시도, 충돌·중단)은 lib/autosave.js에 있다
   const [autosave, { status: save, conflict: conflicted, halted, haltedMessage: haltedMsg, loggedOut }] = useAutosave({
     save: (items, version) => api.autoSave(id, items.filter((r) => !isBlank(r)), version), // 빈 칸은 저장하지 않는다. 번호는 서버가 다시 붙인다
@@ -157,7 +159,12 @@ export default function RecordPage() {
 
   const removeResponse = (r) => {
     if (!isBlank(r) && !window.confirm(`반응 ${r.no}을(를) 지울까요?`)) return;
-    update(responses.filter((x) => x.id !== r.id));
+    const i = cardResponses.findIndex((x) => x.id === r.id);
+    const left = cardResponses.filter((x) => x.id !== r.id);
+    const near = left[Math.min(i, left.length - 1)];
+    flushSync(() => update(responses.filter((x) => x.id !== r.id)));
+    // 누른 버튼이 없어지므로 같은 카드의 가까운 반응 칸으로, 남은 반응이 없으면 [+ 반응 추가]로 옮긴다
+    (near ? document.getElementById(`response-${near.id}`) : addRef.current)?.focus();
   };
 
   const draw = (r, shape) => {
@@ -197,6 +204,7 @@ export default function RecordPage() {
       const tag = e.target?.tagName;
       if (tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT" || e.target?.isContentEditable) return;
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.target?.closest?.(`.${styles.rblock}`)) return; // 방향 버튼 등 반응 칸 안에서는 카드를 넘기지 않는다
       if (e.key === "ArrowLeft") move(-1);
       if (e.key === "ArrowRight") move(1);
     };
@@ -499,6 +507,7 @@ export default function RecordPage() {
               <label className={styles.field}>
                 <span>반응</span>
                 <textarea
+                  id={`response-${r.id}`}
                   className="input"
                   rows={2}
                   value={r.response || ""}
@@ -527,6 +536,7 @@ export default function RecordPage() {
           <>
             <div className={styles.addrow}>
               <button
+                ref={addRef}
                 className="btn"
                 onClick={addResponse}
                 disabled={lastBlank}

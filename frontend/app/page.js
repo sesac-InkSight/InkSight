@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import ExamSearchInput from "@/components/ExamSearchInput";
 import NoticeBanner from "@/components/NoticeBanner";
 import Pager from "@/components/Pager";
@@ -105,6 +106,7 @@ export default function ClientListPage() {
   // 이름 고치기: 칸을 벗어나거나 Enter를 누르는 즉시 저장한다. Esc는 취소.
   const [editing, setEditing] = useState(null); // { id, value }
   const cancelled = useRef(false);
+  const newExamRef = useRef(null); // 새 검사 칸을 닫으면 여기로 포커스를 돌려놓는다
   const saveName = async (item) => {
     const value = editing.value.trim();
     setEditing(null);
@@ -133,8 +135,12 @@ export default function ClientListPage() {
 
   const remove = async (item) => {
     if (!window.confirm(`${item.clientCode} (${item.examDate}) 검사 기록을 지울까요? 지운 기록은 되살릴 수 없습니다.`)) return;
+    const i = data.items.findIndex((it) => it.id === item.id);
+    const near = data.items[i + 1] ?? data.items[i - 1];
     try {
       await api.deleteExam(item.id);
+      // 지운 줄이 없어지므로 옆 줄로 옮긴다. Enter가 이어져도 지워지지 않게 [삭제]가 아닌 작업 링크로 간다
+      (near ? document.getElementById(`open-${near.id}`) : newExamRef.current)?.focus();
       toast("검사 기록을 지웠습니다.");
       load();
     } catch (err) {
@@ -187,6 +193,7 @@ export default function ClientListPage() {
             ))}
           </select>
           <button
+            ref={newExamRef}
             className={`btn pri ${styles.newExam}`}
             disabled={!!form}
             onClick={() => setForm({ clientCode: "", clientName: "", examDate: today() })}
@@ -240,8 +247,11 @@ export default function ClientListPage() {
             </label>
             <div className={styles.formButtons}>
               <button type="button" className="btn" onClick={() => {
-                  setForm(null);
-                  setCodeError("");
+                  flushSync(() => {
+                    setForm(null);
+                    setCodeError("");
+                  });
+                  newExamRef.current.focus(); // 칸이 닫혀 버튼이 다시 눌리게 된 뒤에 옮긴다
                 }}>
                 취소
               </button>
@@ -285,17 +295,20 @@ export default function ClientListPage() {
                           onChange={(e) => setEditing({ id: item.id, value: e.target.value })}
                           onBlur={() => saveName(item)}
                           onKeyDown={(e) => {
-                            if (e.key === "Enter") e.currentTarget.blur();
-                            if (e.key === "Escape") {
-                              cancelled.current = true;
-                              e.currentTarget.blur();
-                            }
+                            // 한글 조합 중 Enter는 글자를 확정하는 키라서 저장으로 보지 않는다
+                            if ((e.key !== "Enter" && e.key !== "Escape") || e.nativeEvent.isComposing) return;
+                            e.preventDefault(); // 막지 않으면 같은 Enter가 포커스를 받은 [수정]을 눌러 칸이 다시 열린다
+                            if (e.key === "Escape") cancelled.current = true;
+                            const input = e.currentTarget;
+                            flushSync(() => input.blur()); // blur가 저장(또는 취소)하고 칸을 닫는다
+                            document.getElementById(`name-edit-${item.id}`)?.focus();
                           }}
                         />
                       ) : (
                         <>
                           {item.clientName || <span className="ex">-</span>}{" "}
                           <button
+                            id={`name-edit-${item.id}`}
                             className={styles.nameEdit}
                             title="이름 고치기"
                             aria-label={`수정, ${item.clientCode} 이름`}
@@ -308,7 +321,7 @@ export default function ClientListPage() {
                     </td>
                     <td>{item.examDate}</td>
                     <td>
-                      <Link href={act.href} className={`btn sm ${act.primary ? "pri" : ""}`} aria-label={`${act.label}, ${item.clientCode}`}>
+                      <Link id={`open-${item.id}`} href={act.href} className={`btn sm ${act.primary ? "pri" : ""}`} aria-label={`${act.label}, ${item.clientCode}`}>
                         {act.label}
                       </Link>
                     </td>
