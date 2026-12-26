@@ -6,7 +6,7 @@
 - 재요청: SDK 자동 재시도는 끄고 이 모듈에서 한 곳에서 한다.
 
 보고서만의 값:
-- 모델 gpt-4.1-mini, reasoning effort 없음
+- 기본 모델 gpt-6.1-terra(REPORT_MODEL), reasoning effort 없음
 - 처음 포함 최대 2번 요청
 - 출력 형식이나 근거 점수가 올바르지 않으면 재요청하지 않고 실패
 - 오류 응답 형식 {"error": {"code", "message"}} 유지
@@ -59,7 +59,7 @@ from .report_schemas import (
 log = logging.getLogger("inksight.report")
 
 REPORT_PROVIDER = "openai"
-REPORT_MODEL = "gpt-4.1-mini"
+REPORT_MODEL = "gpt-6.1-terra"
 
 # 처음 요청 포함 최대 횟수
 REPORT_MAX_ATTEMPTS = 2
@@ -78,6 +78,11 @@ MODEL_PRICES = {
         "input": 0.40,
         "cached_input": 0.10,
         "output": 1.60,
+    },
+    "gpt-6.1-terra": {
+        "input": 1.00,
+        "cached_input": 0.05,
+        "output": 5.00,
     },
 }
 
@@ -331,6 +336,137 @@ def prepare_context_results(
     return prepared
 
 
+def _merge_unavailable_indicators(
+    item: dict[str, Any],
+) -> list[str]:
+    """기존 결측 지표와 제외 지표를 중복 없이 통합한다."""
+
+    merged = []
+
+    for field in (
+        "unavailable_indicators",
+        "excluded_indicators",
+    ):
+
+        paths = item.get(field, [])
+
+        if not isinstance(paths, (list, tuple)):
+            raise ValueError(
+                f"{field}는 지표 경로 목록이어야 합니다."
+            )
+
+        for path in paths:
+
+            if not isinstance(path, str) or not path.strip():
+                raise ValueError(
+                    f"{field}에 잘못된 지표 경로가 있습니다."
+                )
+
+            if path not in merged:
+                merged.append(path)
+
+    evidence = item.get("evidence", {})
+
+    if not isinstance(evidence, dict):
+        raise ValueError(
+            "evidence는 객체여야 합니다."
+        )
+
+    if any(path in evidence for path in merged):
+        raise ValueError(
+            "사용 가능 근거와 사용 불가능 지표가 충돌합니다."
+        )
+
+    return merged
+
+
+def prepare_v11_rule_results(
+    rule_results: list[RuleResult],
+    available_scores: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """v11 규칙 결과의 근거와 결측 정보를 일치시킨다."""
+
+    prepared = prepare_rule_results(
+        rule_results,
+        available_scores,
+    )
+
+    for item in prepared:
+
+        item["unavailable_indicators"] = (
+            _merge_unavailable_indicators(item)
+        )
+
+        if item["unavailable_indicators"]:
+
+            item["matched"] = None
+            item["interpretation"] = None
+            item["review_required"] = True
+            item["next_step"] = None
+
+    return prepared
+
+
+def prepare_v11_context_results(
+    context_results: list[dict[str, Any]],
+    available_scores: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """v11 전문 지식 결과의 근거와 결측 정보를 일치시킨다."""
+
+    scalar_paths = {
+        "core.EA",
+        "core.Adj D",
+        "core.EB.left",
+        "core.EB.right",
+        "core.L",
+        "core.R",
+    }
+
+    prepared = prepare_context_results(
+        context_results,
+        available_scores,
+    )
+
+    for original, item in zip(
+        context_results,
+        prepared,
+        strict=True,
+    ):
+
+        original_evidence = original.get(
+            "evidence",
+            {},
+        )
+
+        if not isinstance(original_evidence, dict):
+
+            raise ValueError(
+                "evidence는 객체여야 합니다."
+            )
+
+        merge_item = dict(item)
+
+        merge_item["excluded_indicators"] = [
+            path
+            for path in item["excluded_indicators"]
+            if (
+                path in scalar_paths
+                or not isinstance(
+                    original_evidence.get(path),
+                    dict,
+                )
+            )
+        ]
+
+        item["unavailable_indicators"] = (
+            _merge_unavailable_indicators(
+                merge_item
+            )
+        )
+
+    return prepared
+
+
 def validate_evidence_scores(
     output: LLMReportOutput,
     summary: dict[str, Any],
@@ -454,6 +590,117 @@ class FakeReportClient(FakeClient):
         self.calls += 1
         self.last_user = user
 
+        v12_marker = "[\ucd5c\uc885 \ub2e8\uacc4\ubcc4 \ud574\uc11d \uacb0\uacfc]\n"
+
+        if v12_marker in user:
+            evidence_marker = "[\uc0ac\uc6a9 \uac00\ub2a5\ud55c \uadfc\uac70 \uc9c0\ud45c]\n"
+
+            _, marker, evidence_text = user.partition(
+                evidence_marker
+            )
+
+            if not marker:
+                raise output_check_failed('v12 필수 근거 입력 구간이 누락되었습니다.')
+
+            try:
+                available_scores, end = (
+                    json.JSONDecoder().raw_decode(
+                        evidence_text.lstrip()
+                    )
+                )
+
+                remaining = evidence_text.lstrip()[end:].lstrip()
+
+                if not remaining.startswith(v12_marker):
+                    raise output_check_failed('v12 최종 해석 결과 입력 구간이 누락되었습니다.')
+
+                context_text = remaining[len(v12_marker):]
+
+                control_context, _ = (
+                    json.JSONDecoder().raw_decode(
+                        context_text.lstrip()
+                    )
+                )
+
+            except json.JSONDecodeError:
+                raise output_check_failed('v12 입력 JSON 형식이 올바르지 않습니다.') from None
+
+            if (
+                not isinstance(available_scores, dict)
+                or not available_scores
+                or not isinstance(control_context, dict)
+            ):
+                raise output_check_failed('v12 입력 데이터 구조가 올바르지 않습니다.')
+
+            required = control_context.get("required_evidence")
+
+            if (
+                not isinstance(required, dict)
+                or set(required) != set(available_scores)
+            ):
+                raise output_check_failed('v12 필수 근거 경로가 일치하지 않습니다.')
+
+            for name, expected in required.items():
+                actual = available_scores[name]
+
+                if (
+                    type(expected) is not type(actual)
+                    or expected != actual
+                ):
+                    raise output_check_failed('v12 필수 근거 값 또는 자료형이 일치하지 않습니다.')
+
+            labels = {
+                "core.Adj D": "Adj D",
+                "core.EA": "EA",
+                "core.EB.left": "EB (M)",
+                "core.EB.right": "EB (WSumC)",
+                "core.L": "Lambda",
+                "core.R": "R",
+                "core.Adj es": "Adj es",
+                "core.D": "D",
+                "core.es": "es",
+                "core.eb.left": "eb (FM+m)",
+                "core.eb.right": "eb (right)",
+                "core.FM": "FM",
+                "core.SumC'": "SumC'",
+                "core.SumV": "SumV",
+                "core.SumT": "SumT",
+                "specialIndices.CDI.score": "CDI",
+            }
+
+            if any(name not in labels for name in required):
+                raise output_check_failed('v12 지원 범위에 없는 근거 지표입니다.')
+
+            score_text = ", ".join(
+                f"{labels[name]}={value}"
+                for name, value in required.items()
+            )
+
+            sample = {
+                "content": (
+                    "\ud14c\uc2a4\ud2b8\uc6a9 \ubcf4\uace0\uc11c. "
+                    "\uc784\uc0c1\uc801 \ud574\uc11d\uc740 \ud3ec\ud568\ud558\uc9c0 \uc54a\uc74c. "
+                    + score_text
+                ),
+                "evidenceScores": [
+                    {
+                        "section": "\ud14c\uc2a4\ud2b8 \uadfc\uac70",
+                        "scores": [
+                            {"name": name, "value": value}
+                            for name, value in required.items()
+                        ],
+                    }
+                ],
+            }
+
+            return LLMResult(
+                json.dumps(sample, ensure_ascii=False),
+                {
+                    "input": len(system) + len(user),
+                    "output": 30,
+                },
+            )
+
         # 사용자 프롬프트에서 실제 요약표 JSON을 읽는다.
         _, marker, summary_text = user.partition(
             "[구조적 요약표]\n"
@@ -513,8 +760,114 @@ class FakeReportClient(FakeClient):
                 "요약표에 사용할 수 있는 근거 지표가 없습니다."
             )
 
-        # 사용 가능한 첫 번째 지표를 테스트용 근거로 사용한다.
+        # 기존 버전은 첫 번째 지표를 테스트용 근거로 사용한다.
         name, value = next(iter(available_scores.items()))
+
+        selected_scores = [
+            {
+                "name": name,
+                "value": value,
+            }
+        ]
+
+        # v11은 사용 가능한 필수 근거를 모두 반환한다.
+        plan_marker = "[서버 검증 해석 계획]\n"
+        required_marker = "[필수 근거 추출 결과]\n"
+
+        if plan_marker in remaining_text:
+
+            _, marker, required_text = remaining_text.partition(
+                required_marker
+            )
+
+            if not marker:
+                raise output_check_failed(
+                    "가짜 LLM이 필수 근거 추출 결과를 찾지 못했습니다."
+                )
+
+            try:
+                required_result, _ = json.JSONDecoder().raw_decode(
+                    required_text.lstrip()
+                )
+            except json.JSONDecodeError:
+                raise output_check_failed(
+                    "가짜 LLM이 필수 근거 추출 결과를 읽지 못했습니다."
+                ) from None
+
+            if not isinstance(required_result, dict):
+                raise output_check_failed(
+                    "가짜 LLM의 필수 근거 추출 결과 형식이 올바르지 않습니다."
+                )
+
+            required_evidence = required_result.get(
+                "required_evidence"
+            )
+
+            unavailable_paths = required_result.get(
+                "unavailable_paths"
+            )
+
+            if (
+                not isinstance(required_evidence, dict)
+                or not isinstance(unavailable_paths, list)
+                or any(
+                    not isinstance(path, str)
+                    for path in unavailable_paths
+                )
+            ):
+                raise output_check_failed(
+                    "가짜 LLM의 필수 근거 형식이 올바르지 않습니다."
+                )
+
+            required_scores = []
+
+            for name, value in required_evidence.items():
+
+                if (
+                    name not in available_scores
+                    or name in unavailable_paths
+                ):
+                    raise output_check_failed(
+                        "가짜 LLM의 필수 근거를 사용할 수 없습니다."
+                    )
+
+                expected = available_scores[name]
+
+                if (
+                    type(value) is not type(expected)
+                    or value != expected
+                ):
+                    raise output_check_failed(
+                        "가짜 LLM의 필수 근거값이 일치하지 않습니다."
+                    )
+
+                required_scores.append(
+                    {
+                        "name": name,
+                        "value": expected,
+                    }
+                )
+
+            if required_scores:
+                selected_scores = required_scores
+
+            else:
+                # 필수 근거가 모두 결측이면 일반 근거를 사용한다.
+                fallback_scores = [
+                    {
+                        "name": name,
+                        "value": value,
+                    }
+                    for name, value in available_scores.items()
+                    if name not in unavailable_paths
+                ]
+
+                if not fallback_scores:
+                    raise output_check_failed(
+                        "가짜 LLM이 사용할 수 있는 근거가 없습니다."
+                    )
+
+                selected_scores = fallback_scores[:1]
 
         sample = {
             "content": (
@@ -524,12 +877,7 @@ class FakeReportClient(FakeClient):
             "evidenceScores": [
                 {
                     "section": "테스트 근거",
-                    "scores": [
-                        {
-                            "name": name,
-                            "value": value,
-                        }
-                    ],
+                    "scores": selected_scores,
                 }
             ],
         }
@@ -725,6 +1073,20 @@ async def generate_report_draft(
 ) -> ReportDraftResponse:
 
     # v1~v6의 기존 정책은 유지하고 v7부터 null 근거를 제외한다.
+    try:
+        summary_json = json.dumps(
+            request.summary,
+            ensure_ascii=False,
+            indent=2,
+            allow_nan=False,
+        )
+    except (ValueError, TypeError):
+        raise ReportError(
+            status_code=422,
+            code="INVALID_SUMMARY",
+            message="요약표에 올바르지 않은 JSON 값이 포함되어 있습니다.",
+        ) from None
+
     include_null = prompt.version < 7
 
     # 검증기와 동일한 기준으로 사용 가능한 근거 지표를 추출한다.
@@ -733,28 +1095,94 @@ async def generate_report_draft(
         include_null=include_null,
     )
 
+    # v11에서는 해석 계획의 지표별 유효성 기준을 적용한다.
+    if prompt.version == 11:
+        from app.report_interpretation import (
+            filter_control_plan_evidence,
+        )
+
+        available_scores = filter_control_plan_evidence(
+            available_scores,
+        )
+
     # 사용할 수 있는 근거가 없으면 LLM을 호출하지 않는다.
+    ea_eb_mismatch = False
+
+    if prompt.version in (12, 13, 14, 15, 16):
+        from app.report_interpretation_v2 import (
+            build_control_report_context_v2,
+        )
+
+        try:
+            control_context = build_control_report_context_v2(
+                request.summary
+            )
+
+            if prompt.version == 16:
+                from app.report_interpretation_v2 import (
+                    prepare_report_context_v16,
+                )
+                control_context = prepare_report_context_v16(
+                    control_context, request.summary
+                )
+
+            elif prompt.version == 15:
+                from app.report_interpretation_v2 import (
+                    prepare_report_context_v15,
+                )
+                control_context = prepare_report_context_v15(
+                    control_context
+                )
+
+            available_scores = dict(
+                control_context["required_evidence"]
+            )
+
+            if not available_scores and any(
+                issue.get("code") == "EA_EB_MISMATCH"
+                for issue in control_context.get(
+                    "consistency_issues", []
+                )
+            ):
+                ea_eb_mismatch = True
+
+            control_context = {
+                key: value
+                for key, value in control_context.items()
+                if key not in {
+                    "observed_evidence",
+                    "consistency_issues",
+                }
+            }
+
+        except Exception as e:
+            log.error(
+                "report exam=%s v12 RAG preparation failed: %s",
+                request.examId,
+                type(e).__name__,
+            )
+            raise rag_preparation_failed() from None
+
     if not available_scores:
+        if ea_eb_mismatch:
+            raise output_check_failed(
+                "EA와 EB 구성값의 합이 일치하지 않으며, "
+                "보고서를 작성할 수 있는 다른 해석 근거가 부족합니다. "
+                "요약표의 EA와 EB 점수를 확인해 주세요."
+            )
+
         raise output_check_failed(
             "요약표에 사용할 수 있는 근거 지표가 없습니다."
         )
 
     # 유효하지 않은 JSON 값이 포함된 요약표는 LLM에 전달하지 않는다.
     try:
-        summary_json = json.dumps(
-            request.summary,
-            ensure_ascii=False,
-            indent=2,
-            allow_nan=False,
-        )
-
         allowed_evidence_json = json.dumps(
             available_scores,
             ensure_ascii=False,
             indent=2,
             allow_nan=False,
         )
-
     except (ValueError, TypeError):
         raise ReportError(
             status_code=422,
@@ -762,8 +1190,22 @@ async def generate_report_draft(
             message="요약표에 올바르지 않은 JSON 값이 포함되어 있습니다.",
         ) from None
 
+
     # v7에서는 해석 규칙 판단과 전문 지식 검색 결과를 추가한다.
-    if prompt.version == 7:
+    if prompt.version in (12, 13, 14, 15, 16):
+        user_prompt = build_user_prompt(
+            summary="{}",
+            allowed_evidence=allowed_evidence_json,
+            version=prompt.version,
+            control_context=json.dumps(
+                control_context,
+                ensure_ascii=False,
+                indent=2,
+                allow_nan=False,
+            ),
+        )
+
+    elif prompt.version >= 7:
 
         try:
             rule_results = evaluate_control(
@@ -774,15 +1216,27 @@ async def generate_report_draft(
                 request.summary,
             )
 
-            prepared_rules = prepare_rule_results(
-                rule_results,
-                available_scores,
-            )
+            if prompt.version == 11:
+                prepared_rules = prepare_v11_rule_results(
+                    rule_results,
+                    available_scores,
+                )
 
-            prepared_contexts = prepare_context_results(
-                context_results,
-                available_scores,
-            )
+                prepared_contexts = prepare_v11_context_results(
+                    context_results,
+                    available_scores,
+                )
+
+            else:
+                prepared_rules = prepare_rule_results(
+                    rule_results,
+                    available_scores,
+                )
+
+                prepared_contexts = prepare_context_results(
+                    context_results,
+                    available_scores,
+                )
 
             rule_results_json = json.dumps(
                 prepared_rules,
@@ -797,6 +1251,80 @@ async def generate_report_draft(
                 indent=2,
                 allow_nan=False,
             )
+
+            # v10과 v11에서는 필수 근거 정책을 적용한다.
+            required_prompt_kwargs = {}
+
+            if prompt.version in (10, 11):
+                from app.report_evidence import (
+                    load_control_evidence_policy,
+                    collect_required_evidence,
+                )
+
+                evidence_policy = load_control_evidence_policy()
+
+                context_ids = [
+                    context["knowledge_id"]
+                    for context in prepared_contexts
+                ]
+
+                required_result = collect_required_evidence(
+                    policy=evidence_policy,
+                    rule_results=prepared_rules,
+                    context_ids=context_ids,
+                    allowed_evidence=available_scores,
+                )
+
+                required_prompt_kwargs["required_result"] = json.dumps(
+                    required_result,
+                    ensure_ascii=False,
+                    indent=2,
+                    allow_nan=False,
+                )
+
+            if prompt.version == 11:
+                from app.interpretation_rules import KNOWLEDGE_DIR
+                from app.report_retriever import load_context_knowledge
+                from app.report_interpretation import (
+                    load_control_interpretation_policy,
+                    build_control_interpretation_plan,
+                    validate_control_plan_evidence_consistency,
+                    validate_control_plan_integrity,
+                )
+
+                interpretation_policy = (
+                    load_control_interpretation_policy()
+                )
+
+                context_knowledge = load_context_knowledge(
+                    KNOWLEDGE_DIR / "control_context.json"
+                )
+
+                interpretation_plan = build_control_interpretation_plan(
+                    policy=interpretation_policy,
+                    context_knowledge=context_knowledge,
+                    allowed_evidence=available_scores,
+                )
+
+                validate_control_plan_evidence_consistency(
+                    allowed_evidence=available_scores,
+                    required_result=required_result,
+                    interpretation_plan=interpretation_plan,
+                )
+
+                validate_control_plan_integrity(
+                    policy=interpretation_policy,
+                    context_knowledge=context_knowledge,
+                    allowed_evidence=available_scores,
+                    interpretation_plan=interpretation_plan,
+                )
+
+                required_prompt_kwargs["interpretation_plan"] = json.dumps(
+                    interpretation_plan,
+                    ensure_ascii=False,
+                    indent=2,
+                    allow_nan=False,
+                )
 
         except Exception as e:
             log.error(
@@ -813,6 +1341,7 @@ async def generate_report_draft(
             version=prompt.version,
             rule_results=rule_results_json,
             context_results=context_results_json,
+            **required_prompt_kwargs,
         )
 
     else:
@@ -854,13 +1383,34 @@ async def generate_report_draft(
             "AI 보고서 본문이 비어 있습니다."
         )
 
-    # 생성 단계와 동일한 null 정책으로 근거 점수를 검증한다.
-    validate_evidence_scores(
-        validated_output,
-        request.summary,
-        include_null=include_null,
-    )
-    validate_body_numbers(validated_output.content, request.summary)
+    if prompt.version in (12, 13, 14, 15, 16):
+        validated_output = validate_v12_report_output(
+            validated_output,
+            available_scores,
+            control_context,
+            require_all=prompt.version in (15, 16),
+        )
+
+    elif prompt.version == 11:
+        # 프롬프트 생성에 실제 사용한 근거와 필수 근거를 검증한다.
+        validate_v11_report_output(
+            validated_output,
+            available_scores,
+            required_result,
+        )
+
+    else:
+        # 기존 버전의 근거 점수 검증 정책은 유지한다.
+        validate_evidence_scores(
+            validated_output,
+            request.summary,
+            include_null=include_null,
+        )
+
+    # v12부터는 위의 검사가 본문 수치까지 본다
+    if prompt.version < 12:
+        validate_body_numbers(validated_output.content, request.summary)
+
 
     return ReportDraftResponse(
         content=validated_output.content,
@@ -868,3 +1418,658 @@ async def generate_report_draft(
         model=client.model,
         promptVersion=prompt.label,
     )
+
+def validate_v11_report_output(
+    output: LLMReportOutput,
+    available_scores: dict[str, Any],
+    required_result: dict[str, Any],
+) -> None:
+    """v11 보고서의 근거 및 내부 구현 정보 노출을 검증한다."""
+    import re
+
+    from app.report_evidence import validate_required_evidence
+
+    if not output.content.strip():
+        raise output_check_failed(
+            "AI 보고서 본문이 비어 있습니다."
+        )
+
+    if not output.evidenceScores:
+        raise output_check_failed(
+            "AI 보고서에 근거 점수가 없습니다."
+        )
+
+    seen_paths = set()
+
+    for section in output.evidenceScores:
+
+        if not section.section.strip():
+            raise output_check_failed(
+                "AI 보고서의 근거 영역 이름이 비어 있습니다."
+            )
+
+        if not section.scores:
+            raise output_check_failed(
+                "AI 보고서의 근거 영역에 지표가 없습니다."
+            )
+
+        for score in section.scores:
+
+            if not score.name.strip():
+                raise output_check_failed(
+                    "AI 보고서의 근거 지표 이름이 비어 있습니다."
+                )
+
+            if score.name not in available_scores:
+                raise output_check_failed(
+                    "AI 보고서에 사용 불가능한 근거 지표가 포함되어 있습니다."
+                )
+
+            expected = available_scores[score.name]
+
+            if (
+                type(score.value) is not type(expected)
+                or score.value != expected
+            ):
+                raise output_check_failed(
+                    "AI 보고서의 근거값 또는 자료형이 원본과 일치하지 않습니다."
+                )
+
+            if score.name in seen_paths:
+                raise output_check_failed(
+                    "AI 보고서에 중복된 근거 지표가 포함되어 있습니다."
+                )
+
+            seen_paths.add(score.name)
+
+    coverage = validate_required_evidence(
+        required_result,
+        [
+            section.model_dump()
+            for section in output.evidenceScores
+        ],
+    )
+
+    if (
+        coverage["missing_paths"]
+        or coverage["mismatched_paths"]
+        or coverage["duplicate_paths"]
+    ):
+        raise output_check_failed(
+            "AI 보고서에 필수 근거가 누락되었거나 일치하지 않습니다."
+        )
+
+    unavailable_paths = set(
+        required_result["unavailable_paths"]
+    )
+
+    if seen_paths & unavailable_paths:
+        raise output_check_failed(
+            "AI 보고서에 결측된 필수 근거가 포함되어 있습니다."
+        )
+
+    import unicodedata
+
+    def normalize_exposure_text(text: str) -> str:
+        normalized = unicodedata.normalize("NFKC", text)
+
+        normalized = "".join(
+            char
+            for char in normalized
+            if unicodedata.category(char) != "Cf"
+        )
+
+        normalized = re.sub(
+            r"\\(?=[_.\-])",
+            "",
+            normalized,
+        )
+
+        normalized = re.sub(r"\s+", " ", normalized)
+        normalized = re.sub(r"\s*\.\s*", ".", normalized)
+
+        return normalized.casefold().strip()
+
+    internal_paths = (
+        set(available_scores)
+        | unavailable_paths
+        | {
+            "core.EA",
+            "core.Adj D",
+            "core.EB",
+            "core.EB.left",
+            "core.EB.right",
+            "core.L",
+            "core.Lambda",
+            "core.R",
+        }
+    )
+
+    internal_fields = (
+        "evidenceScores",
+        "required_evidence",
+        "required_paths",
+        "unavailable_paths",
+        "unavailable_indicators",
+        "excluded_indicators",
+        "condition_results",
+        "item_results",
+        "review_requirements",
+        "interpretation_limits",
+        "normative_policy",
+        "unavailable_policy",
+        "clinical_review_status",
+        "automatic_normative_interpretation",
+        "response_count_thresholds_available",
+        "thresholds_available",
+        "review_required",
+        "verification_status",
+        "source_verified",
+        "knowledge_id",
+        "rule_id",
+        "policy_id",
+        "condition_id",
+        "promptVersion",
+        "retrieval_method",
+        "hybrid_context",
+        "semantic_context",
+        "interpretation_plan",
+        "required_result",
+        "allowed_evidence",
+        "on_matched",
+        "on_not_matched",
+        "on_unknown",
+    )
+
+    def contains_token(text: str, token: str) -> bool:
+        pattern = (
+            r"(?<![A-Za-z0-9_])"
+            + re.escape(normalize_exposure_text(token))
+            + r"(?![A-Za-z0-9_])"
+        )
+
+        return re.search(pattern, text) is not None
+
+    def validate_exposure(text: str) -> None:
+        normalized = normalize_exposure_text(text)
+
+        for path in internal_paths:
+            if "." not in path:
+                continue
+
+            if contains_token(normalized, path):
+                raise output_check_failed(
+                    "AI 보고서에 내부 지표 경로가 포함되어 있습니다."
+                )
+
+        if re.search(
+            r"(?<![A-Za-z0-9_])"
+            r"control[\W_]*"
+            r"(?:(?:context|policy|condition)[\W_]*)?"
+            r"[0-9]+"
+            r"(?![A-Za-z0-9_])",
+            normalized,
+        ):
+            raise output_check_failed(
+                "AI 보고서에 내부 식별자가 포함되어 있습니다."
+            )
+
+        for field in internal_fields:
+            if contains_token(normalized, field):
+                raise output_check_failed(
+                    "AI 보고서에 내부 필드명이 포함되어 있습니다."
+                )
+
+        matched_check = re.sub(
+            r"\bmatched\s+(?:to|with|by|against)\b",
+            "",
+            normalized,
+        )
+
+        if contains_token(matched_check, "matched"):
+            raise output_check_failed(
+                "AI 보고서에 내부 필드명이 포함되어 있습니다."
+            )
+
+    validate_exposure(output.content)
+
+    for section in output.evidenceScores:
+        validate_exposure(section.section)
+
+
+def validate_v12_report_output(
+    output,
+    available_scores,
+    control_context,
+    *,
+    require_all=False,
+):
+    import math
+    import re
+    import unicodedata
+
+    def same_value(expected, actual):
+        if type(expected) is bool or type(actual) is bool:
+            return (
+                type(expected) is type(actual)
+                and expected == actual
+            )
+
+        if (
+            type(expected) in (int, float)
+            and type(actual) in (int, float)
+        ):
+            if type(expected) is float and not math.isfinite(expected):
+                return False
+
+            if type(actual) is float and not math.isfinite(actual):
+                return False
+
+            return expected == actual
+
+        return (
+            type(expected) is type(actual)
+            and expected == actual
+        )
+
+    required = control_context["required_evidence"]
+
+    if not required or set(required) != set(available_scores):
+        raise output_check_failed('필수 근거와 허용 근거의 구성이 일치하지 않습니다.')
+
+    for name, value in required.items():
+        if not same_value(value, available_scores[name]):
+            raise output_check_failed('필수 근거와 허용 근거의 값이 일치하지 않습니다.')
+
+    payload = output.model_dump()
+    seen = set()
+
+    for section in payload["evidenceScores"]:
+        for score in section["scores"]:
+            name = score["name"]
+
+            if name not in available_scores:
+                raise output_check_failed('허용되지 않은 근거 지표가 반환되었습니다.')
+
+            if name in seen:
+                raise output_check_failed('중복된 근거 지표가 반환되었습니다.')
+
+            expected = available_scores[name]
+
+            if not same_value(expected, score["value"]):
+                raise output_check_failed('반환된 근거 지표의 값 또는 자료형이 올바르지 않습니다.')
+
+            score["value"] = expected
+            seen.add(name)
+
+    if seen != set(required):
+        raise output_check_failed('필수 근거 지표가 누락되었습니다.')
+
+    canonical_output = type(output).model_validate(payload)
+
+    validate_v11_report_output(
+        canonical_output,
+        available_scores,
+        {
+            "required_evidence": required,
+            "unavailable_paths": [],
+        },
+    )
+
+    internal_fields = {
+        "discarded_hypothesis",
+        "finding_role",
+        "hypothesis_action",
+        "required_in_report",
+        "hypothesis_status",
+        "initial_hypothesis",
+        "active_hypothesis",
+        "qualified_hypothesis",
+        "conditional_hypothesis",
+        "source_printed_pages",
+        "independent_findings",
+        "recent_control",
+        "observed_evidence",
+        "consistency_issues",
+        "stopped_at_step",
+        "control_context",
+        "schema_version",
+        "indicator_only",
+        "stop_cluster",
+        "provisional",
+        "supported",
+        "reassess",
+        "revised",
+        "discarded",
+        "abandoned",
+        "undetermined",
+    }
+
+    internal_paths = {
+        "core.Adj D",
+        "core.EA",
+        "core.EB.left",
+        "core.EB.right",
+        "core.L",
+        "core.R",
+        "core.Adj es",
+        "core.D",
+        "core.es",
+        "core.eb.left",
+        "core.eb.right",
+        "core.FM",
+        "core.SumC'",
+        "core.SumV",
+        "core.SumT",
+        "specialIndices.CDI.score",
+    }
+
+    internal_paths.update(
+        control_context.get("unavailable_paths", [])
+    )
+
+    def normalize(text):
+        text = normalize_v12_validation_text(text)
+        text = re.sub(r"\s*\.\s*", ".", text)
+        return text.casefold()
+
+    texts = [payload["content"]]
+
+    texts.extend(
+        section["section"]
+        for section in payload["evidenceScores"]
+    )
+
+    for value in texts:
+        normalized = normalize(value)
+
+        for token in internal_fields | internal_paths:
+            pattern = (
+                r"(?<![A-Za-z0-9_])"
+                + re.escape(normalize(token))
+                + r"(?![A-Za-z0-9_])"
+            )
+
+            if re.search(pattern, normalized):
+                raise output_check_failed('보고서에 내부 정보가 포함되었습니다.')
+
+    validate_v12_body_numbers(
+        canonical_output.content,
+        available_scores,
+        require_all=require_all,
+    )
+
+    return canonical_output
+
+
+def validate_v12_body_numbers(content, allowed_evidence, *, require_all=False):
+    import re
+    from decimal import Decimal
+
+    labels = {
+        "Adj D": "core.Adj D",
+        "Adj es": "core.Adj es",
+        "EA": "core.EA",
+        "Lambda": "core.L",
+        "람다": "core.L",
+        "람다값": "core.L",
+        "람다 값": "core.L",
+        "L": "core.L",
+        "R": "core.R",
+        "D": "core.D",
+        "es": "core.es",
+        "FM": "core.FM",
+        "SumC'": "core.SumC'",
+        "SumV": "core.SumV",
+        "SumT": "core.SumT",
+        "CDI": "specialIndices.CDI.score",
+        "DEPI": "specialIndices.DEPI.score",
+        "EB(M)": "core.EB.left",
+        "EB의 M": "core.EB.left",
+        "EB의 WSumC": "core.EB.right",
+        "EB(WSumC)": "core.EB.right",
+        "EB 왼쪽": "core.EB.left",
+        "EB 오른쪽": "core.EB.right",
+        "eb 왼쪽": "core.eb.left",
+        "eb 오른쪽": "core.eb.right",
+        "eb(FM+m)": "core.eb.left",
+        "eb(right)": "core.eb.right",
+    }
+
+    if require_all:
+        labels.update({
+            "SumY": "core.SumY",
+            "m": "core.m",
+            "Afr": "affect.Afr",
+            "Zd": "mediation.Zd",
+            "EB (M)": "core.EB.left",
+            "EB (WSumC)": "core.EB.right",
+            "eb (FM+m)": "core.eb.left",
+            "eb (right)": "core.eb.right",
+        })
+
+    if require_all:
+        content = content.replace("\u2032", "'")
+        content = content.replace("\u02b9", "'")
+
+    text = normalize_v12_validation_text(content)
+    text = re.sub(r"[\u2010-\u2015\u2212](?=\s*\d)", "-", text)
+
+    number = (
+        r"[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)"
+        r"(?![0-9]|\.[0-9])"
+    )
+
+    connector = (
+        r"\s*(?:의\s*)?(?:(?:점수|수치|값)\s*)?"
+        r"(?:에서|은|는|이|가|도|=|:|\(|\|)?\s*"
+        r"(?:약\s*)?"
+    )
+
+    if require_all:
+        connector = (
+            r"\s*(?:의\s*)?"
+            r"(?:(?:점수|수치|값|총점|비율|"
+            r"두\s*구성값)\s*)?"
+            r"(?:에서|은|는|이|가|도|=|:|\(|\|)?\s*"
+            r"(?:(?:약|실제로|각각)\s*)*"
+        )
+
+    def is_non_observed(suffix):
+        suffix = suffix.lstrip()
+
+        suffix = re.sub(r"^점\s*", "", suffix)
+
+        if re.match(
+            r"(?:이라면|라면|이면|일\s*(?:때|경우)|"
+            r"인\s*경우|이었다면|"
+            r"이라고\s*(?:가정|볼\s*수\s*없)|"
+            r"이거나|"
+            r"(?:이|가|은|는)\s*아니|"
+            r"(?:으)?로\s*나타나지\s*않)",
+            suffix,
+        ):
+            return True
+
+        comparison = re.sub(
+            r"^(?:을|를|에)?\s*", "", suffix
+        )
+
+        if re.match(
+            r"(?:미만|이상|이하|초과|보다|"
+            r"기준|넘|도달하지\s*않|"
+            r"미치지\s*못|"
+            r"차적|차원|차|단계|가지|번째|"
+            r"개\s*(?:구성값|구성요소))",
+            comparison,
+        ):
+            return True
+
+        if re.match(
+            r"(?:에서|부터|~|∼|–)\s*[+-]?\d",
+            suffix,
+        ):
+            return True
+
+        if re.match(
+            r"(?:[+*/=]|-)\s*[+-]?\d",
+            suffix,
+        ):
+            return True
+
+        return False
+
+    seen_paths = set()
+
+    def check_value(path, value):
+        if path not in allowed_evidence:
+            raise output_check_failed(
+                "보고서 본문에 허용되지 않은 지표 수치가 포함되었습니다."
+            )
+
+        if Decimal(value) != Decimal(str(allowed_evidence[path])):
+            raise output_check_failed(
+                "보고서 본문의 지표 수치가 원본 근거와 일치하지 않습니다."
+            )
+
+        seen_paths.add(path)
+
+    # EB and eb paired values.
+
+    pair_pattern = (
+        r"(?<![A-Za-z0-9_.])"
+        r"(?P<label>EB|eb)"
+        + connector
+        + r"(?P<left>" + number + r")"
+        + (
+            r"\s*(?:[:：]|대|과|와)\s*"
+            if require_all
+            else r"\s*[:：]\s*"
+        )
+        + r"(?P<right>" + number + r")"
+    )
+
+    for match in re.finditer(pair_pattern, text):
+        label = match.group("label")
+
+        if require_all:
+            suffix = text[match.end():].lstrip()
+
+            if re.match(r"[:：]\s*[+-]?\d", suffix):
+                raise output_check_failed(
+                    "보고서 본문의 지표 수치가 원본 근거와 일치하지 않습니다."
+                )
+
+            if is_non_observed(suffix):
+                continue
+
+        check_value(
+            f"core.{label}.left",
+            match.group("left"),
+        )
+        check_value(
+            f"core.{label}.right",
+            match.group("right"),
+        )
+
+    alternatives = "|".join(
+        re.escape(label)
+        for label in sorted(labels, key=len, reverse=True)
+    )
+
+    pattern = (
+        r"(?<![A-Za-z0-9_.])"
+        r"(?P<label>" + alternatives + r")"
+        r"(?![A-Za-z0-9_])"
+        + connector
+        + r"(?P<number>" + number + r")"
+    )
+
+    for match in re.finditer(pattern, text):
+        label = match.group("label")
+        indicator = labels[label]
+
+        prefix = text[:match.start()]
+        suffix = text[match.end():].lstrip()
+
+        if label in {"D", "es"}:
+            if re.search(r"Adj\s+$", prefix):
+                continue
+
+        if require_all and is_non_observed(suffix):
+            continue
+
+        # Comparisons, ranges, ordinals and arithmetic
+        # are not direct assertions of observed values.
+
+        comparison_suffix = re.sub(
+            r"^(?:점\s*)?(?:을|를|에)?\s*",
+            "",
+            suffix,
+        )
+
+        if re.match(
+            r"(?:미만|이상|이하|초과|보다|"
+            r"차적|차원|차|단계|가지|번째|"
+            r"넘지\s*않|미치지\s*못|"
+            r"개\s*(?:구성값|구성요소))",
+            comparison_suffix,
+        ):
+            continue
+
+        if re.match(
+            r"(?:에서|부터|~|∼|–)\s*[+-]?\d",
+            suffix,
+        ):
+            continue
+
+        if re.match(
+            r"(?:[+*/=]|-)\s*[+-]?\d",
+            suffix,
+        ):
+            continue
+
+        if re.match(
+            r"(?:이라면|라면|인\s*경우|"
+            r"이\s*아니|가\s*아니|이\s*아닌|가\s*아닌)",
+            suffix,
+        ):
+            continue
+
+        check_value(
+            indicator,
+            match.group("number"),
+        )
+
+    if require_all:
+        missing_paths = set(allowed_evidence) - seen_paths
+
+        if missing_paths:
+            raise output_check_failed(
+                "보고서 본문에 필수 근거 지표의 실제 수치가 누락되었습니다."
+            )
+
+    return seen_paths
+
+
+
+def normalize_v12_validation_text(text):
+    import re
+    import unicodedata
+
+    text = unicodedata.normalize("NFKC", text)
+
+    text = "".join(
+        char for char in text
+        if unicodedata.category(char) != "Cf"
+        and not 0xFE00 <= ord(char) <= 0xFE0F
+        and not 0xE0100 <= ord(char) <= 0xE01EF
+    )
+
+    text = text.replace("\u2212", "-")
+    text = text.replace("\u2019", "'")
+    text = re.sub(r"\\([._*`])", r"\1", text)
+    text = text.replace("*", "").replace("`", "")
+    text = re.sub(r"(?<!\w)_+|_+(?!\w)", "", text)
+
+    return re.sub(r"\s+", " ", text)

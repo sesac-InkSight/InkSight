@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import AuthCard, { AuthField, authStyles as s } from "@/components/AuthCard";
+import { flushSync } from "react-dom";
+import AuthCard, { AuthField, authStyles as s, focusInvalid } from "@/components/AuthCard";
 import { useToast } from "@/components/Toast";
 import { api, PASSWORD_HINT, PASSWORD_RULE } from "@/lib/api";
 
@@ -24,7 +25,7 @@ export default function ResetPasswordPage() {
   }, []);
 
   const problems = {
-    newPassword: PASSWORD_RULE.test(form.newPassword) ? "" : `새 비밀번호는 ${PASSWORD_HINT}로 입력해 주세요.`,
+    newPassword: PASSWORD_RULE.test(form.newPassword) ? "" : `새 비밀번호는 ${PASSWORD_HINT}으로 입력해 주세요.`,
     confirm: form.confirm === form.newPassword ? "" : "새 비밀번호가 서로 다릅니다.",
   };
   const show = (k) => (touched[k] ? problems[k] : "");
@@ -33,8 +34,9 @@ export default function ResetPasswordPage() {
 
   const submit = async (e) => {
     e.preventDefault();
-    setTouched({ newPassword: true, confirm: true });
-    if (problems.newPassword || problems.confirm) return;
+    // 오류 표시가 화면에 그려진 뒤에 초점을 옮긴다
+    flushSync(() => setTouched({ newPassword: true, confirm: true }));
+    if (problems.newPassword || problems.confirm) return focusInvalid(e.target);
     setError("");
     setBusy(true);
     try {
@@ -76,6 +78,7 @@ export default function ResetPasswordPage() {
             type="password"
             autoComplete="new-password"
             autoFocus
+            aria-invalid={!!show("newPassword")}
             value={form.newPassword}
             onChange={set("newPassword")}
             onBlur={touch("newPassword")}
@@ -86,6 +89,7 @@ export default function ResetPasswordPage() {
             className={s.input}
             type="password"
             autoComplete="new-password"
+            aria-invalid={!!show("confirm")}
             value={form.confirm}
             onChange={set("confirm")}
             onBlur={touch("confirm")}

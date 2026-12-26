@@ -68,9 +68,15 @@ class LLMClient:
     async def complete(self, system: str, user: str, schema: dict = OUTPUT_SCHEMA) -> LLMResult:  # pragma: no cover
         raise NotImplementedError
 
-    async def read_image(self, jpeg: bytes, prompt: str, model: str | None = None) -> LLMResult:  # pragma: no cover
-        """사진 한 장 + 지시문 → 글(JSON이어야 하나 형식 검사는 부르는 쪽이 한다). 모델은 model, 없으면 self.ocr_model"""
+    async def read_image(self, jpeg: bytes, prompt: str) -> LLMResult:  # pragma: no cover
+        """사진 한 장 + 지시문 → 글(JSON이어야 하나 형식 검사는 부르는 쪽이 한다). 모델은 self.ocr_model"""
         raise NotImplementedError
+
+
+def _ocr_timeout(timeout_cls, s: Settings):
+    """사진 읽기 1번의 시간 제한. 글이 많은 사진은 llm_timeout(60초)을 넘길 수 있고 답은 다 만든 뒤에야 오므로,
+    짧게 끊으면 매번 처음부터 다시 요청한다. 전체 시간은 ocr.read의 예산(ocr_budget)이 지킨다. 연결 대기는 그대로 둔다."""
+    return timeout_cls(max(s.llm_timeout, s.ocr_budget), connect=s.llm_timeout)
 
 
 class AnthropicClient(LLMClient):
@@ -81,27 +87,31 @@ class AnthropicClient(LLMClient):
             raise FatalLLMError(f"{key_var(s.provider)} 환경 변수가 비어 있습니다")
         self._anthropic = anthropic
         self._client = anthropic.AsyncAnthropic(api_key=s.api_key, max_retries=0, timeout=s.llm_timeout)
+        self._ocr_timeout = _ocr_timeout(anthropic.Timeout, s)
         self.model = s.model
         self.ocr_model = s.ocr_model
         self._max_tokens = s.max_tokens
         self._ocr_max_tokens = s.ocr_max_tokens
         self._effort = s.effort
 
-    async def read_image(self, jpeg: bytes, prompt: str, model: str | None = None) -> LLMResult:
+    async def read_image(self, jpeg: bytes, prompt: str) -> LLMResult:
         a = self._anthropic
         image = {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                               "data": base64.b64encode(jpeg).decode()}}
         try:
             msg = await self._client.messages.create(
-                model=model or self.ocr_model,
+                model=self.ocr_model,
                 max_tokens=self._ocr_max_tokens,
+                timeout=self._ocr_timeout,
                 output_config={"effort": "medium"},
                 messages=[{"role": "user", "content": [image, {"type": "text", "text": prompt}]}],
             )
         except a.APIStatusError as e:
             if _is_quota(e):
                 raise QuotaExceededError(f"HTTP {e.status_code} 사용 한도 초과") from e
-            if isinstance(e, (a.RateLimitError, a.InternalServerError)) or e.status_code == 429 or e.status_code >= 500:
+            if e.status_code == 429:
+                raise _rate_limited(e) from e
+            if isinstance(e, a.InternalServerError) or e.status_code >= 500:
                 raise RetryableLLMError(f"HTTP {e.status_code}") from e
             raise FatalLLMError(f"HTTP {e.status_code}") from e
         except (a.APITimeoutError, a.APIConnectionError) as e:
@@ -160,6 +170,7 @@ class OpenAIClient(LLMClient):
             raise FatalLLMError(f"{key_var(s.provider)} 환경 변수가 비어 있습니다")
         self._openai = openai
         self._client = openai.AsyncOpenAI(api_key=s.api_key, max_retries=0, timeout=s.llm_timeout)
+        self._ocr_timeout = _ocr_timeout(openai.Timeout, s)
         self.model = s.model
         self.ocr_model = s.ocr_model
         self._max_tokens = s.max_tokens
@@ -168,21 +179,24 @@ class OpenAIClient(LLMClient):
 
     # 주의: 실제 OpenAI 호출로는 아직 시험하지 못했다(키 없이 짠 코드). 쓰기 전에 eval/check_openai_ocr.py로
     # 가짜 데이터 사진 한 장을 읽어 확인한다(시험하면 이 주의 문구와 main.py의 시작 경고를 지운다).
-    async def read_image(self, jpeg: bytes, prompt: str, model: str | None = None) -> LLMResult:
+    async def read_image(self, jpeg: bytes, prompt: str) -> LLMResult:
         o = self._openai
         data_url = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()
         try:
             r = await self._client.responses.create(
-                model=model or self.ocr_model,
+                model=self.ocr_model,
                 input=[{"role": "user", "content": [{"type": "input_image", "image_url": data_url},
                                                     {"type": "input_text", "text": prompt}]}],
                 max_output_tokens=self._ocr_max_tokens,
+                timeout=self._ocr_timeout,
                 store=False,  # 사진을 OpenAI 쪽에 저장하지 않는다
             )
         except o.APIStatusError as e:
             if _is_quota(e):
                 raise QuotaExceededError(f"HTTP {e.status_code} 사용 한도 초과") from e
-            if isinstance(e, (o.RateLimitError, o.InternalServerError)) or e.status_code == 429 or e.status_code >= 500:
+            if e.status_code == 429:
+                raise _rate_limited(e) from e
+            if isinstance(e, o.InternalServerError) or e.status_code >= 500:
                 raise RetryableLLMError(f"HTTP {e.status_code}") from e
             raise FatalLLMError(f"HTTP {e.status_code}") from e
         except (o.APITimeoutError, o.APIConnectionError) as e:
@@ -192,7 +206,11 @@ class OpenAIClient(LLMClient):
                 if getattr(c, "type", "") == "refusal":
                     raise FatalLLMError("답변 거절")
         if r.status == "incomplete":
-            raise OutputTooLongError("출력이 중간에 끊김")
+            # 내용 필터 등 다른 이유로 끊기면 사진을 나눠 찍어도 소용없으므로 "너무 많다"고 안내하지 않는다
+            reason = getattr(r.incomplete_details, "reason", None)
+            if reason == "max_output_tokens":
+                raise OutputTooLongError("출력이 중간에 끊김")
+            raise FatalLLMError(f"출력이 중간에 끊김({reason})")
         u = r.usage
         return LLMResult(r.output_text, {"input": u.input_tokens, "output": u.output_tokens})
 
@@ -260,7 +278,7 @@ class GeminiClient(LLMClient):
         self.ocr_model = s.ocr_model
         self._ocr_max_tokens = s.ocr_max_tokens
 
-    async def read_image(self, jpeg: bytes, prompt: str, model: str | None = None) -> LLMResult:
+    async def read_image(self, jpeg: bytes, prompt: str) -> LLMResult:
         httpx = self._httpx
         body = {
             "contents": [{"parts": [{"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(jpeg).decode()}},
@@ -269,7 +287,7 @@ class GeminiClient(LLMClient):
                                  "temperature": 0},
         }
         try:  # 키는 주소가 아니라 헤더로 보낸다(주소는 로그에 남을 수 있다)
-            r = await self._client.post(self.URL.format(model=model or self.ocr_model), json=body,
+            r = await self._client.post(self.URL.format(model=self.ocr_model), json=body,
                                         headers={"x-goog-api-key": self._key})
         except (httpx.TimeoutException, httpx.TransportError) as e:
             raise RetryableLLMError(type(e).__name__) from e
@@ -302,7 +320,7 @@ class GeminiClient(LLMClient):
         if code == 429 and any(w in text for w in ("perday", "per day", "billing", "depleted", "prepayment")):
             raise QuotaExceededError(f"HTTP {code} 사용 한도 초과")
         if code == 429 or code >= 500:
-            raise RetryableLLMError(f"HTTP {code}")
+            raise RetryableLLMError(f"HTTP {code}", code == 429)
         raise FatalLLMError(f"HTTP {code}")
 
     async def complete(self, system: str, user: str, schema: dict = OUTPUT_SCHEMA) -> LLMResult:
@@ -320,7 +338,6 @@ class FakeClient(LLMClient):
         self.ocr_model = s.ocr_model if s else "fake-ocr"
         self.script = list(script or [])
         self.calls = 0
-        self.models = []  # read_image를 부른 모델(시험용)
         self.images = []
 
     async def complete(self, system: str, user: str, schema: dict = OUTPUT_SCHEMA) -> LLMResult:
@@ -338,9 +355,8 @@ class FakeClient(LLMClient):
         return LLMResult(json.dumps(out, ensure_ascii=False), {"input": len(system) + len(user), "output": 60})
 
 
-    async def read_image(self, jpeg: bytes, prompt: str, model: str | None = None) -> LLMResult:
+    async def read_image(self, jpeg: bytes, prompt: str) -> LLMResult:
         self.calls += 1
-        self.models.append(model)
         self.images.append(jpeg)
         if self.script:
             nxt = self.script.pop(0)

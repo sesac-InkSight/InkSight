@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useRef } from "react";
-import { AuthField, authStyles as s } from "@/components/AuthCard";
+import { flushSync } from "react-dom";
+import { AuthField, authStyles as s, focusInvalid } from "@/components/AuthCard";
 import HospitalInput from "@/components/HospitalInput";
 import TopBar from "@/components/TopBar";
 import { useToast } from "@/components/Toast";
@@ -38,7 +39,7 @@ export default function MyPage() {
 
   const problems = {
     currentPassword: form.currentPassword ? "" : "지금 비밀번호를 입력해 주세요.",
-    newPassword: PASSWORD_RULE.test(form.newPassword) ? "" : `새 비밀번호는 ${PASSWORD_HINT}로 입력해 주세요.`,
+    newPassword: PASSWORD_RULE.test(form.newPassword) ? "" : `새 비밀번호는 ${PASSWORD_HINT}으로 입력해 주세요.`,
     confirm: form.confirm === form.newPassword ? "" : "새 비밀번호가 서로 다릅니다.",
   };
   const show = (k) => (touched[k] ? problems[k] : "");
@@ -63,8 +64,9 @@ export default function MyPage() {
 
   const savePassword = async (e) => {
     e.preventDefault();
-    setTouched({ currentPassword: true, newPassword: true, confirm: true });
-    if (problems.currentPassword || problems.newPassword || problems.confirm) return;
+    // 오류 표시가 화면에 그려진 뒤에 초점을 옮긴다
+    flushSync(() => setTouched({ currentPassword: true, newPassword: true, confirm: true }));
+    if (problems.currentPassword || problems.newPassword || problems.confirm) return focusInvalid(e.target);
     setError("");
     setBusy(true);
     try {
@@ -119,8 +121,9 @@ export default function MyPage() {
                 {workError}
               </div>
             )}
-            <AuthField label={<>소속 병원<small>(비우면 소속 없음)</small></>}>
+            <AuthField htmlFor="work" label={<>소속 병원<small>(비우면 소속 없음)</small></>}>
               <HospitalInput
+                id="work"
                 className={s.input}
                 placeholder="예: OO대학교병원 정신건강의학과"
                 maxLength={100}

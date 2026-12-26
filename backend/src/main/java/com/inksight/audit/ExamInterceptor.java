@@ -42,7 +42,12 @@ public class ExamInterceptor  implements HandlerInterceptor {
         if (raw == null) {
             return true;
         }
-        Long examId = Long.valueOf(raw);
+        long examId;
+        try {
+            examId = Long.parseLong(raw);
+        } catch (NumberFormatException e) {
+            throw ApiException.badRequest("검사 번호가 올바르지 않습니다.");
+        }
         ExamFile exam = examRepository.findById(examId).orElse(null);
         if(exam == null) {
             throw ApiException.notFound("해당 검사가 존재하지 않습니다.");

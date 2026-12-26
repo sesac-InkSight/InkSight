@@ -29,6 +29,7 @@ import app.report_retriever as report_retriever
 from app.llm import FakeClient
 from app.report import report_settings
 from app.report_main import create_app
+from tests.report_prompt_pin import pin_legacy_report_defaults
 from tests.test_report_rag_rules import DRAFT_URL, OK_OUTPUT, nested_summary
 
 REAL_DIR = interpretation_rules.KNOWLEDGE_DIR
@@ -58,6 +59,7 @@ def env(monkeypatch, caplog):
     for name in ("AI_REPORT_PROVIDER", "AI_REPORT_MODEL"):
         monkeypatch.delenv(name, raising=False)
     caplog.set_level(logging.DEBUG)
+    pin_legacy_report_defaults(monkeypatch)  # 규칙·검색 파일을 쓰는 RAG 준비 단계는 v7~v11 경로다(v12는 test_report_default_v12.py)
     s = report_settings(backoff=0.0)
     fake = FakeClient(s, script=[OK_OUTPUT, OK_OUTPUT])
     http = TestClient(create_app(s, fake))  # 프롬프트(v7)는 여기서 한 번 읽는다

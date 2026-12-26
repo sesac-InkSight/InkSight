@@ -66,14 +66,15 @@
   width: 100%;
   height: 44px;
   padding: 0 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--input-line);
   border-radius: 10px;
   background: var(--card);
-  outline: none;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
 .input:focus {
+  /* 평소에는 안 보인다. 고대비 모드는 그림자를 없애지만 이 테두리는 보여 준다 */
+  outline: 2px solid transparent;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-bg);
 }

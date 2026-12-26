@@ -27,6 +27,7 @@ from app.report import (
 from app.report_main import create_app
 from app.report_prompts import load_report_prompt
 from app.report_schemas import ReportDraftRequest
+from tests.report_prompt_pin import pin_legacy_report_defaults
 
 DRAFT_URL = "/internal/reports/draft"
 ADJ_D = "core.Adj D"
@@ -360,7 +361,8 @@ def test_v7_draft_sends_rule_results_to_llm(no_embedding, adj_d, cdi, expected):
         assert (rules[rule_id]["interpretation"] is not None) == (matched is True)
 
 
-def test_v7_http_with_nested_summary_is_200(no_embedding):
+def test_v7_http_with_nested_summary_is_200(no_embedding, monkeypatch):
+    pin_legacy_report_defaults(monkeypatch)
     s = report_settings(backoff=0.0)
     fake = FakeClient(s, script=[OK_OUTPUT])
     r = TestClient(create_app(s, fake)).post(DRAFT_URL, json={"examId": 3, "summary": nested_summary("0", 3)})
