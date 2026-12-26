@@ -356,7 +356,8 @@ public class ExamService {
                 response = response.replace(p[0], p[1]);
                 reason = reason == null ? null : reason.replace(p[0], p[1]);
             }
-            if (response.length() > 200) {
+            // 원래 긴 반응은 더 길어질 때만 거절한다. 그렇지 않으면 긴 반응 하나가 전체 대체를 막는다
+            if (response.length() > 200 && response.length() > c.getResponse().length()) {
                 throw ApiException.badRequest("바꾼 반응이 200자를 넘습니다.");
             }
             if (!response.equals(c.getResponse()) || !java.util.Objects.equals(reason, c.getReason())) {
@@ -419,6 +420,9 @@ public class ExamService {
         if (!doc.getState().atLeast(ExamState.ENCODING)) {
             return doc;
         }
+        // 돌고 있는 재분석이 끝나면서 분석 단계로 되돌리지 못하게 기록 번호를 올린다
+        repository.bumpRecordVersion(id);
+        doc.setRecordVersion(doc.getRecordVersion() + 1);
         doc.getResponses().forEach(r -> r.setCoding(null));
         doc.setSummary(null);
         doc.setReport(null);
@@ -431,15 +435,18 @@ public class ExamService {
     public void delete(long id) {
         ExamFile f = locked(id);
         repository.delete(f);
-        // 파일은 DB 삭제가 커밋된 뒤에 지운다. 커밋이 실패(롤백)했는데 원본 파일만 없어지는 일을 막기 위해서다.
-        String fileName = f.getFileName();
+        deleteFileAfterCommit(id, f.getFileName());
+    }
+
+    /** 파일은 DB 변경이 커밋된 뒤에 지운다. 커밋이 실패(롤백)했는데 원본 파일만 없어지는 일을 막기 위해서다. */
+    private void deleteFileAfterCommit(long id, String fileName) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
                 try {
                     storage.delete(fileName);
                 } catch (RuntimeException e) {
-                    // 검사는 이미 지워졌다. 남은 파일은 암호화되어 있고 목록에 나오지 않는다
+                    // DB는 이미 바뀌었다. 남은 파일은 암호화되어 있고 목록에 나오지 않는다
                     log.warn("검사 {}의 기록 파일을 지우지 못했습니다", id);
                 }
             }

@@ -12,7 +12,7 @@ import org.springframework.security.test.context.TestSecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** 검사를 지울 때 기록 파일은 DB 삭제가 커밋된 뒤에 지운다. 롤백되면 파일이 남는다. */
+/** 검사를 지우거나 이름을 고칠 때 옛 기록 파일은 DB 변경이 커밋된 뒤에 지운다. 롤백되면 파일이 남는다. */
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:examdeleteorder;MODE=MySQL")
 @AutoConfigureMockMvc
 class ExamDeleteOrderTest {
@@ -49,5 +49,23 @@ class ExamDeleteOrderTest {
         service.delete(id);
         assertThat(files.existsById(id)).isFalse();
         assertThat(storage.exists(name)).isFalse();
+    }
+
+    @Test
+    void oldFileIsKeptWhenTheRenameRollsBackAndRemovedAfterCommit() throws Exception {
+        long id = newExam();
+        String old = files.findById(id).orElseThrow().getFileName();
+
+        tx.executeWithoutResult(s -> {
+            service.rename(id, "새이름");
+            assertThat(storage.exists(old)).isTrue(); // 커밋 전에는 옛 파일이 그대로다
+            s.setRollbackOnly();
+        });
+        assertThat(files.findById(id).orElseThrow().getFileName()).isEqualTo(old);
+        assertThat(storage.exists(old)).isTrue();
+
+        service.rename(id, "새이름");
+        assertThat(storage.exists(files.findById(id).orElseThrow().getFileName())).isTrue();
+        assertThat(storage.exists(old)).isFalse();
     }
 }

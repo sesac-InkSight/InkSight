@@ -31,12 +31,13 @@ import java.util.List;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 보안 설정. 임상심리사 기능은 로그인 없이 쓰고, 관리자 경로(/api/admin/**)만 관리자 로그인이 필요하다.
+ * 보안 설정. 관리자 경로(/api/admin/**)는 관리자만 쓰고, 그 밖의 기능은 로그인한 임상심리사나 관리자만 쓴다.
+ * 로그인 없이 열린 것은 아래 permitAll 목록뿐이다(공지, 문의, 병원 이름 추천, 로그인·가입·비밀번호 찾기, 사진 읽기 상태).
  *
  * <ul>
  *   <li>로그인 상태는 서버 세션(JSESSIONID 쿠키)으로 유지한다. 토큰을 브라우저 저장소에 두지 않는다.</li>
- *   <li>CSRF: 쿠키로 로그인하는 관리자·로그인 요청에만 적용한다. 프런트는 GET /api/account/csrf 응답의 토큰을
- *       X-XSRF-TOKEN 헤더에 담는다. 화면과 서버의 도메인이 달라도 되도록 쿠키는 화면 코드가 읽지 않는다.</li>
+ *   <li>CSRF: 값을 바꾸는 모든 요청에 적용한다(로그인하지 않은 요청도 포함, /h2-console만 예외). 프런트(lib/api.js)는
+ *       GET /api/account/csrf 응답의 토큰을 X-XSRF-TOKEN 헤더에 담는다. 화면과 서버의 도메인이 달라도 되도록 쿠키는 화면 코드가 읽지 않는다.</li>
  *   <li>비밀번호는 bcrypt 해시로 저장한다.</li>
  * </ul>
  */

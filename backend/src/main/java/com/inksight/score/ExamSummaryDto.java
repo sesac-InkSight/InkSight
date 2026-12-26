@@ -8,7 +8,6 @@ import org.springframework.http.HttpStatus;
 import tools.jackson.core.type.TypeReference;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -198,15 +197,4 @@ public class ExamSummaryDto {
         return m;
     }
 
-    /** 타입 체크 : 커다란 타입 분류의 번호 반환 */
-    private int checkType(Object v) {
-        if(v == null) return -1;
-        if(v instanceof Number) return 1;
-        if(v instanceof CharSequence) return 2;
-        if(v instanceof Character) return 3;
-        if(v instanceof Boolean) return 4;
-        if(v instanceof Map) return 5;
-        if(v instanceof Collection<?> || v.getClass().isArray()) return 6;
-        return 0;
-    }
 }
