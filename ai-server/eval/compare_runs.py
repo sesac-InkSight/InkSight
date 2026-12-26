@@ -32,6 +32,8 @@ def review_stats(runs, ids):
     for run in runs:
         for i in ids:
             r = run[i]
+            if r.get("failed"):  # 답이 아예 없으면 임상가가 모르고 넘길 수 없다
+                continue
             if "uncertain" not in r:
                 return None
             for f in FIELDS:
@@ -42,6 +44,8 @@ def review_stats(runs, ids):
                     wrong += 1
                     missed += not fl
                     alt_hit += bool(r.get("alt_correct", {}).get(f))
+    if not cells:
+        return None
     return {"missed": missed / cells, "flag": flagged / cells, "alt": alt_hit / wrong if wrong else 0.0}
 
 
@@ -71,7 +75,10 @@ def load(paths):
     runs = []
     for p in paths:
         rows = json.loads(Path(p).read_text(encoding="utf-8"))["rows"]
-        runs.append({r["id"]: r for r in rows if r["pred"] is not None})
+        # 답을 못 낸 문항도 남긴다. 빼면 자주 실패하는 버전이 좋아 보인다. run_gold.py처럼 9칸 모두 틀린 것으로 센다
+        runs.append({r["id"]: r if r["pred"] is not None else
+                     {**r, "failed": True, "pred": {"sp": [], "cont": []}, "correct": dict.fromkeys(FIELDS, False)}
+                     for r in rows})
     ids = set.intersection(*(set(r) for r in runs))
     return runs, ids
 
