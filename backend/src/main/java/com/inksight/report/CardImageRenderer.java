@@ -145,9 +145,8 @@ public class CardImageRenderer {
                 g.drawImage(src, 0, 0, WIDTH, h, null);
                 if (r.isWholeW()) {
                     drawWhole(g, h, r.getNo());
-                } else {
-                    drawMarks(g, h, r.getMarks());
                 }
+                drawMarks(g, h, r.getMarks()); // W 안에서 짚은 부분도 화면처럼 함께 그린다
             } finally {
                 g.dispose();
             }
@@ -156,20 +155,6 @@ public class CardImageRenderer {
             return out.toByteArray();
         } catch (IOException e) {
             return null;
-        }
-    }
-
-    /**
-     * 그림 크기 비율(가로/세로). 문서에 넣을 크기를 정할 때 쓴다.
-     */
-    public double aspect(ExamDocument.Response r) {
-        int no = ExamService.CARDS.indexOf(r.getCard()) + 1;
-        try {
-            Path file = dir.resolve("card" + no + ".jpg");
-            BufferedImage src = no == 0 || !Files.isRegularFile(file) ? null : ImageIO.read(file.toFile());
-            return src == null ? 0 : (double) src.getWidth() / src.getHeight();
-        } catch (IOException e) {
-            return 0;
         }
     }
 }

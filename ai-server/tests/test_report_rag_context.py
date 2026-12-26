@@ -37,6 +37,7 @@ from app.report_prompts import load_report_prompt
 from app.report_retriever import retrieve_control_context
 from app.report_schemas import ReportDraftRequest
 from tests.test_report_rag_rules import ADJ_D, DRAFT_URL, OK_OUTPUT, nested_summary
+from tests.report_prompt_pin import pin_legacy_report_defaults
 
 CONTEXT_MARK = "[전문 지식 검색 결과]\n"
 RULE_MARK = "[해석 규칙 판단 결과]\n"
@@ -219,7 +220,8 @@ def test_v7_user_message_carries_prepared_rules_and_contexts(no_embedding_api, s
     assert no_embedding_api == []
 
 
-def test_v7_http_contexts_reach_llm_with_similarity_and_sources(no_embedding_api):
+def test_v7_http_contexts_reach_llm_with_similarity_and_sources(no_embedding_api, monkeypatch):
+    pin_legacy_report_defaults(monkeypatch)
     s = report_settings(backoff=0.0)
     fake = FakeClient(s, script=[OK_OUTPUT])
     summary = nested_summary("0", 3)

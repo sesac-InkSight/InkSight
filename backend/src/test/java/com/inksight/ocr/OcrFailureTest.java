@@ -55,6 +55,27 @@ class OcrFailureTest {
         assertThat(errorOf(exam, o.toByteArray())).doesNotContain("secret").contains("오류");
     }
 
+    @Test
+    void countIsGivenBackOnlyWhenAiWasNotCalled() throws Exception {
+        long exam = exams.create(new CreateExamRequest("R-" + System.nanoTime(), null, "2026-12-25")).getId();
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(20, 20, BufferedImage.TYPE_INT_RGB), "png", o);
+
+        Mockito.doThrow(new ApiException(HttpStatus.BAD_GATEWAY, OcrQuota.AI_NOT_CALLED, "연결하지 못했습니다."))
+                .when(ai).read(Mockito.any());
+        errorOf(exam, o.toByteArray());
+        assertThat(used()).isZero();
+
+        Mockito.doThrow(new ApiException(HttpStatus.BAD_GATEWAY, "AI가 사진을 읽지 못했습니다.")).when(ai).read(Mockito.any());
+        errorOf(exam, o.toByteArray());
+        assertThat(used()).isEqualTo(1);
+    }
+
+    private int used() throws Exception {
+        return JsonMapper.builder().build().readTree(mvc.perform(get("/api/ocr/status").session(here)).andReturn()
+                .getResponse().getContentAsString()).get("used").asInt();
+    }
+
     private String errorOf(long exam, byte[] png) throws Exception {
         var res = mvc.perform(multipart("/api/ocr").with(csrf()).session(here).param("examId", String.valueOf(exam)).file(new MockMultipartFile("file", "a.png", "image/png", png)))
                 .andReturn().getResponse().getContentAsString();

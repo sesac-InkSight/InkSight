@@ -81,4 +81,18 @@ class RuleCheckerFqTableTest {
         assertThat(rules.applyHumanCode("III", code)).contains("GHR");
         assertThat(code.specials).contains("GHR").doesNotContain("PHR");
     }
+
+    @Test
+    void whiteSpaceAreaIsFoundInCardTable() {
+        // 영역표에는 DS5, DdS26처럼 S가 번호 앞에 있다
+        assertThat(rules.confirmationWarnings("II", CodeLine.parse("DS5o Fo A"))).isEmpty();
+        assertThat(rules.confirmationWarnings("I", CodeLine.parse("DdS26o Fo A"))).isEmpty();
+        // 흰 공간을 함께 쓴 잉크 영역(DS3 = D3 + S)은 그대로 맞고, 없는 번호는 여전히 알린다
+        assertThat(rules.confirmationWarnings("III", CodeLine.parse("DS1o Fo A"))).isEmpty();
+        assertThat(rules.confirmationWarnings("II", CodeLine.parse("DS50o Fo A")))
+                .anyMatch(w -> w.contains("영역표에 DS50"));
+        // S 없이 적으면 흰 영역 번호는 없는 번호다
+        assertThat(rules.confirmationWarnings("II", CodeLine.parse("D5o Fo A")))
+                .anyMatch(w -> w.contains("영역표에 D5"));
+    }
 }

@@ -1,4 +1,4 @@
-// 실행: node --test lib/
+// 실행: npm test
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAutosave, retryable } from "./autosave.js";

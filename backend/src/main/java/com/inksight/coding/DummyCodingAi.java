@@ -164,7 +164,7 @@ public class DummyCodingAi implements CodingAi {
 
         return new Suggestion(dq, dets, fq, pair, contents, false, zActivity, specials, space,
                 String.join(", ", evidence), low ? 0.4 : 0.8, req.response(), req.inquiry(), modelName(),
-                promptVersion(), null, false);
+                promptVersion(), null);
     }
 
     private static boolean containsAny(String s, String... words) {

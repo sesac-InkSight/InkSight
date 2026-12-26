@@ -17,12 +17,16 @@ import jakarta.mail.internet.MimeMessage;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 
+@ExtendWith(OutputCaptureExtension.class)
 class PasswordMailerTest {
     private final JavaMailSender mail = mock(JavaMailSender.class);
 
@@ -85,12 +89,38 @@ class PasswordMailerTest {
         assertThat(html).contains("a=1&amp;b=&lt;2&gt;").doesNotContain("<2>");
     }
 
+    @SuppressWarnings("unchecked")
     @Test
-    void sendFailureBecomesApiException() {
+    void withoutMailServerOnlyLogFallbackIsAvailable() {
+        ObjectProvider<JavaMailSender> none = mock(ObjectProvider.class);
+
+        assertThatThrownBy(() -> new PasswordMailer(none, "", "", false).checkAvailable())
+                .isInstanceOf(ApiException.class).hasMessageContaining("지금은 메일을 보낼 수 없습니다");
+        new PasswordMailer(none, "", "", true).checkAvailable();
+        mailer(false).checkAvailable(); // 메일 서버가 있으면 통과
+    }
+
+    /** 링크를 아는 사람은 비밀번호를 바꿀 수 있어서, 로그에는 개발용 설정에서만 남겨야 한다 */
+    @SuppressWarnings("unchecked")
+    @Test
+    void withoutMailServerTheLinkIsLoggedOnlyForDevelopment(CapturedOutput output) {
+        ObjectProvider<JavaMailSender> none = mock(ObjectProvider.class);
+
+        new PasswordMailer(none, "", "", false).sendResetLink("user@example.com", "https://x.test/?token=prod-secret");
+        assertThat(output).contains("메일 서버가 설정되지 않아");
+        assertThat(output).doesNotContain("prod-secret");
+
+        new PasswordMailer(none, "", "", true).sendResetLink("user@example.com", "https://x.test/?token=dev-link");
+        assertThat(output).contains("https://x.test/?token=dev-link");
+    }
+
+    @Test
+    void sendFailureIsLoggedWithoutTheLink(CapturedOutput output) {
         PasswordMailer mailer = mailer(false);
         doThrow(new MailSendException("boom")).when(mail).send(any(MimeMessage.class));
 
-        assertThatThrownBy(() -> mailer.sendResetLink("user@example.com", "https://app.example.com/reset-password?token=abc.def"))
-                .isInstanceOf(ApiException.class).hasMessageContaining("메일을 보내지 못했습니다");
+        mailer.sendResetLink("user@example.com", "https://app.example.com/reset-password?token=abc.def");
+
+        assertThat(output).contains("메일 발송 실패: boom").doesNotContain("abc.def");
     }
 }
