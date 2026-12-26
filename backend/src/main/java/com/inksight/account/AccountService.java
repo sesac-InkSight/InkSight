@@ -8,15 +8,11 @@ import com.inksight.common.RateLimiter;
 import com.inksight.exam.ExamFile;
 import com.inksight.exam.ExamFileRepository;
 import com.inksight.exam.ExamStorage;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Duration;
 import java.util.List;
@@ -26,7 +22,6 @@ import java.util.Optional;
 /** 임상심리사 계정: 가입, 로그인, 비밀번호 찾기(재설정 링크 메일), 비밀번호 변경 */
 @Service
 public class AccountService {
-    private static final Logger log = LoggerFactory.getLogger(AccountService.class);
     // 열려 있는 세션으로 지금 비밀번호를 계속 맞춰 보지 못하게 한다. 비밀번호 변경과 탈퇴를 합쳐서 센다
     private final RateLimiter passwordChecks = new RateLimiter(5, Duration.ofMinutes(5));
     private final AdminUserRepository users;
@@ -155,26 +150,14 @@ public class AccountService {
         AdminUser u = find(email);
         checkCurrentPassword(u, password);
 
-        // 로컬 파일 리스트
-        List<String> fileNameList = exams.findByUserId(u.getId()).stream().map(ExamFile::getFileName).toList();
+        // 유저를 지우면 조회할 수 없으므로 검사 목록을 먼저 읽는다
+        List<ExamFile> files = exams.findByUserId(u.getId());
 
         // 유저 삭제
         users.delete(u);
         sessions.revokeAll(u.getEmail()); // 다른 기기에서 열려 있는 로그인을 끊는다.
 
-        // 파일은 DB 삭제가 커밋된 뒤에 지운다. 롤백됐는데 원본 파일만 없어지는 일을 막기 위해서다
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                for (String f : fileNameList) {
-                    try {
-                        storage.delete(f);
-                    } catch (RuntimeException e) {
-                        // 계정은 이미 지워졌다. 남은 파일은 암호화되어 있고 목록에 나오지 않는다
-                        log.warn("탈퇴한 계정 {}의 기록 파일을 지우지 못했습니다", u.getId(), e);
-                    }
-                }
-            }
-        });
+        // 로컬 파일은 커밋된 뒤에 지워진다
+        files.forEach(f -> storage.deleteAfterCommit(f.getId(), f.getFileName()));
     }
 }

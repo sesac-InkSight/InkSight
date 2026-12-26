@@ -435,22 +435,7 @@ public class ExamService {
     public void delete(long id) {
         ExamFile f = locked(id);
         repository.delete(f);
-        deleteFileAfterCommit(id, f.getFileName());
-    }
-
-    /** 파일은 DB 변경이 커밋된 뒤에 지운다. 커밋이 실패(롤백)했는데 원본 파일만 없어지는 일을 막기 위해서다. */
-    private void deleteFileAfterCommit(long id, String fileName) {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                try {
-                    storage.delete(fileName);
-                } catch (RuntimeException e) {
-                    // DB는 이미 바뀌었다. 남은 파일은 암호화되어 있고 목록에 나오지 않는다
-                    log.warn("검사 {}의 기록 파일을 지우지 못했습니다", id);
-                }
-            }
-        });
+        storage.deleteAfterCommit(id, f.getFileName());
     }
 
     /** 파일을 쓴 뒤 트랜잭션이 끝나면 할 일 */

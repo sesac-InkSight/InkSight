@@ -1848,37 +1848,46 @@ def validate_v12_body_numbers(content, allowed_evidence, *, require_all=False):
             "eb (right)": "core.eb.right",
         })
 
+    # 쌍의 한쪽을 이름만 쓴 표기("WSumC는 4.5"). 근거에 그 쌍이 있을 때만 읽는다.
+    for name, path in (
+        ("WSumC", "core.EB.right"),
+        ("FM+m", "core.eb.left"),
+        ("SumShading", "core.eb.right"),
+    ):
+        if path in allowed_evidence:
+            labels[name] = path
+
     if require_all:
         content = content.replace("\u2032", "'")
         content = content.replace("\u02b9", "'")
 
     text = normalize_v12_validation_text(content)
     text = re.sub(r"[\u2010-\u2015\u2212](?=\s*\d)", "-", text)
+    # "EB 왼쪽은 3, 오른쪽은 4.5", "EB는 M이 3"처럼 쌍 이름을 한 번만 쓴 표기
+    text = re.sub(r"\b(EB|eb)( 왼쪽[^.]{0,20}?, )오른쪽", r"\1\2\1 오른쪽", text)
+    text = re.sub(r"\bEB[는은] M(?![A-Za-z])", "EB의 M", text)
 
     number = (
         r"[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)"
         r"(?![0-9]|\.[0-9])"
     )
 
+    # 이름과 숫자 사이의 말("EA(경험 접근) 지표의 값은 약 7.5").
+    # "지표 2개"는 개수라서, 지표·지수·수준은 조사나 "값"이 붙을 때만 건너뛴다.
     connector = (
-        r"\s*(?:의\s*)?(?:(?:점수|수치|값)\s*)?"
+        r"(?:\s*\([^0-9()]*\))?"
+        r"\s*(?:(?:이)?라는\s*)?(?:의\s*)?"
+        r"(?:(?:(?:지표|지수|수준)(?=\s*(?:의|값|에서|은|는|이|가|도|=|:|\(|\|))|"
+        r"원점수|점수|수치|값|총점|비율|두\s*구성값)\s*(?:의\s*)?)*"
         r"(?:에서|은|는|이|가|도|=|:|\(|\|)?\s*"
-        r"(?:약\s*)?"
+        r"(?:(?:약|실제로|각각|총)\s*)*"
     )
 
-    if require_all:
-        connector = (
-            r"\s*(?:의\s*)?"
-            r"(?:(?:점수|수치|값|총점|비율|"
-            r"두\s*구성값)\s*)?"
-            r"(?:에서|은|는|이|가|도|=|:|\(|\|)?\s*"
-            r"(?:(?:약|실제로|각각)\s*)*"
-        )
+    # 숫자 뒤 단위("14개 이상"). "개 구성값"의 "개"는 남긴다.
+    unit = r"^(?:점|회|개(?!\s*구성))\s*"
 
     def is_non_observed(suffix):
-        suffix = suffix.lstrip()
-
-        suffix = re.sub(r"^점\s*", "", suffix)
+        suffix = re.sub(unit, "", suffix.lstrip())
 
         if re.match(
             r"(?:이라면|라면|이면|일\s*(?:때|경우)|"
@@ -1990,7 +1999,7 @@ def validate_v12_body_numbers(content, allowed_evidence, *, require_all=False):
         indicator = labels[label]
 
         prefix = text[:match.start()]
-        suffix = text[match.end():].lstrip()
+        suffix = re.sub(unit, "", text[match.end():].lstrip())
 
         if label in {"D", "es"}:
             if re.search(r"Adj\s+$", prefix):
@@ -2003,7 +2012,7 @@ def validate_v12_body_numbers(content, allowed_evidence, *, require_all=False):
         # are not direct assertions of observed values.
 
         comparison_suffix = re.sub(
-            r"^(?:점\s*)?(?:을|를|에)?\s*",
+            r"^(?:을|를|에)?\s*",
             "",
             suffix,
         )

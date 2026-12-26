@@ -16,12 +16,12 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.test.context.TestSecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.UUID;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.mockito.Mockito.doThrow;
 
@@ -107,6 +107,25 @@ public class WithdrawTest {
 
         assertEquals(0, codings.countByExamId(id));
         assertFalse(storage.exists(fileName));
+    }
+
+    @Test
+    @DisplayName("탈퇴가 커밋되지 않으면 검사 파일은 남고 계속 저장할 수 있다")
+    void failedWithdrawKeepsExamFiles() throws Exception {
+        String clientCode = "W-" + System.nanoTime();
+        long id = createExam(clientCode);
+        String fileName = ExamStorage.fileNameOf(null, clientCode, id);
+
+        tx.executeWithoutResult(status -> {
+            accounts.withdraw(email, PASSWORD);
+            status.setRollbackOnly(); // 마지막 DB 저장이 실패한 것과 같다
+        });
+
+        assertTrue(storage.exists(fileName));
+        here = sessionOf(login().andExpect(status().isOk()));
+        mvc.perform(post("/api/record").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"examId\":" + id + ",\"responses\":[{\"card\":\"I\",\"response\":\"나비\"}]}"))
+            .andExpect(status().isOk());
     }
 
     @Test
