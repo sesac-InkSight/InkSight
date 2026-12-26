@@ -22,6 +22,7 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 /**
@@ -41,7 +42,8 @@ public class HwpxExporter {
         this.cards = cards;
         AppProperties.Ai ai = props.aiOrDefault();
         if (ai.serverUrl() == null || ai.serverUrl().isBlank()) {
-            this.http = null; // AI 서버를 안 쓰는 환경(dummy): 내려받기 때 안내한다
+            // 주소를 비웠을 때만 온다. dummy 설정에도 기본 주소가 있어, 서버를 안 켠 경우는 "연결하지 못했거나"로 안내된다
+            this.http = null;
             return;
         }
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
@@ -72,6 +74,8 @@ public class HwpxExporter {
             }
             return body;
         } catch (ResourceAccessException e) {
+            // ConnectException 이면 서버에 닿지 못한 것, HttpTimeoutException 이면 시간 초과
+            log.warn("AI 서버 HWPX 연결 실패: {}", e.getCause().getClass().getSimpleName());
             throw new ApiException(HttpStatus.BAD_GATEWAY, "AI 서버에 연결하지 못했거나 시간 제한을 넘겼습니다.");
         } catch (RestClientResponseException e) {
             log.warn("AI 서버 HWPX 오류 {}", e.getStatusCode().value());
@@ -79,18 +83,18 @@ public class HwpxExporter {
                     ? "AI 서버 인증에 실패했습니다. 백엔드와 AI 서버의 AI_SERVER_TOKEN이 같은지 확인해 주세요."
                     : "한글(.hwpx) 파일을 만들지 못했습니다.";
             throw new ApiException(HttpStatus.BAD_GATEWAY, why);
+        } catch (RestClientException e) { // 응답이 오다가 끊기거나 멈춘 경우 등. 위의 두 예외보다 넓어서 맨 뒤에 둔다
+            log.warn("AI 서버 HWPX 응답을 다 받지 못했습니다: {}", e.getMostSpecificCause().getClass().getSimpleName());
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "한글(.hwpx) 파일을 만들지 못했습니다.");
         }
     }
 
     Map<String, Object> payload(ExamDocument doc) {
         Map<String, Object> p = new LinkedHashMap<>();
         p.put("font", FONT);
-        p.put("info", "내담자 코드: " + doc.getClientCode()
-                + (doc.getClientName() == null ? "" : "    내담자: " + doc.getClientName())
-                + "    검사일: " + doc.getExamDate()
-                + "    진행 단계: " + doc.getState().getLabel());
+        p.put("info", DocxExporter.infoText(doc));
         if (doc.getState() != ExamState.COMPLETE) {
-            p.put("draft_note", "※ 작성 중인 결과지입니다. 확정되지 않은 내용이 있을 수 있습니다.");
+            p.put("draft_note", DocxExporter.DRAFT_NOTE);
         }
         boolean hasCode = doc.getResponses().stream().anyMatch(x -> !DocxExporter.codeText(x.getCoding()).isEmpty());
         p.put("has_codes", hasCode);
@@ -130,22 +134,11 @@ public class HwpxExporter {
     private static Map<String, Object> section(String key, Map<?, ?> section) {
         Map<String, Object> s = new LinkedHashMap<>();
         s.put("label", DocxExporter.SUMMARY_LABELS.getOrDefault(key, key));
-        if ("fq".equals(key) && section.values().iterator().next() instanceof Map<?, ?> first) {
-            // 형태질: 행 = 수준, 열 = 그룹. 머리줄은 ["", 그룹...]
-            List<Object> groups = new ArrayList<>(section.keySet());
-            List<String> head = new ArrayList<>(List.of(""));
-            groups.forEach(g -> head.add(String.valueOf(g)));
-            List<List<String>> rows = new ArrayList<>();
-            for (Object level : first.keySet()) {
-                List<String> row = new ArrayList<>(List.of(String.valueOf(level)));
-                for (Object g : groups) {
-                    row.add(DocxExporter.summaryText(section.get(g) instanceof Map<?, ?> gm ? gm.get(level) : null));
-                }
-                rows.add(row);
-            }
+        List<List<String>> grid = "fq".equals(key) ? DocxExporter.fqGrid(section) : List.of();
+        if (!grid.isEmpty()) {
             s.put("pairs", false);
-            s.put("head", head);
-            s.put("rows", rows);
+            s.put("head", grid.getFirst());
+            s.put("rows", grid.subList(1, grid.size()));
             return s;
         }
         List<String[]> pairs = "determinants".equals(key) ? DocxExporter.determinantRows(section) : DocxExporter.summaryRows(section);

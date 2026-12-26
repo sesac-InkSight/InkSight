@@ -37,7 +37,7 @@ def rotation_of(e: dict) -> str | None:
 
 def entries(card: str, areas: list[str]) -> list[dict]:
     """표시한 영역들의 표 항목 전부 [{item, fq, rot}]. 서비스에서 Spring이 AI 서버로 보내는 것과 같은 목록.
-    같은 이름이라도 방향 조건이 다르면 따로 둔다(v5 fq_rotation이 방향으로 고른다)."""
+    같은 이름이라도 방향 조건이 다르면 따로 둔다(AI 서버가 방향으로 거른다)."""
     card_node = _cards().get(card, {})
     out, seen = [], set()
     for area in areas:

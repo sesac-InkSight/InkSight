@@ -493,7 +493,7 @@ export default function RecordPage() {
               )}
             </div>
             <div>
-              <h4 className={styles.h4}>
+              <h2 className={styles.h4}>
                 <span className={`pill ${r.no ? "p-blue" : "p-gray"}`}>{r.no ? `반응 ${r.no}` : "새 반응"}</span>
                 카드 {card}
                 {r.id === fresh && <span className="ex">· 새로 추가됨</span>}
@@ -503,7 +503,7 @@ export default function RecordPage() {
                     반응 지우기
                   </button>
                 )}
-              </h4>
+              </h2>
               <label className={styles.field}>
                 <span>반응</span>
                 <textarea
@@ -511,6 +511,7 @@ export default function RecordPage() {
                   className="input"
                   rows={2}
                   value={r.response || ""}
+                  maxLength={200}
                   readOnly={!editable}
                   onChange={(e) => change(r.id, { response: e.target.value })}
                   placeholder="내담자가 말한 그대로 적습니다"

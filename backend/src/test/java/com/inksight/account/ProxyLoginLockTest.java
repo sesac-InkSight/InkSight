@@ -25,7 +25,7 @@ class ProxyLoginLockTest {
                 .findFirst().orElseThrow().split(";")[0];
         var res = http.send(HttpRequest.newBuilder(URI.create(base + "/api/account/login"))
                 .header("Content-Type", "application/json").header("Cookie", cookie)
-                .header("X-XSRF-TOKEN", cookie.substring("XSRF-TOKEN=".length()))
+                .header("X-XSRF-TOKEN", csrf.body().replaceAll(".*\"token\":\"([^\"]+)\".*", "$1"))
                 .header("X-Forwarded-For", forwardedFor)
                 .POST(HttpRequest.BodyPublishers.ofString("{\"email\":\"" + email + "\",\"password\":\"wrong-pass1\"}"))
                 .build(), HttpResponse.BodyHandlers.ofString());

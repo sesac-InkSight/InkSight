@@ -34,6 +34,19 @@ def test_item_matching_ignores_spaces_and_unknown_item_dropped():
     assert r["fq_item"] is None and r["fq"] == "u" and r["fq_source"] == "ai"
 
 
+def test_unknown_item_marks_fq_for_review():
+    # 항목을 골랐다고 생각한 모델은 fq에 임시로 o를 쓴다. 그 값이 그대로 남으므로 사람이 보게 한다
+    r = apply_fq_table(out(fq_item="고래", fq="o", uncertain=["dq", "det", "cont"]), req(TABLE))
+    assert r["fq"] == "o" and r["uncertain"] == ["fq", "dq", "det"]  # Spring은 3개까지만 받는다
+    assert apply_fq_table(out(fq_item="고래", fq="o", uncertain=["fq"]), req(TABLE))["uncertain"] == ["fq"]
+
+
+def test_no_review_mark_when_item_matches_or_is_empty_or_formless():
+    assert apply_fq_table(out(uncertain=[]), req(TABLE))["uncertain"] == []
+    assert apply_fq_table(out(fq_item=None, uncertain=[]), req(TABLE))["uncertain"] == []
+    assert apply_fq_table(out(fq_item="고래", det=["C"], fq="none", uncertain=[]), req(TABLE))["uncertain"] == []
+
+
 def test_formless_answer_not_touched():
     r = apply_fq_table(out(det=["C"], fq="none"), req(TABLE))
     assert r["fq"] == "none" and r["fq_source"] == "ai"

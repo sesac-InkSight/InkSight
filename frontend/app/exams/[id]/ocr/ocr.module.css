@@ -62,6 +62,13 @@
   border: 1px solid #e5e7eb;
   border-radius: 8px;
 }
+.zoom {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--accent);
+}
 .json {
   background: #0f172a;
   color: #e2e8f0;
@@ -131,6 +138,14 @@
   color: #92400e;
   font-size: 12px;
 }
+.field {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
 .input {
   width: 100%;
   padding: 7px 9px;
@@ -139,6 +154,9 @@
   font: inherit;
   font-size: 13px;
   box-sizing: border-box;
+}
+.input[aria-invalid="true"] {
+  border-color: var(--red);
 }
 .input:disabled {
   background: #f3f4f6;
@@ -194,6 +212,10 @@
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
+}
+.mark {
+  margin-right: 4px;
+  font-weight: 800;
 }
 .cnt {
   display: inline-block;
@@ -467,5 +489,26 @@
   }
   .bar span {
     transition: none;
+  }
+}
+
+/* 고대비 모드는 배경색과 그라데이션을 지운다. 배경으로만 보이던 선택한 탭과 진행 막대는 시스템 색으로 다시 칠한다 */
+@media (forced-colors: active) {
+  .tabs .tab.on {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+  }
+  .tabs .tab.on .cnt {
+    background: transparent;
+    color: HighlightText;
+  }
+  .bar {
+    border: 1px solid CanvasText;
+  }
+  .bar span {
+    forced-color-adjust: none;
+    background: Highlight;
   }
 }
