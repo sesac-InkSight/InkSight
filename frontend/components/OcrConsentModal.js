@@ -20,7 +20,7 @@ export default function OcrConsentModal({ onAgree, onRefuse }) {
       <div className={styles.modal}>
         <h2>{title}</h2>
         <p>사진 읽기(OCR) 기능을 이용하면 사용자의 데이터가 수집될 수 있습니다.</p>
-        <p>수집한 데이터는 암호화해 저장하므로 아무도 열람할 수 없어 안전합니다.</p>
+        <p>올린 사진은 읽기를 위해 외부 AI 서비스로 전송되며, 서버에는 암호화해 저장합니다.</p>
         <p>
           <label>
             <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} /> 위 내용을 확인했으며 데이터 수집에
