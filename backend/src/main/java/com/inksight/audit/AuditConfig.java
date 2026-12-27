@@ -19,7 +19,7 @@ public class AuditConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new AuditInterceptor(audit))
             .addPathPatterns("/api/exams", "/api/exams/**", "/api/record", "/api/record/**", "/api/analysis",
-                "/api/ocr", "/api/ocr/**", "/api/admin/ai/**", "/api/trash", "/api/trash/**")
+                "/api/ocr", "/api/ocr/**", "/api/admin/ai/**", "/api/admin/audit", "/api/trash", "/api/trash/**")
             .order(1);
         registry.addInterceptor(examInterceptor)
                 .addPathPatterns("/api/exams", "/api/exams/**", "/api/analysis", "/api/record", "/api/record/**")

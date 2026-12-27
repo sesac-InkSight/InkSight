@@ -226,6 +226,7 @@ cd backend
 | POST                | `/api/admin/users/password`                | 관리자     | 관리자 비밀번호 변경 |
 | GET / POST          | `/api/admin/users`                         | 관리자     | 관리자 목록 / 관리자 추가                                                                                                                                                           |
 | DELETE              | `/api/admin/users/{id}`                    | 관리자     | 다른 관리자 삭제(자기 계정과 검사가 있는 계정은 안 됨)                                                                                                                              |
+| GET                 | `/api/admin/audit?from=&to=&actor=&examId=&action=&page=` | 관리자 | 감사 기록 조회(화면: `/admin/audit`). 기간을 비우면 최근 7일 |
 
 - 관리자 화면은 `http://localhost:3000/admin`. 관리자가 한 명도 없으면 로그인 화면에 [첫 관리자 만들기]가 보인다. 그 뒤로는 로그인한 관리자만 다른 관리자를 추가한다.
 - 로그인은 서버 세션(쿠키) 방식. 비밀번호는 bcrypt로 저장하고, 5번 틀리면 5분 동안 막는다.
