@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import AiProgress from "@/components/AiProgress";
 import { useToast } from "@/components/Toast";
+import { askNotifyPermission, notify } from "@/lib/notify";
 import { api } from "@/lib/api";
 import { buildPayload } from "@/lib/summaryEdits";
 import { useLeaveWarning } from "@/lib/useLeaveWarning";
@@ -94,8 +95,10 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
       toast("고친 값을 저장했습니다.");
     });
 
-  const confirm = () =>
-    run(async () => {
+  const confirm = () => {
+    askNotifyPermission(); // 다른 탭에서 기다려도 끝나면 알려 줄 수 있게 허용을 묻는다
+    const drafted = () => notify("보고서 초안이 만들어졌습니다", "화면에서 확인해 주세요.");
+    return run(async () => {
       let seen = doc.recordVersion;
       let startedAt;
       let updated;
@@ -112,7 +115,11 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
         // 서버는 초안을 만들었는데 응답만 못 받았을 수 있다. 다음 단계로 넘어가 있으면 그 상태를 보여 준다.
         // 아직 이 단계면 화면의 고친 값이 지워지지 않게 그대로 둔다.
         const latest = await api.getAnalysis(doc.id).catch(() => null);
-        if (!latest || latest.state === "SUMMARY") throw e;
+        if (!latest || latest.state === "SUMMARY") {
+          notify("보고서 초안을 만들지 못했습니다", "화면에서 확인해 주세요.");
+          throw e;
+        }
+        drafted();
         setDoc(latest);
         toast("이미 만들어진 보고서 초안을 불러왔습니다.");
         return;
@@ -122,7 +129,9 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
       rememberReportMs(Date.now() - startedAt); // 성공한 작성 시간만 다음 예상에 쓴다
       setDoc(updated);
       toast("점수를 확정했습니다. 보고서 초안을 만들었습니다.");
+      drafted();
     });
+  };
 
   const overriddenCells = summary?.overridden || [];
   const reset = () => {

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import AiProgress from "@/components/AiProgress";
 import CodingRow from "./CodingRow";
 import { useToast } from "@/components/Toast";
+import { askNotifyPermission, notify } from "@/lib/notify";
 import { api } from "@/lib/api";
 import { pollAnalysis as runPoll } from "@/lib/pollAnalysis";
 import { useLeaveWarning } from "@/lib/useLeaveWarning";
@@ -72,7 +73,11 @@ export default function CodingSection({ doc, setDoc, busy, run, onLeaveWarning }
   const startAnalysis = async (start) => {
     setProgress({ total: doc.responses.length, done: 0, receivedAt: Date.now() });
     try {
-      await pollAnalysis(start);
+      if (await pollAnalysis(start)) notify("AI 부호 제안이 끝났습니다", "화면에서 반응마다 확인해 주세요.");
+    } catch (e) {
+      // 409는 "다시 분석할까요?"를 묻는 경우라 실패가 아니다
+      if (e.status !== 409) notify("AI 부호 제안을 마치지 못했습니다", "화면에서 확인해 주세요.");
+      throw e;
     } finally {
       if (alive.current) setProgress(null);
     }
@@ -86,10 +91,12 @@ export default function CodingSection({ doc, setDoc, busy, run, onLeaveWarning }
       alive: () => alive.current,
     });
     if (done) setDoc(done);
+    return done;
   };
 
-  const analyze = (force) =>
-    run(async () => {
+  const analyze = (force) => {
+    askNotifyPermission(); // 다른 탭에서 기다려도 끝나면 알려 줄 수 있게 허용을 묻는다
+    return run(async () => {
       try {
         await startAnalysis(() => api.analyze(id, force));
         toast("AI 부호 제안을 받았습니다. 반응마다 확인해 주세요.");
@@ -102,6 +109,7 @@ export default function CodingSection({ doc, setDoc, busy, run, onLeaveWarning }
         }
       }
     });
+  };
 
   // 새로 고쳤거나 다른 탭에서 시작한 분석이 돌고 있으면 이어서 기다린다. 새로 시작하지는 않는다
   const checked = useRef(false);
