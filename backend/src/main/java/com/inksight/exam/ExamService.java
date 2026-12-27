@@ -442,9 +442,8 @@ public class ExamService {
     @Transactional
     public void delete(long id) {
         ExamFile f = locked(id);
-        ocrImages.deleteAfterCommit(id);
-        repository.delete(f);
-        storage.deleteAfterCommit(id, f.getFileName());
+        ocrImages.deleteAfterCommit(id); // 사진 읽기 작업과 사진은 임시 자료라 휴지통에 두지 않는다
+        repository.moveToTrash(id, LocalDateTime.now()); // 기록·보고서·파일은 남긴다(ExamTrashService)
     }
 
     /** 파일을 쓴 뒤 트랜잭션이 끝나면 할 일 */

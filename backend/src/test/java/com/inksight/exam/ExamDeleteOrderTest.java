@@ -17,6 +17,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @AutoConfigureMockMvc
 class ExamDeleteOrderTest {
     @Autowired ExamService service;
+    @Autowired com.inksight.exam.ExamTrashService trash;
     @Autowired ExamFileRepository files;
     @Autowired ExamStorage storage;
     @Autowired MockMvc mvc;
@@ -48,6 +49,8 @@ class ExamDeleteOrderTest {
 
         service.delete(id);
         assertThat(files.existsById(id)).isFalse();
+        assertThat(storage.exists(name)).isTrue(); // 휴지통에 있는 동안은 파일을 남긴다
+        trash.purge(id);
         assertThat(storage.exists(name)).isFalse();
     }
 

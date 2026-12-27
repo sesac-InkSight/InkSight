@@ -558,7 +558,10 @@ abstract class ExamReportJudgeFlowContract extends ExamReportTestSupport {
         assertThat(allHistory()).isEqualTo(3);
         switch (target) {
             case "report" -> ok("POST", "/api/exams/" + id + "/summary/reopen", null);
-            case "exam" -> assertThat(status("DELETE", "/api/exams/" + id, null)).isEqualTo(204);
+            case "exam" -> {
+                assertThat(status("DELETE", "/api/exams/" + id, null)).isEqualTo(204);
+                assertThat(status("DELETE", "/api/trash/" + id, null)).isEqualTo(204);
+            }
             default -> assertThat(status("DELETE", "/api/account/withdraw", Map.of("password", "test1234"))).isEqualTo(200);
         }
         assertThat(allHistory()).as("다른 계정의 이력만 남는다").isEqualTo(1);

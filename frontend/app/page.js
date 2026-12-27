@@ -116,14 +116,14 @@ export default function ClientListPage() {
   };
 
   const remove = async (item) => {
-    if (!window.confirm(`${item.clientCode} (${item.examDate}) 검사 기록을 지울까요? 지운 기록은 되살릴 수 없습니다.`)) return;
+    if (!window.confirm(`${item.clientCode} (${item.examDate}) 검사 기록을 지울까요? 휴지통에서 30일 안에 되살릴 수 있습니다.`)) return;
     const i = data.items.findIndex((it) => it.id === item.id);
     const near = data.items[i + 1] ?? data.items[i - 1];
     try {
       await api.deleteExam(item.id);
       // 지운 줄이 없어지므로 옆 줄로 옮긴다. Enter가 이어져도 지워지지 않게 [삭제]가 아닌 작업 링크로 간다
       (near ? document.getElementById(`open-${near.id}`) : newExamRef.current)?.focus();
-      toast("검사 기록을 지웠습니다.");
+      toast("검사 기록을 휴지통으로 옮겼습니다.");
       load();
     } catch (err) {
       toast(err.message, "error");
@@ -182,6 +182,9 @@ export default function ClientListPage() {
           >
             + 새 검사
           </button>
+          <Link href="/trash" className="btn">
+            휴지통
+          </Link>
         </div>
 
         {form && (

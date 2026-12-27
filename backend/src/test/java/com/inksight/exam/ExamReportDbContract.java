@@ -34,6 +34,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 abstract class ExamReportDbContract {
     private static final String INSERT = "insert into exam_report (exam_id) values (?)";
 
+    @Autowired ExamTrashService trash;
     @Autowired ExamService exams;
     @Autowired ExamFileRepository files;
     @Autowired ExamReportStorage reports;
@@ -163,6 +164,8 @@ abstract class ExamReportDbContract {
         ExamFile exam = exam();
         reports.save(exam, full());
         exams.delete(exam.getId());
+        jdbc.update("update exam set deleted_at = dateadd('DAY', -31, deleted_at) where exam_id = ?", exam.getId()); // 주인 없는 검사라 30일이 지난 것으로 한다
+        trash.purgeExpired();
         assertThat(files.existsById(exam.getId())).isFalse();
         assertThat(count(exam.getId())).isZero();
     }
