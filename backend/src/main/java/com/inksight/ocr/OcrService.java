@@ -437,10 +437,12 @@ public class OcrService {
         } catch (ApiException e) {
             // 사용자에게 안내할 수 있는 이유(거절, 분량 초과 등)는 그대로 보여 준다
             log.warn("OCR job {} 실패: {}", id, e.getMessage());
-            if (OcrQuota.PROVIDER_EXHAUSTED.equals(e.getCode())) {
+            boolean exhausted = OcrQuota.PROVIDER_EXHAUSTED.equals(e.getCode());
+            if (exhausted) {
                 quota.markExhausted(); // 이후 업로드는 쿨다운 동안 AI를 부르지 않고 바로 거절한다
             }
-            if (refund != null && OcrQuota.AI_NOT_CALLED.equals(e.getCode())) {
+            // 사용 한도가 바닥난 것은 읽지 못했고 사용자 잘못도 아니니 함께 돌려준다
+            if (refund != null && (exhausted || OcrQuota.AI_NOT_CALLED.equals(e.getCode()))) {
                 refund.run();
             }
             job.setStatus(OcrStatus.FAILED);
