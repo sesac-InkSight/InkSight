@@ -126,7 +126,7 @@ public class DemoDataSeeder implements ApplicationRunner {
     private void seedExams() {
         try (InputStream in = new ClassPathResource(DEMO_EXAMS).getInputStream()) {
             List<DemoExam> list = JsonMapper.builder().build().readValue(in, new TypeReference<List<DemoExam>>() {});
-            if (list.stream().anyMatch(e -> examFiles.existsByClientCode(e.clientCode()))) {
+            if (list.stream().anyMatch(e -> examFiles.countIncludingDeletedByClientCode(e.clientCode()) > 0)) {
                 return;
             }
             for (DemoExam e : list) {
