@@ -137,7 +137,7 @@ export const api = {
   getRecord: (examId) => request("GET", `/api/record?${qs({ examId })}`),
   getAnalysis: (examId) => request("GET", `/api/analysis?${qs({ examId })}`),
   reopenRecord: (id) => request("POST", `/api/exams/${id}/record/reopen`),
-  renameClient: (id, clientName) => request("PATCH", `/api/exams/${id}/client-name`, { clientName }),
+  updateExam: (id, body) => request("PATCH", `/api/exams/${id}`, body),
   deleteExam: (id) => request("DELETE", `/api/exams/${id}`),
   // 휴지통: 지운 검사 목록, 되살리기, 완전히 지우기
   listTrash: () => request("GET", "/api/trash"),

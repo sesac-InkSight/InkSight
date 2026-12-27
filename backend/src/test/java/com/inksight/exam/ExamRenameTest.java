@@ -35,7 +35,7 @@ class ExamRenameTest {
     private MockHttpSession here;
 
     private void rename(long id, String json, int expected) throws Exception {
-        mvc.perform(patch("/api/exams/" + id + "/client-name").session(here).with(csrf()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json))
+        mvc.perform(patch("/api/exams/" + id + "").session(here).with(csrf()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json))
                 .andExpect(status().is(expected));
     }
 
@@ -73,7 +73,7 @@ class ExamRenameTest {
     void tooLongOrUnknownIsRejectedInCommonFormat() throws Exception {
         long id = exams.create(new CreateExamRequest("RN-002", null, "2026-12-15")).getId();
         rename(id, "{\"clientName\":\"" + "가".repeat(46) + "\"}", 400);
-        mvc.perform(patch("/api/exams/999999/client-name").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(patch("/api/exams/999999").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"clientName\":\"a\"}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));

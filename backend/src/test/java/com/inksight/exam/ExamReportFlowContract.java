@@ -229,7 +229,7 @@ abstract class ExamReportFlowContract extends ExamReportTestSupport {
     @Test
     void renamingTheClientKeepsTheReport() throws Exception {
         long id = completeExam("수정한 본문");
-        ok("PATCH", "/api/exams/" + id + "/client-name", Map.of("clientName", "합성이름"));
+        ok("PATCH", "/api/exams/" + id + "", Map.of("clientName", "합성이름"));
         assertThat(analysis(id).get("report").get("text").asString()).isEqualTo("수정한 본문");
         assertFileHasNoReport(id);
     }

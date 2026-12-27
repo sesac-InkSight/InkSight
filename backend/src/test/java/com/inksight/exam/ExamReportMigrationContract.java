@@ -343,7 +343,7 @@ abstract class ExamReportMigrationContract extends ExamReportTestSupport {
         long id = legacy(ExamState.REPORT, legacyReport());
         migrate();
         ok("PUT", "/api/exams/" + id + "/report", Map.of("text", "옮긴 뒤 고친 본문"));
-        ok("PATCH", "/api/exams/" + id + "/client-name", Map.of("clientName", "새이름"));
+        ok("PATCH", "/api/exams/" + id + "", Map.of("clientName", "새이름"));
         assertThat(fileJson(id).get("report").get("text").asString()).isEqualTo("옮긴 뒤 고친 본문");
         if (lost) {
             jdbc.update("delete from exam_report where exam_id = ?", id);
@@ -577,7 +577,7 @@ abstract class ExamReportMigrationContract extends ExamReportTestSupport {
         String name = fileName(id);
         String file = raw(id);
         failCommitAfterFileWrite();
-        assertThat(status("PATCH", "/api/exams/" + id + "/client-name", Map.of("clientName", "바뀐이름"))).isEqualTo(500);
+        assertThat(status("PATCH", "/api/exams/" + id + "", Map.of("clientName", "바뀐이름"))).isEqualTo(500);
         healStorage();
         assertThat(fileName(id)).isEqualTo(name);
         assertThat(raw(id)).isEqualTo(file);
@@ -590,7 +590,7 @@ abstract class ExamReportMigrationContract extends ExamReportTestSupport {
         long renamed = legacy(ExamState.REPORT, legacyReport());
         long unmoved = legacy(ExamState.REPORT, legacyReport());
         migrate();
-        ok("PATCH", "/api/exams/" + renamed + "/client-name", Map.of("clientName", "바뀐이름"));
+        ok("PATCH", "/api/exams/" + renamed + "", Map.of("clientName", "바뀐이름"));
         Files.writeString(storage.pathOf(fileName(unmoved) + ".tmp"), "쓰다 만 파일");
         assertThat(status("DELETE", "/api/exams/" + deleted, null)).isBetween(200, 204);
         assertThat(status("DELETE", "/api/trash/" + deleted, null)).isEqualTo(204);
@@ -620,7 +620,7 @@ abstract class ExamReportMigrationContract extends ExamReportTestSupport {
                 List<Callable<Integer>> jobs = new ArrayList<>(List.of(
                         () -> call(who, "PUT", path + "/report", Map.of("text", "동시 저장")).getStatus(),
                         () -> call(who, "PUT", path + "/report", Map.of("text", "동시 저장 2")).getStatus(),
-                        () -> call(who, "PATCH", path + "/client-name", Map.of("clientName", "이름")).getStatus(),
+                        () -> call(who, "PATCH", path + "", Map.of("clientName", "이름")).getStatus(),
                         () -> call(who, "POST", path + "/summary/reopen", null).getStatus()));
                 if (end.equals("delete")) {
                     jobs.add(() -> call(who, "DELETE", path, null).getStatus());
