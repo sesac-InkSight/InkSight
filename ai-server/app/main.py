@@ -133,10 +133,14 @@ def create_app(
         """검사지 사진 한 장(JPEG 바이트)을 읽는다. Spring이 긴 변 2576px 이하로 줄여서 보낸다."""
         jpeg = await body_within_limit(request)
         if jpeg is None:
-            return JSONResponse(status_code=413, content={"message": "사진이 너무 큽니다."})
+            return not_read(413, "사진이 너무 큽니다.")
         if not jpeg:
-            return JSONResponse(status_code=422, content={"message": "사진이 비어 있습니다."})
+            return not_read(422, "사진이 비어 있습니다.")
         return await read_with_ocr_model(jpeg)
+
+    def not_read(status: int, message: str) -> JSONResponse:
+        """AI를 부르기 전에 거절한다. ai_called를 보고 Spring이 쓴 사진 읽기 횟수를 돌려준다."""
+        return JSONResponse(status_code=status, content={"message": message, "ai_called": False})
 
     async def body_within_limit(request: Request) -> bytes | None:
         """본문이 MAX_IMAGE_BYTES를 넘으면 None."""
@@ -160,11 +164,11 @@ def create_app(
         """불러오기: 문서(docx·hwpx·pdf·txt)에서 글자를 뽑아 개인정보를 가린 뒤, 사진 읽기와 같은 모델로 반응을 정리한다."""
         data = await body_within_limit(request)
         if data is None:
-            return JSONResponse(status_code=413, content={"message": "파일이 너무 큽니다."})
+            return not_read(413, "파일이 너무 큽니다.")
         try:
             text = await asyncio.to_thread(document.extract, data, ext)
         except document.DocumentError as e:
-            return JSONResponse(status_code=422, content={"message": str(e)})
+            return not_read(422, str(e))
         return await read_with_ocr_model(None, mask_document(text))
 
     async def read_with_ocr_model(jpeg: bytes | None, text: str | None = None):
