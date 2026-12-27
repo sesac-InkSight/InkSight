@@ -47,6 +47,8 @@ echo.
 
 :backend
 rem ---- 3. 백엔드 ----
+rem 루트 .env가 있으면 읽어서 백엔드에 넘긴다(dev.sh와 같이 #로 시작하는 줄과 빈 값은 건너뛴다)
+if exist ".env" for /f "usebackq eol=# tokens=1* delims==" %%k in (".env") do if not "%%l"=="" set "%%k=%%l"
 curl -s -o nul http://localhost:8080/api/reference/status && (
   echo [안내] 백엔드가 이미 켜져 있습니다.
   goto frontend

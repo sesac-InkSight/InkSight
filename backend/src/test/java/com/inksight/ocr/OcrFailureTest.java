@@ -38,6 +38,8 @@ class OcrFailureTest {
 
     @Autowired
     ExamService exams;
+    @Autowired
+    OcrQuota quota;
     @MockitoBean
     OcrAi ai;
 
@@ -68,6 +70,12 @@ class OcrFailureTest {
 
         Mockito.doThrow(new ApiException(HttpStatus.BAD_GATEWAY, "AI가 사진을 읽지 못했습니다.")).when(ai).read(Mockito.any());
         errorOf(exam, o.toByteArray());
+        assertThat(used()).isEqualTo(1);
+
+        Mockito.doThrow(new ApiException(HttpStatus.SERVICE_UNAVAILABLE, OcrQuota.PROVIDER_EXHAUSTED, OcrQuota.EXHAUSTED_MESSAGE))
+                .when(ai).read(Mockito.any());
+        errorOf(exam, o.toByteArray());
+        quota.clearExhausted(); // 다른 시험의 업로드가 막히지 않게
         assertThat(used()).isEqualTo(1);
     }
 
