@@ -111,6 +111,8 @@ def _pdf(data: bytes) -> str:
 
 
 def _txt(data: bytes) -> str:
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):  # 메모장의 "UTF-16" 저장. 앞의 표시(BOM)로 안다
+        return data.decode("utf-16")
     try:
         return data.decode("utf-8-sig")
     except UnicodeDecodeError:

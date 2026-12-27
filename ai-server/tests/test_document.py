@@ -41,7 +41,7 @@ def test_table_rows_stay_on_one_line(ext, data):
     assert extract(data, ext) == "기록지\nI | 박쥐 | 날개"
 
 
-@pytest.mark.parametrize("encoding", ["utf-8-sig", "cp949"])
+@pytest.mark.parametrize("encoding", ["utf-8-sig", "cp949", "utf-16"])
 def test_txt_reads_korean_encodings(encoding):
     assert extract("카드 I 박쥐".encode(encoding), "txt") == "카드 I 박쥐"
 
