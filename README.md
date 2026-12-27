@@ -168,7 +168,7 @@ cd backend
 | GET        | `/api/exams?q=&state=&page=&size=`                               | 내담자 리스트                                                                                                     |
 | POST       | `/api/exams`                                                     | 새 검사                                                                                                           |
 | GET        | `/api/exams/suggest?q=&limit=`                                   | 내담자 코드·이름 추천어 |
-| PATCH      | `/api/exams/{id}/client-name`                                    | 내담자 이름 고치기 |
+| PATCH      | `/api/exams/{id}`                                                | 내담자 코드·이름·검사일 고치기 |
 | DELETE     | `/api/exams/{id}`                                                | 검사 지우기                                                                                                       |
 | GET        | `/api/record?examId=`                                            | 검사 기록 화면용 검사 읽기                                                                                        |
 | GET        | `/api/analysis?examId=`                                          | 결과지 분석 화면용 검사 읽기                                                                                      |

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import ExamEditModal from "@/components/ExamEditModal";
 import ExamSearchInput from "@/components/ExamSearchInput";
 import NoticeBanner from "@/components/NoticeBanner";
 import Pager from "@/components/Pager";
@@ -103,27 +104,8 @@ export default function ClientListPage() {
     }
   };
 
-  // 이름 고치기: 칸을 벗어나거나 Enter를 누르는 즉시 저장한다. Esc는 취소.
-  const [editing, setEditing] = useState(null); // { id, value }
-  const cancelled = useRef(false);
+  const [editing, setEditing] = useState(null); // 정보를 고치는 중인 검사
   const newExamRef = useRef(null); // 새 검사 칸을 닫으면 여기로 포커스를 돌려놓는다
-  const saveName = async (item) => {
-    const value = editing.value.trim();
-    setEditing(null);
-    if (cancelled.current) {
-      cancelled.current = false;
-      return;
-    }
-    if (value === (item.clientName || "")) return;
-    try {
-      const res = await api.renameClient(item.id, value);
-      setData((d) => ({ ...d, items: d.items.map((it) => (it.id === item.id ? { ...it, clientName: res.clientName } : it)) }));
-      toast("이름을 고쳤습니다.");
-    } catch (err) {
-      toast(err.message, "error");
-    }
-  };
-
   // 받다가 실패하면(로그인 풀림, 지워진 검사 등) 오류 화면으로 가지 않고 서버가 준 사유를 알림으로 보여 준다
   const downloadWord = async (item, hwpx = false) => {
     try {
@@ -273,8 +255,8 @@ export default function ClientListPage() {
                 <th style={{ width: 110 }}>검사일</th>
                 <th style={{ width: 130 }}>작업</th>
                 <th style={{ textAlign: "right" }}>진행도</th>
-                <th style={{ width: 60 }}>
-                  <span className="sr-only">삭제</span>
+                <th style={{ width: 110 }}>
+                  <span className="sr-only">수정과 삭제</span>
                 </th>
               </tr>
             </thead>
@@ -285,39 +267,7 @@ export default function ClientListPage() {
                   <tr key={item.id}>
                     <td>{item.clientCode}</td>
                     <td>
-                      {editing?.id === item.id ? (
-                        <input
-                          className="input"
-                          autoFocus
-                          maxLength={45}
-                          aria-label="내담자 이름"
-                          value={editing.value}
-                          onChange={(e) => setEditing({ id: item.id, value: e.target.value })}
-                          onBlur={() => saveName(item)}
-                          onKeyDown={(e) => {
-                            // 한글 조합 중 Enter는 글자를 확정하는 키라서 저장으로 보지 않는다
-                            if ((e.key !== "Enter" && e.key !== "Escape") || e.nativeEvent.isComposing) return;
-                            e.preventDefault(); // 막지 않으면 같은 Enter가 포커스를 받은 [수정]을 눌러 칸이 다시 열린다
-                            if (e.key === "Escape") cancelled.current = true;
-                            const input = e.currentTarget;
-                            flushSync(() => input.blur()); // blur가 저장(또는 취소)하고 칸을 닫는다
-                            document.getElementById(`name-edit-${item.id}`)?.focus();
-                          }}
-                        />
-                      ) : (
-                        <>
-                          {item.clientName || <span className="ex">-</span>}{" "}
-                          <button
-                            id={`name-edit-${item.id}`}
-                            className={styles.nameEdit}
-                            title="이름 고치기"
-                            aria-label={`수정, ${item.clientCode} 이름`}
-                            onClick={() => setEditing({ id: item.id, value: item.clientName || "" })}
-                          >
-                            수정
-                          </button>
-                        </>
-                      )}
+                      {item.clientName || <span className="ex">-</span>}
                     </td>
                     <td>{item.examDate}</td>
                     <td>
@@ -353,6 +303,11 @@ export default function ClientListPage() {
                       </div>
                     </td>
                     <td>
+                      <button className="btn sm" onClick={() => setEditing(item)} title="검사 정보 수정" aria-label={`수정, ${item.clientCode}`}>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M17 3l4 4L8 20l-5 1 1-5L17 3zM14 6l4 4" />
+                        </svg>
+                      </button>{" "}
                       <button className="btn sm danger" onClick={() => remove(item)} title="검사 기록 지우기" aria-label={`삭제, ${item.clientCode}`}>
                         삭제
                       </button>
@@ -370,6 +325,18 @@ export default function ClientListPage() {
             </tbody>
           </table>
         </div>
+
+        {editing && (
+          <ExamEditModal
+            item={editing}
+            onClose={() => setEditing(null)}
+            onSaved={() => {
+              setEditing(null);
+              toast("검사 정보를 고쳤습니다.");
+              load(); // 검사일이 바뀌면 줄 순서가 달라진다
+            }}
+          />
+        )}
 
         <Pager data={data} page={page} setPage={setPage} />
 

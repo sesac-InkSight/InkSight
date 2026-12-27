@@ -52,10 +52,11 @@ public class ExamController {
         return service.reopenRecord(id);
     }
 
-    /** 내담자 이름만 고친다(DB와 검사 기록 파일에 바로 반영). */
-    @PatchMapping("/{id}/client-name")
-    public ExamDtos.ClientNameRequest rename(@PathVariable long id, @Valid @RequestBody ExamDtos.ClientNameRequest req) {
-        return service.rename(id, req.clientName());
+    /** 내담자 코드·이름·검사일을 고친다(DB와 검사 기록 파일에 바로 반영). */
+    @PatchMapping("/{id}")
+    public ResponseEntity<Void> update(@PathVariable long id, @Valid @RequestBody ExamDtos.UpdateExamRequest req) {
+        service.update(id, req);
+        return ResponseEntity.ok().build();
     }
 
     @DeleteMapping("/{id}")

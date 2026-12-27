@@ -143,6 +143,10 @@ public class ExamService {
         }
         ExamDocument doc = storage.read(f.getFileName());
         doc.setState(f.getState()); // 상태는 DB가 기준이다(JSON 파일은 늦게 갱신될 수 있다)
+        // 코드·이름·검사일도 DB가 기준이다. 고치기 전에 읽어 간 분석이 파일에 옛 값을 다시 쓸 수 있다
+        doc.setClientCode(f.getClientCode());
+        doc.setClientName(f.getClientName());
+        doc.setExamDate(f.getExamDate().toString());
         doc.setRecordVersion(f.getRecordVersion());
         // 반응과 부호는 DB(EXAM_CODING)가 기준이다.
         doc.setResponses(new ArrayList<>(
@@ -490,17 +494,30 @@ public class ExamService {
      * 롤백되면 옛 파일이 그대로 남고 새 파일을 지운다.
      */
     @Transactional
-    public ExamDtos.ClientNameRequest rename(long id, String clientName) {
+    public void update(long id, ExamDtos.UpdateExamRequest req) {
         ExamFile f = locked(id);
         if (!storage.exists(f.getFileName())) {
             throw ApiException.notFound("검사 기록 파일을 찾을 수 없습니다.");
         }
-        String name = clientName == null || clientName.isBlank() ? null : clientName.trim();
+        String name = req.clientName() == null || req.clientName().isBlank() ? null : req.clientName().trim();
+        String code = req.clientCode() == null ? f.getClientCode() : req.clientCode().trim();
+        // 대소문자만 바꾸는 것은 자기 자신이라 겹침으로 보지 않는다
+        if (!code.equalsIgnoreCase(f.getClientCode()) && repository.existsByUserIdAndClientCodeIgnoreCase(f.getUserId(), code)) {
+            throw new ApiException(HttpStatus.CONFLICT, DUPLICATE_CLIENT_CODE, "이미 존재하는 내담자 코드입니다.");
+        }
+        LocalDate date;
+        try {
+            date = req.examDate() == null ? f.getExamDate() : LocalDate.parse(req.examDate());
+        } catch (java.time.format.DateTimeParseException e) {
+            throw ApiException.badRequest("검사일이 올바른 날짜가 아닙니다.");
+        }
         String oldFile = f.getFileName();
-        String newFile = ExamStorage.fileNameOf(name, f.getClientCode(), f.getId());
+        String newFile = ExamStorage.fileNameOf(name, code, f.getId());
 
         ExamDocument doc = storage.read(oldFile);
+        doc.setClientCode(code);
         doc.setClientName(name);
+        doc.setExamDate(date.toString());
         String before = storage.raw(oldFile);
         storage.write(newFile, doc);
         if (newFile.equals(oldFile)) {
@@ -509,11 +526,12 @@ public class ExamService {
         } else {
             afterTransaction(id, () -> storage.moved(oldFile, newFile), () -> storage.discard(newFile));
         }
+        f.setClientCode(code);
         f.setClientName(name);
+        f.setExamDate(date);
         f.setFileName(newFile);
         f.setUpdatedAt(LocalDateTime.now());
         repository.save(f);
-        return new ExamDtos.ClientNameRequest(name);
     }
 
     /**

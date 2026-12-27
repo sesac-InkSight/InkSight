@@ -18,8 +18,11 @@ public final class ExamDtos {
             Long id, String clientCode, String clientName, String examDate, ExamState state, String stateLabel,
             int responseCount, String updatedAt) {}
 
-    /** 내담자 이름 수정. 비우면 이름을 지운다 */
-    public record ClientNameRequest(@Size(max = 45) String clientName) {}
+    /** 검사 정보 수정. 코드와 검사일은 보내지 않으면(null) 그대로 두고, 이름은 비우면 지운다 */
+    public record UpdateExamRequest(
+            @Size(max = 45) @Pattern(regexp = ".*\\S.*", message = "내담자 코드를 입력해 주세요.") String clientCode,
+            @Size(max = 45) String clientName,
+            @Pattern(regexp = "\\d{4}-\\d{2}-\\d{2}") String examDate) {}
 
     /** 검색 자동 완성 추천어. kind는 code(내담자 코드) 또는 name(이름) */
     public record Suggestion(String text, String kind) {}

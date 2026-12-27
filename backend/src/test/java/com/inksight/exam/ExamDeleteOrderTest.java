@@ -57,14 +57,14 @@ class ExamDeleteOrderTest {
         String old = files.findById(id).orElseThrow().getFileName();
 
         tx.executeWithoutResult(s -> {
-            service.rename(id, "새이름");
+            service.update(id, new ExamDtos.UpdateExamRequest(null, "새이름", null));
             assertThat(storage.exists(old)).isTrue(); // 커밋 전에는 옛 파일이 그대로다
             s.setRollbackOnly();
         });
         assertThat(files.findById(id).orElseThrow().getFileName()).isEqualTo(old);
         assertThat(storage.exists(old)).isTrue();
 
-        service.rename(id, "새이름");
+        service.update(id, new ExamDtos.UpdateExamRequest(null, "새이름", null));
         assertThat(storage.exists(files.findById(id).orElseThrow().getFileName())).isTrue();
         assertThat(storage.exists(old)).isFalse();
     }

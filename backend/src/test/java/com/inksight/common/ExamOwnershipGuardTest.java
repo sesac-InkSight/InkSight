@@ -53,7 +53,7 @@ class ExamOwnershipGuardTest {
     /** 키: "메서드 경로", 값: 보낼 주소(검사·작업 번호 자리 표시 포함)와 본문 */
     private static final List<String[]> CASES = List.of(
             c("POST /api/exams/{id}/record/reopen", "/api/exams/{exam}/record/reopen", "{}"),
-            c("PATCH /api/exams/{id}/client-name", "/api/exams/{exam}/client-name", "{\"clientName\":\"x\"}"),
+            c("PATCH /api/exams/{id}", "/api/exams/{exam}", "{\"clientName\":\"x\"}"),
             c("DELETE /api/exams/{id}", "/api/exams/{exam}", null),
             c("PUT /api/exams/{id}/summary", "/api/exams/{exam}/summary", "{}"),
             c("POST /api/exams/{id}/summary/confirm", "/api/exams/{exam}/summary/confirm", null),

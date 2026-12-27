@@ -137,7 +137,7 @@ export const api = {
   getRecord: (examId) => request("GET", `/api/record?${qs({ examId })}`),
   getAnalysis: (examId) => request("GET", `/api/analysis?${qs({ examId })}`),
   reopenRecord: (id) => request("POST", `/api/exams/${id}/record/reopen`),
-  renameClient: (id, clientName) => request("PATCH", `/api/exams/${id}/client-name`, { clientName }),
+  updateExam: (id, body) => request("PATCH", `/api/exams/${id}`, body),
   deleteExam: (id) => request("DELETE", `/api/exams/${id}`),
 
   // 분석은 뒤에서 돈다. analyze가 시작을 알리면 analysisStatus로 끝났는지 확인한다
