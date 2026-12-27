@@ -3,6 +3,9 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import CodingSection from "./CodingSection";
 import { api } from "@/lib/api";
+import { notify } from "@/lib/notify";
+
+vi.mock("@/lib/notify", () => ({ askNotifyPermission: vi.fn(), notify: vi.fn() }));
 
 vi.mock("@/lib/api", () => ({
   api: { analyze: vi.fn(), analysisStatus: vi.fn(), getAnalysis: vi.fn(), updateCode: vi.fn(), acceptCode: vi.fn(), confirmCoding: vi.fn(), unconfirmCode: vi.fn() },
@@ -43,6 +46,7 @@ describe("화면을 열었을 때", () => {
 
     await act(async () => vi.advanceTimersByTimeAsync(2000));
     expect(setDoc).toHaveBeenCalledWith("새 결과");
+    expect(notify).toHaveBeenCalledWith("AI 부호 제안이 끝났습니다", expect.any(String));
     expect(document.body.textContent).not.toContain("AI가 부호를 제안하고 있습니다");
     expect(api.analyze).not.toHaveBeenCalled();
   });

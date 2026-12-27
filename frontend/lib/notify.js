@@ -11,9 +11,13 @@ export function askNotifyPermission() {
 export function notify(title, body) {
   if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
   if (document.visibilityState === "visible" && document.hasFocus()) return;
-  const n = new Notification(title, { body, icon: "/icon.svg", tag: "inksight-ocr" });
-  n.onclick = () => {
-    window.focus();
-    n.close();
-  };
+  try {
+    const n = new Notification(title, { body, icon: "/icon.svg", tag: title }); // 같은 종류의 알림은 하나만 남는다
+    n.onclick = () => {
+      window.focus();
+      n.close();
+    };
+  } catch {
+    // 안드로이드 크롬처럼 new Notification을 못 쓰는 브라우저. 알림 때문에 부른 쪽의 일이 실패하면 안 된다
+  }
 }

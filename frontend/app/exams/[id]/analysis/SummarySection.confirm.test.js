@@ -4,6 +4,9 @@ import { createRoot } from "react-dom/client";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import SummarySection from "./SummarySection";
+import { notify } from "@/lib/notify";
+
+vi.mock("@/lib/notify", () => ({ askNotifyPermission: vi.fn(), notify: vi.fn() }));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -15,6 +18,7 @@ vi.mock("@/components/Toast", () => ({ useToast: () => toast }));
 
 beforeEach(() => {
   toast.mockClear();
+  vi.mocked(notify).mockClear();
   Object.assign(api, { confirmSummary: vi.fn(lost), getAnalysis: vi.fn(async () => doc("REPORT")) });
 });
 
@@ -35,6 +39,7 @@ it("초안이 이미 만들어졌으면 불러와서 보여 준다", async () =>
   expect(setDoc).toHaveBeenCalledWith(doc("REPORT"));
   expect(errors).toEqual([]);
   expect(toast).toHaveBeenCalledWith(expect.stringContaining("불러왔습니다"));
+  expect(notify).toHaveBeenCalledWith("보고서 초안이 만들어졌습니다", expect.any(String));
 });
 
 it.each([
@@ -45,4 +50,5 @@ it.each([
   const { errors, setDoc } = await pressConfirm();
   expect(errors).toEqual(["서버에 연결하지 못했습니다."]);
   expect(setDoc).not.toHaveBeenCalled();
+  expect(notify).toHaveBeenCalledWith("보고서 초안을 만들지 못했습니다", expect.any(String));
 });
