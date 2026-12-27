@@ -1,10 +1,58 @@
-import LegalPage from "@/components/LegalPage";
+"use client";
 
-export const metadata = { title: "개인정보 처리방침" };
+import { useState } from "react";
+import ModalShell from "@/components/ModalShell";
+import styles from "./LegalLink.module.css";
 
-export default function PrivacyPage() {
-  return (
-    <LegalPage title="개인정보 처리방침">
+const DOCS = {
+  terms: {
+    title: "이용약관",
+    body: (
+      <>
+      <h2>1. 목적</h2>
+      <p>[운영 기관명](이하 “운영자”)이 제공하는 InkSight(로르샤흐 검사 기록·부호화·구조적 요약·보고서 초안 작성 서비스)를 쓰는 조건을 정합니다.</p>
+
+      <h2>2. 이용 대상과 계정</h2>
+      <ul>
+        <li>이 서비스는 로르샤흐 검사를 실시하고 해석할 자격이 있는 임상심리 전문가를 위한 것입니다.</li>
+        <li>계정은 본인만 씁니다. 비밀번호를 다른 사람과 나누지 않습니다.</li>
+      </ul>
+
+      <h2>3. 이용자의 의무</h2>
+      <ul>
+        <li>내담자의 정보를 입력하기 전에, 내담자(또는 법정대리인)에게 수집·이용과 외부 AI 서비스 전송에 대한 동의를 받아야 합니다.</li>
+        <li>꼭 필요한 정보만 입력합니다. 주민등록번호, 연락처, 주소는 입력하지 않습니다.</li>
+        <li>권한 없이 다른 사람의 자료에 접근하거나 서비스를 방해하지 않습니다.</li>
+        <li>검사 자료와 내려받은 결과지는 이용자가 안전하게 관리합니다.</li>
+      </ul>
+
+      <h2>4. AI 결과에 대한 책임</h2>
+      <p>
+        AI가 제안하는 부호, 사진·문서 읽기 결과, 보고서 초안은 틀릴 수 있는 참고 자료입니다. 진단이 아니며, 이용자가 직접 확인하고 고친
+        뒤 사용해야 합니다. 최종 해석과 판단의 책임은 이용자에게 있습니다.
+      </p>
+
+      <h2>5. 서비스의 변경과 중단</h2>
+      <p>점검, 장애, 외부 AI 서비스의 사정으로 서비스 전부나 일부가 멈출 수 있습니다. 사진 읽기 등은 이용 횟수를 제한할 수 있습니다.</p>
+
+      <h2>6. 탈퇴와 이용 제한</h2>
+      <p>
+        이용자는 마이페이지에서 언제든 탈퇴할 수 있습니다. 탈퇴하면 검사 자료가 삭제되며 되돌릴 수 없습니다. 이 약관을 어기면 운영자가
+        이용을 제한할 수 있습니다.
+      </p>
+
+      <h2>7. 책임의 제한</h2>
+      <p>운영자의 고의나 중대한 과실이 없는 한, AI 결과를 확인하지 않고 사용해 생긴 손해에 대해서는 책임지지 않습니다.</p>
+
+      <h2>8. 약관의 변경과 문의</h2>
+      <p>약관을 바꾸면 시행일 전에 공지사항으로 알립니다. 문의: [연락처]</p>
+      </>
+    ),
+  },
+  privacy: {
+    title: "개인정보 처리방침",
+    body: (
+      <>
       <p>[운영 기관명](이하 “운영자”)은 InkSight에서 다음과 같이 개인정보를 처리합니다.</p>
 
       <h2>1. 처리하는 항목과 목적</h2>
@@ -66,6 +114,41 @@ export default function PrivacyPage() {
       <h2>8. 개인정보 보호책임자</h2>
       <p>성명·직책: [책임자] / 연락처: [연락처]</p>
       <p>개인정보 침해 상담: 개인정보침해 신고센터(국번 없이 118), 개인정보 분쟁조정위원회(1833-6972)</p>
-    </LegalPage>
+      </>
+    ),
+  },
+};
+
+// 누르면 이용약관이나 개인정보 처리방침을 모달로 보여 주는 글자 버튼
+export default function LegalLink({ doc, children }) {
+  const [open, setOpen] = useState(false);
+  const { title, body } = DOCS[doc];
+  const close = () => setOpen(false);
+  return (
+    <>
+      <button type="button" className={styles.link} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        {children}
+      </button>
+      {open && (
+        <ModalShell label={title} onClose={close} onMouseDown={(e) => e.target === e.currentTarget && close()}>
+          <div className={styles.modal}>
+            <header>
+              <h2>{title}</h2>
+              <button type="button" className="btn" onClick={close}>
+                닫기
+              </button>
+            </header>
+            {/* tabIndex: 키보드로도 긴 글을 내려 읽을 수 있게 */}
+            <div className={styles.body} tabIndex={0}>
+              <p className={styles.draft}>
+                <strong>초안입니다.</strong> 법률 검토를 받기 전이며, [대괄호]로 표시한 곳은 운영하는 기관이 채워야 합니다.
+              </p>
+              <p>시행일: [시행일]</p>
+              {body}
+            </div>
+          </div>
+        </ModalShell>
+      )}
+    </>
   );
 }

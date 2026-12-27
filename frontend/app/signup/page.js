@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import AuthCard, { AuthField, authStyles as s, focusInvalid } from "@/components/AuthCard";
+import LegalLink from "@/components/LegalLink";
 import HospitalInput from "@/components/HospitalInput";
 import { useToast } from "@/components/Toast";
 import { api, PASSWORD_HINT, PASSWORD_RULE } from "@/lib/api";
@@ -24,7 +25,7 @@ export default function SignupPage() {
   // mousedown을 막으면 안내 문구를 드래그해서 복사할 수 없으므로 막지 않는다. 대신 클릭이 입력 칸으로 가는 것만 막는다.
   useEffect(() => {
     // 동의 문구(data-check 라벨)는 눌러서 체크해야 하므로 입력 칸처럼 다룬다
-    const CONTROLS = "input, button, a, select, textarea, label[data-check]";
+    const CONTROLS = "input, button, a, select, textarea, label[data-check], [aria-modal]";
     const onDown = (e) => {
       if (e.target.closest(CONTROLS)) return;
       // 기본 동작(포커스 이동)이 끝난 뒤에 걷어야 blur로 막 뜬 경고 문구도 함께 걷힌다(가입하기를 누르면 다시 뜬다)
@@ -150,9 +151,9 @@ export default function SignupPage() {
           />
         </AuthField>
         {[
-          ["agreeTerms", "/terms", "이용약관"],
-          ["agreePrivacy", "/privacy", "개인정보 수집·이용"],
-        ].map(([key, href, name]) => (
+          ["agreeTerms", "terms", "이용약관"],
+          ["agreePrivacy", "privacy", "개인정보 수집·이용"],
+        ].map(([key, doc, name]) => (
           <div key={key}>
             <input
               id={key}
@@ -164,10 +165,7 @@ export default function SignupPage() {
             <label htmlFor={key} data-check>
               (필수) {name}에 동의합니다
             </label>{" "}
-            {/* 새 탭으로 열어 입력한 내용이 사라지지 않게 한다 */}
-            <a href={href} target="_blank" rel="noreferrer">
-              {name} 보기
-            </a>
+            <LegalLink doc={doc}>{name} 보기</LegalLink>
             {show(key) && (
               <div role="alert" style={{ color: "var(--red)", fontSize: 12 }}>
                 {show(key)}

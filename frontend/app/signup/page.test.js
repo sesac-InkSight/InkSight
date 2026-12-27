@@ -24,7 +24,15 @@ it("약관과 개인정보에 모두 동의해야 가입한다", async () => {
   await type(host.querySelector('input[type="email"]'), "a@hospital.com");
   await type(password, "test1234");
   await type(confirm, "test1234");
-  const submit = () => act(async () => host.querySelector("form button").click());
+  const submit = () => act(async () => host.querySelector("form button:not([type])").click());
+
+  // 보기를 누르면 가입 요청 없이 모달이 뜨고, 닫아도 입력한 내용이 남는다
+  const byText = (text) => [...host.querySelectorAll("button")].find((b) => b.textContent === text);
+  await act(async () => byText("이용약관 보기").click());
+  expect(host.querySelector('[aria-modal="true"]').textContent).toContain("AI 결과에 대한 책임");
+  await act(async () => byText("닫기").click());
+  expect(host.querySelector('[aria-modal="true"]')).toBeNull();
+  expect(password.value).toBe("test1234");
 
   await submit();
   expect(signup).not.toHaveBeenCalled();

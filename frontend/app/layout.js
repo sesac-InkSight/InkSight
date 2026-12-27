@@ -1,6 +1,6 @@
-import Link from "next/link";
 import localFont from "next/font/local";
 import "./globals.css";
+import LegalLink from "@/components/LegalLink";
 import { ToastProvider } from "@/components/Toast";
 import AuthGate from "@/components/AuthGate";
 import EnvWarning from "@/components/EnvWarning";
@@ -39,9 +39,10 @@ export default function RootLayout({ children }) {
           <AuthGate>{children}</AuthGate>
           <InquiryWidget />
           <footer style={{ textAlign: "center", padding: "16px 0", fontSize: 12 }}>
-            <Link href="/terms">이용약관</Link> · <Link href="/privacy">
+            <LegalLink doc="terms">이용약관</LegalLink> ·{" "}
+            <LegalLink doc="privacy">
               <strong>개인정보 처리방침</strong>
-            </Link>
+            </LegalLink>
           </footer>
           <EnvWarning />
         </ToastProvider>
