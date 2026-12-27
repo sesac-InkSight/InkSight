@@ -35,7 +35,7 @@ git clone <저장소 주소> && cd InkSight
 | --------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------- |
 | `frontend/.env.local` | 항상(없으면 `dev.sh`/`run.bat`이 만든다)                     | `NEXT_PUBLIC_API_BASE_URL`(백엔드 주소, 기본 `http://localhost:8080`)        |
 | `ai-server/.env`      | AI 서버를 실제 모델로 쓸 때. 없으면 `dev.sh`만 부호 제안·사진 읽기를 `fake`로 켠다. **보고서·평가는 `openai`가 기본**이라 `AI_REPORT_PROVIDER=fake`를 넣어야 가짜 응답 | `AI_PROVIDER`, `AI_API_KEY_ANTHROPIC`/`AI_API_KEY_OPENAI`, `AI_OCR_PROVIDER` |
-| `.env`(저장소 맨 위)  | MySQL을 쓰거나 암호화 키·메일을 바꿀 때. `./dev.sh`만 읽는다 | `DB_USERNAME`, `DB_PASSWORD`, `INKSIGHT_CRYPTO_KEY` 등                       |
+| `.env`(저장소 맨 위)  | MySQL을 쓰거나 암호화 키·메일을 바꿀 때. `./dev.sh`와 `run.bat`이 읽는다 | `DB_USERNAME`, `DB_PASSWORD`, `INKSIGHT_CRYPTO_KEY` 등                       |
 
 - **API 키는 `ai-server/.env`에만** 넣는다. 백엔드(Spring)는 키를 모르고 AI 서버를 부를 뿐이다. 키를 채팅·문서·커밋에 적지 않는다.
 - **AI 서버 인증**: 백엔드는 `X-Internal-Token` 헤더로 공유 비밀(`AI_SERVER_TOKEN`)을 보내고, AI 서버는 값이 다르면 401로 거절한다. 같은 값을 루트 `.env`에 넣으면 `./dev.sh`가 두 서버에 함께 넘긴다(만들기: `openssl rand -hex 32`). 비우면 인증 없이 돌며 개발용이다. `./dev.sh`는 AI 서버를 `127.0.0.1`에만 연다. 다른 컴퓨터에서 닿는 곳(`--host 0.0.0.0`, 서버 배포)에서는 반드시 토큰을 채운다.
