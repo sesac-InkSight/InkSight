@@ -11,7 +11,7 @@ import styles from "@/components/Board.module.css";
 
 const CATEGORIES = ["버그", "건의", "추가기능", "기타"];
 
-// 문의 관리: 해결 상태로 거르고, 상태를 바꾼다. 최근 문의부터 보인다.
+// 문의 관리: 해결 상태로 거르고, 상태를 바꾸거나 지운다. 최근 문의부터 보인다.
 export default function AdminInquiriesPage() {
   const toast = useToast();
   const [state, setState] = useState("");
@@ -46,6 +46,20 @@ export default function AdminInquiriesPage() {
       toast(`${item.id}번 문의를 '${INQUIRY_STATES.find((s) => s.key === next).label}'(으)로 바꿨습니다.`);
       if (detail?.id === item.id) setDetail({ ...detail, state: next });
       load();
+    } catch (e) {
+      toast(e.message, "error");
+    }
+  };
+
+  const remove = async (item) => {
+    if (!window.confirm(`${item.id}번 문의를 지울까요? 첨부 이미지도 함께 지워지며 되살릴 수 없습니다.`)) return;
+    try {
+      await api.deleteInquiry(item.id);
+      toast(`${item.id}번 문의를 지웠습니다.`);
+      setDetail(null);
+      // 쪽의 마지막 문의를 지우면 빈 쪽이 남지 않게 앞 쪽으로 간다
+      if (data.items.length === 1 && page > 0) setPage(page - 1);
+      else load();
     } catch (e) {
       toast(e.message, "error");
     }
@@ -147,13 +161,13 @@ export default function AdminInquiriesPage() {
         </table>
       </div>
       <Pager data={data} page={page} setPage={setPage} />
-      {detail && <InquiryDetail item={detail} onClose={() => setDetail(null)} onChange={change} />}
+      {detail && <InquiryDetail item={detail} onClose={() => setDetail(null)} onChange={change} onDelete={remove} />}
     </AdminFrame>
   );
 }
 
 // 문의 상세보기. 긴 글도 끝까지 읽을 수 있게 따로 띄운다. Esc(ModalShell)나 바깥을 누르면 닫힌다.
-function InquiryDetail({ item, onClose, onChange }) {
+function InquiryDetail({ item, onClose, onChange, onDelete }) {
   const st = INQUIRY_STATES.find((s) => s.key === item.state);
   return (
     <ModalShell label={`${item.id}번 문의`} onClose={onClose} onClick={onClose}>
@@ -161,6 +175,9 @@ function InquiryDetail({ item, onClose, onChange }) {
         <div className={styles.dialogHead}>
           <h2>{item.id}번 문의</h2>
           <span className="sp" />
+          <button className="btn sm danger" onClick={() => onDelete(item)}>
+            삭제
+          </button>
           <button className="btn sm" onClick={onClose} aria-label="닫기">
             닫기
           </button>

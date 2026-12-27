@@ -243,6 +243,7 @@ export const api = {
     request("GET", `/api/admin/inquiries?${qs({ state, category, page, size })}`),
   inquiryCounts: () => request("GET", "/api/admin/inquiries/counts"),
   changeInquiryState: (id, state) => request("PATCH", "/api/admin/inquiries", { id, state }),
+  deleteInquiry: (id) => request("DELETE", `/api/admin/inquiries/${id}`),
   createNotice: (body) => request("POST", "/api/admin/notices", body),
   updateNotice: (id, body) => request("PUT", `/api/admin/notices/${id}`, body),
   deleteNotice: (id) => request("DELETE", `/api/admin/notices/${id}`),

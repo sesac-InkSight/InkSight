@@ -1,5 +1,6 @@
 package com.inksight.inquiry;
 
+import java.time.LocalDateTime;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -17,4 +18,6 @@ public interface InquiryRepository extends JpaRepository<Inquiry, Long> {
     Page<Inquiry> search(@Param("state") InquiryState state, @Param("category") String category, Pageable pageable);
 
     long countByState(InquiryState state);
+
+    void deleteByCreatedAtBefore(LocalDateTime cutoff);
 }

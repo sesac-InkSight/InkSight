@@ -3,6 +3,7 @@ package com.inksight.inquiry;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -12,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.time.LocalDateTime;
 import java.util.List;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
@@ -29,6 +31,7 @@ class InquiryImageTest {
     @Autowired MockMvc mvc;
     @Autowired InquiryRepository inquiries;
     @Autowired JdbcTemplate jdbc;
+    @Autowired InquiryService service;
 
     private static MockMultipartFile png(int width, int height) throws Exception {
         var out = new ByteArrayOutputStream();
@@ -70,6 +73,40 @@ class InquiryImageTest {
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/admin/inquiries/images/999999").with(user("a").roles("ADMIN")))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void onlyAdminDeletesAndImagesGoToo() throws Exception {
+        send(png(1, 1)).andExpect(status().isCreated());
+        long id = jdbc.queryForObject("select max(inquiry_id) from inquiry", Long.class);
+        String url = "/api/admin/inquiries/" + id;
+
+        mvc.perform(delete(url).with(csrf())).andExpect(status().isUnauthorized());
+        mvc.perform(delete(url).with(user("u").roles("USER")).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(delete(url).with(user("a").roles("ADMIN")).with(csrf())).andExpect(status().isNoContent());
+
+        assertThat(inquiries.existsById(id)).isFalse();
+        assertThat(jdbc.queryForObject("select count(*) from inquiry_image where inquiry_id = ?", Integer.class, id))
+                .isZero();
+        mvc.perform(delete(url).with(user("a").roles("ADMIN")).with(csrf())).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void expiredInquiriesArePurgedWithImages() throws Exception {
+        send(png(1, 1)).andExpect(status().isCreated());
+        long old = jdbc.queryForObject("select max(inquiry_id) from inquiry", Long.class);
+        send(png(1, 1)).andExpect(status().isCreated());
+        long recent = jdbc.queryForObject("select max(inquiry_id) from inquiry", Long.class);
+        String age = "update inquiry set created_at = ? where inquiry_id = ?";
+        jdbc.update(age, LocalDateTime.now().minusDays(366), old);
+        jdbc.update(age, LocalDateTime.now().minusDays(364), recent);
+
+        service.purgeExpired();
+
+        assertThat(inquiries.existsById(old)).isFalse();
+        assertThat(inquiries.existsById(recent)).isTrue();
+        assertThat(jdbc.queryForObject("select count(*) from inquiry_image where inquiry_id = ?", Integer.class, old))
+                .isZero();
     }
 
     @Test
