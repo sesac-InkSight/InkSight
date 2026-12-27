@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import AdminFrame from "@/components/AdminFrame";
 import Pager from "@/components/Pager";
+import SuggestInput from "@/components/SuggestInput";
 import { useLatest } from "@/lib/useLatest";
 import { api } from "@/lib/api";
 import styles from "@/components/Board.module.css";
@@ -15,6 +16,20 @@ export default function AdminAuditPage() {
   const [query, setQuery] = useState({ ...EMPTY, page: 0 }); // 마지막으로 조회한 조건
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
+
+  // 계정 자동 완성: 처음 글자를 칠 때 계정 목록을 한 번 받아 두고 그 안에서 찾는다.
+  // 탈퇴·삭제한 계정은 추천에 없지만 직접 적으면 조회된다
+  const accounts = useRef(null);
+  const searchAccounts = async (text) => {
+    accounts.current ||= Promise.all([api.adminUsers("USER"), api.adminUsers("ADMIN")])
+      .then((lists) => lists.flat())
+      .catch((e) => {
+        accounts.current = null; // 다음에 다시 받는다
+        throw e;
+      });
+    const q = text.toLowerCase();
+    return (await accounts.current).filter((u) => u.loginId.toLowerCase().includes(q)).slice(0, 20);
+  };
 
   const next = useLatest();
   const load = useCallback(
@@ -57,9 +72,21 @@ export default function AdminAuditPage() {
         <label>
           종료일 <input className="input" type="date" value={filter.to} min={filter.from} onChange={set("to")} />
         </label>
-        <label>
-          계정 <input className="input" value={filter.actor} onChange={set("actor")} placeholder="일부만 적어도 됩니다" />
-        </label>
+        <div>
+          <label htmlFor="audit-actor">계정</label>{" "}
+          <SuggestInput
+            id="audit-actor"
+            className="input"
+            wrapStyle={{ display: "inline-block", minWidth: 240 }}
+            placeholder="일부만 적어도 됩니다"
+            value={filter.actor}
+            onChange={(actor) => setFilter((f) => ({ ...f, actor }))}
+            search={searchAccounts}
+            toText={(u) => u.loginId}
+            toNote={(u) => (u.role === "ADMIN" ? "관리자" : "")}
+            getKey={(u) => u.id}
+          />
+        </div>
         <label>
           검사 번호 <input className="input" type="number" min="1" value={filter.examId} onChange={set("examId")} />
         </label>
