@@ -2,6 +2,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { ToastProvider } from "@/components/Toast";
 import AuthGate from "@/components/AuthGate";
+import EnvWarning from "@/components/EnvWarning";
 import InquiryWidget from "@/components/InquiryWidget";
 
 // 글꼴 파일을 빌드 때 함께 묶어 미리 내려받게 한다. 글꼴이 바뀔 때 글자가 출렁이는 것도 줄인다
@@ -36,6 +37,7 @@ export default function RootLayout({ children }) {
         <ToastProvider>
           <AuthGate>{children}</AuthGate>
           <InquiryWidget />
+          <EnvWarning />
         </ToastProvider>
       </body>
     </html>
