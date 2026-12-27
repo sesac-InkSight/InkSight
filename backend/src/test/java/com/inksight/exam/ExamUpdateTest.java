@@ -65,6 +65,8 @@ class ExamUpdateTest {
                 .isInstanceOf(ApiException.class).hasMessageContaining("이미 존재하는");
         assertThatThrownBy(() -> service.update(id, new UpdateExamRequest(null, null, "2026-02-30")))
                 .isInstanceOf(ApiException.class).hasMessageContaining("올바른 날짜");
+        assertThatThrownBy(() -> service.create(new CreateExamRequest("U-5", null, "2026-13-45")))
+                .isInstanceOf(ApiException.class).hasMessageContaining("올바른 날짜");
         service.update(id, new UpdateExamRequest("u-4", null, null)); // 대소문자만 바꾸기
         assertThat(service.get(id).getClientCode()).isEqualTo("u-4");
     }

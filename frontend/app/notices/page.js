@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import TopBar from "@/components/TopBar";
 import Pager from "@/components/Pager";
+import { useToast } from "@/components/Toast";
 import { useLatest } from "@/lib/useLatest";
 import { api, priorityOf } from "@/lib/api";
 import styles from "./notices.module.css";
@@ -45,6 +46,7 @@ export default function NoticesPage() {
   const [open, setOpen] = useState(null);
   const [pinned, setPinned] = useState(null);
   const [error, setError] = useState("");
+  const toast = useToast();
 
   const next = useLatest();
   const load = useCallback(async () => {
@@ -71,8 +73,8 @@ export default function NoticesPage() {
     api
       .getNotice(id)
       .then(setPinned)
-      .catch(() => {});
-  }, []);
+      .catch((e) => toast(e.message, "error")); // 지워진 공지의 링크면 왜 안 펼쳐지는지 알린다
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 들어온 공지가 이 쪽 목록에 있으면 그 자리로 스크롤, 없으면 맨 위에 따로 보여 준다
   const pinnedInList = pinned && data?.items.some((n) => n.id === pinned.id);
