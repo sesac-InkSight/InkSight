@@ -1,5 +1,6 @@
 package com.inksight.coding;
 
+import com.inksight.exam.ExamDtos.PageResult;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
@@ -37,6 +38,19 @@ public class AdminAiController {
             @RequestParam(required = false) String model,
             @RequestParam(required = false) Integer promptVersion) {
         return service.stats(from, to, model, promptVersion);
+    }
+
+    /** 고친 반응 하나하나: AI 부호, 확정 부호, 바뀐 항목. 가린 원문은 담지 않는다 */
+    @GetMapping("/changes")
+    public PageResult<AiAccuracyService.Change> changes(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String model,
+            @RequestParam(required = false) Integer promptVersion,
+            @RequestParam(required = false) String field,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return service.changes(from, to, model, promptVersion, field, page, size);
     }
 
     /**

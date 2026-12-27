@@ -67,6 +67,29 @@ class AiAccuracyServiceTest {
     }
 
     @Test
+    void changesListsOnlyEditedResponsesNewestFirstWithEachField() {
+        AiFeedbackRepository repo = mock(AiFeedbackRepository.class);
+        when(repo.latestSlim(any(), any())).thenReturn(List.of(
+                row(1, 11, 1, 2, "Do Fo A", "Do FCo A", 0.9, 0),
+                row(2, 12, 1, 3, "Do Fo A", "Do Fo A", 0.8, 1),       // 안 고침
+                row(3, 13, 2, 4, "Do Fo A", "Do F- Ad", 0.5, 2),
+                row(4, 14, 2, 5, null, "Wo Fo A P", 0.0, 3)));       // AI 제안 없음
+        AiAccuracyService service = new AiAccuracyService(repo);
+
+        var all = service.changes(null, null, null, null, null, 0, 20);
+
+        assertThat(all.totalItems()).isEqualTo(2);
+        assertThat(all.items()).extracting(AiAccuracyService.Change::id).containsExactly(3L, 1L);
+        assertThat(all.items().get(1).card()).isEqualTo("카드 II");
+        assertThat(all.items().get(1).diffs()).containsExactly(new AiAccuracyService.Diff("결정인", "F", "FC"));
+        assertThat(service.changes(null, null, null, null, "형태질", 0, 20).items())
+                .extracting(AiAccuracyService.Change::id).containsExactly(3L);
+        assertThat(service.changes(null, null, null, null, null, 1, 1).items())
+                .extracting(AiAccuracyService.Change::id).containsExactly(1L);
+        assertThat(service.changes(null, null, null, null, null, 9, 20).items()).isEmpty();
+    }
+
+    @Test
     void cellAccuracyCountsUntouchedFieldsOutOfTen() {
         AiFeedbackRepository repo = mock(AiFeedbackRepository.class);
         AiFeedback day2 = row(3, 13, 1, 4, "Do Fo A", "Do F- Ad", 0.5, 0);   // 형태질·반응내용 2칸 고침

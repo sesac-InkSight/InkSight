@@ -261,6 +261,8 @@ export const api = {
   // AI 정확도: 수락률·항목별/카드별 수정률·확신도별·버전별
   aiAccuracy: ({ from, to, model, promptVersion } = {}) =>
     request("GET", `/api/admin/ai/accuracy?${qs({ from, to, model, promptVersion })}`),
+  aiChanges: ({ from, to, model, promptVersion, field, page = 0 } = {}) =>
+    request("GET", `/api/admin/ai/changes?${qs({ from, to, model, promptVersion, field, page })}`),
   // 사용 기록(JSON Lines) 내려받기. ai-server/eval/feedback_report.py로 분석한다
   downloadAiFeedback: ({ from, to, model, promptVersion } = {}) =>
     saveFile(`/api/admin/ai/feedback/export?${qs({ from, to, model, promptVersion })}`, "ai-feedback.jsonl", "기록을 내려받지 못했습니다."),

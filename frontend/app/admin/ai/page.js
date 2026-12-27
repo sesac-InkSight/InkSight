@@ -7,6 +7,7 @@ import { useLatest } from "@/lib/useLatest";
 import { api } from "@/lib/api";
 import styles from "@/components/Board.module.css";
 import ai from "./ai.module.css";
+import ChangeList from "./ChangeList";
 import { FieldChart, TrendChart, VersionChart } from "./AccuracyCharts";
 
 const pct = (r) => (r == null || r.rate == null ? "-" : `${Math.round(r.rate * 100)}%`);
@@ -65,7 +66,8 @@ export default function AdminAiPage() {
       try {
         setError("");
         const res = await api.aiAccuracy(f);
-        if (fresh()) setStats(res);
+        // 목록은 입력 중인 값이 아니라 통계를 조회한 조건을 따른다
+        if (fresh()) setStats({ ...res, filter: f });
       } catch (e) {
         if (!fresh()) return;
         setStats(null);
@@ -201,6 +203,12 @@ export default function AdminAiPage() {
               </table>
             )}
           </section>
+
+          <ChangeList
+            key={JSON.stringify(stats.filter)}
+            filter={stats.filter}
+            fields={stats.fieldAccuracy.map((f) => f.label)}
+          />
 
           <RateTable
             title="사람별 비중"
