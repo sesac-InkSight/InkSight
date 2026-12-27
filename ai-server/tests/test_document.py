@@ -129,6 +129,14 @@ def test_responses_are_not_mistaken_for_names(text):
     assert mask_document(text) == text
 
 
+def test_an_unreadable_document_says_the_model_was_not_called():
+    settings = load_settings(provider="fake")
+    app = create_app(settings=settings, client=FakeClient(settings), token="")
+    r = TestClient(app).post("/import/read?ext=docx", content=b"not a zip")
+    assert r.status_code == 422
+    assert r.json()["ai_called"] is False
+
+
 def test_table_cells_wrapped_in_a_content_control_are_not_lost():
     cell = "<w:tc><w:p><w:r><w:t>{}</w:t></w:r></w:p></w:tc>"
     wrapped = "<w:sdt><w:sdtPr/><w:sdtContent>{}</w:sdtContent></w:sdt>"

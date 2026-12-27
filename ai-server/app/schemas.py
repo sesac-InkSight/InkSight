@@ -78,6 +78,7 @@ class SuggestResponse(BaseModel):
 
 class ErrorBody(BaseModel):
     message: str
+    ai_called: bool | None = None  # False면 AI를 부르기 전에 거절한 것(사진 읽기·불러오기)
 
 
 class OcrResponse(BaseModel):

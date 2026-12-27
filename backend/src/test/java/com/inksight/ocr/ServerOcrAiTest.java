@@ -55,6 +55,16 @@ class ServerOcrAiTest {
         server.reset();
         server.expect(requestTo("http://ai/ocr/read")).andRespond(withStatus(HttpStatus.BAD_GATEWAY));
         assertNotCalled(ai, false);
+
+        server.reset(); // 열 수 없는 파일: AI 서버가 부르지 않았다고 알려 준다
+        server.expect(requestTo("http://ai/ocr/read")).andRespond(withStatus(HttpStatus.UNPROCESSABLE_ENTITY)
+                .contentType(MediaType.APPLICATION_JSON).body("{\"message\":\"파일을 열지 못했습니다.\",\"ai_called\":false}"));
+        assertNotCalled(ai, true);
+
+        server.reset(); // AI가 읽다가 실패한 422는 토큰을 이미 썼다
+        server.expect(requestTo("http://ai/ocr/read")).andRespond(withStatus(HttpStatus.UNPROCESSABLE_ENTITY)
+                .contentType(MediaType.APPLICATION_JSON).body("{\"message\":\"반응이 너무 많습니다.\"}"));
+        assertNotCalled(ai, false);
     }
 
     @Test

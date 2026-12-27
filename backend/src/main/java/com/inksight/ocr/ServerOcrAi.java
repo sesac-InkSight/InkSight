@@ -87,7 +87,10 @@ public class ServerOcrAi implements OcrAi {
             if (e.getStatusCode().value() == 503) { // AI 서버는 회사의 한도·잔액이 바닥났을 때만 503을 준다
                 throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, OcrQuota.PROVIDER_EXHAUSTED, OcrQuota.EXHAUSTED_MESSAGE);
             }
-            throw new ApiException(HttpStatus.valueOf(e.getStatusCode().value() == 422 ? 422 : 502), messageOf(e));
+            HttpStatus status = HttpStatus.valueOf(e.getStatusCode().value() == 422 ? 422 : 502);
+            // 열 수 없는 파일처럼 AI를 부르기 전에 거절한 것은 AI 서버가 ai_called=false로 알려 준다
+            throw notCalled(e) ? new ApiException(status, OcrQuota.AI_NOT_CALLED, messageOf(e))
+                    : new ApiException(status, messageOf(e));
         }
         if (r == null || r.rawText() == null) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "AI 서버 응답이 비어 있습니다.");
@@ -104,6 +107,14 @@ public class ServerOcrAi implements OcrAi {
             }
         }
         return false;
+    }
+
+    private static boolean notCalled(RestClientResponseException e) {
+        try {
+            return !JsonMapper.builder().build().readTree(e.getResponseBodyAsString()).path("ai_called").asBoolean(true);
+        } catch (Exception ignored) {
+            return false; // 본문이 JSON이 아니면 불렀을 수 있다고 본다
+        }
     }
 
     private static String messageOf(RestClientResponseException e) {
