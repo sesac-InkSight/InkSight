@@ -39,3 +39,6 @@ __pycache__/
 # scripts/backup.py가 만드는 백업(내담자 데이터가 들어 있다)
 backups/
 backend/data.before-restore-*/
+
+# CLAUDE.md는 개별적인 설정이므로 추적에서 제외되어야 합니다.
+CLAUDE.md
