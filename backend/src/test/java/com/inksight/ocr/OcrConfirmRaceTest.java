@@ -43,7 +43,7 @@ class OcrConfirmRaceTest {
         String email = java.util.UUID.randomUUID().toString().substring(0, 8) + "@hospital.com";
         mvc.perform(post("/api/account/signup").with(csrf()).session(new MockHttpSession())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"" + email + "\",\"password\":\"test1234\"}")).andExpect(status().isOk());
+                .content("{\"email\":\"" + email + "\",\"password\":\"test1234\",\"agreeTerms\":true,\"agreePrivacy\":true}")).andExpect(status().isOk());
         var me = new TestingAuthenticationToken(email, null, "ROLE_USER");
         TestSecurityContextHolder.setAuthentication(me);
         ExecutorService pool = Executors.newFixedThreadPool(2);

@@ -77,7 +77,7 @@ class AnalysisRunningEditTest {
     void recordEditedDuringAnalysisIsNotOverwritten() throws Exception {
         MockHttpSession here = new MockHttpSession();
         mvc.perform(post("/api/account/signup").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"running@hospital.com\",\"password\":\"test1234\"}")).andExpect(status().isOk());
+                .content("{\"email\":\"running@hospital.com\",\"password\":\"test1234\",\"agreeTerms\":true,\"agreePrivacy\":true}")).andExpect(status().isOk());
         TestSecurityContextHolder.setAuthentication(new TestingAuthenticationToken("running@hospital.com", null, "ROLE_USER"));
         long id = exams.create(new CreateExamRequest("RC-" + System.nanoTime(), null, "2026-12-24")).getId();
         mvc.perform(post("/api/record/submit").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)

@@ -72,7 +72,7 @@ class AnalysisAiFailureTest {
         aiDown = false;
         MockHttpSession here = new MockHttpSession();
         mvc.perform(post("/api/account/signup").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"allfailed@hospital.com\",\"password\":\"test1234\"}")).andExpect(status().isOk());
+                .content("{\"email\":\"allfailed@hospital.com\",\"password\":\"test1234\",\"agreeTerms\":true,\"agreePrivacy\":true}")).andExpect(status().isOk());
         TestSecurityContextHolder.setAuthentication(new TestingAuthenticationToken("allfailed@hospital.com", null, "ROLE_USER"));
         long id = exams.create(new CreateExamRequest("AF-" + System.nanoTime(), null, "2026-12-25")).getId();
         mvc.perform(post("/api/record/submit").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
@@ -97,7 +97,7 @@ class AnalysisAiFailureTest {
         failing = null;
         MockHttpSession here = new MockHttpSession();
         mvc.perform(post("/api/account/signup").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"onefailed@hospital.com\",\"password\":\"test1234\"}")).andExpect(status().isOk());
+                .content("{\"email\":\"onefailed@hospital.com\",\"password\":\"test1234\",\"agreeTerms\":true,\"agreePrivacy\":true}")).andExpect(status().isOk());
         TestSecurityContextHolder.setAuthentication(new TestingAuthenticationToken("onefailed@hospital.com", null, "ROLE_USER"));
         long id = exams.create(new CreateExamRequest("OF-" + System.nanoTime(), null, "2026-12-25")).getId();
         mvc.perform(post("/api/record/submit").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)

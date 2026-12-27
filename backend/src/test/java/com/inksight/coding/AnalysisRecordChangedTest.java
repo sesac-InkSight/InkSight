@@ -87,7 +87,7 @@ class AnalysisRecordChangedTest {
     void recordEditedDuringAnalysisIsNotOverwritten() throws Exception {
         MockHttpSession here = new MockHttpSession();
         mvc.perform(post("/api/account/signup").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"changed@hospital.com\",\"password\":\"test1234\"}")).andExpect(status().isOk());
+                .content("{\"email\":\"changed@hospital.com\",\"password\":\"test1234\",\"agreeTerms\":true,\"agreePrivacy\":true}")).andExpect(status().isOk());
         TestSecurityContextHolder.setAuthentication(new TestingAuthenticationToken("changed@hospital.com", null, "ROLE_USER"));
         long id = exams.create(new CreateExamRequest("RC-" + System.nanoTime(), null, "2026-12-24")).getId();
         mvc.perform(post("/api/record/submit").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
@@ -125,7 +125,7 @@ class AnalysisRecordChangedTest {
     void recordReopenedDuringReanalysisStaysOpen() throws Exception {
         MockHttpSession here = new MockHttpSession();
         mvc.perform(post("/api/account/signup").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"reopened@hospital.com\",\"password\":\"test1234\"}")).andExpect(status().isOk());
+                .content("{\"email\":\"reopened@hospital.com\",\"password\":\"test1234\",\"agreeTerms\":true,\"agreePrivacy\":true}")).andExpect(status().isOk());
         TestSecurityContextHolder.setAuthentication(new TestingAuthenticationToken("reopened@hospital.com", null, "ROLE_USER"));
         long id = exams.create(new CreateExamRequest("RO-" + System.nanoTime(), null, "2026-12-24")).getId();
         mvc.perform(post("/api/record/submit").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)

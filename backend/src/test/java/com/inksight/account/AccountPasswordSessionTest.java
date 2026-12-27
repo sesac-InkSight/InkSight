@@ -24,7 +24,7 @@ class AccountPasswordSessionTest {
     void changingThePasswordReplacesTheSessionIdAndKeepsThisDeviceLoggedIn() throws Exception {
         MockHttpSession s = new MockHttpSession();
         mvc.perform(post("/api/account/signup").with(csrf()).session(s).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"session@example.com\",\"password\":\"Passw0rdA\"}")).andExpect(status().isOk());
+                .content("{\"email\":\"session@example.com\",\"password\":\"Passw0rdA\",\"agreeTerms\":true,\"agreePrivacy\":true}")).andExpect(status().isOk());
         String before = s.getId();
 
         mvc.perform(post("/api/account/password").with(csrf()).session(s).contentType(MediaType.APPLICATION_JSON)

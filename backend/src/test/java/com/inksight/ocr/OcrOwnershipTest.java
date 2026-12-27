@@ -41,7 +41,7 @@ class OcrOwnershipTest {
         email = UUID.randomUUID().toString().substring(0, 8) + "@hospital.com";
         MockHttpSession session = new MockHttpSession();
         mvc.perform(post("/api/account/signup").with(csrf()).session(session).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"" + email + "\",\"password\":\"test1234\"}")).andExpect(status().isOk());
+                .content("{\"email\":\"" + email + "\",\"password\":\"test1234\",\"agreeTerms\":true,\"agreePrivacy\":true}")).andExpect(status().isOk());
         var login = new TestingAuthenticationToken(email, null, "ROLE_USER");
         TestSecurityContextHolder.setAuthentication(login);
         mvc.perform(post("/api/ocr/consent").with(csrf()).session(session)).andExpect(status().isNoContent());

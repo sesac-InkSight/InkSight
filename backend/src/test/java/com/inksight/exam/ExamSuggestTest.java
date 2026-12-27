@@ -29,7 +29,7 @@ class ExamSuggestTest {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/account/signup")
                 .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
                 .session(here).contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"" + email + "\",\"password\":\"test1234\"}")).andExpect(status().isOk());
+                .content("{\"email\":\"" + email + "\",\"password\":\"test1234\",\"agreeTerms\":true,\"agreePrivacy\":true}")).andExpect(status().isOk());
         org.springframework.security.test.context.TestSecurityContextHolder.setAuthentication(
                 new org.springframework.security.authentication.TestingAuthenticationToken(email, null, "ROLE_USER"));
     }

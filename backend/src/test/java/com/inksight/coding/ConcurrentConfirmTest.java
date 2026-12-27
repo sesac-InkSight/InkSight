@@ -40,7 +40,7 @@ class ConcurrentConfirmTest {
     void confirmingDifferentResponsesAtTheSameTimeKeepsBoth() throws Exception {
         MockHttpSession here = new MockHttpSession();
         mvc.perform(post("/api/account/signup").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"twotabs@hospital.com\",\"password\":\"test1234\"}")).andExpect(status().isOk());
+                .content("{\"email\":\"twotabs@hospital.com\",\"password\":\"test1234\",\"agreeTerms\":true,\"agreePrivacy\":true}")).andExpect(status().isOk());
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {

@@ -21,7 +21,7 @@ class CrossDomainCsrfTest {
     private int login(String cookie, String token) throws Exception {
         var req = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/account/login"))
                 .header("Content-Type", "application/json").header("Cookie", cookie)
-                .POST(HttpRequest.BodyPublishers.ofString("{\"email\":\"no@example.com\",\"password\":\"wrong-pass1\"}"));
+                .POST(HttpRequest.BodyPublishers.ofString("{\"email\":\"no@example.com\",\"password\":\"wrong-pass1\",\"agreeTerms\":true,\"agreePrivacy\":true}"));
         if (token != null) {
             req.header("X-XSRF-TOKEN", token);
         }

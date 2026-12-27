@@ -178,13 +178,13 @@ public class WithdrawTest {
     private ResultActions login() throws Exception {
         return mvc.perform(post("/api/account/login").with(csrf()).session(new MockHttpSession())
             .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}"));
+            .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\",\"agreeTerms\":true,\"agreePrivacy\":true}"));
     }
 
     private ResultActions signUp(MockHttpSession session) throws Exception {
         return mvc.perform(post("/api/account/signup").with(csrf()).session(session)
             .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}"));
+            .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\",\"agreeTerms\":true,\"agreePrivacy\":true}"));
     }
 
     private ResultActions withdraw(String password) throws Exception {

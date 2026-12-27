@@ -32,7 +32,7 @@ class ExamUpdateTest {
                 .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
                 .session(new org.springframework.mock.web.MockHttpSession())
                 .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"" + email + "\",\"password\":\"test1234\"}"));
+                .content("{\"email\":\"" + email + "\",\"password\":\"test1234\",\"agreeTerms\":true,\"agreePrivacy\":true}"));
         TestSecurityContextHolder.setAuthentication(new TestingAuthenticationToken(email, null, "ROLE_USER"));
     }
 

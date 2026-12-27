@@ -1,7 +1,9 @@
 package com.inksight.account;
 
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -14,12 +16,17 @@ public final class AccountDtos {
     static final String PASSWORD_MESSAGE = "비밀번호는 영문과 숫자를 모두 넣어 8~72자로 입력해 주세요.";
     static final String EMAIL_MESSAGE = "올바른 이메일 주소를 입력해 주세요.";
 
+    static final String TERMS_MESSAGE = "이용약관에 동의해 주세요.";
+    static final String PRIVACY_MESSAGE = "개인정보 수집·이용에 동의해 주세요.";
+
     public record SignupRequest(
             @NotBlank(message = EMAIL_MESSAGE) @Email(message = EMAIL_MESSAGE)
             @Size(max = 255, message = "이메일은 255자 이하로 입력해 주세요.") String email,
             @NotBlank(message = PASSWORD_MESSAGE) @Pattern(regexp = PASSWORD_RULE, message = PASSWORD_MESSAGE)
             String password,
-            @Size(max = 100, message = "소속 병원은 100자 이하로 입력해 주세요.") String work) {}
+            @Size(max = 100, message = "소속 병원은 100자 이하로 입력해 주세요.") String work,
+            @NotNull(message = TERMS_MESSAGE) @AssertTrue(message = TERMS_MESSAGE) Boolean agreeTerms,
+            @NotNull(message = PRIVACY_MESSAGE) @AssertTrue(message = PRIVACY_MESSAGE) Boolean agreePrivacy) {}
 
     public record LoginRequest(
             @NotBlank(message = EMAIL_MESSAGE) @Size(max = 255) String email,

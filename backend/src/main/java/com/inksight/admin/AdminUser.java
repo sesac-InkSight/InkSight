@@ -53,6 +53,10 @@ public class AdminUser {
     @Column(name = "ocr_consent_at")
     private LocalDateTime ocrConsentAt;
 
+    /** 가입하며 이용약관과 개인정보 수집·이용에 동의한 때. 관리자와 예전 계정은 null */
+    @Column(name = "terms_agreed_at")
+    private LocalDateTime termsAgreedAt;
+
     @PrePersist
     void onCreate() {
         enrollAt = LocalDateTime.now();

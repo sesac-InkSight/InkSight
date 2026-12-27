@@ -81,7 +81,7 @@ abstract class ExamReportTestSupport {
         MockHttpSession session = new MockHttpSession();
         TestSecurityContextHolder.clearContext();
         mvc.perform(post("/api/account/signup").with(csrf()).session(session).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"" + email + "\",\"password\":\"test1234\"}"));
+                .content("{\"email\":\"" + email + "\",\"password\":\"test1234\",\"agreeTerms\":true,\"agreePrivacy\":true}"));
         sessions.put(email, session);
         return email;
     }

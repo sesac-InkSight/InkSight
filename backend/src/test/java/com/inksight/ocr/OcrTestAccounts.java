@@ -28,7 +28,7 @@ final class OcrTestAccounts {
         String email = UUID.randomUUID().toString().substring(0, 8) + "@hospital.com";
         MockHttpSession session = new MockHttpSession();
         mvc.perform(post("/api/account/signup").with(csrf()).session(session).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"" + email + "\",\"password\":\"test1234\"}"));
+                .content("{\"email\":\"" + email + "\",\"password\":\"test1234\",\"agreeTerms\":true,\"agreePrivacy\":true}"));
         TestSecurityContextHolder.setAuthentication(new TestingAuthenticationToken(email, null, role));
         return session;
     }
