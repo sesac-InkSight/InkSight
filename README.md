@@ -50,6 +50,21 @@ git clone <저장소 주소> && cd InkSight
 - 다른 사람이 만든 암호화 데이터를 읽으려면 (1) 암호화된 파일·DB를 안전한 경로로 받고 (2) **같은 `INKSIGHT_CRYPTO_KEY`**를 별도 경로(비밀번호 관리자 등)로 받아야 한다. 키는 git에 올리지 않는다.
 - 예전에 `backend/data`가 git에 올라가 있었다. 이를 끊은 커밋을 받으면 로컬의 `backend/data` 파일이 지워질 수 있으니, **받기 전에 폴더를 복사해 둔다.**
 
+### 5. 백업과 복원
+
+**백엔드를 끈 뒤** 실행한다(Windows는 `python3` 대신 `python`).
+
+```bash
+python3 scripts/backup.py                              # backups/ 에 zip 하나를 만든다
+python3 scripts/backup.py restore backups/파일이름.zip  # 되살린다
+```
+
+- 담는 것: `backend/data` 전체. `SPRING_PROFILES_ACTIVE`가 `local`·`mysql`이면 DB 덤프도 담는다(MySQL의 `mysqldump`, `mysql`이 PATH에 있어야 한다). 루트 `.env`를 읽으므로, IDE 실행 설정에만 넣은 값은 셸 환경 변수로도 넣는다.
+- **암호화 키(`INKSIGHT_CRYPTO_KEY`)는 담지 않는다.** 키를 잃으면 백업도 읽을 수 없으니 비밀번호 관리자 등에 따로 보관한다. 백업할 때와 키가 다르면 복원을 거절한다.
+- 내담자 이름은 암호화돼 있지 않다. 백업 파일은 데이터 원본처럼 다루고, 같은 디스크가 아닌 곳에도 복사해 둔다.
+- 복원은 지금 상태를 먼저 백업하고, 기존 폴더는 `backend/data.before-restore-날짜`로 남긴다. MySQL은 `inksight` DB를 지우고 백업 내용으로 다시 만든다.
+- 자동으로 돌지는 않는다. 정기 백업이 필요하면 작업 스케줄러나 cron에 등록한다.
+
 ## 실행 방법
 
 ### 한 번에 실행: `run.bat`(Windows), `./dev.sh`(Mac)
