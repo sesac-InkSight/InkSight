@@ -34,7 +34,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ErrorResponse> handleTooLarge(MaxUploadSizeExceededException e, WebRequest request) {
-        return error(HttpStatus.CONTENT_TOO_LARGE, "사진이 너무 큽니다. 10MB 이하로 줄여서 올려 주세요.", request);
+        return error(HttpStatus.CONTENT_TOO_LARGE, "파일이 너무 큽니다. 10MB 이하로 줄여서 올려 주세요.", request);
     }
 
     // 나머지 런타임 오류만 캐치

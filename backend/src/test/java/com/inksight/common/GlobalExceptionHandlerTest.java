@@ -17,6 +17,7 @@ class GlobalExceptionHandlerTest {
                 .handleTooLarge(new MaxUploadSizeExceededException(10), request).getBody();
 
         assertThat(body.getStatus()).isEqualTo(413);
+        assertThat(body.getMessage()).startsWith("파일이 너무 큽니다"); // 사진뿐 아니라 불러오기 문서에도 쓰인다
         assertThat(body.getError()).isEqualTo(HttpStatus.CONTENT_TOO_LARGE.getReasonPhrase());
         assertThat(body.isSuccess()).isFalse();
         assertThat(body.getMessage()).contains("10MB");
