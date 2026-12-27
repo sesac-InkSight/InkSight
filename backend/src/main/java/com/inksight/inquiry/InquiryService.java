@@ -8,12 +8,15 @@ import com.inksight.ocr.OcrService;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,9 +39,12 @@ public class InquiryService {
 
     private final InquiryImageRepository images;
     private final CryptoConverter crypto;
+    private final int retentionDays;
 
     public InquiryService(InquiryRepository inquiries, InquiryImageRepository images, CryptoConverter crypto,
-                          CurrentUser currentUser) {
+                          CurrentUser currentUser,
+                          @Value("${inksight.inquiry-retention-days:365}") int retentionDays) {
+        this.retentionDays = retentionDays;
         this.images = images;
         this.crypto = crypto;
         this.inquiries = inquiries;
@@ -129,6 +135,15 @@ public class InquiryService {
     @Transactional
     public void delete(long id) {
         inquiries.delete(inquiries.findById(id).orElseThrow(() -> ApiException.notFound("문의를 찾을 수 없습니다.")));
+    }
+
+    /** 접수한 지 보관 기간이 지난 문의를 처리 상태와 상관없이 하루에 한 번 지운다. 0이면 지우지 않는다 */
+    @Scheduled(initialDelay = 60_000, fixedDelay = 86_400_000)
+    @Transactional
+    public void purgeExpired() {
+        if (retentionDays > 0) {
+            inquiries.deleteByCreatedAtBefore(LocalDateTime.now().minusDays(retentionDays));
+        }
     }
 
     public record InquiryRequest(

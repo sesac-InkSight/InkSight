@@ -221,7 +221,7 @@ cd backend
 | GET                 | `/api/auth/csrf`, `/me`, `/signup-open`    | 누구나     | CSRF 토큰 / 로그인 상태 / 첫 관리자 만들기가 열려 있는지                                                                                                                            |
 | POST                | `/api/auth/signup`, `/login`, `/logout`    | -          | 첫 관리자 만들기(관리자가 없을 때만) / 로그인 / 로그아웃                                                                                                                            |
 | GET / PATCH         | `/api/admin/inquiries`, `/counts`          | 관리자     | 문의 목록 / 상태별 개수 / 상태 바꾸기(대기·처리 중·해결, 번호는 본문의 `id`)                                                                                                                            |
-| DELETE              | `/api/admin/inquiries/{id}`                | 관리자     | 문의 삭제(첨부 이미지도 함께, 되살릴 수 없음) |
+| DELETE              | `/api/admin/inquiries/{id}`                | 관리자     | 문의 삭제(첨부 이미지도 함께, 되살릴 수 없음). 접수 후 365일(`INKSIGHT_INQUIRY_RETENTION_DAYS`, 0이면 끔)이 지난 문의는 자동 삭제 |
 | POST / PUT / DELETE | `/api/admin/notices[/{id}]`                | 관리자     | 공지 쓰기·고치기·지우기                                                                                                                                                             |
 | GET                 | `/api/admin/ai/accuracy`, `/feedback/export` | 관리자   | AI 정확도 통계 / 사용 기록 내려받기 |
 | POST                | `/api/admin/users/password`                | 관리자     | 관리자 비밀번호 변경 |
