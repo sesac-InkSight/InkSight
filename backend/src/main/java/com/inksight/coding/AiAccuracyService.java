@@ -1,8 +1,10 @@
 package com.inksight.coding;
 
+import com.inksight.exam.ExamDtos.PageResult;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -54,6 +56,13 @@ public class AiAccuracyService {
                         List<Rate> cards, List<Rate> confidence, List<Rate> versions,
                         List<Rate> users, List<Direction> directions) {}
 
+    /** 항목 하나가 어떻게 바뀌었는지. field는 화면에 보이는 이름 */
+    public record Diff(String field, String ai, String fin) {}
+
+    /** 고쳐서 확정한 반응 하나. diffs가 비면 10칸 값은 같고 표기만 바뀐 것 */
+    public record Change(Long id, String createdAt, Long examId, String card, int responseNo, Long userId,
+                         String aiCode, String code, List<Diff> diffs) {}
+
     private static final int TREND_DAY_LIMIT = 60;
 
     /** 기간 안의 기록에서 반응마다 마지막 줄(가린 원문 포함). 내려받기용 */
@@ -76,6 +85,35 @@ public class AiAccuracyService {
                 .filter(f -> model == null || model.isBlank() || model.equals(f.getAiModel()))
                 .filter(f -> promptVersion == null || promptVersion.equals(f.getPromptVersion()))
                 .toList();
+    }
+
+    /** 고친 반응 목록(최근 확정부터). field를 주면 그 항목을 고친 반응만 */
+    @Transactional(readOnly = true)
+    public PageResult<Change> changes(LocalDate from, LocalDate to, String model, Integer promptVersion, String field,
+                                      int page, int size) {
+        List<Change> all = new ArrayList<>(filter(repo.latestSlim(start(from), end(to)), model, promptVersion).stream()
+                .filter(f -> f.getAiCode() != null && f.isModified())
+                .map(AiAccuracyService::change)
+                .filter(c -> field == null || field.isBlank()
+                        || c.diffs().stream().anyMatch(d -> d.field().equals(field)))
+                .toList());
+        Collections.reverse(all);
+        int s = Math.clamp(size, 1, 100);
+        int p = Math.max(0, page);
+        int start = (int) Math.min((long) p * s, all.size());
+        return new PageResult<>(all.subList(start, Math.min(start + s, all.size())), p, s, all.size(),
+                (all.size() + s - 1) / s);
+    }
+
+    private static Change change(AiFeedback f) {
+        return new Change(f.getId(), f.getCreatedAt().toString(), f.getExamId(), cardName(f.getCardNo()),
+                f.getResponseNo(), f.getUserId(), f.getAiCode(), f.getCode(),
+                diff(f.getAiCode(), f.getCode()).stream()
+                        .map(d -> new Diff(FIELD_NAMES.getOrDefault(d[0], d[0]), d[1], d[2])).toList());
+    }
+
+    private static String cardName(int no) {
+        return no >= 1 && no <= 10 ? "카드 " + ROMAN.get(no - 1) : "?";
     }
 
     @Transactional(readOnly = true)
@@ -134,7 +172,7 @@ public class AiAccuracyService {
                 trend(rows, trendUnit),
                 versionCells(rows),
                 fieldAccuracy,
-                group(rows, f -> f.getCardNo() >= 1 && f.getCardNo() <= 10 ? "카드 " + ROMAN.get(f.getCardNo() - 1) : "?",
+                group(rows, f -> cardName(f.getCardNo()),
                         f -> f.isModified(), true),
                 confidence,
                 group(rows, f -> f.getAiModel() + " / v" + (f.getPromptVersion() == null ? "-" : f.getPromptVersion()),
