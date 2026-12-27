@@ -21,7 +21,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * 문의: 임상심리사는 로그인 없이 쓰고, 관리자만 보고 해결 상태를 바꾼다
+ * 문의: 임상심리사는 로그인 없이 쓰고, 관리자만 보고 해결 상태를 바꾸거나 지운다
  */
 @Service
 public class InquiryService {
@@ -123,6 +123,12 @@ public class InquiryService {
         Inquiry i = inquiries.findById(id).orElseThrow(() -> ApiException.notFound("문의를 찾을 수 없습니다."));
         i.setState(state);
         return toItem(inquiries.save(i), imageIds(List.of(id)).getOrDefault(id, List.of()));
+    }
+
+    /** 첨부 이미지는 DB가 함께 지운다(V13의 on delete cascade). 되살릴 수 없다 */
+    @Transactional
+    public void delete(long id) {
+        inquiries.delete(inquiries.findById(id).orElseThrow(() -> ApiException.notFound("문의를 찾을 수 없습니다.")));
     }
 
     public record InquiryRequest(

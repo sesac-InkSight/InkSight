@@ -16,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,7 +28,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-/** 문의 작성은 누구나(/api/inquiries), 조회와 상태 변경은 관리자만(/api/admin/inquiries) */
+/** 문의 작성은 누구나(/api/inquiries), 조회·상태 변경·삭제는 관리자만(/api/admin/inquiries) */
 @RestController
 public class InquiryController {
     private final InquiryService inquiries;
@@ -90,5 +91,11 @@ public class InquiryController {
     @PatchMapping("/api/admin/inquiries")
     public InquiryItem changeState(@Valid @RequestBody StateRequest body) {
         return inquiries.changeState(body.id(), body.state());
+    }
+
+    @DeleteMapping("/api/admin/inquiries/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable long id) {
+        inquiries.delete(id);
     }
 }
