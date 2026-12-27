@@ -16,17 +16,18 @@ import org.springframework.boot.test.context.SpringBootTest;
  */
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:checksum;MODE=MySQL")
 class MigrationChecksumTest {
-    private static final Map<String, Integer> APPLIED = Map.of(
-            "1", 1061823251,
-            "8", -1677576351,
-            "9", 612167946,
-            "10", 1398441027,
-            "11", -1851314738,
-            "12", -1455261719,
-            "13", -1850945177,
-            "14", 1502049711,
-            "15", 790292116,
-            "16", 1699718086);
+    private static final Map<String, Integer> APPLIED = Map.ofEntries(
+            Map.entry("1", 1061823251),
+            Map.entry("8", -1677576351),
+            Map.entry("9", 612167946),
+            Map.entry("10", 1398441027),
+            Map.entry("11", -1851314738),
+            Map.entry("12", -1455261719),
+            Map.entry("13", -1850945177),
+            Map.entry("14", 1502049711),
+            Map.entry("15", 790292116),
+            Map.entry("16", 1699718086),
+            Map.entry("17", -414749020));
 
     @Autowired Flyway flyway;
 

@@ -28,13 +28,13 @@ class ResetPipeEmailTest {
     @DisplayName("이메일에 |가 있어도 재설정 링크로 비밀번호를 바꿀 수 있다")
     void resetsPasswordOfEmailContainingPipe() throws Exception {
         String email = "a|" + UUID.randomUUID().toString().substring(0, 8) + "@hospital.com";
-        send("/api/account/signup", "{\"email\":\"" + email + "\",\"password\":\"test1234\"}").andExpect(status().isOk());
+        send("/api/account/signup", "{\"email\":\"" + email + "\",\"password\":\"test1234\",\"agreeTerms\":true,\"agreePrivacy\":true}").andExpect(status().isOk());
 
         String token = tokens.issue(accounts.find(email));
         send("/api/account/password/reset/confirm", "{\"token\":\"" + token + "\",\"newPassword\":\"next5678\"}")
                 .andExpect(status().isOk());
 
-        send("/api/account/login", "{\"email\":\"" + email + "\",\"password\":\"next5678\"}").andExpect(status().isOk());
+        send("/api/account/login", "{\"email\":\"" + email + "\",\"password\":\"next5678\",\"agreeTerms\":true,\"agreePrivacy\":true}").andExpect(status().isOk());
     }
 
     private ResultActions send(String path, String body) throws Exception {

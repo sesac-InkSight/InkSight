@@ -25,7 +25,7 @@ class LoginSessionTest {
     @DisplayName("가입과 로그인은 세션 번호를 새로 발급한다(세션 고정 방지)")
     void signupAndLoginChangeSessionId() throws Exception {
         String body = "{\"email\":\"" + UUID.randomUUID().toString().substring(0, 8)
-                + "@hospital.com\",\"password\":\"test1234\"}";
+                + "@hospital.com\",\"password\":\"test1234\",\"agreeTerms\":true,\"agreePrivacy\":true}";
 
         assertIdChanges("/api/account/signup", body);
         assertIdChanges("/api/account/login", body);

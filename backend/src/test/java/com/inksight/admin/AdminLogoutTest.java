@@ -108,7 +108,7 @@ public class AdminLogoutTest {
     private MockHttpSession enter(String path, String email) throws Exception {
         MockHttpSession session = new MockHttpSession();
         mvc.perform(post(path).session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}"))
+                .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\",\"agreeTerms\":true,\"agreePrivacy\":true}"))
             .andExpect(status().isOk());
         return session;
     }

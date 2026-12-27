@@ -73,6 +73,7 @@ public class AccountService {
         u.setEmail(id);
         u.setPassword(encoder.encode(password));
         u.setWork(work == null || work.isBlank() ? null : work.trim());
+        u.setTermsAgreedAt(java.time.LocalDateTime.now()); // 동의하지 않은 요청은 SignupRequest 검사에서 거절한다
         users.save(u);
         return u;
     }

@@ -15,7 +15,7 @@ const EMAIL_RULE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export default function SignupPage() {
   const router = useRouter();
   const toast = useToast();
-  const [form, setForm] = useState({ email: "", password: "", confirm: "", work: "" });
+  const [form, setForm] = useState({ email: "", password: "", confirm: "", work: "", agreeTerms: false, agreePrivacy: false });
   const [touched, setTouched] = useState({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -23,8 +23,10 @@ export default function SignupPage() {
   // 입력 칸·버튼·링크가 아닌 곳을 누르면 포커스와 경고 문구를 걷는다(라벨 빈 곳을 눌러도 입력 칸으로 포커스가 가지 않게).
   // mousedown을 막으면 안내 문구를 드래그해서 복사할 수 없으므로 막지 않는다. 대신 클릭이 입력 칸으로 가는 것만 막는다.
   useEffect(() => {
+    // 동의 문구(data-check 라벨)는 눌러서 체크해야 하므로 입력 칸처럼 다룬다
+    const CONTROLS = "input, button, a, select, textarea, label[data-check]";
     const onDown = (e) => {
-      if (e.target.closest("input, button, a, select, textarea")) return;
+      if (e.target.closest(CONTROLS)) return;
       // 기본 동작(포커스 이동)이 끝난 뒤에 걷어야 blur로 막 뜬 경고 문구도 함께 걷힌다(가입하기를 누르면 다시 뜬다)
       setTimeout(() => {
         document.activeElement?.blur();
@@ -32,7 +34,7 @@ export default function SignupPage() {
       }, 0);
     };
     const onClick = (e) => {
-      if (e.target.closest("input, button, a, select, textarea")) return;
+      if (e.target.closest(CONTROLS)) return;
       if (e.target.closest("label")) e.preventDefault(); // 라벨 클릭이 입력 칸에 포커스를 주지 않게
     };
     document.addEventListener("mousedown", onDown);
@@ -52,8 +54,10 @@ export default function SignupPage() {
         : "",
     password: PASSWORD_RULE.test(form.password) ? "" : `비밀번호는 ${PASSWORD_HINT}로 입력해 주세요.`,
     confirm: form.confirm === form.password ? "" : "비밀번호가 서로 다릅니다.",
+    agreeTerms: form.agreeTerms ? "" : "이용약관에 동의해 주세요.",
+    agreePrivacy: form.agreePrivacy ? "" : "개인정보 수집·이용에 동의해 주세요.",
   };
-  const valid = !problems.email && !problems.password && !problems.confirm;
+  const valid = Object.values(problems).every((p) => !p);
   const show = (k) => (touched[k] ? problems[k] : "");
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const touch = (k) => () => setTouched((t) => ({ ...t, [k]: true }));
@@ -61,12 +65,13 @@ export default function SignupPage() {
   const submit = async (e) => {
     e.preventDefault();
     // 오류 표시가 화면에 그려진 뒤에 초점을 옮긴다
-    flushSync(() => setTouched({ email: true, password: true, confirm: true }));
+    flushSync(() => setTouched({ email: true, password: true, confirm: true, agreeTerms: true, agreePrivacy: true }));
     if (!valid) return focusInvalid(e.target);
     setError("");
     setBusy(true);
     try {
-      await api.accountSignup({ email, password: form.password, work: form.work.trim() });
+      const { agreeTerms, agreePrivacy } = form;
+      await api.accountSignup({ email, password: form.password, work: form.work.trim(), agreeTerms, agreePrivacy });
       toast("회원가입에 성공했습니다.");
       router.replace("/");
     } catch (err) {
@@ -144,6 +149,32 @@ export default function SignupPage() {
             onChange={(v) => setForm({ ...form, work: v })}
           />
         </AuthField>
+        {[
+          ["agreeTerms", "/terms", "이용약관"],
+          ["agreePrivacy", "/privacy", "개인정보 수집·이용"],
+        ].map(([key, href, name]) => (
+          <div key={key}>
+            <input
+              id={key}
+              type="checkbox"
+              checked={form[key]}
+              aria-invalid={!!show(key)}
+              onChange={(e) => setForm({ ...form, [key]: e.target.checked })}
+            />{" "}
+            <label htmlFor={key} data-check>
+              (필수) {name}에 동의합니다
+            </label>{" "}
+            {/* 새 탭으로 열어 입력한 내용이 사라지지 않게 한다 */}
+            <a href={href} target="_blank" rel="noreferrer">
+              {name} 보기
+            </a>
+            {show(key) && (
+              <div role="alert" style={{ color: "var(--red)", fontSize: 12 }}>
+                {show(key)}
+              </div>
+            )}
+          </div>
+        ))}
         <button className={s.submit} disabled={busy}>
           {busy ? "가입하는 중…" : "가입하기"}
         </button>

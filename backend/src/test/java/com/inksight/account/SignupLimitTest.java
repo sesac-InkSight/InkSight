@@ -24,7 +24,7 @@ class SignupLimitTest {
                     r.setRemoteAddr(ip);
                     return r;
                 }).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"" + email + "\",\"password\":\"Passw0rdA\"}"));
+                .content("{\"email\":\"" + email + "\",\"password\":\"Passw0rdA\",\"agreeTerms\":true,\"agreePrivacy\":true}"));
     }
 
     @Test

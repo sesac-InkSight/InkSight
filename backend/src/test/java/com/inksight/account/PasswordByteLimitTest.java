@@ -21,7 +21,7 @@ class PasswordByteLimitTest {
 
     private ResultActions signup(String email, String password) throws Exception {
         return mvc.perform(post("/api/account/signup").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}"));
+                .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\",\"agreeTerms\":true,\"agreePrivacy\":true}"));
     }
 
     @Test

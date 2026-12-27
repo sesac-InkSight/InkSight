@@ -128,7 +128,7 @@ class PasswordResetTest {
     private MockHttpSession login(String email, String password) throws Exception {
         MockHttpSession session = new MockHttpSession();
         mvc.perform(post("/api/account/login").with(csrf()).session(session).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}")).andExpect(status().isOk());
+                .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\",\"agreeTerms\":true,\"agreePrivacy\":true}")).andExpect(status().isOk());
         return session;
     }
 

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import localFont from "next/font/local";
 import "./globals.css";
 import { ToastProvider } from "@/components/Toast";
@@ -37,6 +38,11 @@ export default function RootLayout({ children }) {
         <ToastProvider>
           <AuthGate>{children}</AuthGate>
           <InquiryWidget />
+          <footer style={{ textAlign: "center", padding: "16px 0", fontSize: 12 }}>
+            <Link href="/terms">이용약관</Link> · <Link href="/privacy">
+              <strong>개인정보 처리방침</strong>
+            </Link>
+          </footer>
           <EnvWarning />
         </ToastProvider>
       </body>

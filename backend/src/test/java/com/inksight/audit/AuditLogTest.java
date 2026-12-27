@@ -64,7 +64,7 @@ class AuditLogTest {
     private MockHttpSession signUp(String email) throws Exception {
         MockHttpSession session = new MockHttpSession();
         mvc.perform(post("/api/account/signup").with(csrf()).session(session).contentType(MediaType.APPLICATION_JSON)
-            .content("{\"email\":\"" + email + "\",\"password\":\"" + "test1234" + "\"}")).andExpect(status().isOk());
+            .content("{\"email\":\"" + email + "\",\"password\":\"" + "test1234" + "\",\"agreeTerms\":true,\"agreePrivacy\":true}")).andExpect(status().isOk());
         return session;
     }
 

@@ -67,8 +67,8 @@ class AdminAccessTest {
                     .andExpect(status().isBadRequest());
         }
         for (String body : new String[] {
-                "{\"email\":\"" + big + "\",\"password\":\"x\"}",
-                "{\"email\":\"a@b.com\",\"password\":\"" + big + "\"}"}) {
+                "{\"email\":\"" + big + "\",\"password\":\"x\",\"agreeTerms\":true,\"agreePrivacy\":true}",
+                "{\"email\":\"a@b.com\",\"password\":\"" + big + "\",\"agreeTerms\":true,\"agreePrivacy\":true}"}) {
             mvc.perform(post("/api/account/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest());
         }
