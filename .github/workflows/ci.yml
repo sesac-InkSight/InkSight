@@ -53,3 +53,4 @@ jobs:
           cache-dependency-path: ai-server/requirements*.txt
       - run: pip install -r requirements-report-test.txt
       - run: python -m pytest -q
+      - run: python -m unittest discover -s ../scripts # 백업·복원 스크립트
