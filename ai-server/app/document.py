@@ -31,13 +31,22 @@ def _walk(el, out: list[str]) -> None:
     elif name in ("tab", "br", "lineBreak"):
         out[-1] += " "
     elif name == "tr":
-        out.append(" | ".join(" ".join(_lines(c)) for c in el if _local(c) == "tc"))
+        out.append(" | ".join(" ".join(_lines(c)) for c in _cells(el)))
         out.append("")
     else:
         for child in el:
             _walk(child, out)
         if name == "p":
             out.append("")
+
+
+def _cells(row):
+    """행의 칸. Word는 콘텐츠 컨트롤(sdt) 같은 것으로 칸을 한 번 더 감싸기도 해서 안쪽까지 찾는다."""
+    for child in row:
+        if _local(child) == "tc":
+            yield child
+        else:
+            yield from _cells(child)
 
 
 def _lines(el) -> list[str]:

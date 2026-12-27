@@ -127,3 +127,13 @@ def test_found_name_is_masked_everywhere_in_the_document():
 ])
 def test_responses_are_not_mistaken_for_names(text):
     assert mask_document(text) == text
+
+
+def test_table_cells_wrapped_in_a_content_control_are_not_lost():
+    cell = "<w:tc><w:p><w:r><w:t>{}</w:t></w:r></w:p></w:tc>"
+    wrapped = "<w:sdt><w:sdtPr/><w:sdtContent>{}</w:sdtContent></w:sdt>"
+    xml = ('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:tbl><w:tr>'
+           + cell.format("I") + wrapped.format(cell.format("박쥐"))
+           + "<w:customXml>" + wrapped.format(cell.format("날개가 있어요")) + "</w:customXml>"
+           + "</w:tr></w:tbl></w:body></w:document>")
+    assert extract(zipped(**{"word/document.xml": xml}), "docx") == "I | 박쥐 | 날개가 있어요"
