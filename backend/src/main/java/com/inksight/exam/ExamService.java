@@ -77,7 +77,7 @@ public class ExamService {
         file.setUserId(currentUser.id());
         file.setClientCode(code);
         file.setClientName(req.clientName() == null || req.clientName().isBlank() ? null : req.clientName().trim());
-        file.setExamDate(LocalDate.parse(req.examDate()));
+        file.setExamDate(parseDate(req.examDate()));
         repository.save(file);
         file.setFileName(ExamStorage.fileNameOf(file.getClientName(), file.getClientCode(), file.getId()));
 
@@ -504,12 +504,7 @@ public class ExamService {
         if (!code.equalsIgnoreCase(f.getClientCode()) && repository.existsByUserIdAndClientCodeIgnoreCase(f.getUserId(), code)) {
             throw new ApiException(HttpStatus.CONFLICT, DUPLICATE_CLIENT_CODE, "이미 존재하는 내담자 코드입니다.");
         }
-        LocalDate date;
-        try {
-            date = req.examDate() == null ? f.getExamDate() : LocalDate.parse(req.examDate());
-        } catch (java.time.format.DateTimeParseException e) {
-            throw ApiException.badRequest("검사일이 올바른 날짜가 아닙니다.");
-        }
+        LocalDate date = req.examDate() == null ? f.getExamDate() : parseDate(req.examDate());
         String oldFile = f.getFileName();
         String newFile = ExamStorage.fileNameOf(name, code, f.getId());
 
@@ -665,5 +660,14 @@ public class ExamService {
             case "v", "V", "∨" -> "v";
             default -> null;
         };
+    }
+
+    /** 모양(yyyy-MM-dd)은 요청 검사를 통과해도 2026-13-45처럼 없는 날짜일 수 있다 */
+    private static LocalDate parseDate(String date) {
+        try {
+            return LocalDate.parse(date);
+        } catch (java.time.format.DateTimeParseException e) {
+            throw ApiException.badRequest("검사일이 올바른 날짜가 아닙니다.");
+        }
     }
 }
