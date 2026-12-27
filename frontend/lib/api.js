@@ -248,6 +248,9 @@ export const api = {
   deleteNotice: (id) => request("DELETE", `/api/admin/notices/${id}`),
   changeAdminPassword: (body) => request("POST", "/api/admin/users/password", body),
   // 비공개 참고 자료 파일을 다시 읽는다. 파일별로 준비되었는지({이름: true/false})를 돌려준다
+  // 감사 기록(누가 어떤 검사를 열람·수정·삭제했는지)
+  adminAudit: ({ from, to, actor, examId, action, page = 0 } = {}) =>
+    request("GET", `/api/admin/audit?${qs({ from, to, actor, examId, action, page })}`),
   reloadReference: () => request("POST", "/api/admin/reference/reload"),
   adminUsers: (role) => request("GET", `/api/admin/users?${qs({ role })}`),
   addAdmin: (body) => request("POST", "/api/admin/users", body),

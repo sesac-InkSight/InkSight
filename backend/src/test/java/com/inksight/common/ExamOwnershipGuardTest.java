@@ -98,6 +98,9 @@ class ExamOwnershipGuardTest {
 
     /** 검사 번호나 작업 번호를 받는 요청: 경로의 {id}(검사)·{jobId}, 쿼리의 examId, 본문 기록의 examId·jobIds */
     private static boolean takesExamOrJob(String pattern, HandlerMethod hm) {
+        if (pattern.startsWith("/api/admin/")) {
+            return false; // 관리자만 부를 수 있다(SecurityConfig). 감사 기록의 examId는 검색 조건이다
+        }
         if (pattern.startsWith("/api/exams/{id}") || pattern.contains("{jobId}")) {
             return true;
         }
