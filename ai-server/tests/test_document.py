@@ -2,6 +2,7 @@ import io
 import json
 import zipfile
 
+import pypdfium2
 import pytest
 from fastapi.testclient import TestClient
 
@@ -82,6 +83,12 @@ def test_import_masks_personal_data_before_the_model_sees_it():
 
 def test_pdf_without_readable_korean_is_refused(monkeypatch):
     class Page:
+        def get_size(self):
+            return 595, 842
+
+        def get_objects(self, filter):
+            return []
+
         def get_textpage(self):
             return self
 
@@ -145,3 +152,25 @@ def test_table_cells_wrapped_in_a_content_control_are_not_lost():
            + "<w:customXml>" + wrapped.format(cell.format("날개가 있어요")) + "</w:customXml>"
            + "</w:tr></w:tbl></w:body></w:document>")
     assert extract(zipped(**{"word/document.xml": xml}), "docx") == "I | 박쥐 | 날개가 있어요"
+
+
+@pytest.mark.parametrize("image_width, refused", [(595, True), (100, False)])
+def test_pdf_with_a_scanned_page_among_text_pages_is_refused(monkeypatch, image_width, refused):
+    pdf = pypdfium2.PdfDocument.new()
+    pdf.new_page(595, 842)
+    page = pdf.new_page(595, 842)  # 둘째 쪽: 글자 없이 그림만(넓으면 스캔, 좁으면 로고)
+    image = pypdfium2.PdfImage.new(pdf)
+    image.set_bitmap(pypdfium2.PdfBitmap.new_native(10, 10, pypdfium2.raw.FPDFBitmap_BGR))
+    image.set_matrix(pypdfium2.PdfMatrix().scale(image_width, 842))
+    page.insert_obj(image)
+    page.gen_content()
+    buf = io.BytesIO()
+    pdf.save(buf)
+    texts = iter(["I | 박쥐", ""])  # 한글 글꼴을 넣지 않아도 되게 읽은 글만 바꾼다
+    monkeypatch.setattr(pypdfium2.PdfTextPage, "get_text_range", lambda self: next(texts))
+
+    if refused:
+        with pytest.raises(DocumentError, match="2쪽은 스캔"):
+            extract(buf.getvalue(), "pdf")
+    else:
+        assert extract(buf.getvalue(), "pdf") == "I | 박쥐"
