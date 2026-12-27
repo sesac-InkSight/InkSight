@@ -7,7 +7,8 @@
 import re
 
 _RRN = re.compile(r"\b\d{6}\s?-\s?[1-4]\d{6}\b")
-_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
+# @ 뒤를 선택으로 둬서 글자 덩어리를 한 번만 훑는다. 필수로 두면 긴 덩어리에서 글자마다 다시 훑어 몇 초씩 걸린다
+_EMAIL = re.compile(r"[\w.+-]+(@[\w-]+(?:\.[\w-]+)+)?")
 _PHONE = re.compile(r"(?<!\d)(0\d{1,2})[-.\s]?\d{3,4}[-.\s]?\d{4}(?!\d)")
 # 호칭 앞 이름: "김민수 선생님", "민수씨", "지영 님"
 # "씨"는 띄어 쓰면 "수박 씨"처럼 씨앗과 겹쳐 붙여 쓴 것만, "군·양"은 "양"(동물)과 겹쳐 넣지 않는다.
@@ -49,7 +50,7 @@ def mask(text: str | None) -> str | None:
     if not text:
         return text
     text = _RRN.sub("[번호]", text)
-    text = _EMAIL.sub("[연락처]", text)
+    text = _EMAIL.sub(lambda m: "[연락처]" if m.group(1) else m.group(0), text)
     text = _PHONE.sub("[연락처]", text)
     text = _ORG.sub(lambda m: m.group(0) if m.group(0) in _GENERIC_ORGS else "[기관]", text)
     text = _NAME.sub(_name, text)

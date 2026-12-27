@@ -1,5 +1,6 @@
 import io
 import json
+import time
 import zipfile
 
 import pypdfium2
@@ -183,3 +184,9 @@ def test_a_text_box_is_read_once():
            f'<mc:Choice Requires="wps">{box}</mc:Choice><mc:Fallback>{box}</mc:Fallback>'
            "</mc:AlternateContent></w:r></w:p></w:body></w:document>")
     assert extract(zipped(**{"word/document.xml": xml}), "docx") == "나비"
+
+
+def test_masking_a_long_run_of_letters_is_quick():
+    start = time.monotonic()
+    assert mask_document("a" * 30_000 + " kim@example.com") == "a" * 30_000 + " [연락처]"
+    assert time.monotonic() - start < 1

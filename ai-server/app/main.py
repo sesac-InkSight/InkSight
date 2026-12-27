@@ -169,7 +169,7 @@ def create_app(
             text = await asyncio.to_thread(document.extract, data, ext)
         except document.DocumentError as e:
             return not_read(422, str(e))
-        return await read_with_ocr_model(None, mask_document(text))
+        return await read_with_ocr_model(None, await asyncio.to_thread(mask_document, text))
 
     async def read_with_ocr_model(jpeg: bytes | None, text: str | None = None):
         try:
