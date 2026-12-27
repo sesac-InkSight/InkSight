@@ -218,6 +218,7 @@ abstract class ExamReportFlowContract extends ExamReportTestSupport {
         long id = completeExam("수정한 본문");
         String file = fileName(id);
         assertThat(status("DELETE", "/api/exams/" + id, null)).isEqualTo(204);
+        assertThat(status("DELETE", "/api/trash/" + id, null)).isEqualTo(204);
         assertThat(files.existsById(id)).isFalse();
         assertThat(count(id)).isZero();
         assertThat(storage.exists(file)).isFalse();

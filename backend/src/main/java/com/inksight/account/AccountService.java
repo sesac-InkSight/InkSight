@@ -158,7 +158,7 @@ public class AccountService {
         checkCurrentPassword(u, password);
 
         // 유저를 지우면 조회할 수 없으므로 검사 목록을 먼저 읽는다
-        List<ExamFile> files = exams.findByUserId(u.getId());
+        List<ExamFile> files = exams.findAllIncludingDeletedByUserId(u.getId());
 
         files.forEach(f -> ocrImages.deleteAfterCommit(f.getId())); // 작업 행이 지워지기 전에 사진 경로를 읽는다
 

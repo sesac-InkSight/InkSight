@@ -101,7 +101,7 @@ public class AuditInterceptor implements HandlerInterceptor {
         if (req.getAttribute(TARGET_EXAM) instanceof Long id) {
             return id;
         }
-        Long id = parse(req.getRequestURI().startsWith("/api/exams/") ? pathVars(req).get("id") : null);
+        Long id = parse(req.getRequestURI().startsWith("/api/exams/") || req.getRequestURI().startsWith("/api/trash/") ? pathVars(req).get("id") : null);
         return id != null ? id : parse(req.getParameter("examId"));
     }
 

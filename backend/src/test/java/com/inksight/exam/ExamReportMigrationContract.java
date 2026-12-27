@@ -552,6 +552,7 @@ abstract class ExamReportMigrationContract extends ExamReportTestSupport {
         assertThat(state(id)).isEqualTo(ExamState.REPORT);
         String name = fileName(id);
         assertThat(status("DELETE", "/api/exams/" + id, null)).as("검사 자체는 지울 수 있다").isBetween(200, 204);
+        assertThat(status("DELETE", "/api/trash/" + id, null)).isEqualTo(204);
         assertThat(storage.exists(name)).isFalse();
     }
 
@@ -592,6 +593,7 @@ abstract class ExamReportMigrationContract extends ExamReportTestSupport {
         ok("PATCH", "/api/exams/" + renamed + "/client-name", Map.of("clientName", "바뀐이름"));
         Files.writeString(storage.pathOf(fileName(unmoved) + ".tmp"), "쓰다 만 파일");
         assertThat(status("DELETE", "/api/exams/" + deleted, null)).isBetween(200, 204);
+        assertThat(status("DELETE", "/api/trash/" + deleted, null)).isEqualTo(204);
         assertThat(filesOf(deleted)).isEmpty();
         assertThat(call(owner, "DELETE", "/api/account/withdraw", Map.of("password", "test1234")).getStatus()).isEqualTo(200);
         assertThat(filesOf(renamed)).isEmpty();
@@ -628,6 +630,9 @@ abstract class ExamReportMigrationContract extends ExamReportTestSupport {
                 List<Integer> codes = new ArrayList<>();
                 for (Future<Integer> f : pool.invokeAll(jobs)) {
                     codes.add(f.get());
+                }
+                if (end.equals("delete")) {
+                    assertThat(call(who, "DELETE", "/api/trash/" + id, null).getStatus()).isEqualTo(204);
                 }
                 if (files.existsById(id)) {
                     assertThat(filesOf(id)).as("응답 " + codes).containsExactly(fileName(id));

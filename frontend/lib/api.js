@@ -139,6 +139,10 @@ export const api = {
   reopenRecord: (id) => request("POST", `/api/exams/${id}/record/reopen`),
   renameClient: (id, clientName) => request("PATCH", `/api/exams/${id}/client-name`, { clientName }),
   deleteExam: (id) => request("DELETE", `/api/exams/${id}`),
+  // 휴지통: 지운 검사 목록, 되살리기, 완전히 지우기
+  listTrash: () => request("GET", "/api/trash"),
+  restoreExam: (id) => request("POST", `/api/trash/${id}/restore`),
+  purgeExam: (id) => request("DELETE", `/api/trash/${id}`),
 
   // 분석은 뒤에서 돈다. analyze가 시작을 알리면 analysisStatus로 끝났는지 확인한다
   analyze: (id, force = false) => request("POST", `/api/exams/${id}/analysis${force ? "?force=true" : ""}`),

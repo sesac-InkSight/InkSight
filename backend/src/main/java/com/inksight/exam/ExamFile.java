@@ -18,6 +18,7 @@ import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
+import org.hibernate.annotations.SQLRestriction;
 import org.hibernate.type.SqlTypes;
 
 /**
@@ -26,6 +27,7 @@ import org.hibernate.type.SqlTypes;
  */
 @Entity
 @Table(name = "exam")
+@SQLRestriction("deleted_at is null") // 휴지통의 검사는 모든 조회에서 빠진다. 휴지통은 ExamFileRepository의 native 쿼리로만 본다
 @Getter
 @Setter
 @NoArgsConstructor
@@ -66,6 +68,10 @@ public class ExamFile {
 
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    /** 휴지통으로 옮긴 때. 지우지 않았으면 null. 다른 저장이 덮어써 지운 검사가 되살아나지 않게 native 쿼리로만 바꾼다 */
+    @Column(name = "deleted_at", insertable = false, updatable = false)
+    private LocalDateTime deletedAt;
 
     @PrePersist
     void onCreate() {

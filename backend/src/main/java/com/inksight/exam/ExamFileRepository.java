@@ -1,6 +1,7 @@
 package com.inksight.exam;
 
 import jakarta.persistence.LockModeType;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -13,7 +14,38 @@ import org.springframework.data.repository.query.Param;
 
 public interface ExamFileRepository extends JpaRepository<ExamFile, Long> {
 
-    boolean existsByUserId(Long userId);
+    // 아래 native 쿼리들은 휴지통의 검사까지 본다(@SQLRestriction이 적용되지 않는다)
+
+    @Query(value = "select count(*) from exam where user_id = :userId", nativeQuery = true)
+    long countIncludingDeletedByUserId(@Param("userId") Long userId);
+
+    @Query(value = "select count(*) from exam where client_code = :code", nativeQuery = true)
+    long countIncludingDeletedByClientCode(@Param("code") String code);
+
+    @Query(value = "select * from exam where user_id = :userId", nativeQuery = true)
+    List<ExamFile> findAllIncludingDeletedByUserId(@Param("userId") Long userId);
+
+    @Query(value = "select * from exam where user_id = :userId and deleted_at is not null order by deleted_at desc, exam_id desc", nativeQuery = true)
+    List<ExamFile> findTrash(@Param("userId") Long userId);
+
+    @Query(value = "select * from exam where exam_id = :id and deleted_at is not null", nativeQuery = true)
+    Optional<ExamFile> findDeleted(@Param("id") long id);
+
+    @Query(value = "select * from exam where deleted_at < :before", nativeQuery = true)
+    List<ExamFile> findDeletedBefore(@Param("before") LocalDateTime before);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "update exam set deleted_at = :now where exam_id = :id", nativeQuery = true)
+    void moveToTrash(@Param("id") long id, @Param("now") LocalDateTime now);
+
+    @Modifying
+    @Query(value = "update exam set deleted_at = null where exam_id = :id and deleted_at is not null", nativeQuery = true)
+    int restoreDeleted(@Param("id") long id);
+
+    /** 휴지통에 있을 때만 완전히 지운다. 그사이 되살렸으면 0 */
+    @Modifying
+    @Query(value = "delete from exam where exam_id = :id and deleted_at is not null", nativeQuery = true)
+    int purgeDeleted(@Param("id") long id);
 
     @Query("""
             select distinct f.clientCode from ExamFile f
@@ -44,8 +76,6 @@ public interface ExamFileRepository extends JpaRepository<ExamFile, Long> {
     @Query("select f from ExamFile f where f.id = :id")
     Optional<ExamFile> findForUpdate(@Param("id") long id);
 
-    boolean existsByClientCode(String clientCode);
-
     boolean existsByUserIdAndClientCodeIgnoreCase(Long userId, String clientCode);
 
     @Query("""
@@ -58,6 +88,4 @@ public interface ExamFileRepository extends JpaRepository<ExamFile, Long> {
     Page<ExamFile> search(@Param("userId") Long userId, @Param("q") String q, @Param("state") ExamState state, Pageable pageable);
 
     ExamFile findByIdAndUserId(Long id, Long userId);
-
-    List<ExamFile> findByUserId(Long id);
 }

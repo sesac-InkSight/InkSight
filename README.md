@@ -169,7 +169,8 @@ cd backend
 | POST       | `/api/exams`                                                     | 새 검사                                                                                                           |
 | GET        | `/api/exams/suggest?q=&limit=`                                   | 내담자 코드·이름 추천어 |
 | PATCH      | `/api/exams/{id}/client-name`                                    | 내담자 이름 고치기 |
-| DELETE     | `/api/exams/{id}`                                                | 검사 지우기                                                                                                       |
+| DELETE     | `/api/exams/{id}`                                                | 검사를 휴지통으로 옮기기(사진 읽기에 올린 사진은 바로 지운다) |
+| GET / POST / DELETE | `/api/trash`, `/api/trash/{id}/restore`, `/api/trash/{id}` | 휴지통 목록 / 되살리기 / 완전히 지우기. 30일이 지나면 자동으로 지운다 |
 | GET        | `/api/record?examId=`                                            | 검사 기록 화면용 검사 읽기                                                                                        |
 | GET        | `/api/analysis?examId=`                                          | 결과지 분석 화면용 검사 읽기                                                                                      |
 | POST       | `/api/record`                                                    | 반응 전체 자동 저장(5초마다)                                                                                      |

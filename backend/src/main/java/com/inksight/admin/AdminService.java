@@ -86,8 +86,8 @@ public class AdminService {
             throw ApiException.badRequest("자기 계정은 지울 수 없습니다.");
         }
         // 계정을 지우면 그 사람의 검사도 DB에서 함께 지워진다(fk_exam_user on delete cascade)
-        if (exams.existsByUserId(target.getId())) {
-            throw ApiException.conflict("이 계정으로 만든 검사가 있어 지울 수 없습니다. 그 계정으로 로그인해 검사를 먼저 지워 주세요.");
+        if (exams.countIncludingDeletedByUserId(target.getId()) > 0) {
+            throw ApiException.conflict("이 계정으로 만든 검사가 있어 지울 수 없습니다. 그 계정으로 로그인해 검사를 지우고 휴지통도 비워 주세요.");
         }
         users.delete(target);
         return target;
