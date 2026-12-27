@@ -174,3 +174,12 @@ def test_pdf_with_a_scanned_page_among_text_pages_is_refused(monkeypatch, image_
             extract(buf.getvalue(), "pdf")
     else:
         assert extract(buf.getvalue(), "pdf") == "I | 박쥐"
+
+
+def test_a_text_box_is_read_once():
+    box = "<w:txbxContent><w:p><w:r><w:t>나비</w:t></w:r></w:p></w:txbxContent>"
+    xml = ('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+           'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><w:body><w:p><w:r><mc:AlternateContent>'
+           f'<mc:Choice Requires="wps">{box}</mc:Choice><mc:Fallback>{box}</mc:Fallback>'
+           "</mc:AlternateContent></w:r></w:p></w:body></w:document>")
+    assert extract(zipped(**{"word/document.xml": xml}), "docx") == "나비"

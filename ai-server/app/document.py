@@ -27,6 +27,8 @@ def _local(el) -> str:
 
 def _walk(el, out: list[str]) -> None:
     name = _local(el)
+    if name == "Fallback":  # Word는 글상자를 새 방식(Choice)과 옛 방식(Fallback)으로 두 번 적는다
+        return
     if name == "t":
         out[-1] += "".join(el.itertext())
     elif name in ("tab", "br", "lineBreak"):
