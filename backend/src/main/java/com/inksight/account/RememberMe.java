@@ -22,17 +22,19 @@ import org.springframework.web.util.WebUtils;
 @Component
 public class RememberMe {
     private static final String COOKIE = "REMEMBER_ME";
-    private static final Duration TTL = Duration.ofDays(14);
 
     private final SecureRandom random = new SecureRandom();
     private final RememberTokenRepository tokens;
+    private final Duration duration;
     private final String sameSite;
     private final boolean secure;
 
     public RememberMe(RememberTokenRepository tokens,
+                      @Value("${inksight.remember-me-duration:14d}") Duration duration,
                       @Value("${server.servlet.session.cookie.same-site:lax}") String sameSite,
                       @Value("${server.servlet.session.cookie.secure:false}") boolean secure) {
         this.tokens = tokens;
+        this.duration = duration;
         this.sameSite = sameSite;
         this.secure = secure;
     }
@@ -44,8 +46,8 @@ public class RememberMe {
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         LocalDateTime now = LocalDateTime.now();
         tokens.deleteExpired(now);
-        tokens.save(new RememberToken(hash(token), loginId, now.plus(TTL)));
-        writeCookie(res, token, TTL);
+        tokens.save(new RememberToken(hash(token), loginId, now.plus(duration)));
+        writeCookie(res, token, duration);
     }
 
     public Optional<String> findLoginId(HttpServletRequest req) {
