@@ -12,6 +12,7 @@ $frontend = Join-Path $root 'frontend'
 $ai = Join-Path $root 'ai-server'
 $logs = Join-Path $backend 'build\windows-run'
 $started = @()
+$backendProcess = $null
 
 function Test-LocalPort([int]$Port) {
     $socket = New-Object Net.Sockets.TcpClient
@@ -44,6 +45,24 @@ function Wait-Service([string]$Name, [string]$Url, [Diagnostics.Process]$Process
         }
     } while ((Get-Date) -lt $deadline)
     throw "$Name did not become ready. See $logs."
+}
+
+# Send Ctrl+C to the hidden console of the backend so that it closes the database before it exits.
+function Stop-Backend([Diagnostics.Process]$Process) {
+    $console = Add-Type -PassThru -Namespace InkSight -Name Console -MemberDefinition @'
+[DllImport("kernel32.dll")] public static extern bool FreeConsole();
+[DllImport("kernel32.dll")] public static extern bool AttachConsole(uint processId);
+[DllImport("kernel32.dll")] public static extern bool SetConsoleCtrlHandler(IntPtr handler, bool add);
+[DllImport("kernel32.dll")] public static extern bool GenerateConsoleCtrlEvent(uint ctrlEvent, uint groupId);
+'@
+    $console::SetConsoleCtrlHandler([IntPtr]::Zero, $true) | Out-Null
+    $console::FreeConsole() | Out-Null
+    if ($console::AttachConsole($Process.Id)) {
+        $console::GenerateConsoleCtrlEvent(0, 0) | Out-Null
+        $Process.WaitForExit(20000) | Out-Null
+        $console::FreeConsole() | Out-Null
+    }
+    $console::AttachConsole([uint32]::MaxValue) | Out-Null
 }
 
 try {
@@ -161,7 +180,17 @@ make_report_client(report)
         $started += $aiProcess
         Wait-Service 'ai' 'http://127.0.0.1:8000/health' $aiProcess
     }
-    $backendProcess = Start-ServiceProcess 'backend' $backend '.\gradlew.bat --no-daemon bootRun'
+    # Gradle bootRun kills the backend on Ctrl+C, so build the jar and run it with java directly.
+    Push-Location -LiteralPath $backend
+    try {
+        & .\gradlew.bat --no-daemon -q bootJar
+        if ($LASTEXITCODE -ne 0) { throw 'Could not build the backend.' }
+    } finally {
+        Pop-Location
+    }
+    Copy-Item -Path (Join-Path $backend 'build\libs\inksight-*.jar') -Exclude '*-plain.jar' -Destination (Join-Path $logs 'backend.jar')
+    if ($env:JAVA_HOME) { $env:Path = "$env:JAVA_HOME\bin;$env:Path" }
+    $backendProcess = Start-ServiceProcess 'backend' $backend 'java.exe -jar build\windows-run\backend.jar'
     $started += $backendProcess
     Wait-Service 'backend' 'http://localhost:8080/api/account/me' $backendProcess
     $frontendProcess = Start-ServiceProcess 'frontend' $frontend 'npm.cmd run dev -- --port 3000'
@@ -178,6 +207,7 @@ make_report_client(report)
     Write-Host "[Error] $_" -ForegroundColor Red
     exit 1
 } finally {
+    if ($backendProcess -and !$backendProcess.HasExited) { Stop-Backend $backendProcess }
     foreach ($process in $started) {
         if (!$process.HasExited) { & taskkill.exe /PID $process.Id /T /F 2>$null | Out-Null }
     }
