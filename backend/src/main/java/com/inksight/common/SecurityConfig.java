@@ -1,6 +1,10 @@
 package com.inksight.common;
 
+import com.inksight.account.AccountService;
+import com.inksight.account.RememberMe;
+import com.inksight.account.RememberMeFilter;
 import com.inksight.account.RevokedSessionFilter;
+import com.inksight.account.SessionLogin;
 import com.inksight.account.SessionRevoker;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -16,6 +20,7 @@ import org.springframework.security.config.annotation.web.configurers.HeadersCon
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
@@ -78,7 +83,8 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http, CsrfTokenRepository csrfTokens) {
+    SecurityFilterChain filterChain(HttpSecurity http, CsrfTokenRepository csrfTokens
+        , RememberMe rememberMe, AccountService accounts, SessionLogin sessionLogin) {
         http
                 .cors(Customizer.withDefaults())
                 .csrf(c -> {
@@ -102,6 +108,7 @@ public class SecurityConfig {
                         .anyRequest().hasAnyRole("ADMIN", "USER"))
                 .securityContext(s -> s.securityContextRepository(securityContextRepository()))
                 .addFilterAfter(new RevokedSessionFilter(sessionRevoker), SecurityContextHolderFilter.class)
+                .addFilterBefore(new RememberMeFilter(rememberMe, accounts, sessionLogin), AnonymousAuthenticationFilter.class)
                 .headers(h -> h.frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin))
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)

@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 // 임상심리사 로그인. 이메일이 곧 아이디.
 export default function LoginPage() {
   const router = useRouter();
-  const [form, setForm] = useState({ email: "", password: "" });
+  const [form, setForm] = useState({ email: "", password: "", rememberMe: false });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -25,7 +25,7 @@ export default function LoginPage() {
     setError("");
     setBusy(true);
     try {
-      await api.accountLogin({ email: form.email.trim(), password: form.password });
+      await api.accountLogin({ email: form.email.trim(), password: form.password, rememberMe: form.rememberMe });
       router.replace("/");
     } catch (err) {
       setError(err.message);
@@ -72,6 +72,14 @@ export default function LoginPage() {
             onChange={(e) => setForm({ ...form, password: e.target.value })}
           />
         </AuthField>
+        <label className={s.remember}>
+          <input
+            type="checkbox"
+            checked={form.rememberMe}
+            onChange={(e) => setForm({ ...form, rememberMe: e.target.checked })}
+          />
+          자동 로그인
+        </label>
         <button className={s.submit} disabled={busy || !form.email || !form.password}>
           {busy ? "로그인 중…" : "로그인"}
         </button>
