@@ -119,7 +119,13 @@ cd backend
   | `V11__exam_report.sql` | 보고서(`exam_report`) |
   | `V12__exam_report_judge.sql` | 보고서 평가 이력(`exam_report_judge`) |
   | `V13__inquiry_image.sql` | 문의에 첨부한 이미지(`inquiry_image`) |
+  | `V18__ai_usage.sql` | AI 사용량과 예산(`ai_usage`, `ai_budget`) |
 
+- 시연용 더미데이터는 `db/demo/V19__demo_data.sql`이 넣는다. 시연 계정, 부호화까지 끝난 검사 5건(`DEMO-01`~`DEMO-05`), 관리자 [AI 사용량] 기록이다.
+  - 개발용 `h2`, `local` 프로필에서만 적용한다. 운영(`mysql`)에는 들어가지 않는다.
+  - 시연 계정(개발용): `demo@inksight.test` / `demo657cb1157`
+  - 부호, 토큰, 금액은 지어낸 값이다. 사용량 기록은 모델 이름에 `(시연용)`이 붙는다.
+  - 19번은 이 파일이 쓰므로 **다음 구조 변경은 V20부터** 쓴다.
 - **구조를 바꿀 때는 이미 있는 파일을 고치지 말고** 다음 번호로 새 파일을 추가한다(적용된 파일을 고치면 서버가 시작되지 않는다). 엔티티(`@Entity`)도 같이 고친다. 팀 레포와 번호가 겹치지 않게 미리 맞춘다. 새 파일을 추가하면 `MigrationChecksumTest`에도 한 줄을 더한다.
 - `ddl-auto`는 `validate`다. 엔티티와 DB 구조가 다르면 어느 컬럼인지 알려 주며 서버가 멈춘다. TEXT 칸에는 `@Lob`을 붙이지 않는다(H2에서 타입이 달라 멈춘다).
 - 12-22에 V1~V7을 새 V1 하나로 합쳤다. 그 전에 만든 DB로는 서버가 시작되지 않으니 지우고 새로 만든다. H2는 `backend/data/db/` 폴더, MySQL은 `inksight` 데이터베이스를 지운다. 검사 JSON(`backend/data/exams/`, `backend/data/local/`)도 같이 지운다(파일 이름에 검사 번호가 들어가 새 검사와 섞일 수 있다).
@@ -224,6 +230,8 @@ cd backend
 | DELETE              | `/api/admin/inquiries/{id}`                | 관리자     | 문의 삭제(첨부 이미지도 함께, 되살릴 수 없음). 접수 후 365일(`INKSIGHT_INQUIRY_RETENTION_DAYS`, 0이면 끔)이 지난 문의는 자동 삭제 |
 | POST / PUT / DELETE | `/api/admin/notices[/{id}]`                | 관리자     | 공지 쓰기·고치기·지우기                                                                                                                                                             |
 | GET                 | `/api/admin/ai/accuracy`, `/changes`, `/feedback/export` | 관리자   | AI 정확도 통계 / 고친 내역 / 사용 기록 내려받기 |
+| GET                 | `/api/admin/usage`, `/requests?status=&page=` | 관리자   | AI 사용량: 토큰, 추정 금액, 남은 예산 / 요청별 성공·실패(화면: `/admin/usage`). 지금은 부호화만 집계 |
+| PUT                 | `/api/admin/usage/budget`                  | 관리자     | 전체 예산과 기록 전에 쓴 금액(달러) 고치기 |
 | POST                | `/api/admin/users/password`                | 관리자     | 관리자 비밀번호 변경 |
 | GET / POST          | `/api/admin/users`                         | 관리자     | 관리자 목록 / 관리자 추가                                                                                                                                                           |
 | DELETE              | `/api/admin/users/{id}`                    | 관리자     | 다른 관리자 삭제(자기 계정과 검사가 있는 계정은 안 됨)                                                                                                                              |

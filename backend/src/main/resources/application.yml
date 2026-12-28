@@ -108,6 +108,11 @@ spring:
     url: jdbc:mysql://localhost:${DB_PORT:3306}/inksight?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&allowPublicKeyRetrieval=true&useSSL=false
     username: ${DB_USERNAME:inksight}
     password: ${DB_PASSWORD}
+  flyway:
+    # db/demo는 시연용 더미데이터(시연 계정, 부호화까지 끝난 검사, AI 사용량). 운영(mysql)에는 넣지 않는다
+    locations: classpath:db/migration,classpath:db/demo
+    # 같은 DB를 mysql 프로필로 먼저 켜서 뒤 번호가 적용됐어도 더미데이터를 넣을 수 있게 한다
+    out-of-order: true
 inksight:
   # 검사 JSON 파일 이름이 DB 번호로 정해진다. 예전 H2 시절 파일(./data/exams)과 겹치지 않게 폴더를 나눈다
   storage-path: ./data/local
@@ -133,6 +138,9 @@ spring:
     hikari:
       # user는 H2의 예약어라 표 이름으로 쓸 수 있게 허용한다(접속할 때마다 적용)
       connection-init-sql: SET NON_KEYWORDS USER
+  flyway:
+    # 시연용 더미데이터도 넣는다(위 local 설명 참고)
+    locations: classpath:db/migration,classpath:db/demo
   h2:
     console:
       enabled: true
@@ -153,6 +161,9 @@ spring:
     url: jdbc:mysql://localhost:3306/inksight?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+  flyway:
+    # 내 PC에서 local로 만든 DB를 mysql로 켜면 더미데이터 파일(db/demo)이 없다고 멈추므로, 적용된 파일이 없는 것은 넘어간다
+    ignore-migration-patterns: "*:missing,*:future"
 server:
   # 서버는 프록시(nginx 등) 뒤에서 돌린다고 보고 실제 접속 IP를 읽는다(위 설명 참고). 프록시 없이 직접 열면 SERVER_FORWARD_HEADERS_STRATEGY=none
   forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:native}

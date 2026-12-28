@@ -8,6 +8,9 @@ import com.inksight.exam.ExamDocument.Response;
 import com.inksight.exam.ExamService;
 import com.inksight.exam.ExamState;
 import com.inksight.score.ScoreService;
+import com.inksight.usage.AiUsage;
+import com.inksight.usage.AiUsageService;
+import com.inksight.usage.UsageMeter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -80,9 +83,11 @@ public class CodingService {
     private final AccuracyLog accuracyLog;
     private final ScoreService scores;
     private final AppProperties.Ai aiProps;
+    private final AiUsageService usage;
 
     public CodingService(ExamService exams, LocationJudge judge, CodingAi ai, RuleChecker rules,
-                         AccuracyLog accuracyLog, ScoreService scores, AppProperties props) {
+                         AccuracyLog accuracyLog, ScoreService scores, AppProperties props,
+                         AiUsageService usage) {
         this.exams = exams;
         this.judge = judge;
         this.ai = ai;
@@ -90,6 +95,7 @@ public class CodingService {
         this.accuracyLog = accuracyLog;
         this.scores = scores;
         this.aiProps = props.aiOrDefault();
+        this.usage = usage;
     }
 
     /**
@@ -212,17 +218,30 @@ public class CodingService {
             waiting.remove(examId);
         }
         AnalysisStatus result;
+        UsageMeter meter = new UsageMeter();
+        String errorCode = null;
         try {
-            analyzeNow(examId, force);
+            analyzeNow(examId, force, meter);
             result = new AnalysisStatus("DONE", null);
         } catch (ApiException e) {
+            errorCode = errorCodeOf(e);
             result = new AnalysisStatus("FAILED", e.getMessage());
         } catch (RuntimeException e) {
             log.error("결과지 분석 실패 (검사 {})", examId, e);
+            errorCode = "ERROR";
             result = new AnalysisStatus("FAILED", AI_DOWN);
         }
+        usage.record(AiUsage.CODING, examId, meter, errorCode);
         jobs.put(examId, result);
         progress.remove(examId);
+    }
+
+    /** 관리자 [AI 사용량]에 남기는 실패 이유 */
+    private static String errorCodeOf(ApiException e) {
+        if (AI_QUOTA.equals(e.getMessage())) {
+            return "QUOTA";
+        }
+        return AI_DOWN.equals(e.getMessage()) ? "AI_UNAVAILABLE" : "RECORD_CHANGED";
     }
 
     /** 분석을 시작할 수 있는 상태인지. 검사 완료와 부호 검토 단계에서만 하고, force가 아니면 기존 분석 결과를 덮어쓰지 않는다. */
@@ -240,7 +259,7 @@ public class CodingService {
     }
 
     /** 분석 본체. 반응을 AI에 요청해 부호를 제안받고 검사 기록에 저장한다. 오래 걸리므로 요청 안에서 부르지 않는다. */
-    private ExamDocument analyzeNow(long examId, boolean force) {
+    private ExamDocument analyzeNow(long examId, boolean force, UsageMeter meter) {
         ExamDocument doc = exams.get(examId);
         check(doc, force);
         // 반응을 여러 개 동시에 AI에 요청한다(inksight.ai.concurrency, 기본 10개). 반응 하나가 15초 안팎이라 차례로 하면 너무 길다
@@ -249,10 +268,11 @@ public class CodingService {
         int threads = Math.min(aiProps.threads(), Math.max(1, responses.size()));
         AnalysisProgress p = new AnalysisProgress(responses.size(), threads, System.currentTimeMillis());
         progress.put(examId, p);
+        meter.start(responses.size());
         try (ExecutorService pool = Executors.newFixedThreadPool(threads)) {
             List<Future<Coding>> jobs = responses.stream().map(r -> pool.submit(() -> {
                 long t0 = System.nanoTime();
-                Coding c = codeOne(doc, r);
+                Coding c = codeOne(doc, r, meter);
                 p.finished((System.nanoTime() - t0) / 1_000_000);
                 return c;
             })).toList();
@@ -313,9 +333,9 @@ public class CodingService {
      * 반응 하나의 부호 제안. AI 서버에 연결할 수 없으면 분석 전체를 멈추지만(AiUnavailableException),
      * 그 밖의 예상치 못한 오류(규칙 검사·부호 조립 중 버그 등)는 그 반응만 "AI 제안 없음"으로 두고 나머지 반응은 계속한다.
      */
-    private Coding codeOne(ExamDocument doc, Response r) {
+    private Coding codeOne(ExamDocument doc, Response r, UsageMeter meter) {
         try {
-            return suggestAndCheck(doc, r);
+            return suggestAndCheck(doc, r, meter);
         } catch (CodingAi.AiUnavailableException e) {
             throw e;
         } catch (RuntimeException e) {
@@ -332,7 +352,7 @@ public class CodingService {
         }
     }
 
-    private Coding suggestAndCheck(ExamDocument doc, Response r) {
+    private Coding suggestAndCheck(ExamDocument doc, Response r, UsageMeter meter) {
         Coding c = new Coding();
         LocationJudge.Result loc = judge.judge(r.getCard(), r.isWholeW(), r.getMarks());
         c.setLocation(loc.location());
@@ -352,9 +372,16 @@ public class CodingService {
         for (int i = 0; i < ai.maxTries() && s == null; i++) {
             try {
                 s = ai.suggest(request);
+                meter.answered(s.aiModel(), s.promptVersion(), s.usage());
             } catch (CodingAi.AiUnavailableException e) {
+                if (e instanceof CodingAi.AiQuotaExceededException quota) {
+                    meter.add(quota.usage());
+                }
                 throw e;
             } catch (RuntimeException e) {
+                if (e instanceof CodingAi.NoSuggestionException none) {
+                    meter.add(none.usage());
+                }
                 // 반응 원문이 예외 메시지에 섞이지 않도록 메시지만 남긴다
                 log.warn("AI 부호 제안 실패 (반응 {}, 시도 {}): {}", r.getNo(), i + 1, e.getMessage());
             }

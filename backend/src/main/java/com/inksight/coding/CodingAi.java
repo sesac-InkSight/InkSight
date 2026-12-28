@@ -1,5 +1,6 @@
 package com.inksight.coding;
 
+import com.inksight.usage.UsageMeter;
 import java.util.List;
 
 /**
@@ -61,20 +62,21 @@ public interface CodingAi {
      * @param fqItem         형태질을 정한 표 항목(v4). null이면 표에서 고르지 못해 AI가 형태질을 직접 정했다
      * @param uncertainFields AI가 숙련 채점자와 다를 가능성이 높다고 본 칸(v4 review_hints): dq, det, fq, pair, cont, p, z, sp, s
      * @param alternatives    uncertainFields 칸마다 두 번째로 그럴듯한 값
+     * @param usage           쓴 토큰과 추정 금액. 실제 호출이 없으면(더미) null
      */
     record Suggestion(String dq, List<String> determinants, String fq, boolean pair, List<String> contents,
                       boolean popular, String zActivity, List<String> specials, boolean space, String evidence,
                       double confidence, String responseMasked, String reasonMasked, String aiModel,
                       String promptVersion, String fqItem,
-                      List<String> uncertainFields, List<Alternative> alternatives) {
+                      List<String> uncertainFields, List<Alternative> alternatives, UsageMeter.Usage usage) {
 
-        /** 확인 필요 칸과 대안이 없는 제안(더미 AI 등) */
+        /** 확인 필요 칸, 대안, 사용량이 없는 제안(더미 AI 등) */
         public Suggestion(String dq, List<String> determinants, String fq, boolean pair, List<String> contents,
                           boolean popular, String zActivity, List<String> specials, boolean space, String evidence,
                           double confidence, String responseMasked, String reasonMasked, String aiModel,
                           String promptVersion, String fqItem) {
             this(dq, determinants, fq, pair, contents, popular, zActivity, specials, space, evidence, confidence,
-                    responseMasked, reasonMasked, aiModel, promptVersion, fqItem, List.of(), List.of());
+                    responseMasked, reasonMasked, aiModel, promptVersion, fqItem, List.of(), List.of(), null);
         }
     }
 
@@ -83,8 +85,20 @@ public interface CodingAi {
 
     /** AI가 이 반응에 답하지 못함(형식 오류·거절 등). 그 반응만 "AI 제안 없음"으로 둔다. */
     class NoSuggestionException extends RuntimeException {
+        /** 실패했어도 이미 쓴 토큰. 모르면 null */
+        private final transient UsageMeter.Usage usage;
+
         public NoSuggestionException(String message) {
+            this(message, null);
+        }
+
+        public NoSuggestionException(String message, UsageMeter.Usage usage) {
             super(message);
+            this.usage = usage;
+        }
+
+        public UsageMeter.Usage usage() {
+            return usage;
         }
     }
 
@@ -97,8 +111,16 @@ public interface CodingAi {
 
     /** AI 회사 사용 한도·잔액 초과(AI 서버 503). 다른 반응도 모두 실패하므로 분석 전체를 멈추고 이유를 알린다. */
     class AiQuotaExceededException extends AiUnavailableException {
-        public AiQuotaExceededException(String message, Throwable cause) {
+        /** 한도에 걸리기 전에 이미 쓴 토큰. 모르면 null */
+        private final transient UsageMeter.Usage usage;
+
+        public AiQuotaExceededException(String message, Throwable cause, UsageMeter.Usage usage) {
             super(message, cause);
+            this.usage = usage;
+        }
+
+        public UsageMeter.Usage usage() {
+            return usage;
         }
     }
 }

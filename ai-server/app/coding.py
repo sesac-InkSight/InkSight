@@ -20,8 +20,9 @@ from dataclasses import dataclass, field
 from .config import Settings
 from .llm import FatalLLMError, LLMClient, QuotaExceededError, RetryableLLMError
 from .masking import mask
+from .pricing import calculate_cost
 from .prompts import Prompt
-from .schemas import SuggestRequest, SuggestResponse
+from .schemas import SuggestRequest, SuggestResponse, Usage
 from . import cues, rules
 from .symbols import MAX_UNCERTAIN, ROMAN, OutputFormatError, output_schema, validate_output
 
@@ -33,10 +34,12 @@ MAX_RETRY_AFTER = 60.0
 
 class SuggestFailed(Exception):
     """다시 요청해도 부호 제안을 만들지 못함(→ 502)."""
+    usage: Usage | None = None  # 실패했어도 이미 쓴 토큰
 
 
 class QuotaExceeded(Exception):
     """LLM 회사 사용 한도·잔액 초과(→ 503). 다른 반응도 모두 실패하므로 Spring은 분석 전체를 멈춘다."""
+    usage: Usage | None = None
 
 
 @dataclass
@@ -333,10 +336,24 @@ async def suggest_raw(req: SuggestRequest, client: LLMClient, prompt: Prompt, s:
     return out, response_masked, reason_masked
 
 
+def usage_of(model: str, trace: Trace) -> Usage | None:
+    u = trace.usage
+    if not u:
+        return None
+    cached = u.get("cache_read", 0)
+    total = u.get("input", 0) + cached + u.get("cache_write", 0)
+    output = u.get("output", 0)
+    return Usage(model=model, input_tokens=total, cached_tokens=cached, output_tokens=output,
+                 cost_usd=calculate_cost(model, total, output, cached))
+
+
 async def suggest(req: SuggestRequest, client: LLMClient, prompt: Prompt, s: Settings) -> SuggestResponse:
     trace = Trace()
     try:
         out, response_masked, reason_masked = await suggest_raw(req, client, prompt, s, trace)
+    except (SuggestFailed, QuotaExceeded) as e:
+        e.usage = usage_of(client.model, trace)
+        raise
     finally:
         # 시간 제한 값을 정하려고 걸린 시간·횟수·토큰만 남긴다(반응 원문은 남기지 않음)
         log.info("coding exam=%s no=%s card=%s attempts=%s seconds=%.2f usage=%s rechecked=%s "
@@ -353,4 +370,5 @@ async def suggest(req: SuggestRequest, client: LLMClient, prompt: Prompt, s: Set
         fq_item=out.get("fq_item"), uncertain_fields=out.get("uncertain", []),
         alternatives=out.get("alternatives", []),
         p_item=out.get("p_item"), p_source=out.get("p_source", "ai"),
+        usage=usage_of(client.model, trace),
     )

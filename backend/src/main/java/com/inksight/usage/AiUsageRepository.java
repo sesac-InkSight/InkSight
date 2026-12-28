@@ -1,0 +1,50 @@
+package com.inksight.usage;
+
+import java.math.BigDecimal;
+import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface AiUsageRepository extends JpaRepository<AiUsage, Long> {
+    /** 이용자·모델·결과로 묶은 합계. 전체 합계와 이용자별·모델별 표를 모두 이것으로 만든다 */
+    interface Sum {
+        Long getUserId();
+
+        String getAiModel();
+
+        String getStatus();
+
+        long getRequests();
+
+        long getResponses();
+
+        long getFailedResponses();
+
+        long getInputTokens();
+
+        long getCachedTokens();
+
+        long getOutputTokens();
+
+        /** 단가를 모르는 요청만 있으면 null */
+        BigDecimal getCostUsd();
+
+        /** 토큰은 썼는데 단가를 몰라 금액에서 빠진 요청 수 */
+        long getUnpriced();
+    }
+
+    @Query("""
+            select u.userId as userId, u.aiModel as aiModel, u.status as status, count(u) as requests,
+              sum(u.totalCount) as responses, sum(u.failedCount) as failedResponses,
+              sum(u.inputTokens) as inputTokens, sum(u.cachedTokens) as cachedTokens,
+              sum(u.outputTokens) as outputTokens, sum(u.costUsd) as costUsd,
+              sum(case when u.costUsd is null and u.inputTokens > 0 then 1 else 0 end) as unpriced
+            from AiUsage u group by u.userId, u.aiModel, u.status""")
+    List<Sum> sums();
+
+    @Query("select u from AiUsage u where :status is null or u.status = :status order by u.id desc")
+    Page<AiUsage> search(@Param("status") String status, Pageable pageable);
+}

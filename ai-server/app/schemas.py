@@ -48,6 +48,15 @@ class Alternative(BaseModel):
     value: str
 
 
+class Usage(BaseModel):
+    """요청 1건에 쓴 토큰(다시 요청한 것까지 더함)과 추정 금액. 응답을 받지 못한 요청은 토큰 수를 알 수 없어 빠진다"""
+    model: str
+    input_tokens: int  # 캐시에서 읽은 토큰도 포함
+    cached_tokens: int
+    output_tokens: int
+    cost_usd: float | None = None  # 단가를 모르는 모델이면 null
+
+
 class SuggestResponse(BaseModel):
     exam_id: int
     response_no: int
@@ -74,11 +83,13 @@ class SuggestResponse(BaseModel):
     # 프로그램이 정함)이면 Spring이 글자 맞추기로 다시 보지 않는다. "ai"면 모델이 정한 값
     p_item: str | None = None
     p_source: str = "ai"
+    usage: Usage | None = None
 
 
 class ErrorBody(BaseModel):
     message: str
     ai_called: bool | None = None  # False면 AI를 부르기 전에 거절한 것(사진 읽기·불러오기)
+    usage: Usage | None = None  # 실패했어도 이미 쓴 토큰(부호 제안)
 
 
 class OcrResponse(BaseModel):

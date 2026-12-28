@@ -109,11 +109,13 @@ def create_app(
     async def suggest(req: SuggestRequest):
         try:
             return await coding.suggest(req, llm, current_prompt(), s)
-        except coding.QuotaExceeded:
+        except coding.QuotaExceeded as e:
             log.error("LLM 사용 한도 초과: 관리자가 API 키 한도를 올려야 합니다")
-            return JSONResponse(status_code=503, content={"message": "AI 사용 한도를 넘었습니다."})
-        except coding.SuggestFailed:
-            return JSONResponse(status_code=502, content={"message": "AI 부호 제안을 만들지 못했습니다."})
+            body = ErrorBody(message="AI 사용 한도를 넘었습니다.", usage=e.usage)
+            return JSONResponse(status_code=503, content=body.model_dump(exclude_none=True))
+        except coding.SuggestFailed as e:
+            body = ErrorBody(message="AI 부호 제안을 만들지 못했습니다.", usage=e.usage)
+            return JSONResponse(status_code=502, content=body.model_dump(exclude_none=True))
 
     @app.post("/report/hwpx", responses={422: {"model": ErrorBody}, 500: {"model": ErrorBody}})
     async def report_hwpx(req: hwpx_export.HwpxRequest):
