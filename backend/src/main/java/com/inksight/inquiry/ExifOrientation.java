@@ -1,4 +1,4 @@
-package com.inksight.ocr;
+package com.inksight.inquiry;
 
 import java.awt.Color;
 import java.awt.geom.AffineTransform;

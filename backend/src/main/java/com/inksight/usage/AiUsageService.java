@@ -6,7 +6,6 @@ import com.inksight.admin.CurrentUser;
 import com.inksight.exam.ExamDtos.PageResult;
 import com.inksight.exam.ExamFile;
 import com.inksight.exam.ExamFileRepository;
-import com.inksight.ocr.OcrQuota;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -75,7 +74,7 @@ public class AiUsageService {
 
     /** 반응을 나누지 않는 요청의 실패 이유. code는 각 기능이 쓰는 오류 코드 */
     public static String failure(String code) {
-        return "QUOTA_EXCEEDED".equals(code) || OcrQuota.PROVIDER_EXHAUSTED.equals(code) ? "QUOTA" : "AI_FAILED";
+        return "QUOTA_EXCEEDED".equals(code) || "AI_QUOTA_EXHAUSTED".equals(code) ? "QUOTA" : "AI_FAILED";
     }
 
     /** AI 요청 하나를 남긴다. 남기지 못해도 하던 일은 계속한다. AI를 부르기 전에 끝난 분석은 남기지 않는다. */

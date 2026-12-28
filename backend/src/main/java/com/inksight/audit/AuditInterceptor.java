@@ -20,7 +20,7 @@ import org.springframework.web.servlet.HandlerMapping;
  * 화면이 계속 불러 대는 상태 확인과 검색 추천어는 남기지 않는다. 자동 저장은 같은 검사에 5분에 한 번만 남긴다.
  */
 public class AuditInterceptor implements HandlerInterceptor {
-    private static final Pattern POLLING = Pattern.compile("/api/ocr/(\\d+|status)|/api/exams/\\d+/analysis/status|/api/exams/suggest");
+    private static final Pattern POLLING = Pattern.compile("/api/exams/\\d+/analysis/status|/api/exams/suggest");
     private static final Duration AUTOSAVE_GAP = Duration.ofMinutes(5);
     private static final int MAX_PATH = 200;
 

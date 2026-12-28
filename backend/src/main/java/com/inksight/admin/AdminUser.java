@@ -49,10 +49,6 @@ public class AdminUser {
     @Column(name = "enroll_at", nullable = false)
     private LocalDateTime enrollAt;
 
-    /** 사진 읽기 개인정보 수집에 동의한 때. 동의하기 전에는 null */
-    @Column(name = "ocr_consent_at")
-    private LocalDateTime ocrConsentAt;
-
     /** 가입하며 이용약관과 개인정보 수집·이용에 동의한 때. 관리자와 예전 계정은 null */
     @Column(name = "terms_agreed_at")
     private LocalDateTime termsAgreedAt;
