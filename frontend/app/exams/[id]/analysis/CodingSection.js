@@ -71,7 +71,7 @@ export default function CodingSection({ doc, setDoc, busy, run, onLeaveWarning }
     };
   }, []);
   const startAnalysis = async (start) => {
-    setProgress({ total: doc.responses.length, done: 0, receivedAt: Date.now() });
+    setProgress({ total: doc.responses.length, done: 0, since: Date.now() });
     try {
       if (await pollAnalysis(start)) notify("AI 부호 제안이 끝났습니다", "화면에서 반응마다 확인해 주세요.");
     } catch (e) {
@@ -87,7 +87,7 @@ export default function CodingSection({ doc, setDoc, busy, run, onLeaveWarning }
       start,
       status: () => api.analysisStatus(id),
       fetchResult: () => api.getAnalysis(id),
-      onProgress: (s) => setProgress({ ...s, receivedAt: Date.now() }),
+      onProgress: (s) => setProgress({ ...s, since: Date.now() }),
       alive: () => alive.current,
     });
     if (done) setDoc(done);
@@ -177,13 +177,11 @@ export default function CodingSection({ doc, setDoc, busy, run, onLeaveWarning }
     {progress && (
       <AiProgress
         title="AI가 부호를 제안하고 있습니다"
+        since={progress.since}
         done={progress.done}
         total={progress.total}
-        elapsedMs={progress.elapsedMs}
-        expectedMs={progress.expectedMs}
-        receivedAt={progress.receivedAt}
+        running={progress.running}
         ahead={progress.ahead}
-        waiting={progress.waiting}
         waitMs={progress.waitMs}
       />
     )}

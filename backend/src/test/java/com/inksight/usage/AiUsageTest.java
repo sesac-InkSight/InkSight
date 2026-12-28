@@ -55,10 +55,16 @@ class AiUsageTest {
         report.answered("gpt-6.1-terra", "v16", usage("0.03"));
         service.record(AiUsage.REPORT, 1, report, null);
         AiUsageService.Summary after = service.summary();
+        assertThat(service.recentCodings()).isEmpty(); // 모두 성공한 부호화만 대기 시간 계산에 쓴다(보고서, 실패, 시연용은 빼고)
         assertThat(after.remainingUsd()).isEqualByComparingTo("29.97");
         assertThat(after.byFeature()).extracting(AiUsageService.Total::label).containsExactlyInAnyOrder("CODING", "REPORT");
         assertThat(after.exams()).isEqualTo(2); // 검사 1에서 부호화와 보고서를 썼어도 검사는 하나다
         assertThat(after.byDay()).singleElement().satisfies(d -> assertThat(d.byFeature()).isEqualTo(after.byFeature()));
+        UsageMeter done = new UsageMeter();
+        done.start(1);
+        done.answered("gpt-6.1-terra", "7", usage("0.01"));
+        service.record(AiUsage.CODING, 4, done, null);
+        assertThat(service.recentCodings()).extracting(AiUsage::getExamId).containsExactly(4L);
         assertThat(service.requests("PARTIAL", 0, 20).items()).singleElement()
                 .satisfies(r -> assertThat(r.failedCount()).isEqualTo(1));
     }
