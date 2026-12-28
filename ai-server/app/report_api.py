@@ -7,6 +7,7 @@
 요청 형식 오류와 ReportError를 먼저 받아 기존 형식으로 돌려준다(ReportRoute). 팀 main.py를 고치지 않아도 된다.
 """
 import logging
+import os
 
 from fastapi import APIRouter, Request
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -25,6 +26,17 @@ from .report_schemas import ReportDraftRequest, ReportDraftResponse
 log = logging.getLogger("inksight.report")
 
 DRAFT_PATH = "/internal/reports/draft"
+
+# 해석 자료 선택. 비우면 기존 v16 자료, refined3은 v16-cm3, refined4는 v16-cm4로 표시한다.
+# composed는 LLM 없이 서버가 조립하고 compose-1로 표시한다
+CONTROL_MATERIAL_ENV = "AI_REPORT_CONTROL_MATERIAL"
+
+
+def control_material_setting() -> str:
+    value = (os.getenv(CONTROL_MATERIAL_ENV) or "base").strip().lower()
+    if value not in ("base", "refined3", "refined4", "composed"):
+        raise ValueError(f"{CONTROL_MATERIAL_ENV}는 base, refined3, refined4, composed 가운데 하나여야 합니다: {value}")
+    return value
 
 
 def report_error_response(exc: report.ReportError) -> JSONResponse:
@@ -88,8 +100,9 @@ def create_report_router(
 ) -> APIRouter:
     s = settings or report.report_settings()
     prompt = load_report_prompt(s.prompts_dir)
-    log.info("보고서 API 준비: provider=%s model=%s prompt=%s (%s)",
-             s.provider, client.model if client else s.model, prompt.label, prompt.fingerprint)
+    control_material = control_material_setting()
+    log.info("보고서 API 준비: provider=%s model=%s prompt=%s (%s) control_material=%s",
+             s.provider, client.model if client else s.model, prompt.label, prompt.fingerprint, control_material)
 
     # LLM 클라이언트는 첫 요청 때 만든다. 키가 없어도 팀 서버(부호 제안·OCR)는 켜지게 하려고.
     holder = {"client": client}
@@ -110,7 +123,10 @@ def create_report_router(
         response_model=ReportDraftResponse
     )
     async def generate_report(request: ReportDraftRequest):
-        return await report.generate_report_draft(request, get_client(), prompt, s)
+        # 서버 조립은 LLM을 쓰지 않으므로 키가 없어도 된다
+        client = None if control_material == "composed" else get_client()
+        return await report.generate_report_draft(request, client, prompt, s,
+                                                  control_material=control_material)
 
     router.include_router(create_report_judge_router(
         judge_client, judge_settings(report_provider=s.provider)))
