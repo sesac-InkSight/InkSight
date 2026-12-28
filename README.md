@@ -41,6 +41,7 @@ git clone <저장소 주소> && cd InkSight
 - **AI 서버 인증**: 백엔드는 `X-Internal-Token` 헤더로 공유 비밀(`AI_SERVER_TOKEN`)을 보내고, AI 서버는 값이 다르면 401로 거절한다. 같은 값을 루트 `.env`에 넣으면 `./dev.sh`가 두 서버에 함께 넘긴다(만들기: `openssl rand -hex 32`). 비우면 인증 없이 돌며 개발용이다. `./dev.sh`는 AI 서버를 `127.0.0.1`에만 연다. 다른 컴퓨터에서 닿는 곳(`--host 0.0.0.0`, 서버 배포)에서는 반드시 토큰을 채운다.
 - 백엔드를 IntelliJ 등에서 따로 켜면 `.env`를 읽지 않는다. 필요한 값은 실행 구성의 환경 변수에 넣고, **이름 앞뒤에 공백이 들어가지 않게** 한다(공백이 있으면 다른 이름이 되어 값이 무시된다).
 - DB 프로필: 기본은 H2(`h2`), 내 PC의 MySQL은 `SPRING_PROFILES_ACTIVE=local`, 서버는 `mysql`.
+- 자동 로그인 : 기본은 14일. `INKSIGHT_REMEMBER_ME_DURATION` 값을 바꿔서 조절 가능하다.
 
 ### 4. 데이터와 암호화
 
@@ -125,6 +126,7 @@ cd backend
   | `V12__exam_report_judge.sql` | 보고서 평가 이력(`exam_report_judge`) |
   | `V13__inquiry_image.sql` | 문의에 첨부한 이미지(`inquiry_image`) |
   | `V18__ai_usage.sql` | AI 사용량과 쓸 수 있는 금액(`ai_usage`, `ai_budget`) |
+  | `V22__remember_token.sql` | 자동 로그인을 위한 토큰 테이블 추가(`remember_token`) |
 
 - 시연용 더미데이터는 `db/demo/V19__demo_data.sql`이 넣는다. 시연 계정과 부호화까지 끝난 검사 5건(`DEMO-01`~`DEMO-05`)이다.
   - 개발용 `h2`, `local` 프로필에서만 적용한다. 운영(`mysql`)에는 들어가지 않는다.
