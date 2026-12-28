@@ -20,6 +20,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -62,7 +63,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http, Environment env) {
+    CsrfTokenRepository csrfTokenRepository(Environment env) {
         // CSRF 쿠키도 세션 쿠키와 같은 SameSite·Secure를 쓴다. 다르면 다른 도메인의 화면에서 쿠키가 오지 않는다
         String sameSite = env.getProperty("server.servlet.session.cookie.same-site", "lax");
         boolean secure = "true".equalsIgnoreCase(env.getProperty("server.servlet.session.cookie.secure"));
@@ -73,6 +74,11 @@ public class SecurityConfig {
                 cookie.secure(true);
             }
         });
+        return csrfTokens;
+    }
+
+    @Bean
+    SecurityFilterChain filterChain(HttpSecurity http, CsrfTokenRepository csrfTokens) {
         http
                 .cors(Customizer.withDefaults())
                 .csrf(c -> {
