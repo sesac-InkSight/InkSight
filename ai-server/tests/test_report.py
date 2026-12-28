@@ -87,7 +87,7 @@ def test_draft_returns_ai_fields_and_values(client, fake):
     response = client.post(DRAFT_URL, json=fake.valid_request)
     body = response.json()
 
-    assert set(body.keys()) == {"content", "evidenceScores", "model", "promptVersion"}
+    assert set(body.keys()) == {"content", "evidenceScores", "model", "promptVersion", "usage"}
     assert body["content"] == fake.profile.body("테스트용 AI 보고서입니다.")
     assert body["evidenceScores"] == [
         {

@@ -4,6 +4,9 @@ import com.inksight.common.ApiException;
 import com.inksight.exam.ExamReportJudge;
 import com.inksight.exam.ExamReportJudgeStorage;
 import com.inksight.exam.ExamService;
+import com.inksight.usage.AiUsage;
+import com.inksight.usage.AiUsageService;
+import com.inksight.usage.UsageMeter;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -16,6 +19,7 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.MissingNode;
 
 /**
  * AI 원본 보고서 평가 및 평가 이력 조회 (#97).
@@ -33,14 +37,17 @@ public class ReportJudgeService {
     private final ExamService exams;
     private final ExamReportJudgeStorage storage;
     private final ServerReportJudge judge;
+    private final AiUsageService usage;
 
     /** 평가 중인 검사. 보고서 생성(ReportService)과 같이 서버가 한 대일 때만 중복을 막는다 */
     private final Set<Long> evaluatingExamIds = ConcurrentHashMap.newKeySet();
 
-    public ReportJudgeService(ExamService exams, ExamReportJudgeStorage storage, ServerReportJudge judge) {
+    public ReportJudgeService(ExamService exams, ExamReportJudgeStorage storage, ServerReportJudge judge,
+                              AiUsageService usage) {
         this.exams = exams;
         this.storage = storage;
         this.judge = judge;
+        this.usage = usage;
     }
 
     /** 이력에 남긴 평가 한 번. 평가가 실패해도 이력은 남으므로 succeeded로 가린다 */
@@ -87,9 +94,11 @@ public class ReportJudgeService {
         }
         try {
             ExamReportJudgeStorage.Snapshot input = storage.snapshot(examId);
+            UsageMeter meter = UsageMeter.single();
             // 여기서는 트랜잭션도 행 잠금도 없다. 몇 분이 걸려도 다른 저장을 막지 않는다
             ServerReportJudge.Evaluation e = judge.evaluate(
                     examId, input.summary(), input.content(), input.basis(), input.promptVersion());
+            record(examId, e, meter);
             Long judgeId;
             try {
                 judgeId = e.succeeded()
@@ -112,6 +121,24 @@ public class ReportJudgeService {
         } finally {
             evaluatingExamIds.remove(examId);
         }
+    }
+
+    /** 관리자 [AI 사용량]에 남긴다. 평가 이력은 검사를 지우면 함께 지워지지만 이 기록은 남는다 */
+    private void record(long examId, ServerReportJudge.Evaluation e, UsageMeter meter) {
+        JsonNode m = e.metadata() == null ? MissingNode.getInstance() : e.metadata();
+        JsonNode u = m.path("usage");
+        String model = m.path("judge_model").asString(null);
+        UsageMeter.Usage used = u.path("input_tokens").isNumber()
+                ? new UsageMeter.Usage(model, u.path("input_tokens").asLong(), u.path("cached_tokens").asLong(0),
+                        u.path("output_tokens").asLong(0),
+                        u.path("estimated_cost_usd").isNumber() ? u.path("estimated_cost_usd").decimalValue() : null)
+                : null;
+        if (e.succeeded()) {
+            meter.answered(model, m.path("judge_prompt_version").asString(null), used);
+        } else {
+            meter.add(used);
+        }
+        usage.record(AiUsage.JUDGE, examId, meter, e.succeeded() ? null : AiUsageService.failure(e.errorCode()));
     }
 
     public List<HistoryItem> history(long examId) {

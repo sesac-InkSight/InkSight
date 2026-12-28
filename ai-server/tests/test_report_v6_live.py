@@ -172,7 +172,7 @@ def test_live_v6_replay_is_200(fake, clean_env):
     client = TestClient(create_app(report_settings(backoff=0.0), fake))
     r = replay(client, fake)
     assert r.status_code == 200, r.text
-    assert r.json() == LIVE_V6["http_body"]
+    assert r.json() == {**LIVE_V6["http_body"], "usage": None}
     assert fake.calls == 1
     assert_v6_user_message(fake.last_user)
 
@@ -188,7 +188,7 @@ def test_live_v6_replay_through_team_app_is_200(fake, clean_env):
     ))
     r = replay(team, fake)
     assert r.status_code == 200, r.text
-    assert r.json() == LIVE_V6["http_body"]
+    assert r.json() == {**LIVE_V6["http_body"], "usage": None}
     assert fake.calls == 1
     assert_v6_user_message(fake.last_user)
 
@@ -316,4 +316,4 @@ def test_openai_sdk_receives_max_output_tokens_4096_and_replays_live_v6(clean_en
     assert kwargs["max_output_tokens"] == 4096
     assert kwargs["model"] == "gpt-4.1-mini"
     assert kwargs["store"] is False
-    assert draft.model_dump() == LIVE_V6["http_body"]
+    assert draft.model_dump() == {**LIVE_V6["http_body"], "usage": None}

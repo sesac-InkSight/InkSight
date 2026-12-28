@@ -71,7 +71,7 @@ class ServerReportAiTokenTest {
     private ServerReportAi real(String token) {
         String url = "http://127.0.0.1:" + server.getAddress().getPort();
         AppProperties.Ai ai = new AppProperties.Ai("server", url, 10, null, null, null, null, token);
-        return new ServerReportAi(new AppProperties(null, null, null, null, ai));
+        return new ServerReportAi(new AppProperties(null, null, null, null, ai), null);
     }
 
     private static Map<String, Object> summary() {

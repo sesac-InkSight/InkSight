@@ -1071,7 +1071,7 @@ def test_F_v7_api_does_not_use_v11_inputs(monkeypatch):
     response = post(client)
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == {"content", "evidenceScores", "model", "promptVersion"}
+    assert set(body) == {"content", "evidenceScores", "model", "promptVersion", "usage"}
     assert body["promptVersion"] == "v7"
     assert "[해석 규칙 판단 결과]" in fake.last_user
     assert "[서버 검증 해석 계획]" not in fake.last_user
@@ -1084,7 +1084,7 @@ def test_F_v11_api_success(monkeypatch):
     response = post(client)
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == {"content", "evidenceScores", "model", "promptVersion"}
+    assert set(body) == {"content", "evidenceScores", "model", "promptVersion", "usage"}
     assert body["promptVersion"] == "v11"
     assert body["model"] == settings().model
     assert body["content"] == NORMAL_CONTENT

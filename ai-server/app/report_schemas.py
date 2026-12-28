@@ -8,6 +8,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from .schemas import Usage
+
 
 class ReportDraftRequest(BaseModel):
     examId: int = Field(gt=0)
@@ -34,6 +36,7 @@ class ReportDraftResponse(BaseModel):
     evidenceScores: list[EvidenceSection] = Field(min_length=1)
     model: str
     promptVersion: str
+    usage: Usage | None = None  # 쓴 토큰과 추정 금액
 
 
 # OpenAI strict 구조화 출력은 모든 칸을 required로 두고 additionalProperties를 막아야 한다.

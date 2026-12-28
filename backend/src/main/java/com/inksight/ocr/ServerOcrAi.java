@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.inksight.common.ApiException;
 import com.inksight.common.AppProperties;
+import com.inksight.usage.AiReplyUsage;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import org.slf4j.Logger;
@@ -32,7 +33,8 @@ public class ServerOcrAi implements OcrAi {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Reply(@JsonProperty("raw_text") String rawText, String model,
-                 @JsonProperty("input_tokens") Long inputTokens, @JsonProperty("output_tokens") Long outputTokens) {}
+                 @JsonProperty("input_tokens") Long inputTokens, @JsonProperty("output_tokens") Long outputTokens,
+                 AiReplyUsage usage) {}
 
     private final RestClient http;
 
@@ -96,7 +98,8 @@ public class ServerOcrAi implements OcrAi {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "AI 서버 응답이 비어 있습니다.");
         }
         return new Result(r.rawText(), r.model() == null ? "server" : r.model(),
-                r.inputTokens() == null ? 0 : r.inputTokens(), r.outputTokens() == null ? 0 : r.outputTokens());
+                r.inputTokens() == null ? 0 : r.inputTokens(), r.outputTokens() == null ? 0 : r.outputTokens(),
+                AiReplyUsage.of(r.usage()));
     }
 
     /** 연결 자체가 안 됐으면 true. 연결한 뒤의 시간 초과·끊김은 AI를 이미 불렀을 수 있어 false */
