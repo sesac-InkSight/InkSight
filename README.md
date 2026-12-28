@@ -126,7 +126,7 @@ cd backend
   | `V12__exam_report_judge.sql` | 보고서 평가 이력(`exam_report_judge`) |
   | `V13__inquiry_image.sql` | 문의에 첨부한 이미지(`inquiry_image`) |
   | `V18__ai_usage.sql` | AI 사용량과 쓸 수 있는 금액(`ai_usage`, `ai_budget`) |
-  | `V21__remember_token.sql` | 자동 로그인을 위한 토큰 테이블 추가(`remember_token`) |
+  | `V22__remember_token.sql` | 자동 로그인을 위한 토큰 테이블 추가(`remember_token`) |
 
 - 시연용 더미데이터는 `db/demo/V19__demo_data.sql`이 넣는다. 시연 계정과 부호화까지 끝난 검사 5건(`DEMO-01`~`DEMO-05`)이다.
   - 개발용 `h2`, `local` 프로필에서만 적용한다. 운영(`mysql`)에는 들어가지 않는다.
