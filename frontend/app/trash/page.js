@@ -45,7 +45,7 @@ export default function TrashPage() {
       <TopBar />
       <main id="main" className="wrap">
         <h1>휴지통</h1>
-        <p>지운 검사는 30일 동안 여기에 있다가 자동으로 완전히 지워집니다. 사진 읽기에 올린 사진은 바로 지워져 되살릴 수 없습니다.</p>
+        <p>지운 검사는 30일 동안 여기에 있다가 자동으로 완전히 지워집니다.</p>
         {error && (
           <div className="error" role="alert">
             {error}

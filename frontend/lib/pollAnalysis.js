@@ -38,7 +38,7 @@ export async function pollAnalysis({
     if (s.status === "NONE") throw new Error("분석이 중단되었습니다. 다시 시도해 주세요.");
     if (s.status === "DONE") return fetchResult();
     if (s.ahead != null) giveUp = now() + POLL_LIMIT_MS;
-    // 진행 중: 끝난 반응 수와 예상 시간을, 차례를 기다리는 중이면 대기 순서와 예상 대기 시간을 진행 창에 넘긴다
+    // 진행 중: 끝난 반응 수를, 차례를 기다리는 중이면 앞의 인원과 예상 대기 시간을 진행 창에 넘긴다
     if (s.total != null) onProgress(s);
   }
 }

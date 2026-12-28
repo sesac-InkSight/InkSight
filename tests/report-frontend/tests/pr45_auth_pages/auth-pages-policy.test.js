@@ -107,7 +107,6 @@ describe("다른 화면의 기존 로그인 이동 정책은 그대로다", () =
   it.each([
     ["/", examCall],
     ["/notices", examCall],
-    ["/exams/1/ocr", examCall],
     ["/account/password", examCall],
     ["/exams/1/analysisx", examCall], // 접두어만 같은 주소는 예외 아님
     ["/exams/abc/analysis", examCall], // 숫자 id 만 예외

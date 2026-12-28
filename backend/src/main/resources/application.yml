@@ -11,7 +11,7 @@ spring:
       max-request-size: 11MB
   mail:
     properties:
-      # JavaMail은 기본이 무한 대기다. 메일 서버가 멈추면 OCR과 같이 쓰는 뒤 작업 스레드가 다 묶이므로 시간 제한을 둔다(ms)
+      # JavaMail은 기본이 무한 대기다. 메일 서버가 멈추면 다른 일과 같이 쓰는 뒤 작업 스레드가 다 묶이므로 시간 제한을 둔다(ms)
       mail.smtp.connectiontimeout: 5000
       mail.smtp.timeout: 10000
       mail.smtp.writetimeout: 10000
@@ -58,9 +58,6 @@ inksight:
   audit-retention-days: ${INKSIGHT_AUDIT_RETENTION_DAYS:730}
   # 접수한 지 이 일수가 지난 문의(첨부 이미지 포함)는 하루에 한 번 지운다. 0이면 지우지 않는다. INKSIGHT_INQUIRY_RETENTION_DAYS로 바꾼다
   inquiry-retention-days: ${INKSIGHT_INQUIRY_RETENTION_DAYS:365}
-  # 개발·시험 중 AI 토큰을 아끼려고 계정당 사진 읽기(OCR) 횟수를 제한한다. [이미지 분석]을 한 번 누를 때 1회(사진은 여러 장 가능). 0이면 제한 없음.
-  # 로그인하지 않으면 사진 읽기를 쓸 수 없고, 관리자 계정은 제한이 없다. 횟수는 DB(ocr_usage)에 남아 서버를 다시 켜도 그대로다. 운영에 낼 때는 INKSIGHT_OCR_LIMIT_PER_ACCOUNT=0
-  ocr-limit-per-account: ${INKSIGHT_OCR_LIMIT_PER_ACCOUNT:5}
   # 한 IP에서 1시간에 할 수 있는 가입 요청 수(실패한 요청도 센다). 병원 전체가 한 IP로 접속해 모자라면 늘린다
   signup-limit-per-ip: ${INKSIGHT_SIGNUP_LIMIT_PER_IP:10}
   # 비밀번호 재설정 메일의 링크 주소는 cors-origins의 첫 주소다. 다르면 환경 변수 INKSIGHT_FRONTEND_URL로 바꾼다
@@ -74,10 +71,6 @@ inksight:
     # server: Python AI 서버(ai-server/)를 부른다. 환경 변수 INKSIGHT_AI_PROVIDER=server
     # AI API 키는 AI 서버 환경 변수에만 둔다. Spring은 키를 모른다.
     provider: dummy
-    # 검사지 사진 읽기(OCR). dummy: 고정 예시 초안 | server: Python AI 서버(/ocr/read). 모델·API 키는 AI 서버가 가진다
-    ocr-provider: dummy
-    # 사진 한 장 시간 제한(초). AI 서버가 최대 3번 요청하므로 넉넉하게
-    ocr-timeout-seconds: 200
     server-url: ${AI_SERVER_URL:http://localhost:8000}
     # AI 서버에 보내는 공유 비밀(X-Internal-Token). AI 서버의 AI_SERVER_TOKEN과 같은 값. 비우면 보내지 않는다(개발용)
     server-token: ${AI_SERVER_TOKEN:}

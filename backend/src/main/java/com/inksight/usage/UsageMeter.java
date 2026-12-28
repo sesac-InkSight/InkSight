@@ -22,7 +22,7 @@ public class UsageMeter {
         this.total = total;
     }
 
-    /** 반응을 나누지 않는 요청(보고서, 평가, 사진 읽기) */
+    /** 반응을 나누지 않는 요청(보고서, 평가) */
     public static UsageMeter single() {
         UsageMeter m = new UsageMeter();
         m.start(1);

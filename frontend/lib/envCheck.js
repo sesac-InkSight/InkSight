@@ -48,7 +48,6 @@ export function checkEnv(texts, env) {
     if (provider === main && get("ai", "AI_API_KEY")) return; // 예전 이름
     need("ai", `AI_API_KEY_${provider.toUpperCase()}`, why);
   };
-  needKey(get("ai", "AI_OCR_PROVIDER").toLowerCase() || main, "사진 읽기·불러오기");
   if (get("root", "INKSIGHT_AI_PROVIDER") === "server") needKey(main, "AI 부호 제안");
   if (get("root", "INKSIGHT_AI_REPORT_PROVIDER") === "server") {
     needKey(get("ai", "AI_REPORT_PROVIDER").toLowerCase() || "openai", "AI 보고서 초안");

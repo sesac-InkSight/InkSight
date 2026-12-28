@@ -1,6 +1,6 @@
 # InkSight AI 서버
 
-Spring이 부르는 내부 API(FastAPI, 포트 8000). 부호 제안, 검사지 사진 읽기, 보고서 초안 생성, 보고서 평가, HWPX 생성을 맡는다. 외부에 열지 않는다.
+Spring이 부르는 내부 API(FastAPI, 포트 8000). 부호 제안, 보고서 초안 생성, 보고서 평가, HWPX 생성을 맡는다. 외부에 열지 않는다.
 아래 그림은 부호 제안의 흐름이다. 보고서는 "보고서 AI 초안 생성"을 본다.
 AI 담당이 아닌 팀원은 켜지 않아도 된다. Spring의 기본값(`inksight.ai.provider: dummy`)이 가짜 응답으로 동작한다.
 
@@ -31,8 +31,6 @@ AI_SERVER_URL=http://localhost:8000
 ```
 
 - API 키는 `.env`(AI 서버)에만 둔다. Spring과 브라우저는 키를 모른다.
-- 검사지 사진 읽기를 Google Gemini로 쓰려면 `ai-server/.env`에 `AI_OCR_PROVIDER=gemini`, `AI_API_KEY_GEMINI=…`를 넣고 AI 서버를 다시 켠다(모델은 기본 `gemini-2.5-pro`, `AI_OCR_MODEL_GEMINI`로 바꾼다. 추론 강도는 `AI_OCR_EFFORT`로 정하며 비우면 모델 기본값). Gemini는 사진 읽기 전용이라 `AI_PROVIDER`에는 쓸 수 없다. 켠 뒤 `GET /health`의 `ocr_provider`·`ocr_model`로 확인한다. 아직 실제 Gemini 호출로는 시험하지 못했다.
-- 검사지 사진 읽기만 Claude Sonnet으로 쓰려면 `ai-server/.env`에 `AI_OCR_PROVIDER=anthropic`, `AI_API_KEY_ANTHROPIC=…`(모델은 기본 `claude-sonnet-5-5`)를 넣고 AI 서버를 다시 켠다. 부호 제안 쪽 `AI_PROVIDER`는 그대로 둘 수 있다. 백엔드는 `INKSIGHT_AI_OCR_PROVIDER=server`로 켠다. 켠 뒤 `GET /health`의 `ocr_provider`·`ocr_model`로 확인한다.
 - 서버 로그에는 걸린 시간·요청 횟수·토큰만 남기고 반응 원문은 남기지 않는다.
 - 상태 확인: `GET /health` (회사, 모델, 프롬프트 버전과 지문)
 
@@ -40,10 +38,8 @@ AI_SERVER_URL=http://localhost:8000
 
 | 위치 | 내용 |
 |---|---|
-| `app/main.py` | `POST /coding/suggest`, `POST /ocr/read`, `POST /report/hwpx`, `GET /health`. 보고서 초안·평가 라우터 등록 |
+| `app/main.py` | `POST /coding/suggest`, `POST /report/hwpx`, `GET /health`. 보고서 초안·평가 라우터 등록 |
 | `app/coding.py` | 가리기 → LLM 호출 → 형식 검사 → 재요청 규칙 |
-| `app/ocr.py`, `prompts/ocr-v1.md` | 검사지 사진 읽기: `POST /ocr/read`(JPEG 바이트 → 초안 JSON 글). 재요청은 최대 3번, 분량 초과(422)·거절(502)·한도 초과(503)는 다시 요청하지 않음. 신뢰도가 `AI_OCR_REVIEW_CONFIDENCE`(기본 0.95) 미만인 행은 "확인 필요"로 표시한다 |
-| `app/document.py`, `prompts/import-v1.md` | 불러오기: `POST /import/read?ext=`(docx·hwpx·pdf·txt 바이트). 글자만 뽑아 개인정보를 가린 뒤 사진 읽기와 같은 모델로 보낸다. 그림은 읽지 않는다 |
 | `app/llm.py` | Anthropic, OpenAI, 가짜(fake) 호출. 시스템 지시문 캐싱 |
 | `app/symbols.py` | 허용 기호 목록, LLM 출력 JSON Schema, 형식 검사 |
 | `app/masking.py` | 실명·기관명·연락처·주민번호 가리기 |
@@ -53,7 +49,6 @@ AI_SERVER_URL=http://localhost:8000
 | `eval/run_gold.py` | 정답 세트 평가: 완전 일치율, 항목별 정확도, P/R/F1, kappa, 확신도 구간, 시간, 비용, 지난 결과와 비교 |
 | `eval/promptfooconfig.yaml` | Promptfoo로 여러 모델·버전을 한 표로 비교 |
 | `eval/feedback_report.py` | 사용 기록(ai_feedback) 오류 분석, few-shot 후보 추출 |
-| `eval/check_openai_ocr.py` | 사진 읽기를 OpenAI로 쓰기 전 확인: 가짜 데이터 사진 한 장으로 실제 호출을 한 번 보내 JSON 모양을 검사한다(`--provider fake`는 호출 없이 스크립트만 시험) |
 | `eval/results/`, `eval/out/` | 평가 산출물. 새 결과·로그는 git이 무시한다(실행할 때마다 늘어나고 다시 만들 수 있다). 기준선으로 남길 결과만 `git add -f eval/results/파일.json`으로 올린다. `feedback_report.py`가 만드는 분석(`feedback-report.md`, `fewshot-candidates.jsonl`)은 내담자 글이 들어갈 수 있어 올리지 않는다 |
 
 ## 정답 세트 평가
@@ -103,7 +98,7 @@ python -m pytest
 
 임상심리사가 확정한 구조적 요약표를 바탕으로 AI 보고서 초안과 해석에 사용한 근거 점수를 생성한다.
 
-보고서 AI는 부호화 및 OCR AI와 독립적으로 모델을 설정할 수 있으며, 팀 공통 환경 설정과 LLM 호출 모듈을 재사용한다.
+보고서 AI는 부호화 AI와 독립적으로 모델을 설정할 수 있으며, 팀 공통 환경 설정과 LLM 호출 모듈을 재사용한다.
 
 AI가 생성한 보고서는 최종 진단 결과가 아니다. 임상심리사가 내용을 검토하고 수정한 후 확정한다.
 

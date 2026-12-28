@@ -10,6 +10,22 @@ permissions:
   contents: read
 
 jobs:
+  # 지운 OCR·문서 불러오기 코드가 되돌리기(revert) 등으로 다시 들어오면 실패한다
+  no-ocr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          found=$(
+            git ls-files | grep -iE 'ocr|app/exams/\[id\]/import/' | grep -v '/db/migration/' || true
+            git grep -nE 'com\.inksight\.ocr|Ocr(Job|Service|Controller|Ai)|/api/ocr|/ocr/read|/import/read|AI_OCR|read_image|GeminiClient' -- . ':!*.md' ':!*/db/migration/*' ':!.github' || true
+          )
+          if [ -n "$found" ]; then
+            echo "::error::없앤 OCR·불러오기 코드가 다시 들어왔습니다"
+            echo "$found"
+            exit 1
+          fi
+
   backend:
     runs-on: ubuntu-latest
     steps:

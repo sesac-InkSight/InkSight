@@ -6,7 +6,6 @@ import com.inksight.admin.CurrentUser;
 import com.inksight.exam.ExamDtos.PageResult;
 import com.inksight.exam.ExamFile;
 import com.inksight.exam.ExamFileRepository;
-import com.inksight.ocr.OcrQuota;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -20,6 +19,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -75,7 +75,7 @@ public class AiUsageService {
 
     /** 반응을 나누지 않는 요청의 실패 이유. code는 각 기능이 쓰는 오류 코드 */
     public static String failure(String code) {
-        return "QUOTA_EXCEEDED".equals(code) || OcrQuota.PROVIDER_EXHAUSTED.equals(code) ? "QUOTA" : "AI_FAILED";
+        return "QUOTA_EXCEEDED".equals(code) || "AI_QUOTA_EXHAUSTED".equals(code) ? "QUOTA" : "AI_FAILED";
     }
 
     /** AI 요청 하나를 남긴다. 남기지 못해도 하던 일은 계속한다. AI를 부르기 전에 끝난 분석은 남기지 않는다. */
@@ -85,7 +85,7 @@ public class AiUsageService {
         }
         try {
             AiUsage row = meter.toRow(feature, examId, errorCode);
-            // 사진 읽기는 로그인 정보가 없는 스레드에서 돈다. 검사는 담당자만 다루므로 담당자를 쓴 사람으로 본다
+            // 뒤 작업 스레드에는 로그인 정보가 없다. 검사는 담당자만 다루므로 담당자를 쓴 사람으로 본다
             Long me = currentUser.id();
             row.setUserId(me != null ? me : exams.findById(examId).map(ExamFile::getUserId).orElse(null));
             usages.save(row);
@@ -123,6 +123,11 @@ public class AiUsageService {
                 u.getErrorCode(), u.getAiModel(), u.getPromptVersion(), u.getInputTokens(), u.getCachedTokens(),
                 u.getOutputTokens(), u.getCostUsd(), u.getElapsedMs())).toList(),
                 found.getNumber(), found.getSize(), found.getTotalElements(), found.getTotalPages());
+    }
+
+    /** 대기 시간을 짐작할 때 쓰는 최근 부호화 기록 */
+    public List<AiUsage> recentCodings() {
+        return usages.codings(Limit.of(5));
     }
 
     public Summary changeBudget(BigDecimal availableUsd) {
