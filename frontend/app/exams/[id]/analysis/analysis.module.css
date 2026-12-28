@@ -75,6 +75,7 @@ button.metaLink { background: none; border: 0; padding: 0; font: inherit; font-w
 .undo { margin-top: 6px; display: flex; }
 .expRow td { background: #fbfbff; padding: 14px 18px 18px; }
 .expIn { display: flex; gap: 20px; align-items: flex-start; }
+.expIn > :first-child { flex-shrink: 0; } /* AI 근거 글이 길어도 카드 그림이 줄어들지 않게 */
 .expText p { margin: 0 0 6px; }
 .expTitle { font-weight: 600; }
 .issues { margin: 6px 0 0; padding-left: 18px; font-size: 12px; color: var(--warn); }
