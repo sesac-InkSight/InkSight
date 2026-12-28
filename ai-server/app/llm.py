@@ -277,6 +277,7 @@ class GeminiClient(LLMClient):
         self._key = s.api_key
         self.model = s.model
         self.ocr_model = s.ocr_model
+        self._ocr_effort = s.ocr_effort
         self._ocr_max_tokens = s.ocr_max_tokens
 
     async def read_image(self, jpeg: bytes, prompt: str) -> LLMResult:
@@ -288,6 +289,8 @@ class GeminiClient(LLMClient):
             "generationConfig": {"maxOutputTokens": self._ocr_max_tokens, "responseMimeType": "application/json",
                                  "temperature": 0},
         }
+        if self._ocr_effort:  # 받는 값은 모델마다 다르다. 틀린 값은 Gemini가 HTTP 400으로 알려 준다
+            body["generationConfig"]["thinkingConfig"] = {"thinkingLevel": self._ocr_effort}
         try:  # 키는 주소가 아니라 헤더로 보낸다(주소는 로그에 남을 수 있다)
             r = await self._client.post(self.URL.format(model=self.ocr_model), json=body,
                                         headers={"x-goog-api-key": self._key})
