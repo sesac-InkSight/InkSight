@@ -600,14 +600,6 @@ public class StructuralSummaryCalculator {
         return n;
     }
 
-    private static List<Boolean> toList(boolean... flags) {
-        List<Boolean> list = new ArrayList<>(flags.length);
-        for (boolean f : flags) {
-            list.add(f);
-        }
-        return list;
-    }
-
     private static List<String> metLabels(boolean[] flags, String[] labels) {
         List<String> met = new ArrayList<>();
         for (int i = 0; i < flags.length; i++) {

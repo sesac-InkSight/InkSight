@@ -51,7 +51,7 @@ def review_stats(runs, ids):
 
 def special_stats(runs, ids):
     """특수점수 세부: 인지 특수점수(Sum6) 있음/없음을 잡는지, 코드별 빠뜨림, 반응당 WSum6 차이"""
-    tp = fn = fp = tn = 0
+    tp = fn = fp = 0
     miss, extra, w6 = Counter(), Counter(), []
     for run in runs:
         for i in ids:
@@ -61,7 +61,6 @@ def special_stats(runs, ids):
             tp += gc and pc
             fn += gc and not pc
             fp += pc and not gc
-            tn += not gc and not pc
             miss.update(g - p)
             extra.update(p - g)
             w6.append(abs(sum(W6.get(x, 0) for x in g) - sum(W6.get(x, 0) for x in p)))

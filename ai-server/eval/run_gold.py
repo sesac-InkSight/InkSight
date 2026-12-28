@@ -15,7 +15,6 @@ import argparse
 import math
 import asyncio
 import json
-import statistics
 import sys
 import time
 from collections import Counter

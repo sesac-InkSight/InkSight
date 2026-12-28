@@ -2,7 +2,6 @@ from decimal import Decimal, InvalidOperation
 
 from app.interpretation_rules import (
     get_indicator_value,
-    normalize_indicator,
 )
 
 

@@ -1646,7 +1646,6 @@ def validate_v12_report_output(
 ):
     import math
     import re
-    import unicodedata
 
     def same_value(expected, actual):
         if type(expected) is bool or type(actual) is bool:

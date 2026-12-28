@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from app import ocr
 from app.config import load_settings
-from app.llm import FakeClient, LLMResult, FatalLLMError, OutputTooLongError, QuotaExceededError, RetryableLLMError, make_client
+from app.llm import FakeClient, FatalLLMError, OutputTooLongError, QuotaExceededError, RetryableLLMError, make_client
 from app.main import create_app
 
 JPEG = b"\xff\xd8\xff\xe0fake-jpeg"

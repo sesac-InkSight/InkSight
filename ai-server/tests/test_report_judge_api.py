@@ -1,6 +1,4 @@
 """보고서 평가 API(#97) POST /internal/reports/judge. 가짜 LLM만 쓰며 외부 호출이 없다."""
-import asyncio
-import json
 import logging
 import re
 from pathlib import Path

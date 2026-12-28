@@ -17,7 +17,6 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 import javax.imageio.ImageIO;
@@ -58,7 +57,6 @@ public class OcrService {
     private final CryptoConverter crypto;
     private final OcrQuota quota;
     private final Path dir;
-    private final ObjectMapper mapper = JsonMapper.builder().build();
 
     public OcrService(OcrJobRepository jobs, ExamFileRepository exams, OcrAi ai, ExamService examService, AppProperties props, CryptoConverter crypto, OcrQuota quota) {
         this.crypto = crypto;
