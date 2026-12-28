@@ -86,6 +86,13 @@ async function request(method, path, body, fallback) {
   return type.includes("json") ? res.json() : null;
 }
 
+// 로그인·가입하면 서버가 CSRF 토큰을 바꾸므로, 저장해 둔 토큰을 버려 다음 요청에서 새로 받게 한다
+async function requestLogin(path, body) {
+  const r = await request("POST", path, body);
+  csrf = null;
+  return r;
+}
+
 const qs = (obj) => {
   const p = new URLSearchParams();
   Object.entries(obj).forEach(([k, v]) => {
@@ -123,6 +130,8 @@ async function saveFile(path, fallbackName, failMessage) {
 // 결과지 파일(Word 또는 한글)
 const downloadReport = (id, ext) =>
   saveFile(`/api/exams/${id}/report.${ext}`, `결과지_${id}.${ext}`, `${ext === "hwpx" ? "한글" : "Word"} 파일을 만들지 못했습니다.`);
+
+
 
 export const api = {
   listExams: ({ q = "", state = "", page = 0, size = 10 } = {}) => {
@@ -222,8 +231,8 @@ export const api = {
 
   // 임상심리사 계정(이메일이 곧 아이디)
   accountMe: () => request("GET", "/api/account/me"),
-  accountSignup: (body) => request("POST", "/api/account/signup", body),
-  accountLogin: (body) => request("POST", "/api/account/login", body),
+  accountSignup: (body) => requestLogin("/api/account/signup", body),
+  accountLogin: (body) => requestLogin("/api/account/login", body),
   accountLogout: () => request("POST", "/api/account/logout"),
   accountWithdraw: (body) => request("DELETE", "/api/account/withdraw", body),
   resetPassword: (email) => request("POST", "/api/account/password/reset", { email }),
@@ -234,8 +243,8 @@ export const api = {
   // 관리자 로그인
   me: () => request("GET", "/api/auth/me"),
   signupOpen: () => request("GET", "/api/auth/signup-open"),
-  signup: (body) => request("POST", "/api/auth/signup", body),
-  login: (body) => request("POST", "/api/auth/login", body),
+  signup: (body) => requestLogin("/api/auth/signup", body),
+  login: (body) => requestLogin("/api/auth/login", body),
   logout: () => request("POST", "/api/auth/logout"),
 
   // 관리자 전용
