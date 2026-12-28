@@ -8,7 +8,6 @@ import com.inksight.common.RateLimiter;
 import com.inksight.exam.ExamFile;
 import com.inksight.exam.ExamFileRepository;
 import com.inksight.exam.ExamStorage;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -38,12 +37,9 @@ public class AccountService {
     private final RateLimiter resetPerMinute = new RateLimiter(1, Duration.ofMinutes(1));
     private final RateLimiter resetPerHour = new RateLimiter(5, Duration.ofHours(1));
 
-    private final JdbcTemplate jdbc;
-
     public AccountService(AdminUserRepository users, AdminService logins, PasswordEncoder encoder,
                           PasswordMailer mailer, ResetToken tokens, SessionRevoker sessions,
-                          @Value("${inksight.frontend-url:${inksight.cors-origins:http://localhost:3000}}") String frontend, ExamFileRepository exams, ExamStorage storage, JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
+                          @Value("${inksight.frontend-url:${inksight.cors-origins:http://localhost:3000}}") String frontend, ExamFileRepository exams, ExamStorage storage) {
         this.users = users;
         this.logins = logins;
         this.encoder = encoder;
@@ -157,8 +153,6 @@ public class AccountService {
 
         // 유저를 지우면 조회할 수 없으므로 검사 목록을 먼저 읽는다
         List<ExamFile> files = exams.findAllIncludingDeletedByUserId(u.getId());
-
-        jdbc.update("delete from ocr_usage where account = ?", "account:" + u.getEmail()); // 없앤 사진 읽기의 사용 기록에 이메일이 남지 않게
 
         // 유저 삭제
         users.delete(u);
