@@ -70,6 +70,7 @@ def build_user_prompt(
     required_result: str | None = None,
     interpretation_plan: str | None = None,
     control_context: str | None = None,
+    writing_request: str | None = None,
 ) -> str:
 
     # 기존 함수 호출 방식과의 호환성을 유지한다.
@@ -141,6 +142,17 @@ section과 name에 지표 경로를 나누어 작성하지 마세요.
                     f"v12 사용자 프롬프트에 {name}이(가) 필요합니다."
                 )
 
+        if writing_request is None:
+            writing_request = """서버가 허용한 해석 결과를 종합하여
+내담자의 심리적 기능에 관한 임상적 소견을 작성하세요.
+
+최종 해석 상태와 각 소견의 적용 범위를 준수하세요.
+지표의 정의나 검토 필요성만 반복하지 마세요.
+필수 근거를 본문과 evidenceScores에 반영하세요.
+제공되지 않은 근거나 개인력을 추정하지 마세요.
+
+시스템 프롬프트의 JSON 출력 계약을 준수하세요."""
+
         return f"""
 다음은 서버에서 검증한 로르샤흐 검사 해석 결과입니다.
 
@@ -151,15 +163,7 @@ section과 name에 지표 경로를 나누어 작성하지 마세요.
 {control_context}
 
 [보고서 작성 요청]
-서버가 허용한 해석 결과를 종합하여
-내담자의 심리적 기능에 관한 임상적 소견을 작성하세요.
-
-최종 해석 상태와 각 소견의 적용 범위를 준수하세요.
-지표의 정의나 검토 필요성만 반복하지 마세요.
-필수 근거를 본문과 evidenceScores에 반영하세요.
-제공되지 않은 근거나 개인력을 추정하지 마세요.
-
-시스템 프롬프트의 JSON 출력 계약을 준수하세요.
+{writing_request}
 """
 
 

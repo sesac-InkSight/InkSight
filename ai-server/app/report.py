@@ -1028,7 +1028,15 @@ async def generate_report_draft(
     client: LLMClient,
     prompt: ReportPrompt,
     s: Settings,
+    *,
+    control_material: str = "base",
 ) -> ReportDraftResponse:
+
+    # "refined"부터 "refined4"까지와 "composed"는 개선 후보이다. 운영 경로는 값을 넘기지 않으므로 기존 자료를 쓴다.
+    if control_material not in ("base", "refined", "refined2", "refined3", "refined4", "composed") or (
+        control_material != "base" and prompt.version != 16
+    ):
+        raise ValueError("Unsupported control material")
 
     # v1~v6의 기존 정책은 유지하고 v7부터 null 근거를 제외한다.
     try:
@@ -1065,6 +1073,8 @@ async def generate_report_draft(
 
     # 사용할 수 있는 근거가 없으면 LLM을 호출하지 않는다.
     ea_eb_mismatch = False
+    internal_evidence: dict[str, Any] = {}
+    writing_context = writing_request = None
 
     if prompt.version in (12, 13, 14, 15, 16):
         from app.report_interpretation_v2 import (
@@ -1083,6 +1093,53 @@ async def generate_report_draft(
                 control_context = prepare_report_context_v16(
                     control_context, request.summary
                 )
+
+                if control_material == "refined":
+                    from app.report_control_material import (
+                        refine_control_context,
+                    )
+                    control_context = refine_control_context(
+                        control_context, request.summary
+                    )
+
+                elif control_material == "refined2":
+                    from app.report_control_material_v2 import (
+                        refine_control_context_v2,
+                    )
+                    control_context = refine_control_context_v2(
+                        control_context, request.summary
+                    )
+
+                elif control_material == "refined3":
+                    from app.report_control_material_v3 import (
+                        refine_control_context_v3,
+                    )
+                    control_context = refine_control_context_v3(
+                        control_context, request.summary
+                    )
+
+                elif control_material == "refined4":
+                    from app.report_control_material_v4 import (
+                        load_control_material_v4,
+                        refine_control_context_v4,
+                        writing_view,
+                    )
+                    control_context = refine_control_context_v4(
+                        control_context, request.summary
+                    )
+                    material_v4 = load_control_material_v4()
+                    # 내부 판단용 지표는 LLM에 주지 않고 응답의 근거 목록에만 남긴다.
+                    internal_evidence = control_context.pop("internal_evidence")
+                    writing_context = writing_view(control_context)
+                    writing_request = material_v4["writing_request"]
+
+                elif control_material == "composed":
+                    from app.report_control_material_v4 import (
+                        refine_control_context_v4,
+                    )
+                    control_context = refine_control_context_v4(
+                        control_context, request.summary
+                    )
 
             elif prompt.version == 15:
                 from app.report_interpretation_v2 import (
@@ -1149,6 +1206,10 @@ async def generate_report_draft(
         ) from None
 
 
+    if control_material == "composed":
+        # LLM을 부르지 않는다. 서버가 확정 문장으로 본문을 만든다.
+        return composed_report_draft(control_context, request.examId)
+
     # v7에서는 해석 규칙 판단과 전문 지식 검색 결과를 추가한다.
     if prompt.version in (12, 13, 14, 15, 16):
         user_prompt = build_user_prompt(
@@ -1156,11 +1217,12 @@ async def generate_report_draft(
             allowed_evidence=allowed_evidence_json,
             version=prompt.version,
             control_context=json.dumps(
-                control_context,
+                writing_context or control_context,
                 ensure_ascii=False,
                 indent=2,
                 allow_nan=False,
             ),
+            writing_request=writing_request,
         )
 
     elif prompt.version >= 7:
@@ -1370,12 +1432,52 @@ async def generate_report_draft(
         validate_body_numbers(validated_output.content, request.summary)
 
 
+    evidence_sections = drop_repeated_scores(validated_output.evidenceScores)
+    if internal_evidence:
+        # 본문에 적지 않은 판단 근거도 추적할 수 있게 서버가 원본 값으로 덧붙인다.
+        evidence_sections.append(EvidenceSection(
+            section=material_v4["internal_section"],
+            scores=[{"name": name, "value": value} for name, value in internal_evidence.items()],
+        ))
+
     return ReportDraftResponse(
         content=validated_output.content,
-        evidenceScores=drop_repeated_scores(validated_output.evidenceScores),
+        evidenceScores=evidence_sections,
         model=client.model,
-        promptVersion=prompt.label,
+        # 해석 자료가 다르면 버전 표시도 달라야 Judge가 기존 자료로 채점하지 않는다.
+        promptVersion=(
+            prompt.label + {"refined3": "-cm3", "refined4": "-cm4"}.get(control_material, "")
+        ),
     )
+
+def composed_report_draft(refined: dict[str, Any], exam_id: int) -> ReportDraftResponse:
+    """서버가 조립한 보고서를 기존 응답 형식으로 돌려준다."""
+    from app.report_composer import COMPOSER_MODEL, COMPOSER_VERSION, compose_control_report
+    from app.report_control_material_v4 import load_control_material_v4
+
+    try:
+        content, body, internal, _ = compose_control_report(refined)
+    except Exception as e:
+        # 등록되지 않은 문장이나 빠진 소견이 있으면 일부만 담은 보고서를 내지 않는다.
+        log.error("report exam=%s 서버 문장 조립 실패: %s: %s", exam_id, type(e).__name__, e)
+        raise rag_preparation_failed() from None
+
+    def section(name, evidence):
+        return EvidenceSection(section=name, scores=[{"name": k, "value": v} for k, v in evidence.items()])
+
+    sections = []
+    if body:
+        # LLM 보고서에 쓰는 숫자, 내부 정보 검사도 그대로 통과해야 한다.
+        output = validate_v12_report_output(
+            LLMReportOutput(content=content, evidenceScores=[section("통제와 스트레스 내성", body)]),
+            body, {**refined, "required_evidence": body}, require_all=True)
+        sections += output.evidenceScores
+    if internal:
+        sections.append(section(load_control_material_v4()["internal_section"], internal))
+
+    return ReportDraftResponse(content=content, evidenceScores=sections,
+                               model=COMPOSER_MODEL, promptVersion=COMPOSER_VERSION)
+
 
 def validate_v11_report_output(
     output: LLMReportOutput,
@@ -1701,6 +1803,9 @@ def validate_v12_report_output(
         "abandoned",
         "undetermined",
     }
+
+    if "writer_only" in control_context:
+        internal_fields.add("writer_only")
 
     internal_paths = {
         "core.Adj D",

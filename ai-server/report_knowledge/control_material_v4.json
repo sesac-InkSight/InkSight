@@ -1,0 +1,135 @@
+{
+  "schema_version": "1.0",
+  "cluster": "control",
+  "source_title": "로르샤하 해석 입문",
+  "clinical_review_status": "pending",
+  "avoidant_style": {
+    "rule_id": "CONTROL_029",
+    "step": 3,
+    "interpretation": "복잡하거나 모호한 자극과 상황을 만나면 그 복잡함을 무시하거나 부인하여 단순하게 만들려는 경향이 뚜렷한 것으로 보인다. 이렇게 피할 수 있는 상황에서는 자극에 압도될 가능성이 줄어들므로, 회피가 간접적으로 통제를 유지하는 방식이 될 수 있다. 반면 상황 자체가 복잡하고 모호하여 피하기 어려울 때는 감당할 수 있는 범위를 넘는 요구를 받게 될 위험이 있다.",
+    "applies_when": "EB 양쪽>0, EA>=4.0, Lambda>=1.0, R>=14이고 평가가 중단되지 않음",
+    "excluded_when": "EA<4.0(54쪽 결과 4의 평가 포기 또는 54쪽 결과 2), EB 한쪽이 0(53쪽 상황적 방어의 흔한 모습, 54~56쪽 결과 5·6), Lambda<1.0, EA=4.0이면서 R<17(53쪽 짧은 기록), R<14 또는 R을 알 수 없음",
+    "writer_only": [
+      "단순화하려는 경향을 정신질환, 굳어진 성격, 검사에 협조하지 않은 태도로 쓰지 않는다.",
+      "복잡한 상황을 잘 다룬다거나 잘 다루지 못한다고 결론짓지 않는다. 피할 수 있을 때와 피하기 어려울 때를 함께 쓴다.",
+      "단순화하려는 경향과 욕구에 관한 소견은 나란히 쓸 수 있지만, 하나가 다른 하나의 원인이라고 쓰지 않는다."
+    ],
+    "printed_pages": [52, 53, 66]
+  },
+  "needs_with_avoidant_style": {
+    "rule_id": "CONTROL_023",
+    "interpretation": "욕구를 느끼는 방식이 일반적이지 않거나, 욕구가 생기면 대부분의 사람보다 성급하게 해소하려는 것으로 보인다.",
+    "printed_pages": [58, 66]
+  },
+  "situational_stress": {
+    "rule_id": "CONTROL_030",
+    "step": 1,
+    "applies_when": "Adj D에 근거한 해석이 유지되고(supported) D<Adj D이며 es-Adj es>=2",
+    "excluded_when": "es-Adj es가 1(77~78쪽 결과 2, 생활사 필요), Adj D를 믿기 어려움(전문가 문의 19번)",
+    "load": "최근에는 상황과 관련된 스트레스가 더해져 스트레스를 견디는 힘이 평소보다 낮아져 있을 수 있다.",
+    "marked_load": "최근에는 상황과 관련된 상당한 스트레스가 더해져 평소의 사고와 행동이 크게 방해받고 있는 것으로 보인다.",
+    "d_minus_one": "익숙하고 잘 구조화된 상황에서는 정확하게 기능할 수 있지만, 상황이 복잡하고 모호할수록 충동적으로 생각하거나 행동하기 쉬워질 수 있다.",
+    "d_below_minus_one": "매우 구조화되고 일상적인 상황이 아니면 통제에 문제가 생길 가능성이 매우 높다.",
+    "writer_only": [
+      "최근 스트레스의 구체적인 원인이나 사건을 추정하지 않는다.",
+      "최근의 상태를 지속적인 성격 특성으로 쓰지 않는다."
+    ],
+    "writer_only_d_not_negative": "최근 스트레스를 근거로 충동적이라거나 통제력을 잃었다고 쓰지 않는다.",
+    "distress_from": "주관적 불편감이 반드시 통제능력의 저하를 의미하지는 않는다.",
+    "distress_to": "이러한 불편감이 곧 평소의 통제능력이 낮다는 뜻은 아니다.",
+    "printed_pages": [72, 75, 77, 80, 85, 87]
+  },
+  "replaced_interpretations": {
+    "CONTROL_004": {
+      "from": "따라서 스트레스를 다루고 행동을 조절하는 능력이 기대되는 수준보다 낮은 것으로 보인다.",
+      "to": "따라서 스트레스를 다루고 행동을 조절하는 능력이 기대되는 수준보다 낮은 것으로 보이며, 충분히 생각하지 않고 결정하거나 행동하는 경향도 있을 수 있다.",
+      "printed_pages": [49]
+    },
+    "CONTROL_016": {
+      "from": "정서적 자극에 압도되어 현재의 행동 조절이 불안정할 가능성이 있다.",
+      "to": "강한 정서를 효율적으로 처리하지 못해 감정에 압도되어 있는 것으로 보인다. 이로 인해 결정을 내릴 때 주의를 집중하기 어렵고, 충동적으로 생각하거나 행동할 가능성이 높아져 있다. 현재의 행동 조절도 불안정할 가능성이 있다.",
+      "writer_only": "감정에 압도된 상태를 지속적인 성격 특성으로 쓰지 않는다.",
+      "printed_pages": [54, 55]
+    },
+    "CONTROL_017": {
+      "from": "정서적 경험과 표현을 과도하게 억제하는 경향이 시사된다.",
+      "to": "감정을 억제하거나 차단하는 데 상당한 에너지를 쓰고 있는 것으로 보인다. 이런 경우 자극이 지나치게 많아지면 이를 감당하지 못하고 어려움을 겪을 위험이 상당히 높다.",
+      "writer_only": "최근에 통제능력이 무너졌다거나 무너지지 않았다고 쓰지 않는다.",
+      "printed_pages": [56]
+    }
+  },
+  "control_level_limit": {
+    "from": "EA, EB, Lambda의 관계로 볼 때 Adj D로 통제능력을 판단할 근거가 충분하지 않다.",
+    "text": "Adj D가 실제 통제능력을 제대로 반영하지 못할 수 있어, 내담자의 전반적인 통제능력이 어느 수준인지는 판단하기 어렵다.",
+    "printed_pages": [52, 54]
+  },
+  "low_demand_limit": {
+    "supported": "스트레스를 견디는 힘이 강하게 나타난 것은 실제로 그 힘이 커서가 아니라 감당해야 하는 내적 요구가 적기 때문일 수 있다.",
+    "reassess": "Adj D가 0보다 크지만 감당해야 하는 내적 요구가 적어서 나온 결과일 수 있으므로, 통제능력이 높다는 근거로 보기 어렵다. 내담자의 전반적인 통제능력이 어느 수준인지는 판단하기 어렵다.",
+    "applies_when": "Adj D>0이고 EA<=9(어느 연령에서도 평균보다 높지 않음)",
+    "printed_pages": [50, 51, 54, 56]
+  },
+  "adj_d_missing": {
+    "from": [
+      "EA와 EB 및 Lambda의 관계는 EA의 신뢰성을 뒷받침하지만, Adj D가 유효하지 않거나 누락되어 해당 점수의 신뢰성은 판단하지 않는다.",
+      "No applicable step 3 rule established reliability.",
+      "통제능력 평가의 중단 조건을 판정할 일부 지표가 유효하지 않거나 누락되었다."
+    ],
+    "other_values": "통제능력을 판단하는 데 필요한 값 일부를 확인할 수 없어 내담자의 전반적인 통제능력이 어느 수준인지는 판단하기 어렵다.",
+    "text": "Adj D 값을 확인할 수 없어 내담자의 전반적인 통제능력이 어느 수준인지는 판단하기 어렵다.",
+    "printed_pages": [48]
+  },
+  "underestimate_rule": "통제능력이 실제보다 높게 또는 낮게 평가되었다고 쓰지 않는다.",
+  "adj_es": {
+    "from": "내적 요구가 보통보다 많은지는 연령에 따라 판단이 달라지므로, 연령 정보가 없는 지금은 정하기 어렵다.",
+    "above": "감당해야 하는 내적 요구는 보통보다 많다.",
+    "not_high": "감당해야 하는 내적 요구가 보통보다 많은 상태로 보이지는 않는다.",
+    "low_question": "내적 요구가 기대되는 수준보다 적은지",
+    "high_question": "내적 요구가 보통보다 많은지",
+    "printed_pages": [57]
+  },
+  "resource_level": {
+    "from": "활용할 수 있는 심리적 자원이 충분한지는 연령에 따라 판단이 달라지므로, 연령 정보가 없는 지금은 정하기 어렵다.",
+    "low_question": "활용할 수 있는 심리적 자원이 충분한지",
+    "high_question": "활용할 수 있는 심리적 자원이 보통보다 많은지",
+    "writer_only": "심리적 자원이 많다, 보통이다, 적다고 쓰지 않는다.",
+    "printed_pages": [50, 51, 52]
+  },
+  "age_limit": {
+    "template": "{questions}는 연령에 따라 판단이 달라지므로, 연령 정보가 없는 지금은 정하기 어렵다.",
+    "joiner": "와 "
+  },
+  "dropped_procedure": {
+    "enough_responses": "전체 반응 수(R)가 적은 편은 아니지만 이 판단은 달라지지 않는다.",
+    "writer_only_about_hidden_values": "EA, EB, Lambda는 통제능력 해석을 뒷받침하는 값으로만 적는다. 점수를 믿을 수 있는지, 해석이 확정되었는지는 설명하지 않는다."
+  },
+  "recent_control_note": {
+    "text": "D 점수만으로 최근 통제능력의 회복이나 안정성을 확정하지 않는다.",
+    "writer_only": "최근의 통제능력이 회복되었다거나 안정되어 있다고 쓰지 않는다.",
+    "printed_pages": [56]
+  },
+  "body_evidence": {
+    "CONTROL_001": ["core.Adj D"],
+    "CONTROL_002": ["core.Adj D", "specialIndices.CDI.score"],
+    "CONTROL_003": ["core.Adj D"],
+    "CONTROL_004": ["core.Adj D"],
+    "CONTROL_005": ["core.Adj D"],
+    "CONTROL_011": ["core.EA"],
+    "CONTROL_015": ["core.EA", "core.L"],
+    "CONTROL_016": ["core.EB.left", "core.EB.right"],
+    "CONTROL_017": ["core.EB.left", "core.EB.right"],
+    "CONTROL_021": ["core.eb.left", "core.eb.right"],
+    "CONTROL_022": ["core.FM"],
+    "CONTROL_023": ["core.FM"],
+    "CONTROL_024": ["core.SumC'"],
+    "CONTROL_025": ["core.SumV"],
+    "CONTROL_026": ["core.SumT"],
+    "CONTROL_027": ["core.Adj es"],
+    "CONTROL_028": ["core.EA"],
+    "CONTROL_029": ["core.L", "core.EA"],
+    "CONTROL_030": ["core.D"],
+    "recent_control": ["core.D"]
+  },
+  "internal_section": "해석 조건 확인에 쓴 지표(본문에 적지 않음)",
+  "writing_request": "서버가 허용한 해석을 이어 내담자의 심리적 특성을 설명하는 줄글을 작성하세요.\n\n1. 가설과 findings의 해석을 하나도 빠뜨리지 않고 먼저 씁니다. 해석에 담긴 뜻, 조건, 확신의 정도를 줄이거나 바꾸지 않습니다.\n2. 문장의 중심은 내담자입니다. 각 해석의 evidence는 그 소견의 문장 끝에 괄호로 적습니다. 지표를 주어로 삼거나 값의 관계, 계산, 판정 과정을 설명하지 않습니다.\n3. 관련 있는 소견은 자연스럽게 이어 씁니다. 자료에 없는 원인과 결과로 잇지 않습니다.\n4. 소견 안에 든 limitations는 그 소견 바로 뒤에 씁니다. 맨 아래의 limitations는 소견을 모두 쓴 뒤 한 번씩만 씁니다. 관련된 제한은 뜻을 지키며 한 문단으로 묶고, evidence가 있으면 괄호로 적습니다.\n5. 분량과 문단 수는 정해져 있지 않습니다. 짧게 쓰려고 소견을 빼거나, 길게 쓰려고 같은 말을 되풀이하지 않습니다.\n\nrequired_evidence의 값은 모두 본문과 evidenceScores에 반영하세요.\n제공되지 않은 근거나 개인력을 추정하지 마세요.\n\n시스템 프롬프트의 JSON 출력 계약을 준수하세요."
+}

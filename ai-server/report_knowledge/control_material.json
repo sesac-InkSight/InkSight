@@ -1,0 +1,69 @@
+{
+  "schema_version": "1.0",
+  "cluster": "control",
+  "source_title": "로르샤하 해석 입문",
+  "clinical_review_status": "pending",
+  "findings": {
+    "EA_BELOW_ALL_AGES": {
+      "rule_id": "CONTROL_011",
+      "step": 2,
+      "interpretation": "활용 가능한 심리적 자원이 제한되어 있을 가능성이 있다.",
+      "limitations": [],
+      "limitation_if_adj_d_not_negative": "Adj D가 0 이상이더라도 충분한 통제능력을 의미하지 않을 수 있다.",
+      "printed_pages": [50, 52, 54]
+    },
+    "ADJ_ES_ABOVE_ALL_AGES": {
+      "rule_id": "CONTROL_027",
+      "step": 4,
+      "interpretation": "감당해야 할 내적 자극 요구가 보통 기대되는 수준보다 많으며, 일상적인 수준을 넘는 심리적 복잡성이 있을 가능성이 시사된다.",
+      "limitations": [
+        "이 결과를 근거로 통제능력이 실제보다 높게 또는 낮게 평가되었다고 말하지 않는다."
+      ],
+      "printed_pages": [51, 57, 60]
+    }
+  },
+  "rewritten_interpretations": {
+    "CONTROL_024": {
+      "interpretation": "밖으로 표현하고 싶은 감정을 지나치게 안으로 담아 두고 있음을 시사한다. 이러한 과정은 불안, 슬픔, 긴장, 걱정과 같은 주관적 불편으로 이어질 수 있고 신체적 증상을 일으킬 수도 있다.",
+      "limitations": [
+        "불안이나 우울, 신체 증상이 실제로 있다고 단정하지 않는다."
+      ],
+      "printed_pages": [58]
+    }
+  },
+  "structured_environment": {
+    "CONTROL_004": {
+      "interpretation": "구조화되어 있고 요구가 분명한 상황에서는 이러한 어려움이 거의 나타나지 않을 수 있다.",
+      "replaces": "환경의 구조화 수준과 예측 가능성을 함께 고려한다.",
+      "printed_pages": [49]
+    },
+    "CONTROL_005": {
+      "interpretation": "매우 구조화되고 일상적인 환경에서는 어느 정도 통제감을 유지하며 기능할 수 있다.",
+      "replaces": "구조화된 환경에서의 기능 수준을 함께 고려한다.",
+      "printed_pages": [49, 52]
+    }
+  },
+  "reliability_limit": {
+    "text": "EA가 4.0 미만이면 Adj D를 신뢰하기 어려우므로, 통제능력에 관한 이 내용은 확정된 소견이 아니라 조심스러운 가설로만 쓴다.",
+    "replaces": [
+      "Adj D reliability remains uncertain.",
+      "Do not present this hypothesis as an established finding."
+    ],
+    "printed_pages": [54]
+  },
+  "adj_es_limits": {
+    "age_dependent": "연령 정보가 없어 Adj es가 기대 범위를 벗어났는지 판단하지 않는다. 이 값만으로 통제능력이 실제보다 높게 또는 낮게 평가되었다고 말하지 않는다.",
+    "above_but_ea_unreliable": "Adj es는 연령과 관계없이 보통 기대되는 범위보다 높지만, EA의 신뢰성이 확인되지 않아 이를 근거로 통제능력이 실제보다 높게 또는 낮게 평가되었다고 말하지 않는다.",
+    "printed_pages": [57]
+  },
+  "internal_procedure_sentences": [
+    "CDI 점수와 관계없이 적용되는 초기 가설이다.",
+    "초기 해석 가설을 최종 해석으로 확정하지 않는다.",
+    "후속 단계에서 가설의 타당성을 검토한다.",
+    "후속 단계에서 Adj es의 영향을 검토한다.",
+    "Do not infer actual past behavior from the score.",
+    "개인력과 교육적 또는 직업적 성취 정보를 함께 검토한다.",
+    "개인력 정보가 없으므로 대안적 Adj D를 산출하지 않는다.",
+    "개인력 정보가 없으므로 T를 변경하거나 Adj D를 재계산하지 않는다."
+  ]
+}
