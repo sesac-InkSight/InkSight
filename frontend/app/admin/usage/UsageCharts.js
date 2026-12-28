@@ -8,7 +8,7 @@ import { FEATURE, average, count, smallUsd } from "./format";
 
 const DAYS = 30;
 // 색은 기능을 따라간다. 색약으로도 구별되는 순서라 바꾸려면 함께 바꾼다
-const COLOR = { CODING: "#257de0", REPORT: "#f47230", JUDGE: "#00b894", OCR: "#f2a600" };
+const COLOR = { CODING: "#257de0", REPORT: "#f47230", JUDGE: "#00b894" };
 
 const METRIC = {
   cost: { title: "금액", text: smallUsd, tick: (v) => `$${v.toFixed(2)}` },

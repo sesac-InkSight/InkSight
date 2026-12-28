@@ -34,7 +34,7 @@ import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /**
- * 검사 번호나 사진 읽기 작업 번호를 받는 요청은 모두 주인만 쓸 수 있다.
+ * 검사 번호를 받는 요청은 모두 주인만 쓸 수 있다.
  * 이런 요청을 받는 컨트롤러 메서드를 코드에서 찾아 아래 표와 비교한다. 표에 없는 새 요청이 생기면 이 시험이 실패하니,
  * 컨트롤러에서 ExamService.requireOwned를 부르고(/api/exams/{id}/** 는 ExamInterceptor가 대신 막는다) 표에 한 줄을 더한다.
  */

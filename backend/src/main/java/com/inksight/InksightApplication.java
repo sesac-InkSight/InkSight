@@ -20,7 +20,7 @@ public class InksightApplication {
         SpringApplication.run(InksightApplication.class, args);
     }
 
-    /** 메일은 몇 분씩 걸리는 사진 읽기 뒤에서 기다리지 않게 따로 보낸다. defaultCandidate=false라야 기본 실행기도 그대로 만들어진다 */
+    /** 메일은 오래 걸리는 다른 작업 뒤에서 기다리지 않게 따로 보낸다. defaultCandidate=false라야 기본 실행기도 그대로 만들어진다 */
     @Bean(defaultCandidate = false)
     ThreadPoolTaskExecutor mailExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
