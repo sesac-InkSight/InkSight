@@ -8,12 +8,14 @@ import com.inksight.exam.ExamFile;
 import com.inksight.exam.ExamFileRepository;
 import com.inksight.ocr.OcrQuota;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -45,20 +47,27 @@ public class AiUsageService {
         this.stream = stream;
     }
 
-    /** 합계 한 줄. label은 기능, 이용자 이메일, 모델 이름 중 하나 */
-    public record Total(String label, long requests, long inputTokens, long cachedTokens, long outputTokens,
+    /**
+     * 합계 한 줄. label은 기능, 이용자 이메일, 모델 이름 중 하나
+     *
+     * @param unpriced 단가를 몰라 금액에서 빠진 요청 수
+     */
+    public record Total(String label, long requests, long unpriced, long inputTokens, long cachedTokens, long outputTokens,
                         BigDecimal costUsd) {}
+
+    /** 하루의 기능별 합계 */
+    public record Day(LocalDate date, List<Total> byFeature) {}
 
     /**
      * @param availableUsd 관리자가 입력한 때에 쓸 수 있던 금액. 없으면 null
      * @param usedUsd      그 뒤에 쓴 추정 금액
      * @param remainingUsd availableUsd - usedUsd
-     * @param unpriced     단가를 몰라 금액에서 빠진 요청 수
+     * @param exams        AI를 쓴 검사 수
      */
     public record Summary(BigDecimal availableUsd, BigDecimal usedUsd, BigDecimal remainingUsd,
                           LocalDateTime budgetChangedAt, String budgetChangedBy,
-                          long unpriced, long succeeded, long partial, long failed, long responses,
-                          long failedResponses, Total total, List<Total> byFeature, List<Total> byUser, List<Total> byModel) {}
+                          long exams, long succeeded, long partial, long failed, long responses,
+                          long failedResponses, Total total, List<Day> byDay, List<Total> byFeature, List<Total> byUser, List<Total> byModel) {}
 
     public record Item(Long id, LocalDateTime createdAt, String feature, Long examId, String user, String status,
                        int totalCount, int failedCount, String errorCode, String aiModel, String promptVersion,
@@ -97,11 +106,11 @@ public class AiUsageService {
                 budget == null ? null : budget.getAvailableUsd().subtract(used),
                 budget == null ? null : budget.getCreatedAt(),
                 budget == null || budget.getUserId() == null ? null : label(emails, budget.getUserId()),
-                sums.stream().mapToLong(AiUsageRepository.Sum::getUnpriced).sum(),
+                usages.exams(),
                 requests(sums, AiUsage.SUCCEEDED), requests(sums, AiUsage.PARTIAL), requests(sums, AiUsage.FAILED),
                 sums.stream().mapToLong(AiUsageRepository.Sum::getResponses).sum(),
                 sums.stream().mapToLong(AiUsageRepository.Sum::getFailedResponses).sum(),
-                total, group(sums, AiUsageRepository.Sum::getFeature), group(sums, s -> label(emails, s.getUserId())),
+                total, days(sums), group(sums, AiUsageRepository.Sum::getFeature), group(sums, s -> label(emails, s.getUserId())),
                 group(sums, s -> s.getAiModel() == null ? "알 수 없음" : s.getAiModel()));
     }
 
@@ -126,6 +135,11 @@ public class AiUsageService {
         return sums.stream().filter(s -> status.equals(s.getStatus())).mapToLong(AiUsageRepository.Sum::getRequests).sum();
     }
 
+    private static List<Day> days(List<AiUsageRepository.Sum> sums) {
+        return sums.stream().collect(Collectors.groupingBy(AiUsageRepository.Sum::getDay, TreeMap::new, Collectors.toList()))
+                .entrySet().stream().map(e -> new Day(e.getKey(), group(e.getValue(), AiUsageRepository.Sum::getFeature))).toList();
+    }
+
     private static List<Total> group(List<AiUsageRepository.Sum> sums, Function<AiUsageRepository.Sum, String> key) {
         return sums.stream().collect(Collectors.groupingBy(key)).entrySet().stream()
                 .map(e -> total(e.getKey(), e.getValue()))
@@ -134,6 +148,7 @@ public class AiUsageService {
 
     private static Total total(String label, Collection<AiUsageRepository.Sum> sums) {
         return new Total(label, sums.stream().mapToLong(AiUsageRepository.Sum::getRequests).sum(),
+                sums.stream().mapToLong(AiUsageRepository.Sum::getUnpriced).sum(),
                 sums.stream().mapToLong(AiUsageRepository.Sum::getInputTokens).sum(),
                 sums.stream().mapToLong(AiUsageRepository.Sum::getCachedTokens).sum(),
                 sums.stream().mapToLong(AiUsageRepository.Sum::getOutputTokens).sum(),

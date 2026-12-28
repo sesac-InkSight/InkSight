@@ -22,9 +22,9 @@ const MUTED = "var(--muted)";
 const TEXT = "var(--text)";
 
 const pctText = (v) => (v == null ? "-" : `${Math.round(v * 1000) / 10}%`);
-const axisTick = { fill: MUTED, fontSize: 12 };
+export const axisTick = { fill: MUTED, fontSize: 12 };
 
-function Box({ title, note, children, empty }) {
+export function Box({ title, note, children, empty }) {
   return (
     <section className={ai.box}>
       <h2>{title}</h2>
@@ -34,7 +34,7 @@ function Box({ title, note, children, empty }) {
   );
 }
 
-function TipBox({ title, lines }) {
+export function TipBox({ title, lines }) {
   return (
     <div className={ai.tip}>
       <b>{title}</b>

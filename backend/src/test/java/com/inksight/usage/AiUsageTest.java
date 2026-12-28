@@ -57,6 +57,8 @@ class AiUsageTest {
         AiUsageService.Summary after = service.summary();
         assertThat(after.remainingUsd()).isEqualByComparingTo("29.97");
         assertThat(after.byFeature()).extracting(AiUsageService.Total::label).containsExactlyInAnyOrder("CODING", "REPORT");
+        assertThat(after.exams()).isEqualTo(2); // 검사 1에서 부호화와 보고서를 썼어도 검사는 하나다
+        assertThat(after.byDay()).singleElement().satisfies(d -> assertThat(d.byFeature()).isEqualTo(after.byFeature()));
         assertThat(service.requests("PARTIAL", 0, 20).items()).singleElement()
                 .satisfies(r -> assertThat(r.failedCount()).isEqualTo(1));
     }

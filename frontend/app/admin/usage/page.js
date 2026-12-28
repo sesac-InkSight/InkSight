@@ -9,8 +9,9 @@ import { api } from "@/lib/api";
 import styles from "@/components/Board.module.css";
 import ai from "../ai/ai.module.css";
 import css from "./usage.module.css";
+import { FEATURE, count, smallUsd } from "./format";
+import { DailyChart, FeatureAverage } from "./UsageCharts";
 
-const FEATURE = { CODING: "부호화", REPORT: "보고서", JUDGE: "보고서 평가", OCR: "사진 읽기" };
 const STATUS = { SUCCEEDED: "성공", PARTIAL: "일부 실패", FAILED: "실패" };
 const REASON = {
   QUOTA: "AI 사용 한도 초과",
@@ -21,10 +22,7 @@ const REASON = {
   ERROR: "프로그램 오류",
 };
 
-const count = (n) => Number(n).toLocaleString("ko-KR");
 const usd = (n) => `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-// 요청 하나는 1센트도 안 될 때가 많아 네 자리까지 보여 준다
-const smallUsd = (n) => (n == null ? "-" : `$${Number(n).toFixed(4)}`);
 const time = (t) => t?.slice(0, 19).replace("T", " ");
 
 function TotalTable({ title, label, rows }) {
@@ -196,7 +194,7 @@ export default function AdminUsagePage() {
       </div>
       <p className={css.note}>
         금액은 토큰 수에 단가를 곱한 추정값이라 실제 청구 금액과 조금 다를 수 있습니다.
-        {data?.unpriced > 0 && ` 단가를 모르는 모델의 요청 ${count(data.unpriced)}건은 금액에서 빠졌습니다.`}
+        {data?.total.unpriced > 0 && ` 단가를 모르는 모델의 요청 ${count(data.total.unpriced)}건은 금액에서 빠졌습니다.`}
       </p>
       {error && <div className="error" role="alert">{error}</div>}
       {data && (
@@ -206,6 +204,11 @@ export default function AdminUsagePage() {
               <span>남은 금액</span>
               <b>{data.remainingUsd == null ? "-" : usd(data.remainingUsd)}</b>
               <small>{data.remainingUsd == null ? "쓸 수 있는 금액을 입력해 주세요" : data.remainingUsd < 0 ? "금액을 넘었습니다" : `${usd(data.availableUsd)} 중`}</small>
+            </div>
+            <div>
+              <span>검사 1건 평균</span>
+              <b>{data.exams ? smallUsd(data.total.costUsd / data.exams) : "-"}</b>
+              <small>검사 {count(data.exams)}건에 {usd(data.total.costUsd)}</small>
             </div>
             <div>
               <span>입력 토큰</span>
@@ -225,10 +228,15 @@ export default function AdminUsagePage() {
             </div>
           </div>
           <Budget data={data} onSaved={saved} />
+          <FeatureAverage rows={data.byFeature} />
           <div className={ai.grid}>
-            <TotalTable title="기능별" label="기능" rows={data.byFeature.map((r) => ({ ...r, label: FEATURE[r.label] || r.label }))} />
-            <TotalTable title="이용자별" label="이용자" rows={data.byUser} />
-            <TotalTable title="모델별" label="모델" rows={data.byModel} />
+            <DailyChart days={data.byDay} metric="cost" />
+            <DailyChart days={data.byDay} metric="tokens" />
+          </div>
+          <div className={ai.grid}>
+            <TotalTable title="기능별 합계" label="기능" rows={data.byFeature.map((r) => ({ ...r, label: FEATURE[r.label] || r.label }))} />
+            <TotalTable title="이용자별 합계" label="이용자" rows={data.byUser} />
+            <TotalTable title="모델별 합계" label="모델" rows={data.byModel} />
           </div>
         </>
       )}
@@ -285,7 +293,7 @@ export default function AdminUsagePage() {
                     <td className={css.num}>{count(r.inputTokens)}</td>
                     <td className={css.num}>{count(r.outputTokens)}</td>
                     <td className={css.num}>{smallUsd(r.costUsd)}</td>
-                    <td className={css.num}>{Math.round(r.elapsedMs / 1000)}초</td>
+                    <td className={css.num}>{r.elapsedMs ? `${Math.round(r.elapsedMs / 1000)}초` : "-"}</td>
                   </tr>
                 ))}
                 {list.items.length === 0 && (

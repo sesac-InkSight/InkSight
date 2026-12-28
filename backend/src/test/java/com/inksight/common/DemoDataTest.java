@@ -1,5 +1,6 @@
 package com.inksight.common;
 
+import static org.hamcrest.Matchers.closeTo;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -37,8 +38,10 @@ class DemoDataTest {
                 .andExpect(jsonPath("$.items.length()").value(5))
                 .andExpect(jsonPath("$.items[0].state").value("ENCODING"));
         mvc.perform(get("/api/admin/usage").with(user("boss").roles("ADMIN"))).andExpect(status().isOk())
-                .andExpect(jsonPath("$.succeeded").value(5))
-                .andExpect(jsonPath("$.partial").value(1))
-                .andExpect(jsonPath("$.failed").value(2));
+                .andExpect(jsonPath("$.succeeded").value(300))
+                .andExpect(jsonPath("$.exams").value(100));
+        // 칸 정확도는 12-18 정답 세트 시험(반응영역은 고치지 않은 것으로 봄)과 맞아야 한다
+        mvc.perform(get("/api/admin/ai/accuracy").with(user("boss").roles("ADMIN"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cellAccuracy.rate").value(closeTo(0.795, 0.01)));
     }
 }
