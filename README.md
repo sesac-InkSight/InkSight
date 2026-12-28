@@ -83,7 +83,7 @@ python3 scripts/backup.py restore backups/파일이름.zip  # 되살린다
 | `./dev.sh` | AI 서버, 백엔드, 화면 | 설정 파일을 따른다 |
 
 - `AI_run.bat`을 쓰려면 Python 3.12를 설치하고, `ai-server/.env.example`을 `ai-server/.env`로 복사해 `AI_PROVIDER`, `AI_REPORT_PROVIDER`와 그 회사의 API 키를 넣는다. 둘 중 하나라도 `fake`면 켜지지 않는다.
-- Windows 실행 파일은 창 하나에서 돌고, 준비되면 브라우저에서 <http://localhost:3000> 이 열린다. 끌 때는 그 창에서 Ctrl+C를 누른다. 다른 실행 파일로 바꿀 때는 먼저 끈다.
+- Windows 실행 파일은 창 하나에서 돌고, 준비되면 브라우저에서 <http://localhost:3000> 이 열린다. 끌 때는 그 창에서 Ctrl+C를 누른다(백엔드가 DB를 닫고 스스로 끝난다). 백엔드는 켤 때의 코드로 돌므로 Java 코드를 고치면 껐다 켠다. 다른 실행 파일로 바꿀 때는 먼저 끈다.
 - Windows에서 켜지지 않으면 `backend/build/windows-run/`의 로그를 본다.
 - 처음 실행할 때는 `.env.local`을 만들고 프런트엔드 패키지를 설치하므로 몇 분 걸릴 수 있다.
 - 다른 PC에서 처음 받을 때는 아래 "0. 준비물"(Java, Node.js)을 먼저 갖춘다.
