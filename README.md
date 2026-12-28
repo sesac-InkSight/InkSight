@@ -23,8 +23,8 @@ git clone <저장소 주소> && cd InkSight
 ./dev.sh          # Mac. 백엔드(8080) + 프런트엔드(3000) + AI 서버(8000)를 함께 켠다. Ctrl+C로 모두 끈다
 ```
 
-- `./dev.sh`와 `run.bat`은 켤 때마다 `ai-server/requirements.txt`에서 빠진 패키지를 설치한다.
-- Windows는 `run.bat`이 백엔드와 프런트엔드만 켠다. AI 서버는 `ai-server`에서 따로 켜야 한다(`ai-server/README.md`).
+- Windows는 가짜 AI로 켤 때 `run.bat`, 실제 AI로 켤 때 `AI_run.bat`을 더블클릭한다(아래 "한 번에 실행").
+- `./dev.sh`와 `AI_run.bat`은 켤 때마다 `ai-server/requirements.txt`에서 빠진 패키지를 설치한다.
 - 처음 켤 때 패키지를 설치하고 `frontend/.env.local`을 만든다. 브라우저는 <http://localhost:3000> 이다.
 - 이전에 켠 서버가 남아 "포트를 이미 쓰고 있습니다"가 나오면 `./dev.sh stop`.
 - **아무 설정 없이도 돈다.** 기본은 H2 파일 DB이고, 시연용 더미 검사·공지·문의가 자동으로 들어간다.
@@ -33,9 +33,9 @@ git clone <저장소 주소> && cd InkSight
 
 | 파일                  | 언제 필요한가                                                | 주요 값                                                                      |
 | --------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| `frontend/.env.local` | 항상(없으면 `dev.sh`/`run.bat`이 만든다)                     | `NEXT_PUBLIC_API_BASE_URL`(백엔드 주소, 기본 `http://localhost:8080`)        |
-| `ai-server/.env`      | AI 서버를 실제 모델로 쓸 때. 없으면 `dev.sh`만 부호 제안을 `fake`로 켠다. **보고서·평가는 `openai`가 기본**이라 `AI_REPORT_PROVIDER=fake`를 넣어야 가짜 응답 | `AI_PROVIDER`, `AI_API_KEY_ANTHROPIC`/`AI_API_KEY_OPENAI` |
-| `.env`(저장소 맨 위)  | MySQL을 쓰거나 암호화 키·메일을 바꿀 때. `./dev.sh`와 `run.bat`이 읽는다 | `DB_USERNAME`, `DB_PASSWORD`, `INKSIGHT_CRYPTO_KEY` 등                       |
+| `frontend/.env.local` | 항상(없으면 실행 파일이 만든다)                     | `NEXT_PUBLIC_API_BASE_URL`(백엔드 주소, 기본 `http://localhost:8080`)        |
+| `ai-server/.env`      | AI 서버를 실제 모델로 쓸 때(`AI_run.bat`은 꼭 필요하다). 없으면 `dev.sh`만 부호 제안을 `fake`로 켠다. **보고서·평가는 `openai`가 기본**이라 `AI_REPORT_PROVIDER=fake`를 넣어야 가짜 응답 | `AI_PROVIDER`, `AI_API_KEY_ANTHROPIC`/`AI_API_KEY_OPENAI` |
+| `.env`(저장소 맨 위)  | MySQL을 쓰거나 암호화 키·메일을 바꿀 때. `./dev.sh`, `run.bat`, `AI_run.bat`이 읽는다 | `DB_USERNAME`, `DB_PASSWORD`, `INKSIGHT_CRYPTO_KEY` 등                       |
 
 - **API 키는 `ai-server/.env`에만** 넣는다. 백엔드(Spring)는 키를 모르고 AI 서버를 부를 뿐이다. 키를 채팅·문서·커밋에 적지 않는다.
 - **AI 서버 인증**: 백엔드는 `X-Internal-Token` 헤더로 공유 비밀(`AI_SERVER_TOKEN`)을 보내고, AI 서버는 값이 다르면 401로 거절한다. 같은 값을 루트 `.env`에 넣으면 `./dev.sh`가 두 서버에 함께 넘긴다(만들기: `openssl rand -hex 32`). 비우면 인증 없이 돌며 개발용이다. `./dev.sh`는 AI 서버를 `127.0.0.1`에만 연다. 다른 컴퓨터에서 닿는 곳(`--host 0.0.0.0`, 서버 배포)에서는 반드시 토큰을 채운다.
@@ -66,11 +66,17 @@ python3 scripts/backup.py restore backups/파일이름.zip  # 되살린다
 
 ## 실행 방법
 
-### 한 번에 실행: `run.bat`(Windows), `./dev.sh`(Mac)
+### 한 번에 실행: `run.bat`·`AI_run.bat`(Windows), `./dev.sh`(Mac)
 
-저장소 맨 위의 `run.bat`을 더블클릭하거나 터미널에서 `./dev.sh`를 실행한다.
+| 실행 파일 | 켜는 것 | AI |
+| --- | --- | --- |
+| `run.bat` | 백엔드, 화면 | 항상 가짜 응답(비용 없음). `.env`에 `INKSIGHT_AI_PROVIDER=server`가 있어도 가짜로 켠다 |
+| `AI_run.bat` | AI 서버, 백엔드, 화면 | 실제 모델(분석하면 비용이 든다) |
+| `./dev.sh` | AI 서버, 백엔드, 화면 | 설정 파일을 따른다 |
 
-- 백엔드 창과 프런트엔드 창이 따로 열리고, 둘 다 준비되면 브라우저에서 <http://localhost:3000> 이 열린다.
+- `AI_run.bat`을 쓰려면 Python 3.12를 설치하고, `ai-server/.env.example`을 `ai-server/.env`로 복사해 `AI_PROVIDER`, `AI_REPORT_PROVIDER`와 그 회사의 API 키를 넣는다. 둘 중 하나라도 `fake`면 켜지지 않는다.
+- Windows 실행 파일은 창 하나에서 돌고, 준비되면 브라우저에서 <http://localhost:3000> 이 열린다. 끌 때는 그 창에서 Ctrl+C를 누른다. 다른 실행 파일로 바꿀 때는 먼저 끈다.
+- Windows에서 켜지지 않으면 `backend/build/windows-run/`의 로그를 본다.
 - 처음 실행할 때는 `.env.local`을 만들고 프런트엔드 패키지를 설치하므로 몇 분 걸릴 수 있다.
 - 다른 PC에서 처음 받을 때는 아래 "0. 준비물"(Java, Node.js)을 먼저 갖춘다.
 
