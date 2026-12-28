@@ -20,6 +20,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -123,6 +124,11 @@ public class AiUsageService {
                 u.getErrorCode(), u.getAiModel(), u.getPromptVersion(), u.getInputTokens(), u.getCachedTokens(),
                 u.getOutputTokens(), u.getCostUsd(), u.getElapsedMs())).toList(),
                 found.getNumber(), found.getSize(), found.getTotalElements(), found.getTotalPages());
+    }
+
+    /** 대기 시간을 짐작할 때 쓰는 최근 부호화 기록 */
+    public List<AiUsage> recentCodings() {
+        return usages.codings(Limit.of(5));
     }
 
     public Summary changeBudget(BigDecimal availableUsd) {
