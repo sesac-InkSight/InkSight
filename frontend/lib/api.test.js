@@ -23,14 +23,25 @@ function server(...responses) {
 }
 
 // 화면과 서버의 도메인이 다르면 document.cookie로는 서버 쿠키를 읽을 수 없다
-it("CSRF 헤더에는 쿠키가 아니라 응답 본문의 토큰을 담고, 한 번 받은 토큰은 로그인 뒤에도 쓴다", async () => {
-  const s = server(token("from-body"), json({}), json({}));
+it("CSRF 헤더에는 쿠키가 아니라 응답 본문의 토큰을 담고, 로그인하면 새 토큰을 받아 계속 쓴다", async () => {
+  const s = server(token("before-login"), json({}), token("after-login"), json({}), json({}));
 
   await api.accountLogin({});
-  await api.accountLogout();
+  expect(s.header()).toBe("before-login");
 
-  expect(s.paths()).toEqual(["/api/account/csrf", "/api/account/login", "/api/account/logout"]);
-  expect(s.header()).toBe("from-body");
+  await api.updateWork("병원"); // 로그인하면 서버가 토큰을 바꾸므로 새로 받는다
+  expect(s.header()).toBe("after-login");
+
+  await api.accountLogout(); // 새로 받은 토큰은 다시 받지 않고 쓴다
+  expect(s.header()).toBe("after-login");
+
+  expect(s.paths()).toEqual([
+    "/api/account/csrf",
+    "/api/account/login",
+    "/api/account/csrf",
+    "/api/account/work",
+    "/api/account/logout",
+  ]);
 });
 
 it("조회할 때는 토큰을 받지 않는다", async () => {

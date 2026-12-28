@@ -21,7 +21,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 class ResetMailExecutorTest {
     @Autowired
     private PasswordMailer mailer;
-    /** 사진 읽기(OcrService.run)가 쓰는 기본 실행기 */
+    /** 뒤 작업이 쓰는 기본 실행기 */
     @Autowired
     @Qualifier("applicationTaskExecutor")
     private ThreadPoolTaskExecutor shared;
@@ -29,7 +29,7 @@ class ResetMailExecutorTest {
     private JavaMailSender mail;
 
     @Test
-    @DisplayName("사진 읽기가 기본 작업 스레드를 모두 쓰고 있어도 재설정 메일은 바로 나간다")
+    @DisplayName("다른 작업이 기본 작업 스레드를 모두 쓰고 있어도 재설정 메일은 바로 나간다")
     void resetMailDoesNotWaitForSharedExecutor() {
         when(mail.createMimeMessage()).thenReturn(new MimeMessage((Session) null));
         CountDownLatch busy = new CountDownLatch(1);

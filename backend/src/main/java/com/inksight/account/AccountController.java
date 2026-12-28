@@ -38,13 +38,15 @@ public class AccountController {
     private final RateLimiter signupsPerIp;
     // 한 곳에서 여러 계정으로 재설정 메일을 보내 메일 발송 한도를 써 버리지 못하게 한다
     private final RateLimiter resetsPerIp = new RateLimiter(10, Duration.ofHours(1));
+    private final RememberMe rememberMe;
 
     public AccountController(AccountService accounts, SessionLogin sessionLogin, SessionRevoker sessions,
-                             @Value("${inksight.signup-limit-per-ip:10}") int signupLimit) {
+                             @Value("${inksight.signup-limit-per-ip:10}") int signupLimit, RememberMe rememberMe) {
         this.signupsPerIp = new RateLimiter(signupLimit, Duration.ofHours(1));
         this.accounts = accounts;
         this.sessions = sessions;
         this.sessionLogin = sessionLogin;
+        this.rememberMe = rememberMe;
     }
 
     /** 처음 csrf 통과를 위한 쿠키 발급 */
@@ -80,11 +82,16 @@ public class AccountController {
     public AccountDtos.Me login(@Valid @RequestBody AccountDtos.LoginRequest body, HttpServletRequest req,
                                 HttpServletResponse res) {
         AdminUser u = accounts.login(body.email(), body.password(), req.getRemoteAddr());
-        return logIn(u, req, res);
+        AccountDtos.Me me = logIn(u, req, res);
+        if (Boolean.TRUE.equals(body.rememberMe())) {
+            rememberMe.issue(u.getEmail(), res); // logIn()이 이전 쿠키를 지우므로 반드시 그 뒤에 발급한다
+        }
+        return me;
     }
 
     @PostMapping("/logout")
     public AccountDtos.Me logout(Authentication auth, HttpServletRequest req, HttpServletResponse res) {
+        rememberMe.forget(req, res);
         logoutHandler.logout(req, res, auth);
         return AccountDtos.Me.out();
     }
@@ -126,6 +133,7 @@ public class AccountController {
     public AccountDtos.Me withdraw(@Valid @RequestBody AccountDtos.WithdrawRequest body, Authentication auth, HttpServletRequest req,
                                    HttpServletResponse res) {
         accounts.withdraw(requireUser(auth), body.password());
+        rememberMe.forget(req, res);
         logoutHandler.logout(req, res, auth);
         return AccountDtos.Me.out();
     }

@@ -1,9 +1,11 @@
 package com.inksight.common;
 
+import com.inksight.admin.AdminUserRepository;
 import com.inksight.exam.ExamDocument;
 import com.inksight.exam.ExamDtos.CreateExamRequest;
 import com.inksight.exam.ExamFileRepository;
 import com.inksight.exam.ExamService;
+import com.inksight.exam.ExamStorage;
 import com.inksight.inquiry.Inquiry;
 import com.inksight.inquiry.InquiryRepository;
 import com.inksight.inquiry.InquiryState;
@@ -26,6 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * 시연용 더미 공지 15개와 문의 15개. 표가 비어 있을 때만 한 번 넣는다.
  * 시연용 검사 10건(C-0101~C-0110, 검사 완료·부호화 전)도 넣는다. 이 내담자 코드가 하나도 없을 때만 넣는다.
+ * 시연 계정과 부호화까지 끝난 검사 5건은 Flyway(db/demo)가 넣고, 여기서는 그 검사의 JSON 파일만 만든다.
  * application.yml의 inksight.demo-data가 true일 때만 동작한다(개발용 local 프로필에서만 켬).
  */
 @Component
@@ -73,18 +76,25 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     /** 시연용 검사. 반응·질문 단계는 팀이 직접 지은 문장이고, 표시 위치는 카드 영역 지도로 계산했다 */
     private static final String DEMO_EXAMS = "data/demo-exams.json";
+    /** db/demo/V19__demo_data.sql이 만드는 시연 계정 */
+    private static final String DEMO_ACCOUNT = "demo@inksight.test";
 
     private final NoticeRepository notices;
     private final InquiryRepository inquiries;
     private final ExamFileRepository examFiles;
     private final ExamService exams;
+    private final AdminUserRepository users;
+    private final ExamStorage storage;
 
     public DemoDataSeeder(NoticeRepository notices, InquiryRepository inquiries,
-                          ExamFileRepository examFiles, ExamService exams) {
+                          ExamFileRepository examFiles, ExamService exams,
+                          AdminUserRepository users, ExamStorage storage) {
         this.notices = notices;
         this.inquiries = inquiries;
         this.examFiles = examFiles;
         this.exams = exams;
+        this.users = users;
+        this.storage = storage;
     }
 
     record DemoExam(String clientCode, String examDate, List<ExamDocument.Response> responses) {}
@@ -120,6 +130,21 @@ public class DemoDataSeeder implements ApplicationRunner {
             log.info("시연용 문의 {}개를 넣었습니다.", INQUIRIES.length);
         }
         seedExams();
+        writeDemoFiles();
+    }
+
+    /** SQL로는 검사 JSON 파일을 만들 수 없다. 파일이 없으면 검사가 목록에 나오지 않으므로 시연 계정의 검사마다 만든다 */
+    private void writeDemoFiles() {
+        users.findByEmail(DEMO_ACCOUNT).ifPresent(u -> examFiles.findByUserId(u.getId()).stream()
+                .filter(f -> f.getFileName() != null && !storage.exists(f.getFileName()))
+                .forEach(f -> {
+                    ExamDocument doc = new ExamDocument();
+                    doc.setId(f.getId());
+                    doc.setClientCode(f.getClientCode());
+                    doc.setExamDate(f.getExamDate().toString());
+                    doc.setState(f.getState());
+                    storage.write(f.getFileName(), doc);
+                }));
     }
 
     /** 검사를 만들고 반응을 저장한 뒤 [검사 완료]까지 눌러 '검사 완료(부호화 전)' 상태로 둔다 */

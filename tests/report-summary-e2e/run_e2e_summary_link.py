@@ -176,7 +176,7 @@ def start():
         "SPRING_DATASOURCE_URL": f"jdbc:h2:file:{(RUN / 'db' / 'inksight').as_posix()};MODE=MySQL;AUTO_SERVER=TRUE",
         "INKSIGHT_STORAGEPATH": str(RUN / "store"),
         "INKSIGHT_CRYPTO_KEY": base64.b64encode(secrets.token_bytes(32)).decode(),
-        "INKSIGHT_AI_PROVIDER": "dummy", "INKSIGHT_AI_OCRPROVIDER": "dummy",
+        "INKSIGHT_AI_PROVIDER": "dummy",
         "INKSIGHT_AI_REPORTPROVIDER": "server", "INKSIGHT_AI_TIMEOUTSECONDS": "30",
         "AI_SERVER_URL": f"http://127.0.0.1:{CAP_PORT}", "AI_SERVER_TOKEN": TOKEN,
     })

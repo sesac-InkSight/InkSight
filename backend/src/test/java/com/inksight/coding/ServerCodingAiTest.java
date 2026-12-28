@@ -115,8 +115,10 @@ class ServerCodingAiTest {
     void badGatewayMeansNoSuggestionForThatResponse() {
         server.expect(requestTo("http://ai/coding/suggest"))
                 .andRespond(withStatus(HttpStatus.BAD_GATEWAY).contentType(MediaType.APPLICATION_JSON)
-                        .body("{\"message\":\"AI 부호 제안을 만들지 못했습니다.\"}"));
-        assertThatThrownBy(() -> ai.suggest(REQ)).isInstanceOf(CodingAi.NoSuggestionException.class);
+                        .body("{\"message\":\"AI 부호 제안을 만들지 못했습니다.\",\"usage\":{\"model\":\"m\","
+                                + "\"input_tokens\":7,\"cached_tokens\":5,\"output_tokens\":3,\"cost_usd\":0.01}}"));
+        assertThatThrownBy(() -> ai.suggest(REQ)).isInstanceOfSatisfying(CodingAi.NoSuggestionException.class,
+                e -> assertThat(e.usage().inputTokens()).isEqualTo(7)); // 실패해도 쓴 토큰은 센다
     }
 
     @Test

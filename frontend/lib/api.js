@@ -86,6 +86,13 @@ async function request(method, path, body, fallback) {
   return type.includes("json") ? res.json() : null;
 }
 
+// 로그인·가입하면 서버가 CSRF 토큰을 바꾸므로, 저장해 둔 토큰을 버려 다음 요청에서 새로 받게 한다
+async function requestLogin(path, body) {
+  const r = await request("POST", path, body);
+  csrf = null;
+  return r;
+}
+
 const qs = (obj) => {
   const p = new URLSearchParams();
   Object.entries(obj).forEach(([k, v]) => {
@@ -123,6 +130,8 @@ async function saveFile(path, fallbackName, failMessage) {
 // 결과지 파일(Word 또는 한글)
 const downloadReport = (id, ext) =>
   saveFile(`/api/exams/${id}/report.${ext}`, `결과지_${id}.${ext}`, `${ext === "hwpx" ? "한글" : "Word"} 파일을 만들지 못했습니다.`);
+
+
 
 export const api = {
   listExams: ({ q = "", state = "", page = 0, size = 10 } = {}) => {
@@ -169,34 +178,6 @@ export const api = {
   // baseVersion: 마지막으로 받은 기록 번호. 그사이 다른 탭에서 기록이 바뀌었으면 서버가 409(RECORD_CONFLICT)로 거절한다
   submitRecord: (examId, responses, baseVersion) =>
     request("POST", "/api/record/submit", { examId: Number(examId), responses, baseVersion }),
-  // 검사지 사진 읽기(OCR). 올리면 작업이 만들어지고, 결과는 getOcr로 상태를 확인해 가져온다
-  // 사진은 고르는 즉시 화면에서 줄여 두므로(lib/shrinkImage) 여기서는 받은 파일을 그대로 올린다
-  // batch: [이미지 분석]을 한 번 누를 때 함께 올리는 사진들의 번호. 서버가 이 번호 하나를 1회로 센다
-  uploadOcr: (examId, file, batch) => {
-    const form = new FormData();
-    form.append("examId", examId);
-    form.append("batch", batch);
-    form.append("file", file);
-    return request("POST", "/api/ocr", form, "사진을 올리지 못했습니다.");
-  },
-  // 불러오기: 문서(docx·hwpx·pdf·txt)를 올린다. 작업 확인·삭제·기록에 추가는 사진 읽기와 같은 주소를 쓴다
-  uploadDocument: (examId, file, batch) => {
-    const form = new FormData();
-    form.append("examId", examId);
-    form.append("batch", batch);
-    form.append("file", file);
-    return request("POST", "/api/ocr/import", form, "파일을 올리지 못했습니다.");
-  },
-  // 이 서버에서 실제 AI로 사진을 읽을 수 있는지(키·연결 설정)
-  getOcrStatus: () => request("GET", "/api/ocr/status"),
-  // 사진 읽기 개인정보 수집 동의를 계정에 저장한다. 다음부터는 동의 창을 띄우지 않는다
-  agreeOcr: () => request("POST", "/api/ocr/consent", undefined, "동의를 저장하지 못했습니다."),
-  // 화면에 들어올 때 이전에 남은(기록에 추가하지 않은) 작업과 사진을 지운다
-  discardOpenOcr: (examId) => request("DELETE", `/api/ocr?examId=${Number(examId)}`),
-  // 화면에서 사진을 지울 때 서버의 작업과 사진 파일도 지운다(10장 제한에서도 빠진다)
-  deleteOcr: (jobId) => request("DELETE", `/api/ocr/${jobId}`),
-  getOcr: (jobId) => request("GET", `/api/ocr/${jobId}`),
-  confirmOcr: (jobIds, cards) => request("POST", "/api/ocr/confirm", { jobIds, cards }),
   autoSave: (examId, responses, baseVersion) =>
     request("POST", "/api/record", { examId: Number(examId), responses, baseVersion }),
 
@@ -222,8 +203,8 @@ export const api = {
 
   // 임상심리사 계정(이메일이 곧 아이디)
   accountMe: () => request("GET", "/api/account/me"),
-  accountSignup: (body) => request("POST", "/api/account/signup", body),
-  accountLogin: (body) => request("POST", "/api/account/login", body),
+  accountSignup: (body) => requestLogin("/api/account/signup", body),
+  accountLogin: (body) => requestLogin("/api/account/login", body),
   accountLogout: () => request("POST", "/api/account/logout"),
   accountWithdraw: (body) => request("DELETE", "/api/account/withdraw", body),
   resetPassword: (email) => request("POST", "/api/account/password/reset", { email }),
@@ -234,8 +215,8 @@ export const api = {
   // 관리자 로그인
   me: () => request("GET", "/api/auth/me"),
   signupOpen: () => request("GET", "/api/auth/signup-open"),
-  signup: (body) => request("POST", "/api/auth/signup", body),
-  login: (body) => request("POST", "/api/auth/login", body),
+  signup: (body) => requestLogin("/api/auth/signup", body),
+  login: (body) => requestLogin("/api/auth/login", body),
   logout: () => request("POST", "/api/auth/logout"),
 
   // 관리자 전용
@@ -252,6 +233,10 @@ export const api = {
   // 감사 기록(누가 어떤 검사를 열람·수정·삭제했는지)
   adminAudit: ({ from, to, actor, examId, action, page = 0 } = {}) =>
     request("GET", `/api/admin/audit?${qs({ from, to, actor, examId, action, page })}`),
+  aiUsage: () => request("GET", "/api/admin/usage"),
+  aiUsageRequests: ({ status, page = 0 } = {}) => request("GET", `/api/admin/usage/requests?${qs({ status, page })}`),
+  aiUsageStream: () => new EventSource(`${API_BASE}/api/admin/usage/stream`, { withCredentials: true }),
+  changeAiBudget: (body) => request("PUT", "/api/admin/usage/budget", body),
   reloadReference: () => request("POST", "/api/admin/reference/reload"),
   adminUsers: (role) => request("GET", `/api/admin/users?${qs({ role })}`),
   addAdmin: (body) => request("POST", "/api/admin/users", body),

@@ -1,6 +1,10 @@
 package com.inksight.common;
 
+import com.inksight.account.AccountService;
+import com.inksight.account.RememberMe;
+import com.inksight.account.RememberMeFilter;
 import com.inksight.account.RevokedSessionFilter;
+import com.inksight.account.SessionLogin;
 import com.inksight.account.SessionRevoker;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -16,10 +20,12 @@ import org.springframework.security.config.annotation.web.configurers.HeadersCon
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -32,7 +38,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 보안 설정. 관리자 경로(/api/admin/**)는 관리자만 쓰고, 그 밖의 기능은 로그인한 임상심리사나 관리자만 쓴다.
- * 로그인 없이 열린 것은 아래 permitAll 목록뿐이다(공지, 문의, 병원 이름 추천, 로그인·가입·비밀번호 찾기, 사진 읽기 상태).
+ * 로그인 없이 열린 것은 아래 permitAll 목록뿐이다(공지, 문의, 병원 이름 추천, 로그인·가입·비밀번호 찾기).
  *
  * <ul>
  *   <li>로그인 상태는 서버 세션(JSESSIONID 쿠키)으로 유지한다. 토큰을 브라우저 저장소에 두지 않는다.</li>
@@ -62,7 +68,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http, Environment env) {
+    CsrfTokenRepository csrfTokenRepository(Environment env) {
         // CSRF 쿠키도 세션 쿠키와 같은 SameSite·Secure를 쓴다. 다르면 다른 도메인의 화면에서 쿠키가 오지 않는다
         String sameSite = env.getProperty("server.servlet.session.cookie.same-site", "lax");
         boolean secure = "true".equalsIgnoreCase(env.getProperty("server.servlet.session.cookie.secure"));
@@ -73,6 +79,12 @@ public class SecurityConfig {
                 cookie.secure(true);
             }
         });
+        return csrfTokens;
+    }
+
+    @Bean
+    SecurityFilterChain filterChain(HttpSecurity http, CsrfTokenRepository csrfTokens
+        , RememberMe rememberMe, AccountService accounts, SessionLogin sessionLogin) {
         http
                 .cors(Customizer.withDefaults())
                 .csrf(c -> {
@@ -80,22 +92,22 @@ public class SecurityConfig {
                         // TODO : 개발에서만 예외 되도록 프로퍼티에 @Value("${spring.h2.console.enabled:false}") 같은 걸 추가해서 boolean 으로 받아 확인
                         c.ignoringRequestMatchers("/h2-console/**");
                     }
-//                    c.ignoringRequestMatchers("/api/exams/**", "/api/record/**", "/api/ocr/**", "/api/notices/**", "/api/inquiries/**",
+//                    c.ignoringRequestMatchers("/api/exams/**", "/api/record/**", "/api/notices/**", "/api/inquiries/**",
 //                        "/api/hospitals/**", "/api/reference/**", "/h2-console/**")
                 )
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        // 사진 읽기 상태 확인만 열어 두어, 로그인하지 않은 화면이 이유를 안내할 수 있게 한다
-                        // 검사 기록·분석·결과지·사진 읽기·참고 자료는 로그인한 임상심리사나 관리자만 쓴다.
+                        // 검사 기록·분석·결과지·참고 자료는 로그인한 임상심리사나 관리자만 쓴다.
                         // 공지, 문의, 병원 이름 추천, 로그인·가입·비밀번호 찾기 API는 로그인 전에도 열려 있다
-                        .requestMatchers("/api/ocr/status", "/api/notices/**", "/api/inquiries/**", "/api/hospitals"
+                        .requestMatchers("/api/notices/**", "/api/inquiries/**", "/api/hospitals"
                             , "/api/account/csrf", "/api/account/signup", "/api/account/login", "/api/account/password/reset"
                             , "/api/account/password/reset/confirm"
                             , "/api/account/me", "/api/auth/**").permitAll()
-//                        .requestMatchers("/api/exams/**", "/api/record/**", "/api/analysis/**", "/api/ocr/**", "/api/reference/**")
+//                        .requestMatchers("/api/exams/**", "/api/record/**", "/api/analysis/**", "/api/reference/**")
                         .anyRequest().hasAnyRole("ADMIN", "USER"))
                 .securityContext(s -> s.securityContextRepository(securityContextRepository()))
                 .addFilterAfter(new RevokedSessionFilter(sessionRevoker), SecurityContextHolderFilter.class)
+                .addFilterBefore(new RememberMeFilter(rememberMe, accounts, sessionLogin), AnonymousAuthenticationFilter.class)
                 .headers(h -> h.frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin))
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)

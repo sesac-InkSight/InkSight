@@ -159,3 +159,10 @@
   font-weight: 600;
   margin-left: 6px;
 }
+
+.remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}

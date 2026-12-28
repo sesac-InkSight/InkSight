@@ -30,7 +30,8 @@ public final class AccountDtos {
 
     public record LoginRequest(
             @NotBlank(message = EMAIL_MESSAGE) @Size(max = 255) String email,
-            @NotBlank(message = "비밀번호를 입력해 주세요.") @Size(max = 255) String password) {}
+            @NotBlank(message = "비밀번호를 입력해 주세요.") @Size(max = 255) String password,
+            Boolean rememberMe) {}
 
     public record ResetRequest(
             @NotBlank(message = EMAIL_MESSAGE) @Email(message = EMAIL_MESSAGE) String email) {}

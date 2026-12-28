@@ -6,7 +6,6 @@ import { useToast } from "@/components/Toast";
 import HospitalInput from "@/components/HospitalInput";
 import ModalShell from "@/components/ModalShell";
 import { api } from "@/lib/api";
-import pick from "@/app/exams/[id]/ocr/ocr.module.css"; // 사진 판독 화면과 같은 모양의 파일 선택 영역
 import styles from "./InquiryWidget.module.css";
 import board from "./Board.module.css";
 
@@ -157,7 +156,7 @@ export default function InquiryWidget() {
             <div style={{ display: "grid", gap: 10 }}>
               <div className="ex">이미지 첨부 (선택)</div>
               <label
-                className={`${pick.pick} ${isDragging ? pick.dragging : ""} ${images.length >= MAX_IMAGES ? pick.pickOff : ""}`}
+                className={`${styles.pick} ${isDragging ? styles.dragging : ""} ${images.length >= MAX_IMAGES ? styles.pickOff : ""}`}
                 onDragOver={(e) => {
                   e.preventDefault();
                   setIsDragging(true);
@@ -165,11 +164,11 @@ export default function InquiryWidget() {
                 onDragLeave={() => setIsDragging(false)}
                 onDrop={handleDrop}
               >
-                <span className={pick.pickIcon} aria-hidden="true">
+                <span className={styles.pickIcon} aria-hidden="true">
                   ＋
                 </span>
                 <b>{isDragging ? "여기에 놓으세요" : "이미지 선택"}</b>
-                <span className={pick.pickSub}>
+                <span className={styles.pickSub}>
                   클릭하거나 이미지를 여기로 끌어다 놓으세요 (JPEG·PNG {MAX_IMAGES}장까지, 합쳐서 10MB)
                 </span>
                 <input
@@ -177,7 +176,7 @@ export default function InquiryWidget() {
                   multiple
                   accept={IMAGE_TYPES.join(",")}
                   disabled={images.length >= MAX_IMAGES}
-                  className={pick.fileInput}
+                  className={styles.fileInput}
                   onChange={(e) => {
                     addImages(e.target.files);
                     e.target.value = ""; // 뺀 파일을 다시 고를 수 있게 비운다

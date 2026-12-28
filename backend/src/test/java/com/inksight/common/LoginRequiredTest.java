@@ -27,7 +27,7 @@ class LoginRequiredTest {
     /** 로그인 없이 열어 두기로 한 API. 새 API는 여기에 없으면 로그인이 필요하다고 본다 */
     private static final Set<String> PUBLIC = Set.of(
             "GET /api/account/csrf", "GET /api/notices", "GET /api/notices/latest", "GET /api/notices/{id}",
-            "GET /api/inquiries/options", "POST /api/inquiries", "GET /api/hospitals", "GET /api/ocr/status",
+            "GET /api/inquiries/options", "POST /api/inquiries", "GET /api/hospitals",
             "GET /api/account/me", "POST /api/account/signup", "POST /api/account/login", "POST /api/account/logout",
             "POST /api/account/password/reset", "POST /api/account/password/reset/confirm",
             "GET /api/auth/csrf", "GET /api/auth/me", "GET /api/auth/signup-open", "POST /api/auth/signup",
@@ -68,7 +68,7 @@ class LoginRequiredTest {
     @WithAnonymousUser
     void loggedOutIsRefusedOnExamData() throws Exception {
         for (String path : new String[] {"/api/exams", "/api/exams/1", "/api/exams/1/report.docx", "/api/exams/1/report.hwpx", "/api/exams/suggest",
-                "/api/record?examId=1", "/api/analysis?examId=1", "/api/ocr/1", "/api/reference/hospitals"}) {
+                "/api/record?examId=1", "/api/analysis?examId=1", "/api/reference/hospitals"}) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized());
         }
     }
@@ -77,7 +77,7 @@ class LoginRequiredTest {
     @WithAnonymousUser
     void noticesInquiriesHospitalsAndLoginStayOpen() throws Exception {
         for (String path : new String[] {"/api/notices", "/api/notices/latest", "/api/inquiries/options", "/api/hospitals?q=a",
-                "/api/account/me", "/api/auth/me", "/api/ocr/status"}) {
+                "/api/account/me", "/api/auth/me"}) {
             mvc.perform(get(path)).andExpect(status().is2xxSuccessful()); // 공지가 없으면 204
         }
     }

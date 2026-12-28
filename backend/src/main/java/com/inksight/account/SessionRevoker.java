@@ -18,7 +18,13 @@ public class SessionRevoker {
 
     private final Map<String, Instant> revokedBefore = new ConcurrentHashMap<>();
 
+    private final RememberMe rememberMe;
+
     private volatile Instant allRevokedBefore = Instant.MIN;
+
+    public SessionRevoker(RememberMe rememberMe) {
+        this.rememberMe = rememberMe;
+    }
 
     /** 로그인할 때 세션에 시각을 적어 둔다. */
     public void markLogin(HttpSession session) {
@@ -28,10 +34,12 @@ public class SessionRevoker {
     /** 이 계정의 지금까지 로그인한 세션을 모두 무효로 한다. */
     public void revokeAll(String loginId) {
         revokedBefore.put(loginId, Instant.now());
+        rememberMe.forgetAll(loginId);
     }
 
     public void revokeAllUser() {
         allRevokedBefore = Instant.now();
+        rememberMe.forgetEveryone();
     }
 
     public boolean isRevoked(String loginId, HttpSession session) {

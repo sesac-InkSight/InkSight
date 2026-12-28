@@ -1,14 +1,14 @@
 # 로르샤흐 검사 결과지 작성 서비스 — 개발
 
 검사 기록 → 내담자 리스트 → AI 부호 제안·검토 → 구조적 요약 → 보고서 초안·Word 내려받기까지의 핵심 흐름을 구현했다.
-회원·관리자 로그인, 공지, 문의, 검사지 사진 읽기(OCR), 한글(.hwpx) 내려받기, Python AI 서버 연동, AI 보고서 품질 평가(API)도 구현돼 있다. AI는 기본값이 모두 가짜 응답(`dummy`)이라 켜야 실제로 부른다.
+회원·관리자 로그인, 공지, 문의, 한글(.hwpx) 내려받기, Python AI 서버 연동, AI 보고서 품질 평가(API)도 구현돼 있다. AI는 기본값이 모두 가짜 응답(`dummy`)이라 켜야 실제로 부른다.
 
 | 폴더            | 내용                                                                                                 |
 | --------------- | ---------------------------------------------------------------------------------------------------- |
 | `backend/`      | Spring Boot 4.2, Java 21, Gradle. 포트 8080                                                          |
 | `frontend/`     | Next.js 15.5, JavaScript, CSS Modules. 포트 3000                                                     |
-| `ai-server/`    | Python 3.12, FastAPI. 부호 제안, 사진 읽기, 보고서 초안·평가, HWPX 생성. 포트 8000                    |
-| `private-data/` | 워크북에서 옮긴 표(저작권 자료). 저장소가 비공개라 함께 올린다. **저장소를 공개로 바꾸면 빼야 한다** |
+| `ai-server/`    | Python 3.12, FastAPI. 부호 제안, 보고서 초안·평가, HWPX 생성. 포트 8000                    |
+| `private-data/` | 워크북에서 옮긴 표(저작권 자료). `.gitignore`에 있어 새 파일은 올라가지 않는다. 이미 올라간 파일은 그대로 있으니 **저장소를 공개로 두면 안 된다** |
 
 ## 팀원 설치 안내 (처음 받았을 때)
 
@@ -23,8 +23,8 @@ git clone <저장소 주소> && cd InkSight
 ./dev.sh          # Mac. 백엔드(8080) + 프런트엔드(3000) + AI 서버(8000)를 함께 켠다. Ctrl+C로 모두 끈다
 ```
 
-- `./dev.sh`와 `run.bat`은 켤 때마다 `ai-server/requirements.txt`에서 빠진 패키지를 설치한다.
-- Windows는 `run.bat`이 백엔드와 프런트엔드만 켠다. AI 서버는 `ai-server`에서 따로 켜야 한다(`ai-server/README.md`). 켜지 않으면 사진 읽기는 쓸 수 없다고 안내된다.
+- Windows는 가짜 AI로 켤 때 `run.bat`, 실제 AI로 켤 때 `AI_run.bat`을 더블클릭한다(아래 "한 번에 실행").
+- `./dev.sh`와 `AI_run.bat`은 켤 때마다 `ai-server/requirements.txt`에서 빠진 패키지를 설치한다.
 - 처음 켤 때 패키지를 설치하고 `frontend/.env.local`을 만든다. 브라우저는 <http://localhost:3000> 이다.
 - 이전에 켠 서버가 남아 "포트를 이미 쓰고 있습니다"가 나오면 `./dev.sh stop`.
 - **아무 설정 없이도 돈다.** 기본은 H2 파일 DB이고, 시연용 더미 검사·공지·문의가 자동으로 들어간다.
@@ -33,20 +33,20 @@ git clone <저장소 주소> && cd InkSight
 
 | 파일                  | 언제 필요한가                                                | 주요 값                                                                      |
 | --------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| `frontend/.env.local` | 항상(없으면 `dev.sh`/`run.bat`이 만든다)                     | `NEXT_PUBLIC_API_BASE_URL`(백엔드 주소, 기본 `http://localhost:8080`)        |
-| `ai-server/.env`      | AI 서버를 실제 모델로 쓸 때. 없으면 `dev.sh`만 부호 제안·사진 읽기를 `fake`로 켠다. **보고서·평가는 `openai`가 기본**이라 `AI_REPORT_PROVIDER=fake`를 넣어야 가짜 응답 | `AI_PROVIDER`, `AI_API_KEY_ANTHROPIC`/`AI_API_KEY_OPENAI`, `AI_OCR_PROVIDER` |
-| `.env`(저장소 맨 위)  | MySQL을 쓰거나 암호화 키·메일을 바꿀 때. `./dev.sh`와 `run.bat`이 읽는다 | `DB_USERNAME`, `DB_PASSWORD`, `INKSIGHT_CRYPTO_KEY` 등                       |
+| `frontend/.env.local` | 항상(없으면 실행 파일이 만든다)                     | `NEXT_PUBLIC_API_BASE_URL`(백엔드 주소, 기본 `http://localhost:8080`)        |
+| `ai-server/.env`      | AI 서버를 실제 모델로 쓸 때(`AI_run.bat`은 꼭 필요하다). 없으면 `dev.sh`만 부호 제안을 `fake`로 켠다. **보고서·평가는 `openai`가 기본**이라 `AI_REPORT_PROVIDER=fake`를 넣어야 가짜 응답 | `AI_PROVIDER`, `AI_API_KEY_ANTHROPIC`/`AI_API_KEY_OPENAI` |
+| `.env`(저장소 맨 위)  | MySQL을 쓰거나 암호화 키·메일을 바꿀 때. `./dev.sh`, `run.bat`, `AI_run.bat`이 읽는다 | `DB_USERNAME`, `DB_PASSWORD`, `INKSIGHT_CRYPTO_KEY` 등                       |
 
 - **API 키는 `ai-server/.env`에만** 넣는다. 백엔드(Spring)는 키를 모르고 AI 서버를 부를 뿐이다. 키를 채팅·문서·커밋에 적지 않는다.
 - **AI 서버 인증**: 백엔드는 `X-Internal-Token` 헤더로 공유 비밀(`AI_SERVER_TOKEN`)을 보내고, AI 서버는 값이 다르면 401로 거절한다. 같은 값을 루트 `.env`에 넣으면 `./dev.sh`가 두 서버에 함께 넘긴다(만들기: `openssl rand -hex 32`). 비우면 인증 없이 돌며 개발용이다. `./dev.sh`는 AI 서버를 `127.0.0.1`에만 연다. 다른 컴퓨터에서 닿는 곳(`--host 0.0.0.0`, 서버 배포)에서는 반드시 토큰을 채운다.
-- 사진 읽기(OCR)를 실제 AI로 쓰려면 `ai-server/.env`에 `AI_OCR_PROVIDER=anthropic`과 `AI_API_KEY_ANTHROPIC`을 넣고 `./dev.sh`로 켠다(`dev.sh`가 백엔드의 `INKSIGHT_AI_OCR_PROVIDER=server`를 알아서 정한다). 키가 없으면 "검사지 사진으로 입력"을 눌러도 안내 창만 뜬다.
 - 백엔드를 IntelliJ 등에서 따로 켜면 `.env`를 읽지 않는다. 필요한 값은 실행 구성의 환경 변수에 넣고, **이름 앞뒤에 공백이 들어가지 않게** 한다(공백이 있으면 다른 이름이 되어 값이 무시된다).
 - DB 프로필: 기본은 H2(`h2`), 내 PC의 MySQL은 `SPRING_PROFILES_ACTIVE=local`, 서버는 `mysql`.
+- 자동 로그인 : 기본은 14일. `INKSIGHT_REMEMBER_ME_DURATION` 값을 바꿔서 조절 가능하다.
 
 ### 4. 데이터와 암호화
 
 - 내담자 기록(`backend/data/`)은 git에 올라가지 않는다. 받으면 빈 상태에서 시작하고, 더미 데이터는 서버가 만든다.
-- 검사 반응과 부호화 근거(DB `exam_coding`), 보고서와 평가 이력(DB `exam_report`, `exam_report_judge`), `data/exams/*.json`(요약표), OCR 사진과 읽은 결과는 AES-256-GCM으로 암호화해 저장한다. 내담자 이름·코드(`exam`), 요약표의 DB 사본(`exam_summary`), 검사 JSON의 파일 이름(내담자 이름이 들어간다)은 **암호화하지 않는다.** 개발용 프로필은 코드에 든 공개 키로 돌므로 **개발 데이터만** 안전하다. 실제 내담자 데이터는 직접 만든 키(`openssl rand -base64 32`)를 `INKSIGHT_CRYPTO_KEY`로 넣어야 하고, 키를 잃으면 데이터를 읽을 수 없다.
+- 검사 반응과 부호화 근거(DB `exam_coding`), 보고서와 평가 이력(DB `exam_report`, `exam_report_judge`), `data/exams/*.json`(요약표)는 AES-256-GCM으로 암호화해 저장한다. 내담자 이름·코드(`exam`), 요약표의 DB 사본(`exam_summary`), 검사 JSON의 파일 이름(내담자 이름이 들어간다)은 **암호화하지 않는다.** 개발용 프로필은 코드에 든 공개 키로 돌므로 **개발 데이터만** 안전하다. 실제 내담자 데이터는 직접 만든 키(`openssl rand -base64 32`)를 `INKSIGHT_CRYPTO_KEY`로 넣어야 하고, 키를 잃으면 데이터를 읽을 수 없다.
 - 다른 사람이 만든 암호화 데이터를 읽으려면 (1) 암호화된 파일·DB를 안전한 경로로 받고 (2) **같은 `INKSIGHT_CRYPTO_KEY`**를 별도 경로(비밀번호 관리자 등)로 받아야 한다. 키는 git에 올리지 않는다.
 - 예전에 `backend/data`가 git에 올라가 있었다. 이를 끊은 커밋을 받으면 로컬의 `backend/data` 파일이 지워질 수 있으니, **받기 전에 폴더를 복사해 둔다.**
 
@@ -67,11 +67,17 @@ python3 scripts/backup.py restore backups/파일이름.zip  # 되살린다
 
 ## 실행 방법
 
-### 한 번에 실행: `run.bat`(Windows), `./dev.sh`(Mac)
+### 한 번에 실행: `run.bat`·`AI_run.bat`(Windows), `./dev.sh`(Mac)
 
-저장소 맨 위의 `run.bat`을 더블클릭하거나 터미널에서 `./dev.sh`를 실행한다.
+| 실행 파일 | 켜는 것 | AI |
+| --- | --- | --- |
+| `run.bat` | 백엔드, 화면 | 항상 가짜 응답(비용 없음). `.env`에 `INKSIGHT_AI_PROVIDER=server`가 있어도 가짜로 켠다 |
+| `AI_run.bat` | AI 서버, 백엔드, 화면 | 실제 모델(분석하면 비용이 든다) |
+| `./dev.sh` | AI 서버, 백엔드, 화면 | 설정 파일을 따른다 |
 
-- 백엔드 창과 프런트엔드 창이 따로 열리고, 둘 다 준비되면 브라우저에서 <http://localhost:3000> 이 열린다.
+- `AI_run.bat`을 쓰려면 Python 3.12를 설치하고, `ai-server/.env.example`을 `ai-server/.env`로 복사해 `AI_PROVIDER`, `AI_REPORT_PROVIDER`와 그 회사의 API 키를 넣는다. 둘 중 하나라도 `fake`면 켜지지 않는다.
+- Windows 실행 파일은 창 하나에서 돌고, 준비되면 브라우저에서 <http://localhost:3000> 이 열린다. 끌 때는 그 창에서 Ctrl+C를 누른다. 다른 실행 파일로 바꿀 때는 먼저 끈다.
+- Windows에서 켜지지 않으면 `backend/build/windows-run/`의 로그를 본다.
 - 처음 실행할 때는 `.env.local`을 만들고 프런트엔드 패키지를 설치하므로 몇 분 걸릴 수 있다.
 - 다른 PC에서 처음 받을 때는 아래 "0. 준비물"(Java, Node.js)을 먼저 갖춘다.
 
@@ -119,7 +125,15 @@ cd backend
   | `V11__exam_report.sql` | 보고서(`exam_report`) |
   | `V12__exam_report_judge.sql` | 보고서 평가 이력(`exam_report_judge`) |
   | `V13__inquiry_image.sql` | 문의에 첨부한 이미지(`inquiry_image`) |
+  | `V18__ai_usage.sql` | AI 사용량과 쓸 수 있는 금액(`ai_usage`, `ai_budget`) |
+  | `V22__remember_token.sql` | 자동 로그인을 위한 토큰 테이블 추가(`remember_token`) |
 
+- 시연용 더미데이터는 `db/demo/V19__demo_data.sql`이 넣는다. 시연 계정과 부호화까지 끝난 검사 5건(`DEMO-01`~`DEMO-05`)이다.
+  - 개발용 `h2`, `local` 프로필에서만 적용한다. 운영(`mysql`)에는 들어가지 않는다.
+  - 시연 계정(개발용): `demo@inksight.test` / `demo657cb1157`
+  - 검사 5건의 부호는 더미 AI가 만들었다. 더미 기록은 모델 이름에 `(시연용)`이 붙는다.
+  - `V20__demo_usage.sql`은 검사 100건을 분석했다고 가정한 [AI 정확도], [AI 사용량] 기록이다. 토큰, 금액, 칸별 정확도는 실제 시험 기록에 맞췄고 부호와 날짜는 지어냈다.
+  - 19번과 20번은 이 파일들이 쓰므로 **다음 구조 변경은 V21부터** 쓴다.
 - **구조를 바꿀 때는 이미 있는 파일을 고치지 말고** 다음 번호로 새 파일을 추가한다(적용된 파일을 고치면 서버가 시작되지 않는다). 엔티티(`@Entity`)도 같이 고친다. 팀 레포와 번호가 겹치지 않게 미리 맞춘다. 새 파일을 추가하면 `MigrationChecksumTest`에도 한 줄을 더한다.
 - `ddl-auto`는 `validate`다. 엔티티와 DB 구조가 다르면 어느 컬럼인지 알려 주며 서버가 멈춘다. TEXT 칸에는 `@Lob`을 붙이지 않는다(H2에서 타입이 달라 멈춘다).
 - 12-22에 V1~V7을 새 V1 하나로 합쳤다. 그 전에 만든 DB로는 서버가 시작되지 않으니 지우고 새로 만든다. H2는 `backend/data/db/` 폴더, MySQL은 `inksight` 데이터베이스를 지운다. 검사 JSON(`backend/data/exams/`, `backend/data/local/`)도 같이 지운다(파일 이름에 검사 번호가 들어가 새 검사와 섞일 수 있다).
@@ -148,18 +162,6 @@ cd backend
 - 기본은 메모리 H2만 쓴다. MySQL 시험은 시험용 서버의 포트를 `INKSIGHT_TEST_MYSQL_PORT`에 넣었을 때만 돈다(3306은 거부한다).
 - 구조적 요약 계산을 손으로 채점한 표본 2개(프로젝트 표본, 워크북 예시)와 비교한다. `score-tables.json`이 없으면 이 시험은 건너뛴다.
 
-## 검사지 사진 읽기(OCR, 1~2단계)
-
-검사지 사진을 올리면 AI가 반응·질문 단계 글과 카드 번호를 읽어 **초안 JSON**을 돌려준다. 초안은 검사 기록이 아니며 자동 저장하지 않는다. 검사자가 사진과 비교해 고치고 "기록에 추가"를 눌러야만 카드별로 해당 카드의 끝에 반응이 덧붙는다. 사진 한 장에 카드가 여러 개 있어도 된다(`POST /api/ocr/confirm`, 사진 여러 장과 여러 카드를 한 번에 저장하며 하나라도 잘못이면 전부 취소, 같은 사진은 한 번만, 영역 표시는 비워 둠).
-
-- 화면: `/exams/{id}/ocr` (기록 화면의 "검사지 사진으로 입력"). API: `POST /api/ocr`(사진 한 장을 multipart `file`, 검사 번호를 `examId`로, 작업 번호를 바로 돌려줌. 화면은 사진마다 한 번씩 호출해 최대 10장까지 올린다), `GET /api/ocr/{jobId}`(상태·결과 확인), `GET /api/ocr/{jobId}/image`
-- 불러오기: `/exams/{id}/import` (기록 화면의 "불러오기 (Import)"), `POST /api/ocr/import`. docx·hwpx·pdf·txt를 받는다. 작업·횟수 제한([문서 분석] 한 번이 1회)·대기열·기록에 추가는 사진 읽기와 같이 쓰고, 원본 파일은 읽고 나면 지운다. AI 서버에 `pypdfium2`가 필요하다(`pip install -r ai-server/requirements.txt`).
-- 검사 하나당 읽는 중이거나 읽기가 끝났지만 기록에 추가하지 않은 사진은 최근 2시간 안에 최대 10장이다. 넘으면 `POST /api/ocr`가 409를 돌려준다(화면의 10장 제한과 같다). 실패한 작업과 기록에 추가한 작업은 세지 않는다. 화면에서 사진을 지우면 `DELETE /api/ocr/{jobId}`로 서버의 작업과 사진도 지우고, 화면에 들어올 때 `DELETE /api/ocr?examId=`로 그 검사에서 기록에 추가하지 않은 작업을 모두 지운다(새로고침하면 목록을 되살리지 못하기 때문).
-- 사진은 `data/ocr/`에 파일로 저장(긴 변 2576px 이하 JPEG로 줄임), DB `ocr_job`에는 경로와 AI 원본 결과(암호화)를 둔다.
-- 기본은 `inksight.ai.ocr-provider=dummy`(고정된 예시 초안). 실제로 읽으려면 AI 서버(`ai-server/`)를 켜고 `INKSIGHT_AI_OCR_PROVIDER=server`로 켠다. AI API 키와 모델(`AI_OCR_PROVIDER`, `AI_OCR_MODEL_*`)은 `ai-server/.env`에만 둔다. Spring은 키를 모른다.
-- `INKSIGHT_AI_OCR_PROVIDER=server`가 아니면(`GET /api/ocr/status`가 알려 준다) "검사지 사진으로 입력"을 눌러도 안내 창만 뜨고 화면으로 넘어가지 않는다. 사진 화면 주소로 직접 들어가도 같다.
-- 주의: 사진이 외부 AI 서비스로 전송된다. 개발·시연에서는 가짜 데이터만 쓴다. 저장한 사진 파일과 AI 원본 결과는 암호화한다.
-
 ## 흐름과 역할 나누기
 
 | 단계                       | 누가 정하나                                                    | 화면        |
@@ -173,7 +175,6 @@ cd backend
 - 한꺼번에 수락하는 버튼은 두지 않는다. 반응마다 [수락] 또는 [고쳐서 확정]을 누른다.
 - AI에는 내담자 이름을 보내지 않는다.
 - AI 정확도 기록: `backend/data/accuracy-log.jsonl`에 AI 초안과 확정 부호만 남긴다(반응 원문은 남기지 않음).
-- 사진 읽기(OCR) 횟수 제한: 사진 읽기는 로그인한 계정만 쓸 수 있고(상태 확인 `/api/ocr/status`만 열려 있다), 관리자 계정은 횟수 제한이 없다. 개발·시험 중 AI 토큰을 아끼려고 임상심리사 계정은 계정당 5회까지만 읽는다. [이미지 분석]을 한 번 누를 때 1회이고(사진은 한 번에 10장까지, `POST /api/ocr`의 `batch`가 같으면 같은 회), [다시 읽기]는 새로 1회이며, 사진을 지워도 돌아오지 않는다. 사진 읽기 화면에 들어올 때 창으로 알리고, 횟수를 다 쓰면 429(`OCR_LIMIT_REACHED`)로 거절한다. `INKSIGHT_OCR_LIMIT_PER_ACCOUNT`로 바꾸고 0이면 제한이 없다. 횟수는 DB `ocr_usage`에 남아 서버를 다시 켜도 그대로이고, 저절로 초기화되지 않는다. 다시 쓰게 하려면 `delete from ocr_usage where account = 'account:이메일';`을 실행한다. 탈퇴하면 지워진다.
 - 감사 기록: 누가 어떤 내담자 검사를 열람·수정·삭제·내려받았는지 `backend/data/audit/audit-날짜.jsonl`에 한 줄씩 남긴다(시각, 로그인 계정 또는 `anonymous`, IP, 동작, 주소, 검사 번호, 결과 코드). 이름·반응 같은 내용은 적지 않는다. 화면이 계속 부르는 상태 확인은 남기지 않고, 자동 저장은 같은 검사에 5분에 한 번만 남긴다. 보존 기간은 기본 730일(2년)이고(`INKSIGHT_AUDIT_RETENTION_DAYS`로 변경, 0이면 지우지 않음), 지난 날짜의 파일은 하루에 한 번 자동으로 지운다. 접속기록 보관 기준(1~2년 이상)은 기관 상황에 맞게 확인한다.
 
 ## 주요 API
@@ -184,7 +185,7 @@ cd backend
 | POST       | `/api/exams`                                                     | 새 검사                                                                                                           |
 | GET        | `/api/exams/suggest?q=&limit=`                                   | 내담자 코드·이름 추천어 |
 | PATCH      | `/api/exams/{id}`                                                | 내담자 코드·이름·검사일 고치기 |
-| DELETE     | `/api/exams/{id}`                                                | 검사를 휴지통으로 옮기기(사진 읽기에 올린 사진은 바로 지운다) |
+| DELETE     | `/api/exams/{id}`                                                | 검사를 휴지통으로 옮기기 |
 | GET / POST / DELETE | `/api/trash`, `/api/trash/{id}/restore`, `/api/trash/{id}` | 휴지통 목록 / 되살리기 / 완전히 지우기. 30일이 지나면 자동으로 지운다 |
 | GET        | `/api/record?examId=`                                            | 검사 기록 화면용 검사 읽기                                                                                        |
 | GET        | `/api/analysis?examId=`                                          | 결과지 분석 화면용 검사 읽기                                                                                      |
@@ -224,6 +225,9 @@ cd backend
 | DELETE              | `/api/admin/inquiries/{id}`                | 관리자     | 문의 삭제(첨부 이미지도 함께, 되살릴 수 없음). 접수 후 365일(`INKSIGHT_INQUIRY_RETENTION_DAYS`, 0이면 끔)이 지난 문의는 자동 삭제 |
 | POST / PUT / DELETE | `/api/admin/notices[/{id}]`                | 관리자     | 공지 쓰기·고치기·지우기                                                                                                                                                             |
 | GET                 | `/api/admin/ai/accuracy`, `/changes`, `/feedback/export` | 관리자   | AI 정확도 통계 / 고친 내역 / 사용 기록 내려받기 |
+| GET                 | `/api/admin/usage`, `/requests?status=&page=` | 관리자   | AI 사용량: 토큰, 추정 금액, 남은 금액 / 요청별 성공·실패(화면: `/admin/usage`). 부호화, 보고서, 보고서 평가를 집계 |
+| GET                 | `/api/admin/usage/stream`                  | 관리자     | 사용량이 바뀔 때마다 보내는 신호(SSE) |
+| PUT                 | `/api/admin/usage/budget`                  | 관리자     | 지금 쓸 수 있는 금액(달러) 고치기 |
 | POST                | `/api/admin/users/password`                | 관리자     | 관리자 비밀번호 변경 |
 | GET / POST          | `/api/admin/users`                         | 관리자     | 관리자 목록 / 관리자 추가                                                                                                                                                           |
 | DELETE              | `/api/admin/users/{id}`                    | 관리자     | 다른 관리자 삭제(자기 계정과 검사가 있는 계정은 안 됨)                                                                                                                              |
@@ -238,16 +242,15 @@ cd backend
 
 ## 실제 AI 연결
 
-- 부호 제안, 사진 읽기, 보고서는 Python AI 서버(`ai-server/`)가 맡고 서로 따로 켠다. 백엔드 값이 `dummy`이면 AI 서버를 부르지 않고 가짜 응답을 쓴다.
+- 부호 제안과 보고서는 Python AI 서버(`ai-server/`)가 맡고 서로 따로 켠다. 백엔드 값이 `dummy`이면 AI 서버를 부르지 않고 가짜 응답을 쓴다.
 
 | 기능 | 백엔드 환경 변수(기본 `dummy`) | AI 서버 환경 변수 |
 | --- | --- | --- |
 | 부호 제안 | `INKSIGHT_AI_PROVIDER` | `AI_PROVIDER` |
-| 사진 읽기 | `INKSIGHT_AI_OCR_PROVIDER` | `AI_OCR_PROVIDER` |
 | 보고서 초안 | `INKSIGHT_AI_REPORT_PROVIDER` | `AI_REPORT_PROVIDER` |
 | 보고서 평가 | 없음. 요청하면 항상 AI 서버를 부른다 | `AI_JUDGE_PROVIDER` |
 
-- API 키는 `ai-server/.env`의 `AI_API_KEY_OPENAI`·`AI_API_KEY_ANTHROPIC`·`AI_API_KEY_GEMINI`(회사별)로만 넣는다. 파일이나 채팅에 적지 않는다.
+- API 키는 `ai-server/.env`의 `AI_API_KEY_OPENAI`·`AI_API_KEY_ANTHROPIC`(회사별)로만 넣는다. 파일이나 채팅에 적지 않는다.
 
 ### 보고서 초안
 
@@ -281,7 +284,7 @@ AI 서버와 백엔드를 각각 다른 터미널에서 켠다(PowerShell). 여�
 
 ```powershell
 cd ai-server
-$env:AI_PROVIDER="fake"; $env:AI_OCR_PROVIDER="fake"
+$env:AI_PROVIDER="fake"
 $env:AI_REPORT_PROVIDER="fake"; $env:AI_REPORT_MODEL="fake-report"; $env:AI_JUDGE_PROVIDER="fake"
 uvicorn app.main:app --port 8000
 ```

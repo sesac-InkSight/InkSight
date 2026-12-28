@@ -11,7 +11,7 @@ spring:
       max-request-size: 11MB
   mail:
     properties:
-      # JavaMail은 기본이 무한 대기다. 메일 서버가 멈추면 OCR과 같이 쓰는 뒤 작업 스레드가 다 묶이므로 시간 제한을 둔다(ms)
+      # JavaMail은 기본이 무한 대기다. 메일 서버가 멈추면 다른 일과 같이 쓰는 뒤 작업 스레드가 다 묶이므로 시간 제한을 둔다(ms)
       mail.smtp.connectiontimeout: 5000
       mail.smtp.timeout: 10000
       mail.smtp.writetimeout: 10000
@@ -58,9 +58,6 @@ inksight:
   audit-retention-days: ${INKSIGHT_AUDIT_RETENTION_DAYS:730}
   # 접수한 지 이 일수가 지난 문의(첨부 이미지 포함)는 하루에 한 번 지운다. 0이면 지우지 않는다. INKSIGHT_INQUIRY_RETENTION_DAYS로 바꾼다
   inquiry-retention-days: ${INKSIGHT_INQUIRY_RETENTION_DAYS:365}
-  # 개발·시험 중 AI 토큰을 아끼려고 계정당 사진 읽기(OCR) 횟수를 제한한다. [이미지 분석]을 한 번 누를 때 1회(사진은 여러 장 가능). 0이면 제한 없음.
-  # 로그인하지 않으면 사진 읽기를 쓸 수 없고, 관리자 계정은 제한이 없다. 횟수는 DB(ocr_usage)에 남아 서버를 다시 켜도 그대로다. 운영에 낼 때는 INKSIGHT_OCR_LIMIT_PER_ACCOUNT=0
-  ocr-limit-per-account: ${INKSIGHT_OCR_LIMIT_PER_ACCOUNT:5}
   # 한 IP에서 1시간에 할 수 있는 가입 요청 수(실패한 요청도 센다). 병원 전체가 한 IP로 접속해 모자라면 늘린다
   signup-limit-per-ip: ${INKSIGHT_SIGNUP_LIMIT_PER_IP:10}
   # 비밀번호 재설정 메일의 링크 주소는 cors-origins의 첫 주소다. 다르면 환경 변수 INKSIGHT_FRONTEND_URL로 바꾼다
@@ -74,10 +71,6 @@ inksight:
     # server: Python AI 서버(ai-server/)를 부른다. 환경 변수 INKSIGHT_AI_PROVIDER=server
     # AI API 키는 AI 서버 환경 변수에만 둔다. Spring은 키를 모른다.
     provider: dummy
-    # 검사지 사진 읽기(OCR). dummy: 고정 예시 초안 | server: Python AI 서버(/ocr/read). 모델·API 키는 AI 서버가 가진다
-    ocr-provider: dummy
-    # 사진 한 장 시간 제한(초). AI 서버가 최대 3번 요청하므로 넉넉하게
-    ocr-timeout-seconds: 200
     server-url: ${AI_SERVER_URL:http://localhost:8000}
     # AI 서버에 보내는 공유 비밀(X-Internal-Token). AI 서버의 AI_SERVER_TOKEN과 같은 값. 비우면 보내지 않는다(개발용)
     server-token: ${AI_SERVER_TOKEN:}
@@ -97,6 +90,8 @@ inksight:
   mail-from: ${MAIL_FROM:}
   # 메일 서버 설정이 없을 때 비밀번호 재설정 링크를 서버 로그에 남길지. 개발용(h2)에서만 true
   mail-log-fallback: false
+  # 자동 로그인 유지 기간. 체크하고 로그인한 때부터 센다(단위 필수: 14d, 12h). INKSIGHT_REMEMBER_ME_DURATION으로 바꾼다
+  remember-me-duration: ${INKSIGHT_REMEMBER_ME_DURATION:14d}
 
 ---
 # 내 PC 개발용: 내 PC에 설치한 MySQL 8(localhost:3306, DB 이름 inksight). README "MySQL 준비" 참고
@@ -108,6 +103,11 @@ spring:
     url: jdbc:mysql://localhost:${DB_PORT:3306}/inksight?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&allowPublicKeyRetrieval=true&useSSL=false
     username: ${DB_USERNAME:inksight}
     password: ${DB_PASSWORD}
+  flyway:
+    # db/demo는 시연용 더미데이터(시연 계정, 부호화까지 끝난 검사, AI 사용량). 운영(mysql)에는 넣지 않는다
+    locations: classpath:db/migration,classpath:db/demo
+    # 같은 DB를 mysql 프로필로 먼저 켜서 뒤 번호가 적용됐어도 더미데이터를 넣을 수 있게 한다
+    out-of-order: true
 inksight:
   # 검사 JSON 파일 이름이 DB 번호로 정해진다. 예전 H2 시절 파일(./data/exams)과 겹치지 않게 폴더를 나눈다
   storage-path: ./data/local
@@ -133,6 +133,9 @@ spring:
     hikari:
       # user는 H2의 예약어라 표 이름으로 쓸 수 있게 허용한다(접속할 때마다 적용)
       connection-init-sql: SET NON_KEYWORDS USER
+  flyway:
+    # 시연용 더미데이터도 넣는다(위 local 설명 참고)
+    locations: classpath:db/migration,classpath:db/demo
   h2:
     console:
       enabled: true
@@ -153,6 +156,9 @@ spring:
     url: jdbc:mysql://localhost:3306/inksight?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+  flyway:
+    # 내 PC에서 local로 만든 DB를 mysql로 켜면 더미데이터 파일(db/demo)이 없다고 멈추므로, 적용된 파일이 없는 것은 넘어간다
+    ignore-migration-patterns: "*:missing,*:future"
 server:
   # 서버는 프록시(nginx 등) 뒤에서 돌린다고 보고 실제 접속 IP를 읽는다(위 설명 참고). 프록시 없이 직접 열면 SERVER_FORWARD_HEADERS_STRATEGY=none
   forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:native}

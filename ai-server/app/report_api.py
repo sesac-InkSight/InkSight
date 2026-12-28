@@ -17,6 +17,7 @@ from fastapi.routing import APIRoute
 from . import report
 from .config import Settings
 from .llm import FatalLLMError, LLMClient
+from .pricing import usage_of
 from .report_prompts import load_report_prompt
 from .report_judge_api import create_report_judge_router
 from .report_judge_runner import judge_settings
@@ -27,16 +28,36 @@ log = logging.getLogger("inksight.report")
 DRAFT_PATH = "/internal/reports/draft"
 
 
+class _Metered:
+    """요청 하나가 쓴 토큰을 더한다. 답을 받은 뒤 검사에서 떨어져도 쓴 토큰은 남는다."""
+
+    def __init__(self, client: LLMClient):
+        self._client, self.tokens = client, {}
+
+    def __getattr__(self, name):
+        return getattr(self._client, name)
+
+    async def complete(self, *args, **kwargs):
+        result = await self._client.complete(*args, **kwargs)
+        for key, n in (result.usage or {}).items():
+            self.tokens[key] = self.tokens.get(key, 0) + (n or 0)
+        return result
+
+    def usage(self):
+        return usage_of(self._client.model, self.tokens)
+
+
 def report_error_response(exc: report.ReportError) -> JSONResponse:
-    return JSONResponse(
-        status_code=exc.status_code,
-        content={
-            "error": {
-                "code": exc.code,
-                "message": exc.message
-            }
+    content = {
+        "error": {
+            "code": exc.code,
+            "message": exc.message
         }
-    )
+    }
+    usage = getattr(exc, "usage", None)
+    if usage:
+        content["usage"] = usage.model_dump()
+    return JSONResponse(status_code=exc.status_code, content=content)
 
 
 async def report_error_handler(request: Request, exc: report.ReportError):
@@ -91,7 +112,7 @@ def create_report_router(
     log.info("보고서 API 준비: provider=%s model=%s prompt=%s (%s)",
              s.provider, client.model if client else s.model, prompt.label, prompt.fingerprint)
 
-    # LLM 클라이언트는 첫 요청 때 만든다. 키가 없어도 팀 서버(부호 제안·OCR)는 켜지게 하려고.
+    # LLM 클라이언트는 첫 요청 때 만든다. 키가 없어도 팀 서버(부호 제안)는 켜지게 하려고.
     holder = {"client": client}
 
     def get_client() -> LLMClient:
@@ -110,7 +131,14 @@ def create_report_router(
         response_model=ReportDraftResponse
     )
     async def generate_report(request: ReportDraftRequest):
-        return await report.generate_report_draft(request, get_client(), prompt, s)
+        metered = _Metered(get_client())
+        try:
+            draft = await report.generate_report_draft(request, metered, prompt, s)
+        except report.ReportError as e:
+            e.usage = metered.usage()
+            raise
+        draft.usage = metered.usage()
+        return draft
 
     router.include_router(create_report_judge_router(
         judge_client, judge_settings(report_provider=s.provider)))

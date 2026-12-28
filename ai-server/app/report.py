@@ -45,6 +45,7 @@ from .interpretation_rules import (
     evaluate_control,
 )
 
+from .pricing import calculate_cost
 from .report_retriever import retrieve_control_context
 from .report_prompts import ReportPrompt, build_user_prompt
 from .report_schemas import (
@@ -71,20 +72,6 @@ MAX_RETRY_AFTER = 60.0
 REPORT_MAX_TOKENS = 4096
 
 FAKE_REPORT_MODEL = "fake-report"
-
-# 모델별 100만 토큰당 가격(USD)
-MODEL_PRICES = {
-    "gpt-4.1-mini": {
-        "input": 0.40,
-        "cached_input": 0.10,
-        "output": 1.60,
-    },
-    "gpt-6.1-terra": {
-        "input": 1.00,
-        "cached_input": 0.05,
-        "output": 5.00,
-    },
-}
 
 LLM_CALL_FAILED_MESSAGE = "AI 보고서 생성 요청에 실패했습니다."
 
@@ -897,35 +884,6 @@ def make_report_client(s: Settings) -> LLMClient:
         return FakeReportClient(s)
 
     return make_client(s)
-
-
-def calculate_cost(
-    model: str,
-    input_tokens: int,
-    output_tokens: int,
-    cached_tokens: int = 0,
-) -> float | None:
-
-    prices = MODEL_PRICES.get(model)
-
-    if prices is None:
-        return None
-
-    normal_tokens = input_tokens - cached_tokens
-
-    input_cost = (
-        normal_tokens / 1_000_000 * prices["input"]
-    )
-
-    cached_cost = (
-        cached_tokens / 1_000_000 * prices["cached_input"]
-    )
-
-    output_cost = (
-        output_tokens / 1_000_000 * prices["output"]
-    )
-
-    return input_cost + cached_cost + output_cost
 
 
 def _log_usage(

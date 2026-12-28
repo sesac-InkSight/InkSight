@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from app import coding
 from app.config import load_settings
-from app.llm import AnthropicClient, FakeClient, OpenAIClient, FatalLLMError, QuotaExceededError, RetryableLLMError, _is_quota
+from app.llm import AnthropicClient, FakeClient, LLMResult, OpenAIClient, FatalLLMError, QuotaExceededError, RetryableLLMError, _is_quota
 from app.main import create_app
 from app.masking import mask
 from app.prompts import load_prompt
@@ -98,6 +98,25 @@ def test_rate_limit_waits_before_retrying(monkeypatch, sdk_name, client_cls, hea
     assert len(waits) == 2
     # 동시에 걸린 요청이 한꺼번에 다시 몰리지 않게 25%까지 늦춘다
     assert all(base <= w <= base * 1.25 for w, base in zip(waits, low))
+
+
+def test_usage_adds_up_retries_even_when_it_fails():
+    class Metered(FakeClient):
+        async def complete(self, *args):
+            r = await super().complete(*args)
+            return LLMResult(r.text, {"input": 200_000, "output": 100_000, "cache_read": 800_000, "cache_write": 0})
+
+    def ask(script):
+        fake = Metered(script=script)
+        fake.model = "gpt-6.1-terra"
+        return TestClient(create_app(settings(), fake)).post("/coding/suggest", json=BODY)
+
+    # 한 번에 입력 0.2 + 캐시 0.04 + 출력 0.5 = 0.74달러
+    usage = ask(["JSON 아님", GOOD]).json()["usage"]
+    assert usage["input_tokens"] == 2_000_000 and usage["cached_tokens"] == 1_600_000
+    assert usage["cost_usd"] == pytest.approx(1.48)
+    failed = ask(["JSON 아님"] * 3)
+    assert failed.status_code == 502 and failed.json()["usage"]["cost_usd"] == pytest.approx(2.22)
 
 
 def test_no_retry_on_refusal_or_auth():
@@ -217,7 +236,7 @@ def test_requests_without_valid_token_are_rejected():
     http = _authed_client()
     assert http.post("/coding/suggest", json=BODY).status_code == 401
     assert http.post("/coding/suggest", json=BODY, headers={"X-Internal-Token": "wrong"}).status_code == 401
-    assert http.post("/ocr/read", content=b"x").status_code == 401
+    assert http.post("/report/hwpx", content=b"x").status_code == 401
     assert http.get("/docs").status_code in (401, 404)  # 인증을 켜면 문서 화면은 열지 않는다
     assert http.get("/openapi.json").status_code in (401, 404)
     assert http.post("/coding/suggest", json=BODY, headers={"X-Internal-Token": ""}).status_code == 401

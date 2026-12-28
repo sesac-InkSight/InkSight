@@ -8,6 +8,9 @@ import com.inksight.exam.ExamDocument.Response;
 import com.inksight.exam.ExamService;
 import com.inksight.exam.ExamState;
 import com.inksight.score.ScoreService;
+import com.inksight.usage.AiUsage;
+import com.inksight.usage.AiUsageService;
+import com.inksight.usage.UsageMeter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -80,9 +83,11 @@ public class CodingService {
     private final AccuracyLog accuracyLog;
     private final ScoreService scores;
     private final AppProperties.Ai aiProps;
+    private final AiUsageService usage;
 
     public CodingService(ExamService exams, LocationJudge judge, CodingAi ai, RuleChecker rules,
-                         AccuracyLog accuracyLog, ScoreService scores, AppProperties props) {
+                         AccuracyLog accuracyLog, ScoreService scores, AppProperties props,
+                         AiUsageService usage) {
         this.exams = exams;
         this.judge = judge;
         this.ai = ai;
@@ -90,37 +95,34 @@ public class CodingService {
         this.accuracyLog = accuracyLog;
         this.scores = scores;
         this.aiProps = props.aiOrDefault();
+        this.usage = usage;
     }
 
     /**
      * 분석 진행 상태. status: RUNNING | DONE | FAILED | NONE(기록 없음, 서버를 다시 켠 경우 등)
-     * RUNNING이고 분석이 시작됐으면 done(끝난 반응 수), total(전체 반응 수), elapsedMs(지난 시간), expectedMs(전체 예상 시간)도 준다.
-     * 차례를 기다리는 중이면 elapsedMs와 expectedMs는 null이고, 대신 ahead(내 앞에서 기다리는 검사 수),
-     * waiting(나를 포함해 기다리는 전체 검사 수), waitMs(시작까지 예상 시간)를 준다.
+     * RUNNING이고 분석이 시작됐으면 done(끝난 반응 수), total(전체 반응 수)도 준다.
+     * 차례를 기다리는 중이면 running(지금 분석 중인 검사 수), ahead(내 앞에서 기다리는 검사 수), waitMs(시작까지 예상 시간)도 준다.
      */
-    public record AnalysisStatus(String status, String error, Integer done, Integer total, Long elapsedMs,
-                                 Long expectedMs, Integer ahead, Integer waiting, Long waitMs) {
+    public record AnalysisStatus(String status, String error, Integer done, Integer total, Integer running,
+                                 Integer ahead, Long waitMs) {
         static final AnalysisStatus RUNNING = new AnalysisStatus("RUNNING", null);
         static final AnalysisStatus NONE = new AnalysisStatus("NONE", null);
 
         AnalysisStatus(String status, String error) {
-            this(status, error, null, null, null, null, null, null, null);
+            this(status, error, null, null, null, null, null);
         }
     }
 
     /**
-     * 예상 시간을 짐작할 때 쓰는 반응 하나의 처리 시간 기본값(서버를 켠 뒤 첫 분석의 첫 반응이 끝나기 전까지만 쓴다).
-     * 실제 AI(gpt-6.1-terra, 프롬프트 v7)로 반응 14개 검사를 잰 반응당 평균(2026-12-14 19.4초, 12-21 11.0초)의 중간쯤으로 정했다.
-     * 한 번 분석하면 그 분석의 평균으로 바뀐다.
+     * 부호화 기록이 없을 때 대기 시간을 짐작하는 값: 동시에 보낸 반응 묶음 하나가 끝나는 데 걸리는 시간.
+     * 실제 AI(gpt-6.1-terra, 프롬프트 v7)로 반응 24개(세 묶음)를 분석하는 데 38.5초 걸렸다(2026-12-28).
      */
-    static final long DEFAULT_MS_PER_RESPONSE = 15_000;
+    private static final long DEFAULT_MS_PER_ROUND = 13_000;
 
     /** 검사별 분석 진행 상태(서버 메모리). 분석은 끝나야 저장되므로 서버를 다시 켜도 검사 기록은 그대로다. */
     private final Map<Long, AnalysisStatus> jobs = new ConcurrentHashMap<>();
-    /** 지금 돌고 있는 분석의 진행 상황(끝난 반응 수, 걸린 시간) */
+    /** 지금 돌고 있는 분석의 진행 상황 */
     private final Map<Long, AnalysisProgress> progress = new ConcurrentHashMap<>();
-    /** 가장 최근 분석의 반응당 평균 처리 시간. 다음 분석의 첫 예상 시간에 쓴다 */
-    private volatile long msPerResponse = DEFAULT_MS_PER_RESPONSE;
     /**
      * 한꺼번에 분석하는 검사 수. 검사마다 반응 10개씩 동시에 요청하면 3건이 분당 약 90만 토큰(v7, 반응당 약 7,400토큰)이라
      * OpenAI 한도(분당 100만)에 가깝다. 더 늘리려면 한도부터 확인한다.
@@ -178,20 +180,17 @@ public class CodingService {
         if (p == null) {
             return waitingStatus(examId);
         }
-        return new AnalysisStatus("RUNNING", null, p.done(), p.total(), p.elapsedMs(System.currentTimeMillis()),
-                p.expectedMs(msPerResponse), null, null, null);
+        return new AnalysisStatus("RUNNING", null, p.done(), p.total(), null, null, null);
     }
 
     private AnalysisStatus waitingStatus(long examId) {
         List<Integer> ahead = new ArrayList<>(); // 내 앞에서 기다리는 검사들의 반응 수
         int total;
-        int all;
         synchronized (waiting) {
             if (!waiting.containsKey(examId)) {
                 return AnalysisStatus.RUNNING; // 막 시작했거나 막 끝난 순간
             }
             total = waiting.get(examId);
-            all = waiting.size();
             for (Map.Entry<Long, Integer> e : waiting.entrySet()) {
                 if (e.getKey() == examId) {
                     break;
@@ -200,11 +199,18 @@ public class CodingService {
             }
         }
         long now = System.currentTimeMillis();
-        long per = msPerResponse;
-        long waitMs = AnalysisProgress.waitMs(MAX_RUNNING,
-                progress.values().stream().map(p -> Math.max(0, p.expectedMs(per) - p.elapsedMs(now))).toList(),
-                ahead.stream().map(n -> new AnalysisProgress(n, aiProps.threads(), now).expectedMs(per)).toList());
-        return new AnalysisStatus("RUNNING", null, 0, total, null, null, ahead.size(), all, waitMs);
+        long perRound = msPerRound();
+        List<Long> running = progress.values().stream().map(p -> p.remainingMs(perRound, now)).toList();
+        long waitMs = AnalysisProgress.waitMs(MAX_RUNNING, running,
+                ahead.stream().map(n -> AnalysisProgress.rounds(n, aiProps.threads()) * perRound).toList());
+        return new AnalysisStatus("RUNNING", null, 0, total, running.size(), ahead.size(), waitMs);
+    }
+
+    /** 최근 부호화가 실제로 걸린 시간으로 구한, 반응 묶음 하나의 평균 시간 */
+    private long msPerRound() {
+        return (long) usage.recentCodings().stream()
+                .mapToLong(u -> u.getElapsedMs() / AnalysisProgress.rounds(u.getTotalCount(), aiProps.threads()))
+                .average().orElse(DEFAULT_MS_PER_ROUND);
     }
 
     private void runInBackground(long examId, boolean force) {
@@ -212,17 +218,30 @@ public class CodingService {
             waiting.remove(examId);
         }
         AnalysisStatus result;
+        UsageMeter meter = new UsageMeter();
+        String errorCode = null;
         try {
-            analyzeNow(examId, force);
+            analyzeNow(examId, force, meter);
             result = new AnalysisStatus("DONE", null);
         } catch (ApiException e) {
+            errorCode = errorCodeOf(e);
             result = new AnalysisStatus("FAILED", e.getMessage());
         } catch (RuntimeException e) {
             log.error("결과지 분석 실패 (검사 {})", examId, e);
+            errorCode = "ERROR";
             result = new AnalysisStatus("FAILED", AI_DOWN);
         }
+        usage.record(AiUsage.CODING, examId, meter, errorCode);
         jobs.put(examId, result);
         progress.remove(examId);
+    }
+
+    /** 관리자 [AI 사용량]에 남기는 실패 이유 */
+    private static String errorCodeOf(ApiException e) {
+        if (AI_QUOTA.equals(e.getMessage())) {
+            return "QUOTA";
+        }
+        return AI_DOWN.equals(e.getMessage()) ? "AI_UNAVAILABLE" : "RECORD_CHANGED";
     }
 
     /** 분석을 시작할 수 있는 상태인지. 검사 완료와 부호 검토 단계에서만 하고, force가 아니면 기존 분석 결과를 덮어쓰지 않는다. */
@@ -240,7 +259,7 @@ public class CodingService {
     }
 
     /** 분석 본체. 반응을 AI에 요청해 부호를 제안받고 검사 기록에 저장한다. 오래 걸리므로 요청 안에서 부르지 않는다. */
-    private ExamDocument analyzeNow(long examId, boolean force) {
+    private ExamDocument analyzeNow(long examId, boolean force, UsageMeter meter) {
         ExamDocument doc = exams.get(examId);
         check(doc, force);
         // 반응을 여러 개 동시에 AI에 요청한다(inksight.ai.concurrency, 기본 10개). 반응 하나가 15초 안팎이라 차례로 하면 너무 길다
@@ -249,18 +268,15 @@ public class CodingService {
         int threads = Math.min(aiProps.threads(), Math.max(1, responses.size()));
         AnalysisProgress p = new AnalysisProgress(responses.size(), threads, System.currentTimeMillis());
         progress.put(examId, p);
+        meter.start(responses.size());
         try (ExecutorService pool = Executors.newFixedThreadPool(threads)) {
             List<Future<Coding>> jobs = responses.stream().map(r -> pool.submit(() -> {
-                long t0 = System.nanoTime();
-                Coding c = codeOne(doc, r);
-                p.finished((System.nanoTime() - t0) / 1_000_000);
+                Coding c = codeOne(doc, r, meter);
+                p.finished();
                 return c;
             })).toList();
             for (Future<Coding> job : jobs) {
                 results.add(job.get());
-            }
-            if (p.averageMs() > 0) {
-                msPerResponse = p.averageMs();
             }
         } catch (ExecutionException e) {
             if (e.getCause() instanceof CodingAi.AiUnavailableException down) {
@@ -313,9 +329,9 @@ public class CodingService {
      * 반응 하나의 부호 제안. AI 서버에 연결할 수 없으면 분석 전체를 멈추지만(AiUnavailableException),
      * 그 밖의 예상치 못한 오류(규칙 검사·부호 조립 중 버그 등)는 그 반응만 "AI 제안 없음"으로 두고 나머지 반응은 계속한다.
      */
-    private Coding codeOne(ExamDocument doc, Response r) {
+    private Coding codeOne(ExamDocument doc, Response r, UsageMeter meter) {
         try {
-            return suggestAndCheck(doc, r);
+            return suggestAndCheck(doc, r, meter);
         } catch (CodingAi.AiUnavailableException e) {
             throw e;
         } catch (RuntimeException e) {
@@ -332,7 +348,7 @@ public class CodingService {
         }
     }
 
-    private Coding suggestAndCheck(ExamDocument doc, Response r) {
+    private Coding suggestAndCheck(ExamDocument doc, Response r, UsageMeter meter) {
         Coding c = new Coding();
         LocationJudge.Result loc = judge.judge(r.getCard(), r.isWholeW(), r.getMarks());
         c.setLocation(loc.location());
@@ -352,9 +368,16 @@ public class CodingService {
         for (int i = 0; i < ai.maxTries() && s == null; i++) {
             try {
                 s = ai.suggest(request);
+                meter.answered(s.aiModel(), s.promptVersion(), s.usage());
             } catch (CodingAi.AiUnavailableException e) {
+                if (e instanceof CodingAi.AiQuotaExceededException quota) {
+                    meter.add(quota.usage());
+                }
                 throw e;
             } catch (RuntimeException e) {
+                if (e instanceof CodingAi.NoSuggestionException none) {
+                    meter.add(none.usage());
+                }
                 // 반응 원문이 예외 메시지에 섞이지 않도록 메시지만 남긴다
                 log.warn("AI 부호 제안 실패 (반응 {}, 시도 {}): {}", r.getNo(), i + 1, e.getMessage());
             }
