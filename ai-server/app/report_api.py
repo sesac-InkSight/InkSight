@@ -112,7 +112,7 @@ def create_report_router(
     log.info("보고서 API 준비: provider=%s model=%s prompt=%s (%s)",
              s.provider, client.model if client else s.model, prompt.label, prompt.fingerprint)
 
-    # LLM 클라이언트는 첫 요청 때 만든다. 키가 없어도 팀 서버(부호 제안·OCR)는 켜지게 하려고.
+    # LLM 클라이언트는 첫 요청 때 만든다. 키가 없어도 팀 서버(부호 제안)는 켜지게 하려고.
     holder = {"client": client}
 
     def get_client() -> LLMClient:

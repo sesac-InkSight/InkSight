@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import ModalShell from "@/components/ModalShell";
-import styles from "./OcrUnavailableModal.module.css";
+import styles from "./EnvWarningModal.module.css";
 
 export default function EnvWarningModal({ required, added }) {
   const [open, setOpen] = useState(true);

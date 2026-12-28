@@ -4,7 +4,6 @@ import com.inksight.admin.CurrentUser;
 import com.inksight.common.ApiException;
 import com.inksight.common.CryptoConverter;
 import com.inksight.exam.ExamDtos.PageResult;
-import com.inksight.ocr.OcrService;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -70,7 +69,7 @@ public class InquiryService {
             throw ApiException.badRequest("이미지는 합쳐서 10MB까지 첨부할 수 있습니다.");
         }
         // 다시 JPEG로 저장해 크기를 줄이고 위치 정보 같은 부가 정보를 없앤다. 하나라도 읽지 못하면 아무것도 저장하지 않는다
-        List<byte[]> jpegs = files.stream().map(OcrService::toJpeg).toList();
+        List<byte[]> jpegs = files.stream().map(InquiryImages::toJpeg).toList();
         String category = body.category() == null || body.category().isBlank() ? "기타" : body.category();
         if (!CATEGORIES.contains(category)) {
             throw ApiException.badRequest("문의 종류를 목록에서 골라 주세요.");

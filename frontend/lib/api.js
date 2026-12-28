@@ -178,34 +178,6 @@ export const api = {
   // baseVersion: 마지막으로 받은 기록 번호. 그사이 다른 탭에서 기록이 바뀌었으면 서버가 409(RECORD_CONFLICT)로 거절한다
   submitRecord: (examId, responses, baseVersion) =>
     request("POST", "/api/record/submit", { examId: Number(examId), responses, baseVersion }),
-  // 검사지 사진 읽기(OCR). 올리면 작업이 만들어지고, 결과는 getOcr로 상태를 확인해 가져온다
-  // 사진은 고르는 즉시 화면에서 줄여 두므로(lib/shrinkImage) 여기서는 받은 파일을 그대로 올린다
-  // batch: [이미지 분석]을 한 번 누를 때 함께 올리는 사진들의 번호. 서버가 이 번호 하나를 1회로 센다
-  uploadOcr: (examId, file, batch) => {
-    const form = new FormData();
-    form.append("examId", examId);
-    form.append("batch", batch);
-    form.append("file", file);
-    return request("POST", "/api/ocr", form, "사진을 올리지 못했습니다.");
-  },
-  // 불러오기: 문서(docx·hwpx·pdf·txt)를 올린다. 작업 확인·삭제·기록에 추가는 사진 읽기와 같은 주소를 쓴다
-  uploadDocument: (examId, file, batch) => {
-    const form = new FormData();
-    form.append("examId", examId);
-    form.append("batch", batch);
-    form.append("file", file);
-    return request("POST", "/api/ocr/import", form, "파일을 올리지 못했습니다.");
-  },
-  // 이 서버에서 실제 AI로 사진을 읽을 수 있는지(키·연결 설정)
-  getOcrStatus: () => request("GET", "/api/ocr/status"),
-  // 사진 읽기 개인정보 수집 동의를 계정에 저장한다. 다음부터는 동의 창을 띄우지 않는다
-  agreeOcr: () => request("POST", "/api/ocr/consent", undefined, "동의를 저장하지 못했습니다."),
-  // 화면에 들어올 때 이전에 남은(기록에 추가하지 않은) 작업과 사진을 지운다
-  discardOpenOcr: (examId) => request("DELETE", `/api/ocr?examId=${Number(examId)}`),
-  // 화면에서 사진을 지울 때 서버의 작업과 사진 파일도 지운다(10장 제한에서도 빠진다)
-  deleteOcr: (jobId) => request("DELETE", `/api/ocr/${jobId}`),
-  getOcr: (jobId) => request("GET", `/api/ocr/${jobId}`),
-  confirmOcr: (jobIds, cards) => request("POST", "/api/ocr/confirm", { jobIds, cards }),
   autoSave: (examId, responses, baseVersion) =>
     request("POST", "/api/record", { examId: Number(examId), responses, baseVersion }),
 

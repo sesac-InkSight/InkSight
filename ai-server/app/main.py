@@ -12,7 +12,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 
-from . import coding, document, hwpx_export, ocr
+from . import coding, hwpx_export
 from .config import load_settings
 from .llm import FatalLLMError, make_client
 from .prompts import load_prompt
@@ -21,13 +21,11 @@ from .prompts import load_prompt
 from .report import ReportError, report_settings
 from .report_api import create_report_router, report_error_handler
 
-from .masking import mask_document
-from .schemas import ErrorBody, OcrResponse, SuggestRequest, SuggestResponse
+from .schemas import ErrorBody, SuggestRequest, SuggestResponse
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("inksight")
 
-MAX_IMAGE_BYTES = 10 * 1024 * 1024  # Spring의 업로드 한도(10MB)와 같다
 
 TOKEN_HEADER = "X-Internal-Token"  # Spring이 보내는 공유 비밀 헤더. 값은 환경 변수 AI_SERVER_TOKEN(양쪽이 같아야 한다)
 
@@ -60,12 +58,6 @@ def create_app(
     log.info("AI 서버 시작: provider=%s model=%s prompt=v%s (%s)", s.provider, llm.model, prompt.version,
              prompt.fingerprint)
 
-    # 사진 읽기는 다른 회사를 쓸 수 있다(AI_OCR_PROVIDER). 시험처럼 client를 직접 넘기면 그것을 같이 쓴다
-    ocr_llm = llm if client or s.ocr_provider == s.provider else make_client(load_settings(provider=s.ocr_provider))
-    ocr_llm_provider = s.provider if ocr_llm is llm else s.ocr_provider
-    if ocr_llm_provider == "openai":
-        log.warning("사진 읽기(OCR)를 OpenAI로 쓰는 코드는 실제 호출로 시험하지 못했습니다. "
-                    "쓰기 전에 가짜 데이터 사진 한 장으로 확인하세요: python eval/check_openai_ocr.py 사진.jpg")
     if token:
         log.info("AI 서버 인증 사용: %s 헤더가 없거나 다르면 거절한다(/health 제외)", TOKEN_HEADER)
     else:
@@ -73,7 +65,7 @@ def create_app(
     # 인증을 켰으면 문서 화면(/docs)도 공개하지 않는다
     app = FastAPI(title="InkSight AI 서버", docs_url=None if token else "/docs", redoc_url=None,
                   openapi_url=None if token else "/openapi.json")
-    app.state.settings, app.state.prompt, app.state.llm, app.state.ocr_llm = s, prompt, llm, ocr_llm
+    app.state.settings, app.state.prompt, app.state.llm = s, prompt, llm
 
     @app.middleware("http")
     async def require_token(request: Request, call_next):
@@ -101,8 +93,7 @@ def create_app(
             return {"status": "ok"}
         prompt = current_prompt()
         return {"status": "ok", "provider": s.provider, "model": llm.model,
-                "prompt_version": prompt.version, "prompt_fingerprint": prompt.fingerprint,
-                "ocr_provider": ocr_llm_provider, "ocr_model": ocr_llm.ocr_model}
+                "prompt_version": prompt.version, "prompt_fingerprint": prompt.fingerprint}
 
     @app.post("/coding/suggest", response_model=SuggestResponse,
               responses={422: {"model": ErrorBody}, 502: {"model": ErrorBody}, 503: {"model": ErrorBody}})
@@ -127,60 +118,6 @@ def create_app(
             log.exception("HWPX 결과지 생성 실패")
             return JSONResponse(status_code=500, content={"message": "HWPX 결과지를 만들지 못했습니다."})
         return Response(data, media_type="application/vnd.hancom.hwpx")
-
-    @app.post("/ocr/read", response_model=OcrResponse,
-              responses={413: {"model": ErrorBody}, 422: {"model": ErrorBody}, 502: {"model": ErrorBody},
-                         503: {"model": ErrorBody}})
-    async def ocr_read(request: Request):
-        """검사지 사진 한 장(JPEG 바이트)을 읽는다. Spring이 긴 변 2576px 이하로 줄여서 보낸다."""
-        jpeg = await body_within_limit(request)
-        if jpeg is None:
-            return not_read(413, "사진이 너무 큽니다.")
-        if not jpeg:
-            return not_read(422, "사진이 비어 있습니다.")
-        return await read_with_ocr_model(jpeg)
-
-    def not_read(status: int, message: str) -> JSONResponse:
-        """AI를 부르기 전에 거절한다. ai_called를 보고 Spring이 쓴 사진 읽기 횟수를 돌려준다."""
-        return JSONResponse(status_code=status, content={"message": message, "ai_called": False})
-
-    async def body_within_limit(request: Request) -> bytes | None:
-        """본문이 MAX_IMAGE_BYTES를 넘으면 None."""
-        # 본문을 다 받기 전에 크기를 본다: 헤더에 적힌 길이가 한도를 넘으면 읽지 않고 거절하고,
-        # 헤더가 없거나 거짓이어도 조각으로 받다가 한도를 넘는 순간 멈춘다
-        declared = request.headers.get("content-length", "")
-        if declared.isdigit() and int(declared) > MAX_IMAGE_BYTES:
-            return None
-        chunks, size = [], 0
-        async for chunk in request.stream():
-            size += len(chunk)
-            if size > MAX_IMAGE_BYTES:
-                return None
-            chunks.append(chunk)
-        return b"".join(chunks)
-
-    @app.post("/import/read", response_model=OcrResponse,
-              responses={413: {"model": ErrorBody}, 422: {"model": ErrorBody}, 502: {"model": ErrorBody},
-                         503: {"model": ErrorBody}})
-    async def import_read(request: Request, ext: str):
-        """불러오기: 문서(docx·hwpx·pdf·txt)에서 글자를 뽑아 개인정보를 가린 뒤, 사진 읽기와 같은 모델로 반응을 정리한다."""
-        data = await body_within_limit(request)
-        if data is None:
-            return not_read(413, "파일이 너무 큽니다.")
-        try:
-            text = await asyncio.to_thread(document.extract, data, ext)
-        except document.DocumentError as e:
-            return not_read(422, str(e))
-        return await read_with_ocr_model(None, await asyncio.to_thread(mask_document, text))
-
-    async def read_with_ocr_model(jpeg: bytes | None, text: str | None = None):
-        try:
-            return await ocr.read(jpeg, ocr_llm, s, text)
-        except ocr.QuotaExceeded:
-            log.error("LLM 사용 한도 초과: 관리자가 API 키 한도를 올려야 합니다")
-            return JSONResponse(status_code=503, content={"message": "AI 사용 한도를 넘었습니다."})
-        except ocr.OcrFailed as e:
-            return JSONResponse(status_code=e.status, content={"message": e.message})
 
     # [보고서 추가] 보고서 초안 생성 API 등록
     app.include_router(

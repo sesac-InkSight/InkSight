@@ -88,14 +88,4 @@ class SuggestResponse(BaseModel):
 
 class ErrorBody(BaseModel):
     message: str
-    ai_called: bool | None = None  # False면 AI를 부르기 전에 거절한 것(사진 읽기·불러오기)
     usage: Usage | None = None  # 실패했어도 이미 쓴 토큰(부호 제안)
-
-
-class OcrResponse(BaseModel):
-    """POST /ocr/read 응답. 요청 본문은 JPEG 바이트 그대로(Content-Type: image/jpeg)"""
-    raw_text: str = Field(description="모델이 돌려준 글. JSON이어야 하며 형식 검사는 Spring이 한다")
-    model: str
-    input_tokens: int = 0
-    output_tokens: int = 0
-    usage: Usage | None = None
