@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** 전체 AI 예산(달러). 고칠 때마다 한 줄이 쌓이고 마지막 줄을 쓴다. */
+/** 입력한 때에 쓸 수 있던 금액(달러). 고칠 때마다 한 줄이 쌓이고 마지막 줄을 쓴다. 남은 금액은 여기서 그 뒤에 쓴 금액을 뺀 값이다. */
 @Entity
 @Table(name = "ai_budget")
 @Getter
@@ -22,12 +22,8 @@ public class AiBudget {
     @Column(name = "budget_id")
     private Long id;
 
-    @Column(name = "budget_usd", nullable = false, precision = 10, scale = 2)
-    private BigDecimal budgetUsd;
-
-    /** 사용량을 기록하기 전에 이미 쓴 금액 */
-    @Column(name = "spent_before_usd", nullable = false, precision = 10, scale = 2)
-    private BigDecimal spentBeforeUsd;
+    @Column(name = "available_usd", nullable = false, precision = 10, scale = 2)
+    private BigDecimal availableUsd;
 
     @Column(name = "user_id")
     private Long userId;
@@ -35,9 +31,8 @@ public class AiBudget {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
-    AiBudget(BigDecimal budgetUsd, BigDecimal spentBeforeUsd, Long userId) {
-        this.budgetUsd = budgetUsd;
-        this.spentBeforeUsd = spentBeforeUsd;
+    AiBudget(BigDecimal availableUsd, Long userId) {
+        this.availableUsd = availableUsd;
         this.userId = userId;
     }
 }

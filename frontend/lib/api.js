@@ -254,6 +254,7 @@ export const api = {
     request("GET", `/api/admin/audit?${qs({ from, to, actor, examId, action, page })}`),
   aiUsage: () => request("GET", "/api/admin/usage"),
   aiUsageRequests: ({ status, page = 0 } = {}) => request("GET", `/api/admin/usage/requests?${qs({ status, page })}`),
+  aiUsageStream: () => new EventSource(`${API_BASE}/api/admin/usage/stream`, { withCredentials: true }),
   changeAiBudget: (body) => request("PUT", "/api/admin/usage/budget", body),
   reloadReference: () => request("POST", "/api/admin/reference/reload"),
   adminUsers: (role) => request("GET", `/api/admin/users?${qs({ role })}`),

@@ -6,6 +6,9 @@ import com.inksight.common.CryptoConverter;
 import com.inksight.exam.ExamFile;
 import com.inksight.exam.ExamFileRepository;
 import com.inksight.exam.ExamService;
+import com.inksight.usage.AiUsage;
+import com.inksight.usage.AiUsageService;
+import com.inksight.usage.UsageMeter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -57,10 +60,12 @@ public class OcrService {
     private final ExamService examService;
     private final CryptoConverter crypto;
     private final OcrQuota quota;
+    private final AiUsageService usage;
     private final Path dir;
     private final ObjectMapper mapper = JsonMapper.builder().build();
 
-    public OcrService(OcrJobRepository jobs, ExamFileRepository exams, OcrAi ai, ExamService examService, AppProperties props, CryptoConverter crypto, OcrQuota quota) {
+    public OcrService(OcrJobRepository jobs, ExamFileRepository exams, OcrAi ai, ExamService examService, AppProperties props, CryptoConverter crypto, OcrQuota quota, AiUsageService usage) {
+        this.usage = usage;
         this.crypto = crypto;
         this.quota = quota;
         this.examService = examService;
@@ -418,6 +423,8 @@ public class OcrService {
         }
         String ext = job.getImagePath().substring(job.getImagePath().lastIndexOf('.') + 1);
         boolean document = DOCUMENTS.contains(ext);
+        UsageMeter meter = UsageMeter.single();
+        String errorCode = null;
         try {
             byte[] content = crypto.decryptBytes(Files.readAllBytes(Path.of(job.getImagePath())));
             OcrAi.Result r = document ? ai.readDocument(content, ext) : ai.read(content);
@@ -426,8 +433,10 @@ public class OcrService {
             job.setInputTokens(r.inputTokens());
             job.setOutputTokens(r.outputTokens());
             log.info("OCR job {} 모델={} 입력토큰={} 출력토큰={}", id, r.model(), r.inputTokens(), r.outputTokens());
+            meter.answered(r.model(), null, r.usage());
             String json = extractJson(r.rawText());
             if (json == null) {
+                errorCode = "AI_FAILED";
                 job.setStatus(OcrStatus.FAILED);
                 job.setError("AI 응답이 JSON 형식이 아닙니다");
             } else {
@@ -437,6 +446,7 @@ public class OcrService {
         } catch (ApiException e) {
             // 사용자에게 안내할 수 있는 이유(거절, 분량 초과 등)는 그대로 보여 준다
             log.warn("OCR job {} 실패: {}", id, e.getMessage());
+            errorCode = AiUsageService.failure(e.getCode());
             boolean exhausted = OcrQuota.PROVIDER_EXHAUSTED.equals(e.getCode());
             if (exhausted) {
                 quota.markExhausted(); // 이후 업로드는 쿨다운 동안 AI를 부르지 않고 바로 거절한다
@@ -448,11 +458,13 @@ public class OcrService {
             job.setStatus(OcrStatus.FAILED);
             job.setError(e.getMessage());
         } catch (Exception e) {
+            errorCode = "ERROR";
             // 사진이나 응답 내용이 메시지에 섞일 수 있어 종류만 남긴다
             log.warn("OCR job {} 실패: {}", id, e.getClass().getSimpleName());
             job.setStatus(OcrStatus.FAILED);
             job.setError("사진을 읽는 중 오류가 발생했습니다 (" + e.getClass().getSimpleName() + ")");
         }
+        usage.record(AiUsage.OCR, job.getExam().getId(), meter, errorCode);
         if (!jobs.existsById(id)) { // 읽는 동안 사용자가 사진을 지웠다. 다시 만들지 않는다
             deleteImage(job);
             return;

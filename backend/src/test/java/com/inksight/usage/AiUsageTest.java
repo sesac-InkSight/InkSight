@@ -43,14 +43,20 @@ class AiUsageTest {
         service.record(AiUsage.CODING, 3, new UsageMeter(), "RECORD_CHANGED"); // AI를 부르기 전에 끝난 것은 남기지 않는다
 
         mvc.perform(put("/api/admin/usage/budget").with(csrf()).with(user("boss").roles("ADMIN"))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"budgetUsd\":30,\"spentBeforeUsd\":18.44}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"availableUsd\":30}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.recordedUsd").value(0.05))
-                .andExpect(jsonPath("$.remainingUsd").value(11.51))
+                .andExpect(jsonPath("$.total.costUsd").value(0.05))
+                .andExpect(jsonPath("$.remainingUsd").value(30)) // 금액을 입력하기 전에 쓴 것은 빼지 않는다
                 .andExpect(jsonPath("$.total.inputTokens").value(28000))
                 .andExpect(jsonPath("$.succeeded").value(0))
                 .andExpect(jsonPath("$.partial").value(1))
                 .andExpect(jsonPath("$.failed").value(1));
+        UsageMeter report = UsageMeter.single();
+        report.answered("gpt-6.1-terra", "v16", usage("0.03"));
+        service.record(AiUsage.REPORT, 1, report, null);
+        AiUsageService.Summary after = service.summary();
+        assertThat(after.remainingUsd()).isEqualByComparingTo("29.97");
+        assertThat(after.byFeature()).extracting(AiUsageService.Total::label).containsExactlyInAnyOrder("CODING", "REPORT");
         assertThat(service.requests("PARTIAL", 0, 20).items()).singleElement()
                 .satisfies(r -> assertThat(r.failedCount()).isEqualTo(1));
     }
@@ -59,7 +65,7 @@ class AiUsageTest {
     void onlyAdminsMayReadOrChangeAndAmountsAreChecked() throws Exception {
         mvc.perform(get("/api/admin/usage").with(user("doctor").roles("USER"))).andExpect(status().isForbidden());
         mvc.perform(put("/api/admin/usage/budget").with(csrf()).with(user("boss").roles("ADMIN"))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"budgetUsd\":-1,\"spentBeforeUsd\":0}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"availableUsd\":-1}"))
                 .andExpect(status().isBadRequest());
     }
 }

@@ -1,5 +1,7 @@
 """모델 단가와 금액 계산. 부호화, 보고서, 보고서 평가가 함께 쓴다. 단가가 바뀌거나 모델을 바꾸면 여기만 고친다."""
 
+from .schemas import Usage
+
 # 100만 토큰당 달러
 MODEL_PRICES = {
     "gpt-4.1-mini": {
@@ -42,3 +44,14 @@ def calculate_cost(
     )
 
     return input_cost + cached_cost + output_cost
+
+
+def usage_of(model: str, tokens: dict) -> Usage | None:
+    """LLMResult.usage(input은 캐시를 뺀 수)를 응답에 싣는 모양으로 바꾼다. 쓴 토큰이 없으면 None."""
+    if not tokens:
+        return None
+    cached = tokens.get("cache_read") or 0
+    total = tokens.get("input", 0) + cached + tokens.get("cache_write", 0)
+    output = tokens.get("output", 0)
+    return Usage(model=model, input_tokens=total, cached_tokens=cached, output_tokens=output,
+                 cost_usd=calculate_cost(model, total, output, cached))

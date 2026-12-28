@@ -8,7 +8,7 @@
 | `backend/`      | Spring Boot 4.2, Java 21, Gradle. 포트 8080                                                          |
 | `frontend/`     | Next.js 15.5, JavaScript, CSS Modules. 포트 3000                                                     |
 | `ai-server/`    | Python 3.12, FastAPI. 부호 제안, 사진 읽기, 보고서 초안·평가, HWPX 생성. 포트 8000                    |
-| `private-data/` | 워크북에서 옮긴 표(저작권 자료). 저장소가 비공개라 함께 올린다. **저장소를 공개로 바꾸면 빼야 한다** |
+| `private-data/` | 워크북에서 옮긴 표(저작권 자료). `.gitignore`에 있어 새 파일은 올라가지 않는다. 이미 올라간 파일은 그대로 있으니 **저장소를 공개로 두면 안 된다** |
 
 ## 팀원 설치 안내 (처음 받았을 때)
 
@@ -119,7 +119,7 @@ cd backend
   | `V11__exam_report.sql` | 보고서(`exam_report`) |
   | `V12__exam_report_judge.sql` | 보고서 평가 이력(`exam_report_judge`) |
   | `V13__inquiry_image.sql` | 문의에 첨부한 이미지(`inquiry_image`) |
-  | `V18__ai_usage.sql` | AI 사용량과 예산(`ai_usage`, `ai_budget`) |
+  | `V18__ai_usage.sql` | AI 사용량과 쓸 수 있는 금액(`ai_usage`, `ai_budget`) |
 
 - 시연용 더미데이터는 `db/demo/V19__demo_data.sql`이 넣는다. 시연 계정, 부호화까지 끝난 검사 5건(`DEMO-01`~`DEMO-05`), 관리자 [AI 사용량] 기록이다.
   - 개발용 `h2`, `local` 프로필에서만 적용한다. 운영(`mysql`)에는 들어가지 않는다.
@@ -230,8 +230,9 @@ cd backend
 | DELETE              | `/api/admin/inquiries/{id}`                | 관리자     | 문의 삭제(첨부 이미지도 함께, 되살릴 수 없음). 접수 후 365일(`INKSIGHT_INQUIRY_RETENTION_DAYS`, 0이면 끔)이 지난 문의는 자동 삭제 |
 | POST / PUT / DELETE | `/api/admin/notices[/{id}]`                | 관리자     | 공지 쓰기·고치기·지우기                                                                                                                                                             |
 | GET                 | `/api/admin/ai/accuracy`, `/changes`, `/feedback/export` | 관리자   | AI 정확도 통계 / 고친 내역 / 사용 기록 내려받기 |
-| GET                 | `/api/admin/usage`, `/requests?status=&page=` | 관리자   | AI 사용량: 토큰, 추정 금액, 남은 예산 / 요청별 성공·실패(화면: `/admin/usage`). 지금은 부호화만 집계 |
-| PUT                 | `/api/admin/usage/budget`                  | 관리자     | 전체 예산과 기록 전에 쓴 금액(달러) 고치기 |
+| GET                 | `/api/admin/usage`, `/requests?status=&page=` | 관리자   | AI 사용량: 토큰, 추정 금액, 남은 금액 / 요청별 성공·실패(화면: `/admin/usage`). 부호화, 보고서, 보고서 평가, 사진 읽기를 집계 |
+| GET                 | `/api/admin/usage/stream`                  | 관리자     | 사용량이 바뀔 때마다 보내는 신호(SSE) |
+| PUT                 | `/api/admin/usage/budget`                  | 관리자     | 지금 쓸 수 있는 금액(달러) 고치기 |
 | POST                | `/api/admin/users/password`                | 관리자     | 관리자 비밀번호 변경 |
 | GET / POST          | `/api/admin/users`                         | 관리자     | 관리자 목록 / 관리자 추가                                                                                                                                                           |
 | DELETE              | `/api/admin/users/{id}`                    | 관리자     | 다른 관리자 삭제(자기 계정과 검사가 있는 계정은 안 됨)                                                                                                                              |

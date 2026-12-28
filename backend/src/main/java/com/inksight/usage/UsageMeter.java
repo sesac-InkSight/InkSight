@@ -2,7 +2,7 @@ package com.inksight.usage;
 
 import java.math.BigDecimal;
 
-/** 분석 한 번에 쓴 토큰을 더한다. 반응 여러 개를 동시에 요청하므로 잠그고 더한다. */
+/** AI 요청 한 번(부호화는 검사 한 건 분석)에 쓴 토큰을 더한다. 반응 여러 개를 동시에 요청하므로 잠그고 더한다. */
 public class UsageMeter {
     /** AI 서버가 알려 준 반응 하나의 사용량. costUsd가 null이면 단가를 모르는 모델이다 */
     public record Usage(String model, long inputTokens, long cachedTokens, long outputTokens, BigDecimal costUsd) {}
@@ -20,6 +20,13 @@ public class UsageMeter {
 
     public synchronized void start(int total) {
         this.total = total;
+    }
+
+    /** 반응을 나누지 않는 요청(보고서, 평가, 사진 읽기) */
+    public static UsageMeter single() {
+        UsageMeter m = new UsageMeter();
+        m.start(1);
+        return m;
     }
 
     /** AI가 답한 반응 하나 */
@@ -51,7 +58,7 @@ public class UsageMeter {
     /** errorCode가 null이면 끝까지 돈 분석이다. 그중 일부 반응만 실패했으면 PARTIAL */
     synchronized AiUsage toRow(String feature, long examId, String errorCode) {
         AiUsage row = new AiUsage();
-        int failed = total - answered;
+        int failed = errorCode != null && total == 1 ? 1 : total - answered; // 답은 왔지만 쓸 수 없던 요청도 실패다
         row.setFeature(feature);
         row.setExamId(examId);
         row.setTotalCount(total);

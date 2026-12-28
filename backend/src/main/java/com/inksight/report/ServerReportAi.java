@@ -7,6 +7,10 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.inksight.common.ApiException;
 import com.inksight.common.AppProperties;
+import com.inksight.usage.AiReplyUsage;
+import com.inksight.usage.AiUsage;
+import com.inksight.usage.AiUsageService;
+import com.inksight.usage.UsageMeter;
 import java.net.SocketTimeoutException;
 import java.net.http.HttpClient;
 import java.net.http.HttpConnectTimeoutException;
@@ -45,9 +49,12 @@ public class ServerReportAi implements ReportAi {
     private static final ObjectMapper ERROR_MAPPER = new ObjectMapper();
 
     private final RestClient http;
+    /** 시험에서는 null */
+    private final AiUsageService usage;
 
     @Autowired
-    public ServerReportAi(AppProperties props) {
+    public ServerReportAi(AppProperties props, AiUsageService usage) {
+        this.usage = usage;
         AppProperties.Ai ai = props.aiOrDefault();
 
         if (ai.serverUrl() == null || ai.serverUrl().isBlank()) {
@@ -82,10 +89,29 @@ public class ServerReportAi implements ReportAi {
     /** 테스트용 생성자 */
     ServerReportAi(RestClient http) {
         this.http = http;
+        this.usage = null;
     }
 
     @Override
     public Draft draft(long examId, Map<String, Object> summary) {
+        UsageMeter meter = UsageMeter.single();
+        String errorCode = "ERROR";
+        try {
+            Draft draft = request(examId, summary, meter);
+            meter.answered(draft.model(), draft.promptVersion(), null);
+            errorCode = null;
+            return draft;
+        } catch (ApiException e) {
+            errorCode = AiUsageService.failure(e.getCode());
+            throw e;
+        } finally {
+            if (usage != null) {
+                usage.record(AiUsage.REPORT, examId, meter, errorCode);
+            }
+        }
+    }
+
+    private Draft request(long examId, Map<String, Object> summary, UsageMeter meter) {
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("examId", examId);
@@ -136,6 +162,7 @@ public class ServerReportAi implements ReportAi {
             );
 
         } catch (RestClientResponseException e) {
+            meter.add(AiReplyUsage.of(e));
             log.warn(
                     "보고서 AI 서버 응답 오류: examId={}, status={}",
                     examId,
@@ -191,6 +218,10 @@ public class ServerReportAi implements ReportAi {
                     HttpStatus.BAD_GATEWAY,
                     "보고서 AI 서버의 응답을 처리하지 못했습니다."
             );
+        }
+
+        if (reply != null) {
+            meter.add(AiReplyUsage.of(reply.usage)); // 아래 검사에서 떨어져도 쓴 토큰은 센다
         }
 
         if (reply == null
@@ -322,6 +353,7 @@ public class ServerReportAi implements ReportAi {
         public List<EvidenceSection> evidenceScores;
         public String model;
         public String promptVersion;
+        public AiReplyUsage usage;
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

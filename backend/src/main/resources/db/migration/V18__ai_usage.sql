@@ -2,11 +2,11 @@
 -- 검사나 계정을 지워도 이미 쓴 금액은 남아야 하므로 FK를 걸지 않는다. 반응 내용, 내담자 이름과 코드는 넣지 않는다.
 create table ai_usage (
     usage_id       bigint      not null auto_increment,
-    feature        varchar(20) not null,            -- CODING(부호화)
+    feature        varchar(20) not null,            -- CODING(부호화), REPORT(보고서), JUDGE(보고서 평가), OCR(사진 읽기·불러오기)
     exam_id        bigint,
     user_id        bigint,                          -- 요청한 사람
     status         varchar(20) not null,            -- SUCCEEDED, PARTIAL(일부 반응 실패), FAILED
-    total_count    integer     not null,            -- 요청한 반응 수
+    total_count    integer     not null,            -- 요청한 반응 수. 부호화가 아니면 1
     failed_count   integer     not null,            -- 그중 AI 제안을 받지 못한 수
     error_code     varchar(30),
     ai_model       varchar(60),
@@ -21,12 +21,13 @@ create table ai_usage (
 );
 create index idx_ai_usage_created on ai_usage (created_at);
 
--- 전체 AI 예산. 고칠 때마다 한 줄이 쌓이고 마지막 줄을 쓴다(언제 누가 바꿨는지 남는다).
+-- 쓸 수 있는 금액. 고칠 때마다 한 줄이 쌓이고 마지막 줄을 쓴다(언제 누가 바꿨는지 남는다).
+-- 남은 금액 = available_usd - created_at 뒤에 ai_usage에 쌓인 금액
 create table ai_budget (
-    budget_id        bigint         not null auto_increment,
-    budget_usd       decimal(10, 2) not null,           -- 전체 예산(달러)
-    spent_before_usd decimal(10, 2) not null default 0, -- 사용량을 기록하기 전에 이미 쓴 금액(달러)
-    user_id          bigint,                            -- 고친 관리자
-    created_at       datetime(6)    not null default current_timestamp(6),
+    budget_id     bigint         not null auto_increment,
+    available_usd decimal(10, 2) not null, -- 입력한 때에 쓸 수 있던 금액(달러)
+    user_id       bigint,                  -- 고친 관리자. 처음 값은 빈칸
+    created_at    datetime(6)    not null default current_timestamp(6),
     primary key (budget_id)
 );
+insert into ai_budget (available_usd, created_at) values (11.25, '2026-12-28 14:00:00');

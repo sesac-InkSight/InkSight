@@ -3,8 +3,7 @@ package com.inksight.coding;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.inksight.common.AppProperties;
-import com.inksight.usage.UsageMeter;
-import java.math.BigDecimal;
+import com.inksight.usage.AiReplyUsage;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.LinkedHashMap;
@@ -105,11 +104,11 @@ public class ServerCodingAi implements CodingAi {
             throw new AiUnavailableException("AI 서버에 연결할 수 없거나 시간 제한을 넘겼습니다.", e);
         } catch (RestClientResponseException e) {
             if (e.getStatusCode().value() == 503) {
-                throw new AiQuotaExceededException("AI 사용 한도 초과", e, usageOf(e));
+                throw new AiQuotaExceededException("AI 사용 한도 초과", e, AiReplyUsage.of(e));
             }
             // 응답 본문에는 원문이 없지만, 상태 코드만 남긴다
             log.warn("AI 서버 오류 {} (검사 {}, 반응 {})", e.getStatusCode().value(), req.examId(), req.responseNo());
-            throw new NoSuggestionException("AI 서버 " + e.getStatusCode().value(), usageOf(e));
+            throw new NoSuggestionException("AI 서버 " + e.getStatusCode().value(), AiReplyUsage.of(e));
         }
         if (r == null) {
             throw new NoSuggestionException("AI 서버 응답이 비어 있습니다.");
@@ -118,17 +117,7 @@ public class ServerCodingAi implements CodingAi {
         return new Suggestion(r.dq, r.determinants, r.fq, r.pair, r.contents, r.popular, r.zActivity,
                 r.specials == null ? List.of() : r.specials, r.space, r.evidence, r.confidence,
                 r.responseMasked, r.reasonMasked, r.aiModel, r.promptVersion == null ? null : r.promptVersion.toString(), r.fqItem,
-                uncertain, reviewAlternatives(r.alternatives, uncertain), r.usage == null ? null : r.usage.toUsage());
-    }
-
-    /** 실패 응답에 적힌 이미 쓴 토큰. 없거나 읽을 수 없으면 null */
-    private static UsageMeter.Usage usageOf(RestClientResponseException e) {
-        try {
-            Failure f = e.getResponseBodyAs(Failure.class);
-            return f == null || f.usage == null ? null : f.usage.toUsage();
-        } catch (RuntimeException unreadable) {
-            return null;
-        }
+                uncertain, reviewAlternatives(r.alternatives, uncertain), AiReplyUsage.of(r.usage));
     }
 
     /** 확인 필요 칸으로 받는 이름. AI 서버 출력 스키마(coding-v7 uncertain)와 같다 */
@@ -205,28 +194,6 @@ public class ServerCodingAi implements CodingAi {
         @JsonProperty("uncertain_fields")
         public List<String> uncertainFields;
         public List<Alternative> alternatives;
-        public ReplyUsage usage;
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    static class Failure {
-        public ReplyUsage usage;
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    static class ReplyUsage {
-        public String model;
-        @JsonProperty("input_tokens")
-        public long inputTokens;
-        @JsonProperty("cached_tokens")
-        public long cachedTokens;
-        @JsonProperty("output_tokens")
-        public long outputTokens;
-        @JsonProperty("cost_usd")
-        public BigDecimal costUsd;
-
-        UsageMeter.Usage toUsage() {
-            return new UsageMeter.Usage(model, inputTokens, cachedTokens, outputTokens, costUsd);
-        }
+        public AiReplyUsage usage;
     }
 }

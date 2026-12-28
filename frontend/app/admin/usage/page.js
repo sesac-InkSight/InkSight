@@ -10,11 +10,12 @@ import styles from "@/components/Board.module.css";
 import ai from "../ai/ai.module.css";
 import css from "./usage.module.css";
 
-const REFRESH_MS = 10_000;
+const FEATURE = { CODING: "부호화", REPORT: "보고서", JUDGE: "보고서 평가", OCR: "사진 읽기" };
 const STATUS = { SUCCEEDED: "성공", PARTIAL: "일부 실패", FAILED: "실패" };
 const REASON = {
   QUOTA: "AI 사용 한도 초과",
   AI_UNAVAILABLE: "AI 서버 연결 실패 또는 전부 실패",
+  AI_FAILED: "AI 결과를 받지 못함",
   NO_SUGGESTION: "AI 답을 받지 못한 반응이 있음",
   RECORD_CHANGED: "분석 중 검사 기록이 바뀜",
   ERROR: "프로그램 오류",
@@ -62,80 +63,71 @@ function TotalTable({ title, label, rows }) {
 
 function Budget({ data, onSaved }) {
   const toast = useToast();
-  const [form, setForm] = useState(null); // 고치는 중이면 입력값
+  const [amount, setAmount] = useState(null); // 고치는 중이면 입력값
   const [busy, setBusy] = useState(false);
-  const spent = data.spentBeforeUsd + data.recordedUsd;
-  const none = data.budgetUsd == null;
-  const ratio = none ? 0 : data.budgetUsd > 0 ? spent / data.budgetUsd : 1;
+  const none = data.availableUsd == null;
+  const ratio = none ? 0 : data.availableUsd > 0 ? data.usedUsd / data.availableUsd : 1;
 
   const save = async (e) => {
     e.preventDefault();
     setBusy(true);
     try {
-      onSaved(await api.changeAiBudget({ budgetUsd: Number(form.budget), spentBeforeUsd: Number(form.before) }));
-      setForm(null);
-      toast("예산을 저장했습니다.");
+      onSaved(await api.changeAiBudget({ availableUsd: Number(amount) }));
+      setAmount(null);
+      toast("금액을 저장했습니다.");
     } catch (err) {
       toast(err.message, "error");
     } finally {
       setBusy(false);
     }
   };
-  const input = (key) => ({
-    type: "number",
-    min: "0",
-    max: "99999999",
-    step: "0.01",
-    required: true,
-    value: form[key],
-    onChange: (e) => setForm({ ...form, [key]: e.target.value }),
-  });
 
   return (
     <section className={css.budget}>
       <div className={css.budgetHead}>
-        <h2>전체 예산</h2>
+        <h2>쓸 수 있는 금액</h2>
         <span className="ex">
-          {none ? "아직 정하지 않았습니다." : `마지막 수정: ${time(data.budgetChangedAt)} · ${data.budgetChangedBy}`}
+          {none ? "아직 정하지 않았습니다." : `${time(data.budgetChangedAt)} 기준${data.budgetChangedBy ? ` · ${data.budgetChangedBy}` : ""}`}
         </span>
         <span className="sp" />
-        {!form && (
-          <button
-            type="button"
-            className="btn sm"
-            onClick={() => setForm({ budget: data.budgetUsd ?? "", before: data.spentBeforeUsd })}
-          >
-            {none ? "예산 입력" : "금액 고치기"}
+        {amount == null && (
+          <button type="button" className="btn sm" onClick={() => setAmount(none ? "" : String(Math.max(0, data.remainingUsd).toFixed(2)))}>
+            금액 고치기
           </button>
         )}
       </div>
       {!none && (
         <>
-          <div className={css.bar} role="img" aria-label={`예산의 ${Math.round(ratio * 100)}% 사용`}>
+          <div className={css.bar} role="img" aria-label={`쓸 수 있는 금액의 ${Math.round(ratio * 100)}% 사용`}>
             <span className={ratio >= 1 ? css.full : ""} style={{ width: `${Math.min(ratio, 1) * 100}%` }} />
           </div>
           <span className="ex">
-            {usd(data.budgetUsd)} 중 {usd(spent)} 사용 ({Math.round(ratio * 100)}%) · 기록 전에 쓴 금액 {usd(data.spentBeforeUsd)} + 기록된
-            금액 {usd(data.recordedUsd)}
+            {usd(data.availableUsd)}에서 그 뒤로 ${data.usedUsd.toFixed(4)} 사용 ({Math.round(ratio * 100)}%)
           </span>
         </>
       )}
-      {form && (
+      {amount != null && (
         <form className={css.form} onSubmit={save}>
           <label>
-            전체 예산 (달러)
-            <input {...input("budget")} autoFocus />
-          </label>
-          <label>
-            기록 전에 이미 쓴 금액 (달러)
-            <input {...input("before")} />
+            지금 쓸 수 있는 금액 (달러)
+            <input
+              type="number"
+              min="0"
+              max="99999999"
+              step="0.01"
+              required
+              autoFocus
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
           </label>
           <button className="btn pri sm" disabled={busy}>
             {busy ? "저장 중…" : "저장"}
           </button>
-          <button type="button" className="btn sm" disabled={busy} onClick={() => setForm(null)}>
+          <button type="button" className="btn sm" disabled={busy} onClick={() => setAmount(null)}>
             취소
           </button>
+          <span className="ex">저장한 때부터 쓴 금액을 빼서 남은 금액을 보여 줍니다.</span>
         </form>
       )}
     </section>
@@ -169,9 +161,20 @@ export default function AdminUsagePage() {
 
   useEffect(() => {
     load();
-    // 보고 있지 않은 탭은 새로 고치지 않는다
-    const timer = setInterval(() => !document.hidden && load(), REFRESH_MS);
-    return () => clearInterval(timer);
+    // 누군가 AI를 쓸 때마다 서버가 알려 준다. 보고 있지 않은 탭은 다시 볼 때 한 번만 고친다
+    const stream = api.aiUsageStream();
+    let stale = false;
+    const refresh = () => {
+      stale = document.hidden;
+      if (!stale) load();
+    };
+    const shown = () => stale && refresh();
+    stream.onmessage = refresh;
+    document.addEventListener("visibilitychange", shown);
+    return () => {
+      stream.close();
+      document.removeEventListener("visibilitychange", shown);
+    };
   }, [load]);
 
   // 저장하기 전에 보낸 새로 고침이 늦게 와서 옛 금액으로 되돌리지 않게 한다
@@ -189,21 +192,20 @@ export default function AdminUsagePage() {
       <div className={styles.head}>
         <h1>AI 사용량</h1>
         <span className="sp" />
-        <span className="ex">10초마다 새로 고칩니다</span>
+        <span className="ex">AI를 쓸 때마다 자동으로 바뀝니다</span>
       </div>
       <p className={css.note}>
-        지금은 <b>부호화만</b> 집계합니다. 보고서와 사진 읽기에 쓴 금액은 빠져 있습니다. 금액은 토큰 수에 단가를 곱한 추정값이라 실제 청구
-        금액과 조금 다를 수 있습니다.
-        {data?.unpriced > 0 && ` 단가를 모르는 요청 ${count(data.unpriced)}건은 금액에서 빠졌습니다.`}
+        금액은 토큰 수에 단가를 곱한 추정값이라 실제 청구 금액과 조금 다를 수 있습니다.
+        {data?.unpriced > 0 && ` 단가를 모르는 모델의 요청 ${count(data.unpriced)}건은 금액에서 빠졌습니다.`}
       </p>
       {error && <div className="error" role="alert">{error}</div>}
       {data && (
         <>
           <div className={css.cards}>
             <div className={`${css.main} ${data.remainingUsd < 0 ? css.over : ""}`}>
-              <span>남은 예산</span>
+              <span>남은 금액</span>
               <b>{data.remainingUsd == null ? "-" : usd(data.remainingUsd)}</b>
-              <small>{data.remainingUsd == null ? "예산을 입력해 주세요" : data.remainingUsd < 0 ? "예산을 넘었습니다" : `전체 ${usd(data.budgetUsd)}`}</small>
+              <small>{data.remainingUsd == null ? "쓸 수 있는 금액을 입력해 주세요" : data.remainingUsd < 0 ? "금액을 넘었습니다" : `${usd(data.availableUsd)} 중`}</small>
             </div>
             <div>
               <span>입력 토큰</span>
@@ -215,7 +217,7 @@ export default function AdminUsagePage() {
               <b>{count(data.total.outputTokens)}</b>
             </div>
             <div>
-              <span>분석 요청 {count(data.total.requests)}건</span>
+              <span>AI 요청 {count(data.total.requests)}건</span>
               <b>성공 {count(data.succeeded)}</b>
               <small>
                 일부 실패 {count(data.partial)} · 실패 {count(data.failed)}
@@ -224,6 +226,7 @@ export default function AdminUsagePage() {
           </div>
           <Budget data={data} onSaved={saved} />
           <div className={ai.grid}>
+            <TotalTable title="기능별" label="기능" rows={data.byFeature.map((r) => ({ ...r, label: FEATURE[r.label] || r.label }))} />
             <TotalTable title="이용자별" label="이용자" rows={data.byUser} />
             <TotalTable title="모델별" label="모델" rows={data.byModel} />
           </div>
@@ -254,6 +257,7 @@ export default function AdminUsagePage() {
               <thead>
                 <tr>
                   <th>시각</th>
+                  <th>기능</th>
                   <th>이용자</th>
                   <th>검사 번호</th>
                   <th>결과</th>
@@ -268,6 +272,7 @@ export default function AdminUsagePage() {
                 {list.items.map((r) => (
                   <tr key={r.id}>
                     <td className="ex">{time(r.createdAt)}</td>
+                    <td>{FEATURE[r.feature] || r.feature}</td>
                     <td>{r.user}</td>
                     <td>{r.examId}</td>
                     <td>
@@ -275,7 +280,7 @@ export default function AdminUsagePage() {
                       {r.errorCode && <div className="ex">{REASON[r.errorCode] || r.errorCode}</div>}
                     </td>
                     <td className={css.num}>
-                      {r.totalCount - r.failedCount} / {r.totalCount}
+                      {r.feature === "CODING" ? `${r.totalCount - r.failedCount} / ${r.totalCount}` : "-"}
                     </td>
                     <td className={css.num}>{count(r.inputTokens)}</td>
                     <td className={css.num}>{count(r.outputTokens)}</td>
@@ -285,7 +290,7 @@ export default function AdminUsagePage() {
                 ))}
                 {list.items.length === 0 && (
                   <tr>
-                    <td colSpan={9}>기록이 없습니다.</td>
+                    <td colSpan={10}>기록이 없습니다.</td>
                   </tr>
                 )}
               </tbody>

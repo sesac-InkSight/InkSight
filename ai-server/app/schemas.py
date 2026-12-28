@@ -98,3 +98,4 @@ class OcrResponse(BaseModel):
     model: str
     input_tokens: int = 0
     output_tokens: int = 0
+    usage: Usage | None = None

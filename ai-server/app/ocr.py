@@ -12,6 +12,7 @@ import time
 
 from .config import ROOT, Settings
 from .llm import FatalLLMError, LLMClient, OutputTooLongError, QuotaExceededError, RetryableLLMError
+from .pricing import usage_of
 from .schemas import OcrResponse
 
 log = logging.getLogger("inksight")
@@ -97,7 +98,8 @@ async def read(jpeg: bytes | None, client: LLMClient, s: Settings, document: str
         else:
             log.info("ocr attempts=%s seconds=%.2f usage=%s", attempt, time.monotonic() - start, r.usage)
             res = OcrResponse(raw_text=r.text, model=client.ocr_model,
-                              input_tokens=r.usage.get("input", 0), output_tokens=r.usage.get("output", 0))
+                              input_tokens=r.usage.get("input", 0), output_tokens=r.usage.get("output", 0),
+                              usage=usage_of(client.ocr_model, r.usage))
             draft = _json_of(r.text)
             if draft is None:
                 return res

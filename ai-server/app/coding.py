@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from .config import Settings
 from .llm import FatalLLMError, LLMClient, QuotaExceededError, RetryableLLMError
 from .masking import mask
-from .pricing import calculate_cost
+from .pricing import usage_of
 from .prompts import Prompt
 from .schemas import SuggestRequest, SuggestResponse, Usage
 from . import cues, rules
@@ -336,23 +336,12 @@ async def suggest_raw(req: SuggestRequest, client: LLMClient, prompt: Prompt, s:
     return out, response_masked, reason_masked
 
 
-def usage_of(model: str, trace: Trace) -> Usage | None:
-    u = trace.usage
-    if not u:
-        return None
-    cached = u.get("cache_read", 0)
-    total = u.get("input", 0) + cached + u.get("cache_write", 0)
-    output = u.get("output", 0)
-    return Usage(model=model, input_tokens=total, cached_tokens=cached, output_tokens=output,
-                 cost_usd=calculate_cost(model, total, output, cached))
-
-
 async def suggest(req: SuggestRequest, client: LLMClient, prompt: Prompt, s: Settings) -> SuggestResponse:
     trace = Trace()
     try:
         out, response_masked, reason_masked = await suggest_raw(req, client, prompt, s, trace)
     except (SuggestFailed, QuotaExceeded) as e:
-        e.usage = usage_of(client.model, trace)
+        e.usage = usage_of(client.model, trace.usage)
         raise
     finally:
         # 시간 제한 값을 정하려고 걸린 시간·횟수·토큰만 남긴다(반응 원문은 남기지 않음)
@@ -370,5 +359,5 @@ async def suggest(req: SuggestRequest, client: LLMClient, prompt: Prompt, s: Set
         fq_item=out.get("fq_item"), uncertain_fields=out.get("uncertain", []),
         alternatives=out.get("alternatives", []),
         p_item=out.get("p_item"), p_source=out.get("p_source", "ai"),
-        usage=usage_of(client.model, trace),
+        usage=usage_of(client.model, trace.usage),
     )
