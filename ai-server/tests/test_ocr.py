@@ -170,6 +170,32 @@ def test_gemini_reads_image_and_sends_key_in_header_not_url():
     assert part[0]["inline_data"]["mime_type"] == "image/jpeg" and part[1]["text"] == "읽어"
 
 
+def test_gemini_sends_thinking_level_only_when_ocr_effort_set(monkeypatch):
+    import httpx
+
+    bodies = []
+
+    def handler(req):
+        bodies.append(json.loads(req.content))
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "{}"}]}}]})
+
+    for value in ("", "low"):
+        monkeypatch.setenv("AI_OCR_EFFORT", value)
+        asyncio.run(gemini(handler).read_image(b"j", "p"))
+    assert "thinkingConfig" not in bodies[0]["generationConfig"]
+    assert bodies[1]["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "low"}
+
+
+def test_ocr_model_label_shows_effort():
+    from app import ocr
+
+    for effort, label in (("medium", "gem-test · Effort medium"), ("", "gem-test · Effort 기본값")):
+        client = gemini(lambda req: __import__("httpx").Response(
+            200, json={"candidates": [{"content": {"parts": [{"text": "{}"}]}}]}), ocr_effort=effort)
+        s = load_settings(provider="gemini", api_key="k")
+        assert asyncio.run(ocr.read(b"j", client, s)).model == label
+
+
 def test_gemini_error_mapping():
     import httpx
     import pytest

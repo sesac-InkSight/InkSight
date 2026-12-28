@@ -40,6 +40,7 @@ class Settings:
     backoff: float  # 다시 요청 전 기다리는 시간(초). 시도마다 2배씩 늘린다
     ocr_provider: str = ""  # 사진 읽기에 쓰는 회사. 비우면 provider와 같다(AI_OCR_PROVIDER)
     ocr_model: str = ""  # 사진 읽기에 쓰는 모델
+    ocr_effort: str = ""  # Gemini 사진 읽기의 추론 강도. 비우면 모델 기본값
     # 한 장에서 읽을 수 있는 분량의 상한. 반응 한 행이 출력 약 200토큰이라 한 장에 70행 안팎까지 들어간다
     ocr_max_tokens: int = 16000
     # 사진 한 장을 읽는 데 쓸 수 있는 전체 시간(초). 백엔드의 ocr-timeout-seconds(200)보다 작아야 한다.
@@ -108,6 +109,7 @@ def load_settings(**override) -> Settings:
         ocr_model=override.pop("ocr_model", None)
         or ("" if ocr_provider == "fake" else _company_env("AI_OCR_MODEL", ocr_provider))
         or DEFAULT_OCR_MODELS[ocr_provider],
+        ocr_effort=os.getenv("AI_OCR_EFFORT", ""),
         ocr_max_tokens=_int("AI_OCR_MAX_TOKENS", 16000),
         ocr_budget=_float("AI_OCR_BUDGET_SECONDS", 170),
         budget=_float("AI_CODING_BUDGET_SECONDS", 180),
