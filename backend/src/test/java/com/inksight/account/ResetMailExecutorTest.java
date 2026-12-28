@@ -21,7 +21,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 class ResetMailExecutorTest {
     @Autowired
     private PasswordMailer mailer;
-    /** 사진 읽기(OcrService.run)가 쓰는 기본 실행기 */
+    /** 뒤 작업이 쓰는 기본 실행기 */
     @Autowired
     @Qualifier("applicationTaskExecutor")
     private ThreadPoolTaskExecutor shared;

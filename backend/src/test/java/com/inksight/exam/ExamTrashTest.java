@@ -1,4 +1,4 @@
-package com.inksight.ocr;
+package com.inksight.exam;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -35,7 +35,7 @@ class ExamTrashTest {
 
     @BeforeEach
     void signUp() throws Exception {
-        me = OcrTestAccounts.signUp(mvc, "ROLE_USER");
+        me = TestAccounts.signUp(mvc, "ROLE_USER");
         login = TestSecurityContextHolder.getContext().getAuthentication();
     }
 
@@ -78,7 +78,7 @@ class ExamTrashTest {
     void purgeRemovesTheRowAndOthersCannotTouchIt() throws Exception {
         long id = exam("T-3");
         remove(id);
-        MockHttpSession other = OcrTestAccounts.signUp(mvc, "ROLE_USER");
+        MockHttpSession other = TestAccounts.signUp(mvc, "ROLE_USER");
         mvc.perform(post("/api/trash/" + id + "/restore").with(csrf()).session(other)).andExpect(status().isForbidden());
         mvc.perform(delete("/api/trash/" + id).with(csrf()).session(other)).andExpect(status().isForbidden());
         assertThat(rows(id)).isOne();

@@ -236,7 +236,7 @@ def test_requests_without_valid_token_are_rejected():
     http = _authed_client()
     assert http.post("/coding/suggest", json=BODY).status_code == 401
     assert http.post("/coding/suggest", json=BODY, headers={"X-Internal-Token": "wrong"}).status_code == 401
-    assert http.post("/ocr/read", content=b"x").status_code == 401
+    assert http.post("/report/hwpx", content=b"x").status_code == 401
     assert http.get("/docs").status_code in (401, 404)  # 인증을 켜면 문서 화면은 열지 않는다
     assert http.get("/openapi.json").status_code in (401, 404)
     assert http.post("/coding/suggest", json=BODY, headers={"X-Internal-Token": ""}).status_code == 401

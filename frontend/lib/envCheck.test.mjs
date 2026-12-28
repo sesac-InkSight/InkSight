@@ -5,8 +5,8 @@ import { checkEnv } from "./envCheck.js";
 const names = (r) => r.required.map((x) => x.name);
 
 test("켠 기능에 필요한 값만 '꼭 필요'로 고른다", () => {
-  const r = checkEnv({ "ai-server/.env": "AI_OCR_PROVIDER=anthropic\n", ".env": "SPRING_PROFILES_ACTIVE=local\nDB_PASSWORD=\n" }, {});
-  assert.deepEqual(names(r), ["DB_PASSWORD", "AI_PROVIDER", "AI_API_KEY_ANTHROPIC"]);
+  const r = checkEnv({ "ai-server/.env": "", ".env": "SPRING_PROFILES_ACTIVE=local\nDB_PASSWORD=\nINKSIGHT_AI_REPORT_PROVIDER=server\n" }, {});
+  assert.deepEqual(names(r), ["DB_PASSWORD", "AI_PROVIDER", "AI_API_KEY_OPENAI"]);
 });
 
 test("가짜 AI면 키가 필요 없고, 셸 환경 변수와 예전 이름도 인정한다", () => {

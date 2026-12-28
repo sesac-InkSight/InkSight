@@ -7,8 +7,6 @@ import { flushSync } from "react-dom";
 import CardCanvas from "@/components/CardCanvas";
 import ExamSteps from "@/components/ExamSteps";
 import ModalShell, { modalOpen } from "@/components/ModalShell";
-import OcrConsentModal from "@/components/OcrConsentModal";
-import OcrUnavailableModal from "@/components/OcrUnavailableModal";
 import ReplaceWordsModal from "@/components/ReplaceWordsModal";
 import TopBar from "@/components/TopBar";
 import { useToast } from "@/components/Toast";
@@ -59,25 +57,6 @@ const SAVE_LABEL = {
 export default function RecordPage() {
   const { id } = useParams();
   const router = useRouter();
-  const [ocrBlocked, setOcrBlocked] = useState(null); // 사진 읽기를 쓸 수 없을 때 그 이유
-  const [checkingOcr, setCheckingOcr] = useState(false);
-
-  const [askConsent, setAskConsent] = useState(null); // 동의를 받고 갈 화면: "ocr"(사진 읽기) | "import"(불러오기)
-
-  // 이 서버에서 사진 읽기(AI)를 쓸 수 있을 때만 다음 화면으로 넘어간다
-  const openOcr = async (target) => {
-    setCheckingOcr(true);
-    try {
-      const s = await api.getOcrStatus();
-      if (!s.available) setOcrBlocked(s.reason || "UNKNOWN");
-      else if (s.consented) router.push(`/exams/${id}/${target}`);
-      else setAskConsent(target);
-    } catch {
-      setOcrBlocked("UNKNOWN");
-    } finally {
-      setCheckingOcr(false);
-    }
-  };
   const toast = useToast();
   const [doc, setDoc] = useState(null);
   const [responses, setResponses] = useState([]);
@@ -341,16 +320,6 @@ export default function RecordPage() {
       {savedTo && askWords && (
         <ReplaceWordsModal examId={id} allowEmpty onClose={cancelMove} onDone={() => router.push(savedTo)} />
       )}
-      {ocrBlocked && <OcrUnavailableModal reason={ocrBlocked} onClose={() => setOcrBlocked(null)} />}
-      {askConsent && (
-        <OcrConsentModal
-          onRefuse={() => setAskConsent(null)}
-          onAgree={() => {
-            setAskConsent(null);
-            router.push(`/exams/${id}/${askConsent}`);
-          }}
-        />
-      )}
       <ExamSteps id={id} state={doc.state} current="record" beforeGo={saveWordThenGo} />
       <main id="main" className="wrap" style={editable ? { paddingBottom: 80 } : undefined}>
         <h1 className="sr-only">검사 기록</h1>
@@ -403,17 +372,6 @@ export default function RecordPage() {
             <Link href={`/exams/${id}/analysis`} className="btn sm pri" onClick={(e) => saveWordThenGo(e, `/exams/${id}/analysis`)}>
               결과지 분석으로
             </Link>
-          </div>
-        )}
-
-        {editable && (
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginBottom: 8 }}>
-            <button className="btn sm" disabled={checkingOcr} onClick={() => openOcr("ocr")}>
-              검사지 사진으로 입력 (시험)
-            </button>
-            <button className="btn sm" disabled={checkingOcr} onClick={() => openOcr("import")}>
-              불러오기 (Import)
-            </button>
           </div>
         )}
 

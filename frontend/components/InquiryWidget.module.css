@@ -10,3 +10,60 @@
 }
 /* 검사 기록 화면은 아래에 고정 막대가 있어서 그 위로 올린다 */
 .raised { bottom: 84px; }
+
+/* 파일 선택 영역 */
+.pick {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 120px;
+  padding: 20px;
+  border: 2px dashed var(--accent);
+  border-radius: 14px;
+  color: var(--accent);
+  background: #f5f6ff;
+  font-size: 16px;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    transform 0.05s;
+}
+.pick:hover {
+  background: #eceeff;
+}
+.pick:active {
+  transform: translateY(1px);
+}
+.pick:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.dragging {
+  background: #dfe3ff;
+  border-style: solid;
+}
+.pickIcon {
+  font-size: 28px;
+  line-height: 1;
+}
+.pickSub {
+  font-size: 12px;
+  color: var(--muted);
+}
+.pickOff {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
