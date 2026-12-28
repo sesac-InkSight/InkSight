@@ -1,4 +1,4 @@
-export const FEATURE = { CODING: "부호화", REPORT: "보고서", JUDGE: "보고서 평가", OCR: "사진 읽기" };
+export const FEATURE = { CODING: "부호화", REPORT: "보고서", JUDGE: "보고서 평가" };
 
 export const count = (n) => Number(n).toLocaleString("ko-KR");
 // 요청 하나는 1센트도 안 될 때가 많아 네 자리까지 보여 준다

@@ -84,7 +84,7 @@ public class AiUsageService {
         }
         try {
             AiUsage row = meter.toRow(feature, examId, errorCode);
-            // 사진 읽기는 로그인 정보가 없는 스레드에서 돈다. 검사는 담당자만 다루므로 담당자를 쓴 사람으로 본다
+            // 뒤 작업 스레드에는 로그인 정보가 없다. 검사는 담당자만 다루므로 담당자를 쓴 사람으로 본다
             Long me = currentUser.id();
             row.setUserId(me != null ? me : exams.findById(examId).map(ExamFile::getUserId).orElse(null));
             usages.save(row);

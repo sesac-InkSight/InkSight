@@ -22,7 +22,6 @@ public class AiUsage {
     public static final String CODING = "CODING";
     public static final String REPORT = "REPORT";
     public static final String JUDGE = "JUDGE";
-    public static final String OCR = "OCR";
     public static final String SUCCEEDED = "SUCCEEDED";
     public static final String PARTIAL = "PARTIAL";
     public static final String FAILED = "FAILED";

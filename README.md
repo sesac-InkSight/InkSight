@@ -34,7 +34,7 @@ git clone <저장소 주소> && cd InkSight
 | 파일                  | 언제 필요한가                                                | 주요 값                                                                      |
 | --------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------- |
 | `frontend/.env.local` | 항상(없으면 `dev.sh`/`run.bat`이 만든다)                     | `NEXT_PUBLIC_API_BASE_URL`(백엔드 주소, 기본 `http://localhost:8080`)        |
-| `ai-server/.env`      | AI 서버를 실제 모델로 쓸 때. 없으면 `dev.sh`만 부호 제안을 `fake`로 켠다. **보고서·평가는 `openai`가 기본**이라 `AI_REPORT_PROVIDER=fake`를 넣어야 가짜 응답 | `AI_PROVIDER`, `AI_API_KEY_ANTHROPIC`/`AI_API_KEY_OPENAI`, `AI_OCR_PROVIDER` |
+| `ai-server/.env`      | AI 서버를 실제 모델로 쓸 때. 없으면 `dev.sh`만 부호 제안을 `fake`로 켠다. **보고서·평가는 `openai`가 기본**이라 `AI_REPORT_PROVIDER=fake`를 넣어야 가짜 응답 | `AI_PROVIDER`, `AI_API_KEY_ANTHROPIC`/`AI_API_KEY_OPENAI` |
 | `.env`(저장소 맨 위)  | MySQL을 쓰거나 암호화 키·메일을 바꿀 때. `./dev.sh`와 `run.bat`이 읽는다 | `DB_USERNAME`, `DB_PASSWORD`, `INKSIGHT_CRYPTO_KEY` 등                       |
 
 - **API 키는 `ai-server/.env`에만** 넣는다. 백엔드(Spring)는 키를 모르고 AI 서버를 부를 뿐이다. 키를 채팅·문서·커밋에 적지 않는다.
@@ -217,7 +217,7 @@ cd backend
 | DELETE              | `/api/admin/inquiries/{id}`                | 관리자     | 문의 삭제(첨부 이미지도 함께, 되살릴 수 없음). 접수 후 365일(`INKSIGHT_INQUIRY_RETENTION_DAYS`, 0이면 끔)이 지난 문의는 자동 삭제 |
 | POST / PUT / DELETE | `/api/admin/notices[/{id}]`                | 관리자     | 공지 쓰기·고치기·지우기                                                                                                                                                             |
 | GET                 | `/api/admin/ai/accuracy`, `/changes`, `/feedback/export` | 관리자   | AI 정확도 통계 / 고친 내역 / 사용 기록 내려받기 |
-| GET                 | `/api/admin/usage`, `/requests?status=&page=` | 관리자   | AI 사용량: 토큰, 추정 금액, 남은 금액 / 요청별 성공·실패(화면: `/admin/usage`). 부호화, 보고서, 보고서 평가를 집계(예전 사진 읽기 기록도 남아 있으면 보인다) |
+| GET                 | `/api/admin/usage`, `/requests?status=&page=` | 관리자   | AI 사용량: 토큰, 추정 금액, 남은 금액 / 요청별 성공·실패(화면: `/admin/usage`). 부호화, 보고서, 보고서 평가를 집계 |
 | GET                 | `/api/admin/usage/stream`                  | 관리자     | 사용량이 바뀔 때마다 보내는 신호(SSE) |
 | PUT                 | `/api/admin/usage/budget`                  | 관리자     | 지금 쓸 수 있는 금액(달러) 고치기 |
 | POST                | `/api/admin/users/password`                | 관리자     | 관리자 비밀번호 변경 |
