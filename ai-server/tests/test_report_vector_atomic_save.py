@@ -15,7 +15,6 @@
 """
 import json
 import os
-import shutil
 import tempfile
 from copy import deepcopy
 from pathlib import Path

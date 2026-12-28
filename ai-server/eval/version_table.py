@@ -16,8 +16,6 @@ sys.path.insert(0, str(EVAL))
 import rescore as R  # noqa: E402  (rescore 모듈 함수만 쓰고, 파일 쓰기는 안 함)
 from run_gold import FIELDS  # noqa: E402
 
-SETS = {}
-
 
 def rescore_rows(data):
     prompt = R.load_prompt(R.S.prompts_dir, R.S.private_data_dir, data["meta"]["prompt_version"])

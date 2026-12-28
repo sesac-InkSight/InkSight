@@ -3,7 +3,6 @@ import ast
 import asyncio
 import copy
 import inspect
-import json
 
 import pytest
 from fastapi import FastAPI
