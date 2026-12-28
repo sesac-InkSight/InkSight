@@ -96,7 +96,9 @@ async def read(jpeg: bytes | None, client: LLMClient, s: Settings, document: str
             raise OcrFailed(f"AI가 {this} 처리하지 못했습니다.") from e
         else:
             log.info("ocr attempts=%s seconds=%.2f usage=%s", attempt, time.monotonic() - start, r.usage)
-            res = OcrResponse(raw_text=r.text, model=client.ocr_model,
+            effort = getattr(client, "ocr_effort", None)  # None: 추론 강도가 없는 가짜 클라이언트
+            label = client.ocr_model if effort is None else f"{client.ocr_model} · Effort {effort or '기본값'}"
+            res = OcrResponse(raw_text=r.text, model=label,
                               input_tokens=r.usage.get("input", 0), output_tokens=r.usage.get("output", 0))
             draft = _json_of(r.text)
             if draft is None:
