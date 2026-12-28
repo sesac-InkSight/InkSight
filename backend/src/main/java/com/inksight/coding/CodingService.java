@@ -100,33 +100,29 @@ public class CodingService {
 
     /**
      * 분석 진행 상태. status: RUNNING | DONE | FAILED | NONE(기록 없음, 서버를 다시 켠 경우 등)
-     * RUNNING이고 분석이 시작됐으면 done(끝난 반응 수), total(전체 반응 수), elapsedMs(지난 시간), expectedMs(전체 예상 시간)도 준다.
-     * 차례를 기다리는 중이면 elapsedMs와 expectedMs는 null이고, 대신 ahead(내 앞에서 기다리는 검사 수),
-     * waiting(나를 포함해 기다리는 전체 검사 수), waitMs(시작까지 예상 시간)를 준다.
+     * RUNNING이고 분석이 시작됐으면 done(끝난 반응 수), total(전체 반응 수)도 준다.
+     * 차례를 기다리는 중이면 running(지금 분석 중인 검사 수), ahead(내 앞에서 기다리는 검사 수), waitMs(시작까지 예상 시간)도 준다.
      */
-    public record AnalysisStatus(String status, String error, Integer done, Integer total, Long elapsedMs,
-                                 Long expectedMs, Integer ahead, Integer waiting, Long waitMs) {
+    public record AnalysisStatus(String status, String error, Integer done, Integer total, Integer running,
+                                 Integer ahead, Long waitMs) {
         static final AnalysisStatus RUNNING = new AnalysisStatus("RUNNING", null);
         static final AnalysisStatus NONE = new AnalysisStatus("NONE", null);
 
         AnalysisStatus(String status, String error) {
-            this(status, error, null, null, null, null, null, null, null);
+            this(status, error, null, null, null, null, null);
         }
     }
 
     /**
-     * 예상 시간을 짐작할 때 쓰는 반응 하나의 처리 시간 기본값(서버를 켠 뒤 첫 분석의 첫 반응이 끝나기 전까지만 쓴다).
-     * 실제 AI(gpt-6.1-terra, 프롬프트 v7)로 반응 14개 검사를 잰 반응당 평균(2026-12-14 19.4초, 12-21 11.0초)의 중간쯤으로 정했다.
-     * 한 번 분석하면 그 분석의 평균으로 바뀐다.
+     * 부호화 기록이 없을 때 대기 시간을 짐작하는 값: 동시에 보낸 반응 묶음 하나가 끝나는 데 걸리는 시간.
+     * 실제 AI(gpt-6.1-terra, 프롬프트 v7)로 반응 24개(세 묶음)를 분석하는 데 38.5초 걸렸다(2026-12-28).
      */
-    static final long DEFAULT_MS_PER_RESPONSE = 15_000;
+    private static final long DEFAULT_MS_PER_ROUND = 13_000;
 
     /** 검사별 분석 진행 상태(서버 메모리). 분석은 끝나야 저장되므로 서버를 다시 켜도 검사 기록은 그대로다. */
     private final Map<Long, AnalysisStatus> jobs = new ConcurrentHashMap<>();
-    /** 지금 돌고 있는 분석의 진행 상황(끝난 반응 수, 걸린 시간) */
+    /** 지금 돌고 있는 분석의 진행 상황 */
     private final Map<Long, AnalysisProgress> progress = new ConcurrentHashMap<>();
-    /** 가장 최근 분석의 반응당 평균 처리 시간. 다음 분석의 첫 예상 시간에 쓴다 */
-    private volatile long msPerResponse = DEFAULT_MS_PER_RESPONSE;
     /**
      * 한꺼번에 분석하는 검사 수. 검사마다 반응 10개씩 동시에 요청하면 3건이 분당 약 90만 토큰(v7, 반응당 약 7,400토큰)이라
      * OpenAI 한도(분당 100만)에 가깝다. 더 늘리려면 한도부터 확인한다.
@@ -184,20 +180,17 @@ public class CodingService {
         if (p == null) {
             return waitingStatus(examId);
         }
-        return new AnalysisStatus("RUNNING", null, p.done(), p.total(), p.elapsedMs(System.currentTimeMillis()),
-                p.expectedMs(msPerResponse), null, null, null);
+        return new AnalysisStatus("RUNNING", null, p.done(), p.total(), null, null, null);
     }
 
     private AnalysisStatus waitingStatus(long examId) {
         List<Integer> ahead = new ArrayList<>(); // 내 앞에서 기다리는 검사들의 반응 수
         int total;
-        int all;
         synchronized (waiting) {
             if (!waiting.containsKey(examId)) {
                 return AnalysisStatus.RUNNING; // 막 시작했거나 막 끝난 순간
             }
             total = waiting.get(examId);
-            all = waiting.size();
             for (Map.Entry<Long, Integer> e : waiting.entrySet()) {
                 if (e.getKey() == examId) {
                     break;
@@ -206,11 +199,18 @@ public class CodingService {
             }
         }
         long now = System.currentTimeMillis();
-        long per = msPerResponse;
-        long waitMs = AnalysisProgress.waitMs(MAX_RUNNING,
-                progress.values().stream().map(p -> Math.max(0, p.expectedMs(per) - p.elapsedMs(now))).toList(),
-                ahead.stream().map(n -> new AnalysisProgress(n, aiProps.threads(), now).expectedMs(per)).toList());
-        return new AnalysisStatus("RUNNING", null, 0, total, null, null, ahead.size(), all, waitMs);
+        long perRound = msPerRound();
+        List<Long> running = progress.values().stream().map(p -> p.remainingMs(perRound, now)).toList();
+        long waitMs = AnalysisProgress.waitMs(MAX_RUNNING, running,
+                ahead.stream().map(n -> AnalysisProgress.rounds(n, aiProps.threads()) * perRound).toList());
+        return new AnalysisStatus("RUNNING", null, 0, total, running.size(), ahead.size(), waitMs);
+    }
+
+    /** 최근 부호화가 실제로 걸린 시간으로 구한, 반응 묶음 하나의 평균 시간 */
+    private long msPerRound() {
+        return (long) usage.recentCodings().stream()
+                .mapToLong(u -> u.getElapsedMs() / AnalysisProgress.rounds(u.getTotalCount(), aiProps.threads()))
+                .average().orElse(DEFAULT_MS_PER_ROUND);
     }
 
     private void runInBackground(long examId, boolean force) {
@@ -271,16 +271,12 @@ public class CodingService {
         meter.start(responses.size());
         try (ExecutorService pool = Executors.newFixedThreadPool(threads)) {
             List<Future<Coding>> jobs = responses.stream().map(r -> pool.submit(() -> {
-                long t0 = System.nanoTime();
                 Coding c = codeOne(doc, r, meter);
-                p.finished((System.nanoTime() - t0) / 1_000_000);
+                p.finished();
                 return c;
             })).toList();
             for (Future<Coding> job : jobs) {
                 results.add(job.get());
-            }
-            if (p.averageMs() > 0) {
-                msPerResponse = p.averageMs();
             }
         } catch (ExecutionException e) {
             if (e.getCause() instanceof CodingAi.AiUnavailableException down) {

@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -58,6 +59,12 @@ public interface AiUsageRepository extends JpaRepository<AiUsage, Long> {
     /** from 뒤에 쓴 금액. 없으면 0 */
     @Query("select coalesce(sum(u.costUsd), 0) from AiUsage u where u.createdAt >= :from")
     BigDecimal costSince(@Param("from") LocalDateTime from);
+
+    /** 실제 AI로 모든 반응을 부호화한 기록, 최근 것부터. 가짜 AI(금액 없음)와 시연용 더미데이터는 뺀다 */
+    @Query("""
+            select u from AiUsage u where u.feature = 'CODING' and u.status = 'SUCCEEDED' and u.costUsd is not null
+              and u.aiModel not like '%(시연용)' order by u.id desc""")
+    List<AiUsage> codings(Limit limit);
 
     @Query("select u from AiUsage u where :status is null or u.status = :status order by u.id desc")
     Page<AiUsage> search(@Param("status") String status, Pageable pageable);
