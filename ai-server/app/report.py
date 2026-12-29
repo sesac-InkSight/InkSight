@@ -579,6 +579,30 @@ class FakeReportClient(FakeClient):
 
         v12_marker = "[\ucd5c\uc885 \ub2e8\uacc4\ubcc4 \ud574\uc11d \uacb0\uacfc]\n"
 
+        if user.startswith("{"):
+            view = json.loads(user)
+            if "기능별 해석" in view and "필수 수치" in view:
+                from app.report_relations import label
+
+                claims = [
+                    claim.split("·", 1)[-1]
+                    for roles in view["기능별 해석"].values()
+                    for rows in roles.values()
+                    for row in rows
+                    for claim in row.get("핵심", [])
+                ]
+                scores = view["필수 수치"]
+                wording = {
+                    "억제·차단에 상당한 에너지 소모": "감정을 억제하는 데 상당한 에너지를 쓸 수 있다",
+                    "자극 과다 시 감당하기 어려운 상태에 빠질 위험": "자극이 지나치면 감당하기 어려울 위험이 높다",
+                    "평소의 통제능력은 이 결과로 판단하지 않음": "평소 통제능력에 대한 판단은 유보한다",
+                }
+                claims = [wording.get(claim, claim) for claim in claims]
+                content = ". ".join(claims + [f"{label(k)}={v}" for k, v in scores.items()])
+                sample = {"content": content, "evidenceScores": [{"section": "테스트 근거",
+                          "scores": [{"name": k, "value": v} for k, v in scores.items()]}]}
+                return LLMResult(json.dumps(sample, ensure_ascii=False), {"input": len(user), "output": 30})
+
         if v12_marker in user:
             evidence_marker = "[\uc0ac\uc6a9 \uac00\ub2a5\ud55c \uadfc\uac70 \uc9c0\ud45c]\n"
 
@@ -1033,6 +1057,16 @@ async def generate_report_draft(
 ) -> ReportDraftResponse:
 
     # "refined"부터 "refined4"까지와 "composed"는 개선 후보이다. 운영 경로는 값을 넘기지 않으므로 기존 자료를 쓴다.
+    if control_material == "g":
+        if prompt.version != 21:
+            raise ValueError("G requires report prompt v21")
+        try:
+            return await asyncio.wait_for(
+                g_report_draft(request, client, prompt, s), timeout=G_REQUEST_TIMEOUT_SECONDS
+            )
+        except asyncio.TimeoutError:
+            raise llm_call_failed() from None
+
     if control_material not in ("base", "refined", "refined2", "refined3", "refined4", "composed") or (
         control_material != "base" and prompt.version != 16
     ):
@@ -1915,6 +1949,9 @@ def validate_v12_body_numbers(content, allowed_evidence, *, require_all=False):
         ("WSumC", "core.EB.right"),
         ("FM+m", "core.eb.left"),
         ("SumShading", "core.eb.right"),
+        ("Pure C", "affect.Pure C"),
+        ("M-", "ideation.M-"),
+        ("Mnone", "ideation.Mnone"),
     ):
         if path in allowed_evidence:
             labels[name] = path
@@ -2144,3 +2181,178 @@ def normalize_v12_validation_text(text):
     text = re.sub(r"(?<!\w)_+|_+(?!\w)", "", text)
 
     return re.sub(r"\s+", " ", text)
+
+
+class RelationsRejected(Exception):
+    """v20의 글이 검사를 통과하지 못했다. problems는 다시 쓸 때 LLM에 주는 말이다."""
+
+    def __init__(self, message: str, problems: list[str], codes: list[str]):
+        super().__init__(message)
+        self.message, self.problems, self.codes = message, problems, codes
+
+
+def check_relations_output(text: str, plan: dict[str, Any]) -> tuple[LLMReportOutput, list[dict]]:
+    """형식, 수치, 뜻의 순서로 검사한다. 수치 검사는 v16과 같은 함수를 그대로 쓴다."""
+    from app import report_meaning, report_relations as relations
+
+    try:
+        output = LLMReportOutput.model_validate(json.loads(text))
+    except (json.JSONDecodeError, ValidationError):
+        message = "AI 보고서 응답이 올바른 형식이 아닙니다."
+        raise RelationsRejected(message, ["정해진 JSON 형식으로만 출력한다."], ["FORMAT"]) from None
+
+    problems, codes = [], []
+    cited = relations.cited_paths(output.content, plan["allowed"])
+    lacking = [relations.label(p) for p in plan["must"] if p not in cited]
+    if lacking:
+        problems.append("본문에 수치를 적지 않은 필수 근거: " + ", ".join(lacking))
+        codes.append("MUST_CITE")
+
+    # 화면의 근거 표는 본문에 실제로 적은 수치로 서버가 만든다. LLM이 준 목록은 이름과 값이 맞는지만 본다
+    allowed = plan["allowed"]
+    given = {x.name: x.value for part in output.evidenceScores for x in part.scores}
+    wrong = [n for n, v in given.items() if n not in allowed or not same_score_value(allowed[n], v)]
+    if wrong:
+        problems.append("evidenceScores에 받지 않은 경로나 다른 값이 있다: " + ", ".join(wrong))
+        codes.append("EVIDENCE_LIST")
+    body = {p: v for p, v in allowed.items() if p in cited}
+    checked = LLMReportOutput(content=output.content, evidenceScores=[EvidenceSection(
+        section=relations.BODY_SECTION, scores=[{"name": k, "value": v} for k, v in body.items()])]) if body else output
+    if body:
+        try:
+            checked = validate_v12_report_output(checked, body, {"required_evidence": body, "unavailable_paths": []},
+                                                 require_all=True)
+        except ReportError as e:
+            problems.append(e.message)
+            codes.append("NUMBERS")
+
+    result = report_meaning.check(output.content, plan)
+    problems += report_meaning.feedback(result)
+    codes += [x["code"] for x in result["blocks"]]
+    if problems:
+        raise RelationsRejected("AI 보고서가 해석 계획과 맞지 않아 사용하지 않았습니다.", problems, codes)
+    return checked, result["notes"]
+
+
+G_REQUEST_TIMEOUT_SECONDS = 180  # Spring 읽기 제한 200초에 응답 전달 여유를 둔다.
+
+
+async def g_report_draft(
+    request: ReportDraftRequest,
+    client: LLMClient,
+    prompt: ReportPrompt,
+    s: Settings,
+) -> ReportDraftResponse:
+    """Generate and validate a report using the G interpretation plan."""
+    from app import report_g, report_relations
+
+    try:
+        await asyncio.to_thread(json.dumps, request.summary, allow_nan=False)
+    except (ValueError, TypeError):
+        raise ReportError(
+            status_code=422,
+            code="INVALID_SUMMARY",
+            message="요약표에 올바르지 않은 JSON 값이 포함되어 있습니다.",
+        ) from None
+
+    try:
+        user_prompt, plan = await asyncio.to_thread(report_g.prepare, request.summary)
+    except report_relations.SummaryInputError as e:
+        raise ReportError(status_code=422, code="G_SUMMARY_UNAVAILABLE", message=str(e)) from None
+    except Exception as e:
+        log.error(
+            "report exam=%s G preparation failed: %s",
+            request.examId,
+            type(e).__name__,
+        )
+        raise rag_preparation_failed() from None
+
+    problems = None
+    failure = None
+
+    for attempt in (1, 2):
+        current_prompt = user_prompt
+
+        if problems:
+            retry_view = json.loads(user_prompt)
+            retry_view["재작성 시 수정 사항"] = problems
+            current_prompt = json.dumps(
+                retry_view,
+                ensure_ascii=False,
+                separators=(",", ":"),
+                allow_nan=False,
+            )
+
+        raw = await call_llm(
+            client,
+            s,
+            system_prompt=prompt.text,
+            user_prompt=current_prompt,
+            exam_id=request.examId,
+        )
+
+        try:
+            output, notes = await asyncio.to_thread(report_g.check, raw, plan)
+
+            if not output.content.strip():
+                raise RelationsRejected(
+                    "AI 보고서 본문이 비어 있습니다.",
+                    ["보고서 본문을 작성한다."],
+                    ["EMPTY_CONTENT"],
+                )
+
+            break
+
+        except RelationsRejected as e:
+            problems = e.problems
+            failure = e.message
+            log.warning(
+                "report exam=%s G validation failed %s/2: %s",
+                request.examId,
+                attempt,
+                e.codes,
+            )
+    else:
+        raise output_check_failed(failure)
+
+    sections = list(output.evidenceScores)
+
+    if plan["internal"]:
+        from app.report_control_material_v4 import (
+            load_control_material_v4,
+        )
+
+        sections.append(EvidenceSection(
+            section=load_control_material_v4()["internal_section"],
+            scores=[
+                {"name": k, "value": v}
+                for k, v in plan["internal"].items()
+            ],
+        ))
+
+    reviews = [
+        *plan["reviews"],
+        *(
+            {
+                "title": f"자동 점검 {n}",
+                "text": f"{x['message']} 문장:{x['sentence']}",
+            }
+            for n, x in enumerate(notes, 1)
+        ),
+    ]
+
+    if reviews:
+        sections.append(EvidenceSection(
+            section=report_relations.review_section(),
+            scores=[
+                {"name": r["title"], "value": r["text"]}
+                for r in reviews
+            ],
+        ))
+
+    return ReportDraftResponse(
+        content=output.content,
+        evidenceScores=sections,
+        model=client.model,
+        promptVersion="v21-g",
+    )

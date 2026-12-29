@@ -35,8 +35,8 @@ CONTROL_MATERIAL_ENV = "AI_REPORT_CONTROL_MATERIAL"
 
 def control_material_setting() -> str:
     value = (os.getenv(CONTROL_MATERIAL_ENV) or "base").strip().lower()
-    if value not in ("base", "refined3", "refined4", "composed"):
-        raise ValueError(f"{CONTROL_MATERIAL_ENV}는 base, refined3, refined4, composed 가운데 하나여야 합니다: {value}")
+    if value not in ("base", "refined3", "refined4", "composed", "g"):
+        raise ValueError(f"{CONTROL_MATERIAL_ENV}는 base, refined3, refined4, composed, g 가운데 하나여야 합니다: {value}")
     return value
 
 
@@ -120,8 +120,16 @@ def create_report_router(
     judge_client: LLMClient | None = None,
 ) -> APIRouter:
     s = settings or report.report_settings()
-    prompt = load_report_prompt(s.prompts_dir)
     control_material = control_material_setting()
+    if control_material == "g":
+        from pathlib import Path
+
+        prompt = load_report_prompt(
+            Path(s.prompts_dir) / "g",
+            version=21,
+        )
+    else:
+        prompt = load_report_prompt(s.prompts_dir)
     log.info("보고서 API 준비: provider=%s model=%s prompt=%s (%s) control_material=%s",
              s.provider, client.model if client else s.model, prompt.label, prompt.fingerprint, control_material)
 

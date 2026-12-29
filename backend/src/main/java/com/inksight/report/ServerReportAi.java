@@ -195,6 +195,20 @@ public class ServerReportAi implements ReportAi {
                 );
             }
 
+            if (status == 422) {
+                try {
+                    JsonNode root = ERROR_MAPPER.readTree(e.getResponseBodyAsByteArray());
+                    JsonNode error = root == null ? null : root.path("error");
+                    if (error != null && "G_SUMMARY_UNAVAILABLE".equals(error.path("code").asText())
+                            && error.path("message").isString() && !error.path("message").asText().isBlank()) {
+                        throw new ApiException(HttpStatus.valueOf(422), "G_SUMMARY_UNAVAILABLE",
+                                error.path("message").asText());
+                    }
+                } catch (tools.jackson.core.JacksonException ignored) {
+                    // 형식이 다른 응답은 기존 서버 오류로 처리한다.
+                }
+            }
+
             if (status == 429 || status == 503) {
                 throw new ApiException(
                         HttpStatus.SERVICE_UNAVAILABLE,

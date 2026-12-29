@@ -88,7 +88,7 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
         // 아직 이 단계면 화면의 고친 값이 지워지지 않게 그대로 둔다.
         const latest = await api.getAnalysis(doc.id).catch(() => null);
         if (!latest || latest.state === "SUMMARY") {
-          notify("보고서 초안을 만들지 못했습니다", "화면에서 확인해 주세요.");
+          notify("보고서 초안을 만들지 못했습니다", e.status === 422 && e.message ? e.message : "화면에서 확인해 주세요.");
           throw e;
         }
         drafted();

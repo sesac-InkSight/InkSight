@@ -279,6 +279,8 @@ cd backend
 
 프롬프트 설계와 개선 과정, 지표 간 관계 처리, 버전 구분은 [AI 서버 문서](ai-server/README.md)의 8번과 14번에 있다.
 
+보고서 초안의 기본값은 `base`(v16)다. 독립 검증 환경에서는 `ai-server/.env`에 `AI_REPORT_CONTROL_MATERIAL=g`를 설정하고 AI 서버를 재시작하면 `v21-g` 초안을 생성한다. Judge v5 평가는 v16만 지원한다.
+
 ### 보고서 평가(LLM Judge v5)
 
 `POST /api/exams/{id}/report/judge`를 부를 때만 **AI 원본 초안**을 평가해 이력으로 남긴다. 초안을 만들거나 고칠 때 자동으로 부르지 않으며, 아직 화면은 없다.
