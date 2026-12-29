@@ -1,78 +1,81 @@
 package com.inksight.account;
 
 import com.inksight.common.ApiException;
-import jakarta.mail.MessagingException;
-import jakarta.mail.internet.MimeMessage;
-import java.io.UnsupportedEncodingException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.mail.MailException;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.HtmlUtils;
+import software.amazon.awssdk.awscore.exception.AwsServiceException;
+import software.amazon.awssdk.core.exception.SdkException;
+import software.amazon.awssdk.services.sesv2.SesV2Client;
+import software.amazon.awssdk.services.sesv2.model.Content;
 
 /**
- * 비밀번호 재설정 링크 메일을 보낸다(HTML + 일반 텍스트). 메일 서버는 환경 변수(SPRING_MAIL_HOST 등)로만 설정한다.
- * 메일 서버가 없으면: 개발용(inksight.mail-log-fallback=true)은 서버 로그에 남기고, 그 밖에는 실패로 알린다.
+ * 비밀번호 재설정 링크 메일을 보낸다(HTML + 일반 텍스트). Amazon SES로 보낸다({@link SesConfig}).
+ * SES 설정이 없으면: 개발용(inksight.mail-log-fallback=true)은 서버 로그에 남기고, 그 밖에는 실패로 알린다.
  */
 @Component
 public class PasswordMailer {
     private static final Logger log = LoggerFactory.getLogger(PasswordMailer.class);
     private static final String NAME = "InkSight";
 
-    private final ObjectProvider<JavaMailSender> sender;
+    private final ObjectProvider<SesV2Client> ses;
     private final String from;
     private final boolean logFallback;
 
-    public PasswordMailer(ObjectProvider<JavaMailSender> sender,
+    public PasswordMailer(ObjectProvider<SesV2Client> ses,
                           @Value("${inksight.mail-from:}") String mailFrom,
-                          @Value("${spring.mail.username:}") String mailUser,
                           @Value("${inksight.mail-log-fallback:false}") boolean logFallback) {
-        this.sender = sender;
-        this.from = mailFrom == null || mailFrom.isBlank() ? mailUser : mailFrom;
+        this.ses = ses;
+        this.from = mailFrom;
         this.logFallback = logFallback;
     }
 
     /** 메일을 보낼 수 없는 설정이면 실패를 알린다. 뒤에서 도는 sendResetLink의 예외는 요청한 사람에게 가지 않아서 따로 확인한다 */
     public void checkAvailable() {
-        if (!logFallback && sender.getIfAvailable() == null) {
+        if (!logFallback && ses.getIfAvailable() == null) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "지금은 메일을 보낼 수 없습니다.");
         }
     }
 
     /**
      * 뒤에서 보낸다. 요청 안에서 보내면 가입한 이메일만 응답이 느려져서, 응답 시간으로 가입 여부를 알 수 있다.
-     * 그래서 보내지 못해도 요청한 사람에게는 알리지 못한다. 실패는 서버 로그에 남는다(메일 서버 설정을 확인한다).
+     * 그래서 보내지 못해도 요청한 사람에게는 알리지 못한다. 실패는 서버 로그에 남는다(SES 설정과 권한을 확인한다).
      */
     @Async("mailExecutor")
     public void sendResetLink(String to, String link) {
-        JavaMailSender mail = sender.getIfAvailable();
-        if (mail == null) {
+        SesV2Client client = ses.getIfAvailable();
+        if (client == null) {
             if (logFallback) {
-                log.warn("[개발용] 메일 서버 설정이 없어 메일을 보내지 않았습니다. {} 의 비밀번호 재설정 링크: {}", to, link);
+                log.warn("[개발용] 메일(SES) 설정이 없어 메일을 보내지 않았습니다. {} 의 비밀번호 재설정 링크: {}", to, link);
             } else {
-                log.warn("메일 서버가 설정되지 않아 비밀번호 재설정 메일을 보내지 못했습니다."); // 링크는 로그에 남기지 않는다
+                log.warn("메일(SES)이 설정되지 않아 비밀번호 재설정 메일을 보내지 못했습니다."); // 링크는 로그에 남기지 않는다
             }
             return;
         }
         try {
-            MimeMessage m = mail.createMimeMessage();
-            MimeMessageHelper h = new MimeMessageHelper(m, true, "UTF-8");
-            if (from != null && !from.isBlank()) {
-                h.setFrom(from, NAME); // 받는 사람에게 "InkSight"라는 이름으로 보인다
-            }
-            h.setTo(to);
-            h.setSubject("[InkSight] 비밀번호 재설정 안내");
-            h.setText(text(link), html(link));
-            mail.send(m);
-        } catch (MailException | MessagingException | UnsupportedEncodingException e) {
-            log.warn("비밀번호 재설정 메일 발송 실패: {}", e.getMessage()); // 링크는 로그에 남기지 않는다
+            client.sendEmail(r -> r
+                    .fromEmailAddress(NAME + " <" + from + ">") // 받는 사람에게 "InkSight"라는 이름으로 보인다
+                    .destination(d -> d.toAddresses(to))
+                    .content(c -> c.simple(m -> m
+                            .subject(utf8("[InkSight] 비밀번호 재설정 안내"))
+                            .body(b -> b.text(utf8(text(link))).html(utf8(html(link)))))));
+        } catch (AwsServiceException e) {
+            // SES 오류 문장에는 받는 사람 이메일이 들어올 수 있어 코드만 남긴다. 링크도 남기지 않는다
+            log.warn("비밀번호 재설정 메일 발송 실패: SES {} (HTTP {}, 요청 {})",
+                    e.awsErrorDetails() == null ? "알 수 없는 오류" : e.awsErrorDetails().errorCode(), e.statusCode(), e.requestId());
+        } catch (SdkException e) {
+            // SES에 닿지 못했거나 자격 증명(서버의 EC2 역할)이 없다
+            log.warn("비밀번호 재설정 메일 발송 실패: {}", e.getMessage());
         }
+    }
+
+    private static Content utf8(String data) {
+        return Content.builder().data(data).charset("UTF-8").build();
     }
 
     /** HTML을 못 읽는 메일 앱을 위한 글 */
