@@ -111,7 +111,7 @@ cd backend
 ```
 
 - 기본 DB는 H2 파일 DB(`backend/data/db`)다. 설치할 것이 없다. 반응과 부호(`exam_coding`), 보고서(`exam_report`), 평가 이력(`exam_report_judge`)은 DB에, 요약표가 든 검사 JSON은 `backend/data/exams/`에 저장된다. **검사를 열려면 둘 다 있어야 한다.**
-- MySQL을 쓸 때: 환경 변수 `DB_USERNAME`, `DB_PASSWORD`를 설정하고 `./gradlew bootRun --args='--spring.profiles.active=mysql'`
+- MySQL을 쓸 때(8.4 기준. AWS RDS도 8.4로 만든다): 환경 변수 `DB_USERNAME`, `DB_PASSWORD`를 설정하고 `./gradlew bootRun --args='--spring.profiles.active=mysql'`
   - MySQL에 빈 데이터베이스 `inksight`를 미리 만들어 둔다(utf8mb4, 시간대 Asia/Seoul 권장). 표는 Flyway가 만든다.
   - 서버(AWS 등)에서는 `SPRING_DATASOURCE_URL` 환경 변수로 접속 주소를 바꾼다.
   - H2 주소를 이 변수로 직접 바꿔 쓸 때는 `;MODE=MySQL;WRITE_DELAY=0`을 함께 넣는다. `WRITE_DELAY=0`이 없으면 강제 종료 때 이미 커밋한 내용이 사라질 수 있다.
@@ -134,13 +134,14 @@ cd backend
   | `V13__inquiry_image.sql` | 문의에 첨부한 이미지(`inquiry_image`) |
   | `V18__ai_usage.sql` | AI 사용량과 쓸 수 있는 금액(`ai_usage`, `ai_budget`) |
   | `V22__remember_token.sql` | 자동 로그인을 위한 토큰 테이블 추가(`remember_token`) |
+  | `V23__ai_feedback_types.sql` | `ai_feedback`의 부호·모델·프롬프트 버전 칸을 `exam_coding`과 같은 타입으로 맞춤 |
 
 - 시연용 더미데이터는 `db/demo/V19__demo_data.sql`이 넣는다. 시연 계정과 부호화까지 끝난 검사 5건(`DEMO-01`~`DEMO-05`)이다.
   - 개발용 `h2`, `local` 프로필에서만 적용한다. 운영(`mysql`)에는 들어가지 않는다.
   - 시연 계정(개발용): `demo@inksight.test` / `demo657cb1157`
   - 검사 5건의 부호는 더미 AI가 만들었다. 더미 기록은 모델 이름에 `(시연용)`이 붙는다.
   - `V20__demo_usage.sql`은 검사 100건을 분석했다고 가정한 [AI 정확도], [AI 사용량] 기록이다. 토큰, 금액, 칸별 정확도는 실제 시험 기록에 맞췄고 부호와 날짜는 지어냈다.
-  - 19번과 20번은 이 파일들이 쓰므로 **다음 구조 변경은 V21부터** 쓴다.
+  - 19번과 20번은 이 파일들이 쓰므로 **다음 구조 변경은 V24부터** 쓴다.
 - **구조를 바꿀 때는 이미 있는 파일을 고치지 말고** 다음 번호로 새 파일을 추가한다(적용된 파일을 고치면 서버가 시작되지 않는다). 엔티티(`@Entity`)도 같이 고친다. 팀 레포와 번호가 겹치지 않게 미리 맞춘다. 새 파일을 추가하면 `MigrationChecksumTest`에도 한 줄을 더한다.
 - `ddl-auto`는 `validate`다. 엔티티와 DB 구조가 다르면 어느 컬럼인지 알려 주며 서버가 멈춘다. TEXT 칸에는 `@Lob`을 붙이지 않는다(H2에서 타입이 달라 멈춘다).
 - 12-22에 V1~V7을 새 V1 하나로 합쳤다. 그 전에 만든 DB로는 서버가 시작되지 않으니 지우고 새로 만든다. H2는 `backend/data/db/` 폴더, MySQL은 `inksight` 데이터베이스를 지운다. 검사 JSON(`backend/data/exams/`, `backend/data/local/`)도 같이 지운다(파일 이름에 검사 번호가 들어가 새 검사와 섞일 수 있다).

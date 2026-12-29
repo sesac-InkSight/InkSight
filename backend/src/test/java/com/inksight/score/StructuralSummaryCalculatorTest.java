@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  */
 class StructuralSummaryCalculatorTest {
     private static JsonNode tables;
-    private final StructuralSummaryCalculator calc = new StructuralSummaryCalculator(null, new IndexEvaluator());
+    private final StructuralSummaryCalculator calc = new StructuralSummaryCalculator(null);
 
     @BeforeAll
     static void load() throws Exception {
