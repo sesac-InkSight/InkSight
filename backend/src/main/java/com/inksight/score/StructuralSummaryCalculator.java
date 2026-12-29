@@ -2,14 +2,15 @@ package com.inksight.score;
 
 import com.inksight.coding.CodeLine;
 import com.inksight.refdata.ReferenceData;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import org.springframework.stereotype.Component;
-import tools.jackson.databind.JsonNode;
 
 /**
  * 구조적 요약 계산(규칙 기반, AI 사용 안 함). 확정된 부호 한 줄들로 빈도, 비율, 백분율, 특수지표를 계산한다.
@@ -67,18 +68,15 @@ public class StructuralSummaryCalculator {
     }
 
     private final ReferenceData ref;
-    private final IndexEvaluator indices;
 
-    public StructuralSummaryCalculator(ReferenceData ref, IndexEvaluator indices) {
+    public StructuralSummaryCalculator(ReferenceData ref) {
         this.ref = ref;
-        this.indices = indices;
     }
 
     public record Item(String card, String code) {}
 
     public ExamSummaryDto calculate(List<Item> items) {
         JsonNode tables = ref.get("score-tables.json");
-//        Summary s = calculate(items, tables);
         ExamSummaryDto s = calculateSummary(items, tables);
         if (!ref.has("score-tables.json")) {
             String note = (s.getNote().isBlank() ? "" : s.getNote()) + "계산표(score-tables.json)가 없어 Zest, D 점수, 특수지표는 계산하지 않았습니다.";
