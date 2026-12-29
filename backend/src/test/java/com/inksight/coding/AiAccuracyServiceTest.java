@@ -26,7 +26,7 @@ class AiAccuracyServiceTest {
         f.setModified(ai == null || !ai.equals(fin));
         f.setConfidence(conf);
         f.setAiModel("claude-sonnet-5-5");
-        f.setPromptVersion(1);
+        f.setPromptVersion("1");
         f.setCreatedAt(LocalDateTime.of(2027, 1, 2, 10, minute));
         return f;
     }
@@ -95,7 +95,7 @@ class AiAccuracyServiceTest {
         AiFeedback day2 = row(3, 13, 1, 4, "Do Fo A", "Do F- Ad", 0.5, 0);   // 형태질·반응내용 2칸 고침
         day2.setCreatedAt(LocalDateTime.of(2027, 1, 3, 9, 0));
         AiFeedback v2 = row(4, 14, 1, 1, "Wo Fo A P 1.0", "Wo Fo A P 1.0", 0.9, 0);
-        v2.setPromptVersion(2);
+        v2.setPromptVersion("2");
         v2.setCreatedAt(LocalDateTime.of(2027, 1, 3, 9, 1));
         when(repo.latestSlim(any(), any())).thenReturn(List.of(
                 row(1, 11, 1, 2, "Do Fo A", "Do FCo A", 0.9, 0),              // 결정인 1칸 고침

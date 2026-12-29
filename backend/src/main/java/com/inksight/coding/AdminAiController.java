@@ -36,7 +36,7 @@ public class AdminAiController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String model,
-            @RequestParam(required = false) Integer promptVersion) {
+            @RequestParam(required = false) String promptVersion) {
         return service.stats(from, to, model, promptVersion);
     }
 
@@ -46,7 +46,7 @@ public class AdminAiController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String model,
-            @RequestParam(required = false) Integer promptVersion,
+            @RequestParam(required = false) String promptVersion,
             @RequestParam(required = false) String field,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
@@ -62,7 +62,7 @@ public class AdminAiController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String model,
-            @RequestParam(required = false) Integer promptVersion) {
+            @RequestParam(required = false) String promptVersion) {
         StringBuilder sb = new StringBuilder();
         for (AiFeedback f : service.latest(from, to, model, promptVersion)) {
             Map<String, Object> row = new LinkedHashMap<>();

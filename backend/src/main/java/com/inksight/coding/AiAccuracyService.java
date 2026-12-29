@@ -67,7 +67,7 @@ public class AiAccuracyService {
 
     /** 기간 안의 기록에서 반응마다 마지막 줄(가린 원문 포함). 내려받기용 */
     @Transactional(readOnly = true)
-    public List<AiFeedback> latest(LocalDate from, LocalDate to, String model, Integer promptVersion) {
+    public List<AiFeedback> latest(LocalDate from, LocalDate to, String model, String promptVersion) {
         return filter(repo.latest(start(from), end(to)), model, promptVersion);
     }
 
@@ -80,16 +80,16 @@ public class AiAccuracyService {
     }
 
     /** 마지막 줄을 먼저 고른 뒤에 거른다. 먼저 거르면 다시 확정한 반응의 옛 줄이 마지막 줄처럼 남는다 */
-    private static List<AiFeedback> filter(List<AiFeedback> rows, String model, Integer promptVersion) {
+    private static List<AiFeedback> filter(List<AiFeedback> rows, String model, String promptVersion) {
         return rows.stream()
                 .filter(f -> model == null || model.isBlank() || model.equals(f.getAiModel()))
-                .filter(f -> promptVersion == null || promptVersion.equals(f.getPromptVersion()))
+                .filter(f -> promptVersion == null || promptVersion.isBlank() || promptVersion.equals(f.getPromptVersion()))
                 .toList();
     }
 
     /** 고친 반응 목록(최근 확정부터). field를 주면 그 항목을 고친 반응만 */
     @Transactional(readOnly = true)
-    public PageResult<Change> changes(LocalDate from, LocalDate to, String model, Integer promptVersion, String field,
+    public PageResult<Change> changes(LocalDate from, LocalDate to, String model, String promptVersion, String field,
                                       int page, int size) {
         List<Change> all = new ArrayList<>(filter(repo.latestSlim(start(from), end(to)), model, promptVersion).stream()
                 .filter(f -> f.getAiCode() != null && f.isModified())
@@ -117,7 +117,7 @@ public class AiAccuracyService {
     }
 
     @Transactional(readOnly = true)
-    public Stats stats(LocalDate from, LocalDate to, String model, Integer promptVersion) {
+    public Stats stats(LocalDate from, LocalDate to, String model, String promptVersion) {
         List<AiFeedback> all = filter(repo.latestSlim(start(from), end(to)), model, promptVersion);
         List<AiFeedback> rows = all.stream().filter(f -> f.getAiCode() != null).toList();
         long n = rows.size();
@@ -175,7 +175,7 @@ public class AiAccuracyService {
                 group(rows, f -> cardName(f.getCardNo()),
                         f -> f.isModified(), true),
                 confidence,
-                group(rows, f -> f.getAiModel() + " / v" + (f.getPromptVersion() == null ? "-" : f.getPromptVersion()),
+                group(rows, AiAccuracyService::versionName,
                         f -> !f.isModified(), false),
                 group(all, f -> "사용자 " + (f.getUserId() == null ? "-" : f.getUserId()), f -> true, false).stream()
                         .map(r -> Rate.of(r.label(), all.size(), r.total())).toList(),
@@ -225,11 +225,17 @@ public class AiAccuracyService {
         }).toList();
     }
 
+    /** "gpt-6.1-terra / v7". 더미("dummy-v1")처럼 숫자가 아닌 버전에는 v를 붙이지 않는다 */
+    private static String versionName(AiFeedback f) {
+        String v = f.getPromptVersion();
+        return f.getAiModel() + " / " + (v == null ? "v-" : v.matches("\\d+") ? "v" + v : v);
+    }
+
     /** 모델·프롬프트 버전별 칸 정확도(반응 많은 순) */
     static List<Rate> versionCells(List<AiFeedback> rows) {
         Map<String, long[]> m = new LinkedHashMap<>();
         for (AiFeedback f : rows) {
-            String key = f.getAiModel() + " / v" + (f.getPromptVersion() == null ? "-" : f.getPromptVersion());
+            String key = versionName(f);
             long[] c = m.computeIfAbsent(key, k -> new long[3]);
             c[0]++;
             c[1] += FIELDS.length;

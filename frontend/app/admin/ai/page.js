@@ -117,7 +117,7 @@ export default function AdminAiPage() {
           모델 <input value={filter.model} onChange={set("model")} placeholder="전체" />
         </label>
         <label>
-          프롬프트 버전 <input type="number" min="1" value={filter.promptVersion} onChange={set("promptVersion")} placeholder="전체" />
+          프롬프트 버전 <input value={filter.promptVersion} onChange={set("promptVersion")} placeholder="전체" />
         </label>
         <button className="btn pri sm">조회</button>
       </form>

@@ -32,7 +32,7 @@ def load(path, since=None, prompt=None, model=None):
         r = json.loads(line)
         if since and (r.get("created_at") or "") < since:
             continue
-        if prompt is not None and r.get("prompt_version") != prompt:
+        if prompt is not None and str(r.get("prompt_version")) != prompt:  # 12-29 전에 내려받은 파일은 숫자다
             continue
         if model and r.get("ai_model") != model:
             continue
@@ -165,7 +165,7 @@ def main():
     ap = argparse.ArgumentParser(description="ai_feedback 오류 분석")
     ap.add_argument("--file", required=True, help="관리자 화면에서 내려받은 ai-feedback.jsonl")
     ap.add_argument("--since", help="이 날짜(YYYY-MM-DD) 이후만. 팀 시험 데이터를 뺄 때 쓴다")
-    ap.add_argument("--prompt", type=int, help="이 프롬프트 버전만")
+    ap.add_argument("--prompt", help="이 프롬프트 버전만")
     ap.add_argument("--model", help="이 모델만")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")

@@ -30,7 +30,8 @@ class MigrationChecksumTest {
             Map.entry("17", -414749020),
             Map.entry("18", 237936342),
             Map.entry("21", 115584844),
-            Map.entry("22", 1305570740));
+            Map.entry("22", 1305570740),
+            Map.entry("23", 1628462470));
 
     @Autowired Flyway flyway;
 

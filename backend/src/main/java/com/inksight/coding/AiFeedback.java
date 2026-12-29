@@ -54,11 +54,11 @@ public class AiFeedback {
     private int responseNo;
 
     /** 확정 부호(사용자가 고친 값 포함) */
-    @Column(nullable = false, length = 100)
+    @Column(nullable = false, length = 255)
     private String code;
 
     /** AI 초안 부호(고치기 전 그대로). AI 제안이 없었으면 비어 있다 */
-    @Column(name = "ai_code", length = 100)
+    @Column(name = "ai_code", length = 255)
     private String aiCode;
 
     @Column(name = "rule_issues", nullable = false)
@@ -72,11 +72,11 @@ public class AiFeedback {
     @Column(name = "uncertain_fields", columnDefinition = "TEXT")
     private String uncertainFields;
 
-    @Column(name = "ai_model", length = 45)
+    @Column(name = "ai_model", length = 60)
     private String aiModel;
 
-    @Column(name = "prompt_version")
-    private Integer promptVersion;
+    @Column(name = "prompt_version", length = 45)
+    private String promptVersion;
 
     /** AI 확신도 0~1 */
     private Double confidence;
@@ -98,7 +98,7 @@ public class AiFeedback {
 
     /** 통계 조회용(AiFeedbackRepository.latestSlim): 가린 원문·규칙 불일치 내용은 채우지 않는다 */
     public AiFeedback(Long id, Long examId, Long codingId, Long userId, int cardNo, int responseNo, String code,
-                      String aiCode, int ruleIssues, String aiModel, Integer promptVersion, Double confidence,
+                      String aiCode, int ruleIssues, String aiModel, String promptVersion, Double confidence,
                       boolean modified, LocalDateTime createdAt) {
         this.id = id;
         this.examId = examId;
