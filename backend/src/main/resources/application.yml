@@ -94,7 +94,7 @@ inksight:
   remember-me-duration: ${INKSIGHT_REMEMBER_ME_DURATION:14d}
 
 ---
-# 내 PC 개발용: 내 PC에 설치한 MySQL 8(localhost:3306, DB 이름 inksight). README "MySQL 준비" 참고
+# 내 PC 개발용: 내 PC에 설치한 MySQL 8.4(localhost:3306, DB 이름 inksight). README "MySQL 준비" 참고
 spring:
   config:
     activate:
