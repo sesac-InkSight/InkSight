@@ -44,7 +44,7 @@ public class AccuracyLog {
             f.setUncertainFields(c.getUncertainFields() == null ? null
                     : mapper.writeValueAsString(c.getUncertainFields()));
             f.setAiModel(c.getAiModel());
-            f.setPromptVersion(parseInt(c.getPromptVersion()));
+            f.setPromptVersion(c.getPromptVersion());
             f.setConfidence(c.getConfidence());
             f.setModified(c.getAiCode() == null || !Objects.equals(c.getAiCode(), c.getCode()));
             f.setResponseMasked(c.getResponseMasked());
@@ -58,15 +58,6 @@ public class AccuracyLog {
     private static Long parseLong(String s) {
         try {
             return s == null ? null : Long.valueOf(s);
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
-
-    /** "1" → 1. 더미("dummy-v1")처럼 숫자가 아니면 비운다 */
-    private static Integer parseInt(String s) {
-        try {
-            return s == null ? null : Integer.valueOf(s);
         } catch (NumberFormatException e) {
             return null;
         }
