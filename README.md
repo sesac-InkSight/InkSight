@@ -111,7 +111,7 @@ cd backend
 ```
 
 - 기본 DB는 H2 파일 DB(`backend/data/db`)다. 설치할 것이 없다. 반응과 부호(`exam_coding`), 보고서(`exam_report`), 평가 이력(`exam_report_judge`)은 DB에, 요약표가 든 검사 JSON은 `backend/data/exams/`에 저장된다. **검사를 열려면 둘 다 있어야 한다.**
-- MySQL을 쓸 때: 환경 변수 `DB_USERNAME`, `DB_PASSWORD`를 설정하고 `./gradlew bootRun --args='--spring.profiles.active=mysql'`
+- MySQL을 쓸 때(8.4 기준. AWS RDS도 8.4로 만든다): 환경 변수 `DB_USERNAME`, `DB_PASSWORD`를 설정하고 `./gradlew bootRun --args='--spring.profiles.active=mysql'`
   - MySQL에 빈 데이터베이스 `inksight`를 미리 만들어 둔다(utf8mb4, 시간대 Asia/Seoul 권장). 표는 Flyway가 만든다.
   - 서버(AWS 등)에서는 `SPRING_DATASOURCE_URL` 환경 변수로 접속 주소를 바꾼다.
   - H2 주소를 이 변수로 직접 바꿔 쓸 때는 `;MODE=MySQL;WRITE_DELAY=0`을 함께 넣는다. `WRITE_DELAY=0`이 없으면 강제 종료 때 이미 커밋한 내용이 사라질 수 있다.

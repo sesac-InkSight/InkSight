@@ -164,7 +164,7 @@ abstract class ExamReportDbContract {
         ExamFile exam = exam();
         reports.save(exam, full());
         exams.delete(exam.getId());
-        jdbc.update("update exam set deleted_at = dateadd('DAY', -31, deleted_at) where exam_id = ?", exam.getId()); // 주인 없는 검사라 30일이 지난 것으로 한다
+        jdbc.update("update exam set deleted_at = ? where exam_id = ?", LocalDateTime.now().minusDays(31), exam.getId()); // 주인 없는 검사라 30일이 지난 것으로 한다
         trash.purgeExpired();
         assertThat(files.existsById(exam.getId())).isFalse();
         assertThat(count(exam.getId())).isZero();
