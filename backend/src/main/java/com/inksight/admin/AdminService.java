@@ -1,8 +1,17 @@
 package com.inksight.admin;
 
+import com.inksight.account.SessionRevoker;
 import com.inksight.common.ApiException;
 import com.inksight.common.RateLimiter;
 import com.inksight.exam.ExamFileRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
@@ -11,13 +20,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 /** 관리자 계정: 첫 관리자 가입, 로그인 확인, 관리자 추가 */
 @Service
@@ -51,11 +53,14 @@ public class AdminService {
     private final ExamFileRepository exams;
     private final String signupKey;
     private final boolean signupKeyRequired;
+    /** 유저의 로그인 세션 상태를 체크하기 위함 */
+    private final SessionRevoker sessions;
 
     public AdminService(AdminUserRepository users, PasswordEncoder encoder, ExamFileRepository exams,
                         @Value("${inksight.admin-key:}") String signupKey,
-                        @Value("${inksight.admin-key-required:true}") boolean signupKeyRequired) {
+                        @Value("${inksight.admin-key-required:true}") boolean signupKeyRequired, SessionRevoker sessions) {
         this.signupKey = signupKey;
+        this.sessions = sessions;
         // 개발용(h2, local)도 키를 정해 두면 확인한다
         this.signupKeyRequired = signupKeyRequired || !signupKey.isBlank();
         this.users = users;
@@ -221,7 +226,7 @@ public class AdminService {
     public List<AdminDtos.AdminItem> list(String role) {
 
         return users.findAllByRoleOrderByIdAsc(role.equals(AdminUser.ROLE_ADMIN) ? AdminUser.ROLE_ADMIN : AdminUser.ROLE_USER).stream()
-                .map(u -> new AdminDtos.AdminItem(u.getId(), u.getEmail(), u.getRole(), FMT.format(u.getEnrollAt())))
+                .map(u -> new AdminDtos.AdminItem(u.getId(), u.getEmail(), u.getRole(), FMT.format(u.getEnrollAt()), sessions.isLoggedIn(u.getEmail())))
                 .toList();
     }
 

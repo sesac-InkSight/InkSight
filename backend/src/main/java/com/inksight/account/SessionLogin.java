@@ -40,7 +40,7 @@ public class SessionLogin {
         SecurityContext ctx = SecurityContextHolder.createEmptyContext();
         ctx.setAuthentication(auth);
         SecurityContextHolder.setContext(ctx);
-        sessions.markLogin(req.getSession(true)); // 비밀번호를 바꾼 뒤 다른 기기의 로그인을 끊을 때 기준이 되는 시각
+        sessions.markLogin(req.getSession(true), u.getEmail()); // 비밀번호를 바꾼 뒤 다른 기기의 로그인을 끊을 때 기준이 되는 시각
         req.changeSessionId(); // 세션 고정 공격을 막으려고 로그인할 때 세션 번호를 바꾼다
         contextRepository.saveContext(ctx, req, res);
     }

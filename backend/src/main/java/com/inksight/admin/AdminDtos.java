@@ -23,5 +23,5 @@ public final class AdminDtos {
 
     public record Me(boolean loggedIn, String loginId) {}
 
-    public record AdminItem(Long id, String loginId, String role, String enrollAt) {}
+    public record AdminItem(Long id, String loginId, String role, String enrollAt, boolean loggedIn) {}
 }

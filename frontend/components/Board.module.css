@@ -136,3 +136,23 @@
   line-height: 1.7;
   font-size: 14px;
 }
+
+/* 로그인 상태 배지 */
+.loginBadge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.loggedIn {
+  background: #d4f5b0;
+  color: #2f6410;
+}
+
+.loggedOut {
+  background: #e5e7eb;
+  color: #4b5563;
+}

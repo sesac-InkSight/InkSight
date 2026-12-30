@@ -33,6 +33,7 @@ export default function AdminForceLogoutPage() {
     setBusy(target);
     try {
       await action();
+      await load();
       toast(done);
     } catch (e) {
       toast(e.message, "error");
@@ -74,6 +75,7 @@ export default function AdminForceLogoutPage() {
               <th style={{ width: 60 }}>번호</th>
               <th>아이디</th>
               <th style={{ width: 170 }}>만든 날</th>
+              <th style={{ width: 100 }}>로그인 상태</th>
               <th style={{ width: 140 }}>강제 로그아웃</th>
             </tr>
           </thead>
@@ -83,6 +85,11 @@ export default function AdminForceLogoutPage() {
                 <td>{u.id}</td>
                 <td>{u.loginId}</td>
                 <td className="ex">{u.enrollAt}</td>
+                <td>
+                  <span className={`${styles.loginBadge} ${u.loggedIn ? styles.loggedIn : styles.loggedOut}`}>
+                    {u.loggedIn ? "로그인" : "로그아웃"}
+                  </span>
+                </td>
                 <td>
                   <button
                     type="button"
@@ -98,7 +105,7 @@ export default function AdminForceLogoutPage() {
             ))}
             {users?.length === 0 && (
               <tr>
-                <td colSpan={4}>사용자가 없습니다.</td>
+                <td colSpan={5}>사용자가 없습니다.</td>
               </tr>
             )}
           </tbody>
