@@ -35,7 +35,11 @@ NOT_CLAIMED = re.compile(r"(?:다고|라고) (?:단정|확정|볼|말할)[^.]{0,
 SUBJECT = re.compile(r"^(?:이것|이는|그것)|(?<![가-힣])(?!가능성|위험|경향|어려움|문제|필요|근거|뜻|의미|힘|편|정도|수준|스트레스|상황|이러한|그러한)[가-힣]{2,}(?:은|는|이|가)\s")
 SAME = re.compile(r"기대 (?:범위|수준)\s?(?:안|내|에 (?:있|들|속|해당))|비슷|유사|평균|다르지 않|차이가 없|(?:기대되는|기대할 수 있는|예상되는|보통|일반적인|통상적인)\s?(?:범위|수준|정도)(?!(?:인\s?[\d~\-]+)?(?:보다|[을를] (?:다소 |조금 |크게 )?(?:넘|웃|밑|상회|하회|초과)|에(?:는)?\s?(?:다소 |조금 )?(?:못|미치지|모자라)|에서 벗어))")
 OVERRATED = re.compile(r"(?:실제|본래|있는 그대로)[^.]{0,8}보다[^.]{0,10}(?:높|좋|낫|나은|양호|강)[^.]{0,8}(?:비|보이|나타|평가|추정|드러|나올|산출)")
-SEPARATE = re.compile(r"(?:과|와)\s[^.]*(?:은|는)\s*(?:서로 )?(?:별개|다른 (?:문제|이야기))")      # 둘이 다르다는 말은 어느 쪽도 주장하지 않는다
+# 'A와 B는 별개이다'는 A와 B를 새로 주장하지 않지만, A와 B를 꾸민 말('약한 통제능력')은 이미 그렇다고 전제한다
+SEPARATE = re.compile(r"(?P<a>.*)(?:과|와)\s(?P<b>[^.]*)(?:은|는)\s*(?:서로 )?(?:별개|다른 (?:문제|이야기))")
+APART_CLAIM = re.compile(r"(?P<a>.*다)는 것은[^.]{0,20}(?<!사실)(?:과|와)\s*(?:서로 |전혀 )?(?:별개|다르|다른 (?:문제|이야기))")      # '낮다는 것은 사실과 다르다'는 부정이다
+SCALE = re.compile(r"높낮이|크기|세기|강약|[은는인한된운난큰른할을]지(?:\s*여부)?\s*$")      # 높다는 뜻도 낮다는 뜻도 아닌 말. '강한지'
+MODIFIER = re.compile(r"((?:\S+지\s+(?:않은|못한|않는)|\S*[가-힣](?<!의)))\s+(?:(?:수준|정도)의\s+)?(?:심리적\s*|내적\s*)?$")
 HYPOTHETICAL = re.compile(r"(?:이라|하|다) ?(?:해도|하더라도)|더라도[ ,]*$|설령|설사")
 PEOPLE = re.compile(r"(?:사람(?:들)?|남들?|타인|또래|대다수|일반인)(?:보다|에 비해)")      # 재평가가 아니라 다른 사람과 견준 말
 KEEP = re.compile(r"유지|이어 가|지키|지켜|보탬|도움|방법|방식|수단")
@@ -73,6 +77,7 @@ class Sentence:
     denied: set = field(default_factory=set)        # 부정된 개념
     referred: set = field(default_factory=set)      # '이런 불편'처럼 앞에서 말한 것을 받기만 한 개념
     reversed: set = field(default_factory=set)      # 방향이 뒤집힌 개념
+    premises: set = field(default_factory=set)      # (주제, 상태, 추론 부정). 주장하지 않고 전제만 한 상태
     withheld: bool = False
 
 
@@ -130,6 +135,24 @@ def _signed(segment, topic):
     if first is good:
         return "NOT_HIGH" if denied else "HIGH"
     return "NOT_LOW" if denied else "LOW"
+
+
+def _premises(clause):
+    """'A와 B는 별개이다'에서 A와 B가 각각 전제하는 (주제, 상태, 추론 부정). '별개의 문제'의 '문제'나 상대편의 말은 읽지 않는다.
+    추론 부정: '통제가 어려운 것과 자원이 부족한 것은 별개이다'의 B. A에서 B를 끌어낼 수 없다는 말이라 B가 사실이라는 뜻이 아닐 수 있다."""
+    found, m = set(), SEPARATE.search(clause) or APART_CLAIM.search(clause)
+    for side, part in m.groupdict().items() if m else ():
+        if SCALE.search(part):
+            continue
+        for topic, pattern in TOPICS.items():
+            states = {k for t, k, _ in _states(part, False)[1] if t == topic}
+            for t in re.finditer(pattern, part):                      # '우수한 통제능력'처럼 바로 앞에서 꾸민 말
+                if not states and (word := MODIFIER.search(part[:t.start()])) and (state := _signed(word[1], topic)):
+                    states.add(state)
+            first = re.search(pattern, part)
+            told = {k for t, k, _ in _states(part[first.start():], False)[1] if t == topic} if side == "b" and first else set()
+            found |= {(topic, k, k in told) for k in states}
+    return found
 
 
 def _states(text, withheld):
@@ -316,6 +339,7 @@ def read(content):
         text = re.sub(r"\s*\([^()]*\d[^()]*\)", "", raw)
         s = Sentence(text, raw, withheld=bool(WITHHOLD.search(text)))
         s.parts, s.states = _states(text, s.withheld)
+        s.premises = set().union(*map(_premises, s.parts))
         for name, (groups, negatable) in CONCEPTS.items():
             matches = [re.search(g, text) for g in groups]
             if all(matches):
@@ -501,15 +525,20 @@ def check(content, plan):
 
         # 2. 계획과 반대이거나 조건을 빠뜨린 상태
         seeming = re.search(r"만 보면|만 놓고|점수만|처럼 보|겉으로|드러나지 않더라도|나타나지 않더라도|보이더라도|처럼 (?:보|비)|인상(?:은|이|을)|보이지만|보이나", s.text)
-        for topic, state, n in sorted(s.states):
+        # 전제한 상태도 계획과 견준다. 전제는 주장이 아니므로 필수 소견을 채운 것으로 세지 않고, 확신의 정도도 보지 않는다
+        def planned(topic, state):
+            entries = [(a.split(":")[1].split("@")[0], a.partition("@")[2]) for a in allows if a.startswith(topic + ":")]
+            return entries, [(st, cond) for st, cond in entries if state in CLOSURE.get(st, {st})]
+        for topic, state, assumed, denied in sorted({(t, k, False, False) for t, k, _ in s.states} | {(t, k, True, d) for t, k, d in s.premises}):
             if state in ("WITHHELD", "WITHHELD_LOW") or state == "KEEP" and not any(a.startswith("CONTROL:KEEP") for a in allows) or (seeming and state in ("HIGH", "NOT_LOW", "AVERAGE", "BETTER")):
                 continue
-            entries = [(a.split(":")[1].split("@")[0], a.partition("@")[2]) for a in allows if a.startswith(topic + ":")]
-            same = [(st, cond) for st, cond in entries if state in CLOSURE.get(st, {st})]
+            entries, same = planned(topic, state)
             if any(not cond or _condition(cond, sentences, i) for st, cond in same):
                 continue
             what = f"'{KOREAN[topic]}: {KOREAN[state]}'"
-            if same and not (state.startswith("NOT_") and DISCLAIM.search(s.text)):
+            if assumed and (same or denied or not entries and topic not in withhold):      # 조건을 앞 문장에서 밝혔거나, 추론을 부정했거나, 계획이 다루지 않는 주제일 수 있다
+                add(notes, "UNPLANNED_STATE", f"계획에서 확인할 수 없는 전제이다: {what}", i)
+            elif same and not (state.startswith("NOT_") and DISCLAIM.search(s.text)):
                 add(blocks, "CONDITION_MISSING", f"정해진 조건에서만 맞는 해석인데 조건을 밝히지 않았다: {what}", i)
             elif state.startswith("NOT_") and (not entries or DISCLAIM.search(s.text)):
                 add(notes, "UNPLANNED_STATE", f"계획에 없는 내용이다: {what}", i)
