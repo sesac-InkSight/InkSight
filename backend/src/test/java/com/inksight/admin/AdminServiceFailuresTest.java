@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.inksight.account.SessionRevoker;
 import com.inksight.common.ApiException;
 import com.inksight.exam.ExamFileRepository;
 import java.util.Optional;
@@ -29,7 +30,7 @@ class AdminServiceFailuresTest {
     private final ExecutorService pool = Executors.newFixedThreadPool(32);
 
     private AdminService service(String signupKey, boolean keyRequired) {
-        return new AdminService(repo, encoder, mock(ExamFileRepository.class), signupKey, keyRequired);
+        return new AdminService(repo, encoder, mock(ExamFileRepository.class), signupKey, keyRequired, mock(SessionRevoker.class));
     }
 
     private void assertSignupRejected(AdminService service, String key, String message) {
