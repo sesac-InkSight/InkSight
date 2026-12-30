@@ -80,6 +80,16 @@
   margin-bottom: 4px;
 }
 
+.field .count {
+  float: right;
+  margin: 0;
+}
+
+.field .full {
+  color: var(--red);
+  font-weight: 600;
+}
+
 .tools {
   display: flex;
   gap: 6px;
