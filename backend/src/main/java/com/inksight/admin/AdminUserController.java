@@ -95,4 +95,17 @@ public class AdminUserController {
         admins.releaseLogin(auth.getName(), loginId);
         return ResponseEntity.ok().build();
     }
+
+    /** 모든 임상심리사의 새 로그인을 막는다. 이미 로그인한 세션은 유지된다 */
+    @PostMapping("/guard")
+    public AdminDtos.GuardAllResult guardAll(@Valid @RequestBody AdminDtos.GuardRequest body, Authentication auth) {
+        return admins.guardAllLogins(auth.getName(), body.minutes());
+    }
+
+    /** 모든 로그인 제한을 푼다 */
+    @DeleteMapping("/guard")
+    public ResponseEntity<Void> releaseAll(Authentication auth) {
+        admins.releaseAllLogins(auth.getName());
+        return ResponseEntity.ok().build();
+    }
 }

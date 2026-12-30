@@ -250,6 +250,20 @@ public class AdminService {
         log.info("로그인 제한을 풀었습니다. by={} user_id={}", actorId, u.getId());
     }
 
+    /** 지금 있는 모든 임상심리사의 새 로그인을 막는다. 관리자는 막지 않는다 */
+    public AdminDtos.GuardAllResult guardAllLogins(String actorId, int minutes) {
+        List<String> loginIds = users.findAllByRoleOrderByIdAsc(AdminUser.ROLE_USER).stream()
+            .map(AdminUser::getEmail).toList();
+        Instant until = loginGuard.guardAll(loginIds, Duration.ofMinutes(minutes));
+        log.info("모든 임상심리사의 로그인을 제한했습니다. by={} count={} minutes={}", actorId, loginIds.size(), minutes);
+        return new AdminDtos.GuardAllResult(loginIds.size(), until);
+    }
+
+    public void releaseAllLogins(String actorId) {
+        loginGuard.releaseAll();
+        log.info("모든 로그인 제한을 풀었습니다. by={}", actorId);
+    }
+
     private AdminUser findClinician(String loginId) {
         return users.findByEmail(loginId).filter(x -> AdminUser.ROLE_USER.equals(x.getRole()))
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "임상심리사 계정을 찾을 수 없습니다."));

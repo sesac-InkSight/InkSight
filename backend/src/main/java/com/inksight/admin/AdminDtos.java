@@ -32,4 +32,6 @@ public final class AdminDtos {
     public record GuardRequest(@Min(1) @Max(2880) int minutes) {}
 
     public record GuardResult(String loginId, Instant guardedUntil) {}
+
+    public record GuardAllResult(int count, Instant guardedUntil) {}
 }

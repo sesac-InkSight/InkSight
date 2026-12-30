@@ -245,6 +245,8 @@ export const api = {
   forceLogoutAll: () => request("POST", "/api/admin/users/logout/force/all"),
   guardUser: (loginId, minutes) => request("POST", `/api/admin/users/guard/${encodeURIComponent(loginId)}`, { minutes }),
   releaseUser: (loginId) => request("DELETE", `/api/admin/users/guard/${encodeURIComponent(loginId)}`),
+  guardAllUsers: (minutes) => request("POST", "/api/admin/users/guard", { minutes }),
+  releaseAllUsers: () => request("DELETE", "/api/admin/users/guard"),
   deleteAdmin: (id) => request("DELETE", `/api/admin/users/${id}`),
   // AI 정확도: 수락률·항목별/카드별 수정률·확신도별·버전별
   aiAccuracy: ({ from, to, model, promptVersion } = {}) =>

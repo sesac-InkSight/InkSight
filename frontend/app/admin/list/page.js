@@ -29,7 +29,7 @@ function GuardDialog({ user, onClose, onSubmit }) {
     <dialog ref={ref} className={styles.guardDialog} onClose={onClose} aria-labelledby="guard-title">
       <form onSubmit={submit}>
         <h2 id="guard-title">로그인 차단</h2>
-        <p>{user.loginId}</p>
+        <p>{user === ALL ? "모든 사용자" : user.loginId}</p>
         <label className={styles.guardInput}>
           <input
             type="number"
@@ -96,7 +96,7 @@ export default function AdminForceLogoutPage() {
   const logoutAll = () =>
     run(
       ALL,
-      "모든 사용자를 강제 로그아웃할까요?\n저장하지 않은 작업은 사라질 수 있습니다.",
+      "본인을 제외한 모든 사용자와 관리자를 강제 로그아웃할까요?\n저장하지 않은 작업은 사라질 수 있습니다.",
       () => api.forceLogoutAll(),
       "모든 사용자를 강제 로그아웃했습니다."
     );
@@ -109,13 +109,27 @@ export default function AdminForceLogoutPage() {
       `${u.loginId} 사용자를 강제 로그아웃했습니다.`
     );
   
-  // 확인은 모달에서 이미 받았으므로 바로 실행한다
-  const guard = (u, minutes) =>
-    execute(
-      `guard-${u.id}`,
-      () => api.guardUser(u.loginId, minutes),
-      `${u.loginId} 사용자의 로그인을 ${minutes}분 동안 차단했습니다.`
-    );
+// 확인은 모달에서 이미 받았으므로 바로 실행한다
+const guard = (u, minutes) =>
+  u === ALL
+    ? execute(
+        "guard-all",
+        () => api.guardAllUsers(minutes),
+        `모든 사용자의 로그인을 ${minutes}분 동안 차단했습니다.`
+      )
+    : execute(
+        `guard-${u.id}`,
+        () => api.guardUser(u.loginId, minutes),
+        `${u.loginId} 사용자의 로그인을 ${minutes}분 동안 차단했습니다.`
+      );
+
+const releaseAll = () =>
+  run(
+    "guard-all",
+    "전체 로그인 차단을 해제할까요?\n개별로 차단한 사용자는 계속 차단됩니다.",
+    () => api.releaseAllUsers(),
+    "전체 로그인 차단을 해제했습니다."
+  );
 
   const release = (u) =>
     run(
@@ -130,6 +144,12 @@ export default function AdminForceLogoutPage() {
       <div className={styles.head}>
         <h1>사용자 리스트</h1>
         <span className="sp" />
+        <button type="button" className="btn sm" disabled={busy !== null} onClick={() => setGuardTarget(ALL)}>
+          {busy === "guard-all" ? "처리 중…" : "전체 로그인 차단"}
+        </button>
+        <button type="button" className="btn sm" disabled={busy !== null} onClick={releaseAll}>
+          전체 차단 해제
+        </button>
         <button type="button" className="btn pri sm" disabled={busy !== null} onClick={logoutAll}>
           {busy === ALL ? "처리 중…" : "전체 강제 로그아웃"}
         </button>
