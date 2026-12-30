@@ -36,19 +36,40 @@ git clone <저장소 주소> && cd InkSight
 - 이전에 켠 서버가 남아 "포트를 이미 쓰고 있습니다"가 나오면 `./dev.sh stop`.
 - **아무 설정 없이도 돈다.** 기본은 H2 파일 DB이고, 시연용 더미 검사·공지·문의가 자동으로 들어간다.
 
-### 3. 설정 파일 (모두 git에 올라가지 않는다. `.env.example`을 복사해 쓴다)
+### 3. 설정 파일
 
-| 파일                  | 언제 필요한가                                                | 주요 값                                                                      |
-| --------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| `frontend/.env.local` | 항상(없으면 실행 파일이 만든다)                     | `NEXT_PUBLIC_API_BASE_URL`(백엔드 주소, 기본 `http://localhost:8080`)        |
-| `ai-server/.env`      | AI 서버를 실제 모델로 쓸 때(`AI_run.bat`은 꼭 필요하다). 없으면 `dev.sh`만 부호 제안을 `fake`로 켠다. **보고서·평가는 `openai`가 기본**이라 `AI_REPORT_PROVIDER=fake`를 넣어야 가짜 응답 | `AI_PROVIDER`, `AI_API_KEY_ANTHROPIC`/`AI_API_KEY_OPENAI` |
-| `.env`(저장소 맨 위)  | MySQL을 쓰거나 암호화 키·메일을 바꿀 때. `./dev.sh`, `run.bat`, `AI_run.bat`이 읽는다 | `DB_USERNAME`, `DB_PASSWORD`, `INKSIGHT_CRYPTO_KEY` 등                       |
+가짜 AI로 개발만 하면 만들 것이 없다. 필요할 때 예시 파일을 복사해 값을 채운다. 만든 파일은 git에 올라가지 않는다.
 
-- **API 키는 `ai-server/.env`에만** 넣는다. 백엔드(Spring)는 키를 모르고 AI 서버를 부를 뿐이다. 키를 채팅·문서·커밋에 적지 않는다.
-- **AI 서버 인증**: 백엔드는 `X-Internal-Token` 헤더로 공유 비밀(`AI_SERVER_TOKEN`)을 보내고, AI 서버는 값이 다르면 401로 거절한다. 같은 값을 루트 `.env`에 넣으면 `./dev.sh`가 두 서버에 함께 넘긴다(만들기: `openssl rand -hex 32`). 비우면 인증 없이 돌며 개발용이다. `./dev.sh`는 AI 서버를 `127.0.0.1`에만 연다. 다른 컴퓨터에서 닿는 곳(`--host 0.0.0.0`, 서버 배포)에서는 반드시 토큰을 채운다.
-- 백엔드를 IntelliJ 등에서 따로 켜면 `.env`를 읽지 않는다. 필요한 값은 실행 구성의 환경 변수에 넣고, **이름 앞뒤에 공백이 들어가지 않게** 한다(공백이 있으면 다른 이름이 되어 값이 무시된다).
-- DB 프로필: 기본은 H2(`h2`), 내 PC의 MySQL은 `SPRING_PROFILES_ACTIVE=local`, 서버는 `mysql`.
-- 자동 로그인 : 기본은 14일. `INKSIGHT_REMEMBER_ME_DURATION` 값을 바꿔서 조절 가능하다.
+| 만들 파일 | 복사할 예시 | 언제 필요한가 |
+| --- | --- | --- |
+| `ai-server/.env` | `ai-server/.env.example` | 실제 AI를 쓸 때. **AI 키는 여기에만** 넣는다 |
+| `.env`(저장소 맨 위) | `.env.example` | MySQL을 쓰거나 실제 서버에 올릴 때 |
+| `frontend/.env.local` | `frontend/.env.example` | 직접 만들지 않아도 된다(실행 파일이 만든다) |
+
+예시 파일은 꼭 채울 것이 위에, 기본값을 바꿀 때만 쓰는 것이 아래에 있다. 앞에 `#`이 붙은 설정은 기본값을 쓰고 있다는 뜻이고, 바꿀 때만 `#`을 지운다.
+
+**무엇을 하려는지에 따라 채울 것**
+
+| 하려는 일 | 채울 것 |
+| --- | --- |
+| 가짜 AI로 개발 | 없음 |
+| 실제 AI로 개발 | `ai-server/.env`의 `AI_PROVIDER`, `AI_REPORT_PROVIDER`, `AI_API_KEY_OPENAI`. `./dev.sh`는 `.env`의 `INKSIGHT_AI_PROVIDER=server`, `INKSIGHT_AI_REPORT_PROVIDER=server`도 필요하다 |
+| 내 PC의 MySQL로 개발 | `.env`의 `SPRING_PROFILES_ACTIVE=local`, `DB_PASSWORD` |
+| 실제 서버에 올리기 | `.env.example`의 1~3번 칸과 `ai-server/.env.example`의 1~2번 칸 전부. `SPRING_PROFILES_ACTIVE=mysql` |
+
+**알아 둘 것**
+
+- **`.env`를 읽는 곳**: `./dev.sh`, `run.bat`, `AI_run.bat`이 읽어 백엔드에 넘긴다. IntelliJ 등에서 백엔드를 따로 켜면 읽지 않으므로 실행 구성의 환경 변수에 넣고, **이름 앞뒤에 공백이 들어가지 않게** 한다(공백이 있으면 값이 무시된다).
+- **DB 주소**: `local`은 `localhost:DB_PORT`, `mysql`은 `localhost:3306`이다. 다른 주소는 `SPRING_DATASOURCE_URL`로 바꾼다.
+- **보고서 AI**: `AI_REPORT_PROVIDER`가 없으면 `openai`로 부른다. 비용 없이 시험하려면 `fake`를 넣는다.
+- **관리자 가입 키(`INKSIGHT_ADMIN_KEY`)**: 첫 관리자를 만들 때 한 번 입력한다. 실제 서버(`mysql`)는 이 값이 없으면 관리자를 만들 수 없다. 개발용(`h2`, `local`)은 비워 두면 키 없이 만든다.
+- **AI 서버 인증(`AI_SERVER_TOKEN`)**: 두 서버의 값이 다르면 AI 서버가 401로 거절한다. `.env`에 넣으면 `./dev.sh`가 두 서버에 함께 넘긴다. 비우면 인증 없이 돌므로, 다른 컴퓨터에서 닿는 곳(`--host 0.0.0.0`, 서버 배포)에서는 반드시 채운다.
+- **메일**: Amazon SES로 보낸다. 키 없이 서버(EC2)의 역할 권한을 쓰며, `MAIL_FROM`과 `INKSIGHT_SES_REGION`을 둘 다 넣어야 한다. 내 PC에서는 비워 두면 재설정 링크가 서버 로그에 남는다.
+- **이메일 인증(`INKSIGHT_EMAIL_VERIFICATION`)**: SES 샌드박스를 해제하기 전에 켜면 메일이 가지 않아 가입할 수 없다.
+- **로그인 쿠키**: 화면과 서버가 서로 다른 도메인이면 `SESSION_COOKIE_SAME_SITE=none`과 `SESSION_COOKIE_SECURE=true`를 함께 넣는다. Safari처럼 제3자 쿠키를 막는 브라우저에서는 그래도 로그인이 안 되므로, 가능하면 같은 도메인의 하위 주소(`app.example.com`, `api.example.com`)를 쓴다. 서버를 HTTP로 시험할 때만 `SESSION_COOKIE_SECURE=false`로 둔다.
+- **자동 로그인(`INKSIGHT_REMEMBER_ME_DURATION`)**: 단위가 없으면 밀리초로 읽어 바로 풀린다. 세션 시간(30분)보다 길게 둔다.
+- **문의 보관(`INKSIGHT_INQUIRY_RETENTION_DAYS`)**: 기간이 지난 문의는 처리 전이어도 지우며 되살릴 수 없다.
+- 키를 채팅, 문서, 커밋에 적지 않는다.
 
 ### 4. 데이터와 암호화
 
@@ -228,8 +249,8 @@ cd backend
 | GET                 | `/api/inquiries/options`                   | 누구나     | 문의 종류·관련 기능 목록                                                                                                                                                            |
 | GET                 | `/api/hospitals?q=&limit=`                 | 누구나     | 소속 병원 찾기(지금은 임시 병원 100곳, `hospital/HospitalDirectory`를 외부 API로 바꿀 자리)                                                                                         |
 | POST                | `/api/inquiries`                           | 누구나     | 문의 쓰기. 병원을 비우면 "익명"                                                                                                                                                     |
-| GET                 | `/api/auth/csrf`, `/me`, `/signup-open`    | 누구나     | CSRF 토큰 / 로그인 상태 / 첫 관리자 만들기가 열려 있는지                                                                                                                            |
-| POST                | `/api/auth/signup`, `/login`, `/logout`    | -          | 첫 관리자 만들기(관리자가 없을 때만) / 로그인 / 로그아웃                                                                                                                            |
+| GET                 | `/api/auth/csrf`, `/me`, `/signup-open`    | 누구나     | CSRF 토큰 / 로그인 상태 / 첫 관리자 만들기가 열려 있는지(`open`), 가입 키가 필요한지(`keyRequired`)                                                                                                                            |
+| POST                | `/api/auth/signup`, `/login`, `/logout`    | -          | 첫 관리자 만들기(관리자가 없을 때만, 서버는 가입 키 `adminKey` 필요) / 로그인 / 로그아웃                                                                                                                            |
 | GET / PATCH         | `/api/admin/inquiries`, `/counts`          | 관리자     | 문의 목록 / 상태별 개수 / 상태 바꾸기(대기·처리 중·해결, 번호는 본문의 `id`)                                                                                                                            |
 | DELETE              | `/api/admin/inquiries/{id}`                | 관리자     | 문의 삭제(첨부 이미지도 함께, 되살릴 수 없음). 접수 후 365일(`INKSIGHT_INQUIRY_RETENTION_DAYS`, 0이면 끔)이 지난 문의는 자동 삭제 |
 | POST / PUT / DELETE | `/api/admin/notices[/{id}]`                | 관리자     | 공지 쓰기·고치기·지우기                                                                                                                                                             |
@@ -242,11 +263,11 @@ cd backend
 | DELETE              | `/api/admin/users/{id}`                    | 관리자     | 다른 관리자 삭제(자기 계정과 검사가 있는 계정은 안 됨)                                                                                                                              |
 | GET                 | `/api/admin/audit?from=&to=&actor=&examId=&action=&page=` | 관리자 | 감사 기록 조회(화면: `/admin/audit`). 기간을 비우면 최근 7일 |
 
-- 관리자 화면은 `http://localhost:3000/admin`. 관리자가 한 명도 없으면 로그인 화면에 [첫 관리자 만들기]가 보인다. 그 뒤로는 로그인한 관리자만 다른 관리자를 추가한다.
+- 관리자 화면은 `http://localhost:3000/admin`. 관리자가 한 명도 없으면 로그인 화면에 [첫 관리자 만들기]가 보인다. `INKSIGHT_ADMIN_KEY`를 정했거나 실제 서버(`mysql`)이면 가입 키를 입력해야 한다. 그 뒤로는 로그인한 관리자만 다른 관리자를 추가한다.
 - 로그인은 서버 세션(쿠키) 방식. 비밀번호는 bcrypt로 저장하고, 5번 틀리면 5분 동안 막는다.
 - `/api/**`의 POST·PUT·PATCH·DELETE는 모두 CSRF 토큰이 필요하다. `GET /api/account/csrf` 응답의 `token`을 `X-XSRF-TOKEN` 헤더로 보낸다(프런트 `lib/api.js`가 알아서 붙인다). 없으면 403이다.
-- 비밀번호 찾기 메일은 SMTP로 보낸다. 메일 서버는 환경 변수로만 넣는다: `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`(Gmail이면 앱 비밀번호), `SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH=true`, `SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true`, 보내는 사람을 따로 쓰려면 `MAIL_FROM`. 메일은 HTML과 일반 텍스트를 함께 보내고 보내는 이름은 `InkSight`다.
-- 메일 서버 설정이 없으면: 개발용(local)은 재설정 링크를 서버 로그에만 남기고, 서버(mysql)에서는 "지금은 메일을 보낼 수 없습니다"로 알린다. 재설정 링크는 `INKSIGHT_FRONTEND_URL`(없으면 `cors-origins`의 첫 주소) 기준으로 만든다. 메일이 안 가도 기존 비밀번호는 그대로다.
+- 비밀번호 찾기 메일은 Amazon SES로 보낸다. 서버에서만 환경 변수 `INKSIGHT_SES_REGION`(서울은 `ap-northeast-2`)과 `MAIL_FROM`(SES에서 인증한 도메인의 주소)을 넣는다. 액세스 키나 메일 비밀번호는 넣지 않는다. 서버(EC2)에 붙은 역할에 `ses:SendEmail` 권한이 있어야 한다. 메일은 HTML과 일반 텍스트를 함께 보내고 보내는 이름은 `InkSight`다.
+- SES 설정이 없으면: 개발용(local)은 재설정 링크를 서버 로그에만 남기고, 서버(mysql)에서는 "지금은 메일을 보낼 수 없습니다"로 알린다. 재설정 링크는 `INKSIGHT_FRONTEND_URL`(없으면 `cors-origins`의 첫 주소) 기준으로 만든다. 메일이 안 가도 기존 비밀번호는 그대로다.
 - 임상심리사 계정은 관리자와 같은 `user` 표에 role `USER`로 들어간다(테이블 정의서의 USER/ADMIN). 검사 기능은 로그인해야 쓸 수 있고, **본인이 만든 검사만** 볼 수 있다(관리자도 같다). 남의 검사는 403, 없는 검사는 404, 숫자가 아닌 검사 번호는 400이다.
 
 ## 실제 AI 연결

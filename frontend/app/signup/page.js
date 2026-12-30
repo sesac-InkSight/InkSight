@@ -12,7 +12,7 @@ import { api, PASSWORD_HINT, PASSWORD_RULE } from "@/lib/api";
 
 const EMAIL_RULE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// 임상심리사 회원가입. 가입하면 바로 로그인되고 처음 화면으로 간다.
+// 임상심리사 회원가입. 가입하면 바로 로그인되고 처음 화면으로 간다. 이메일 인증을 켠 서버면 메일을 확인하라고 알린다.
 export default function SignupPage() {
   const router = useRouter();
   const toast = useToast();
@@ -20,6 +20,7 @@ export default function SignupPage() {
   const [touched, setTouched] = useState({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [mailed, setMailed] = useState(false); // 인증 링크를 보냈다
 
   // 입력 칸·버튼·링크가 아닌 곳을 누르면 포커스와 경고 문구를 걷는다(라벨 빈 곳을 눌러도 입력 칸으로 포커스가 가지 않게).
   // mousedown을 막으면 안내 문구를 드래그해서 복사할 수 없으므로 막지 않는다. 대신 클릭이 입력 칸으로 가는 것만 막는다.
@@ -72,7 +73,8 @@ export default function SignupPage() {
     setBusy(true);
     try {
       const { agreeTerms, agreePrivacy } = form;
-      await api.accountSignup({ email, password: form.password, work: form.work.trim(), agreeTerms, agreePrivacy });
+      const me = await api.accountSignup({ email, password: form.password, work: form.work.trim(), agreeTerms, agreePrivacy });
+      if (!me.loggedIn) return setMailed(true);
       toast("회원가입에 성공했습니다.");
       router.replace("/");
     } catch (err) {
@@ -80,6 +82,23 @@ export default function SignupPage() {
       setBusy(false);
     }
   };
+
+  if (mailed) {
+    return (
+      <AuthCard
+        title="메일함을 확인해 주세요"
+        subtitle={`${email}로 인증 링크를 보냈습니다. 24시간 안에 링크를 눌러 로그인하면 가입이 끝납니다.`}
+        footer={<Link href="/login">로그인</Link>}
+      >
+        <div className={s.form}>
+          <div className={s.success} role="status">
+            메일이 오지 않으면 스팸함을 확인해 주세요. 이미 가입한 이메일에는 보내지 않으니{" "}
+            <Link href="/forgot-password">비밀번호 찾기</Link>를 해 주세요.
+          </div>
+        </div>
+      </AuthCard>
+    );
+  }
 
   return (
     <AuthCard

@@ -31,7 +31,8 @@ public final class AccountDtos {
     public record LoginRequest(
             @NotBlank(message = EMAIL_MESSAGE) @Size(max = 255) String email,
             @NotBlank(message = "비밀번호를 입력해 주세요.") @Size(max = 255) String password,
-            Boolean rememberMe) {}
+            Boolean rememberMe,
+            @Size(max = 500) String verifyToken) {} // 가입 인증 메일의 링크로 들어왔을 때만 있다
 
     public record ResetRequest(
             @NotBlank(message = EMAIL_MESSAGE) @Email(message = EMAIL_MESSAGE) String email) {}

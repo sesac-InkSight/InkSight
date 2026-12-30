@@ -60,6 +60,12 @@ public interface AiUsageRepository extends JpaRepository<AiUsage, Long> {
     @Query("select coalesce(sum(u.costUsd), 0) from AiUsage u where u.createdAt >= :from")
     BigDecimal costSince(@Param("from") LocalDateTime from);
 
+    /** from 뒤에 이 이용자가 AI를 쓴 횟수. AI가 답하지 못해 토큰을 쓰지 않은 요청은 세지 않는다 */
+    @Query("""
+            select count(u) from AiUsage u
+            where u.userId = :userId and u.feature = :feature and u.createdAt >= :from and u.inputTokens > 0""")
+    long countUsed(@Param("userId") Long userId, @Param("feature") String feature, @Param("from") LocalDateTime from);
+
     /** 실제 AI로 모든 반응을 부호화한 기록, 최근 것부터. 가짜 AI(금액 없음)와 시연용 더미데이터는 뺀다 */
     @Query("""
             select u from AiUsage u where u.feature = 'CODING' and u.status = 'SUCCEEDED' and u.costUsd is not null

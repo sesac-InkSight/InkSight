@@ -3,6 +3,7 @@ package com.inksight.usage;
 import com.inksight.admin.AdminUser;
 import com.inksight.admin.AdminUserRepository;
 import com.inksight.admin.CurrentUser;
+import com.inksight.common.ApiException;
 import com.inksight.exam.ExamDtos.PageResult;
 import com.inksight.exam.ExamFile;
 import com.inksight.exam.ExamFileRepository;
@@ -11,6 +12,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -19,9 +21,11 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /** AI 사용량 기록과 관리자 [AI 사용량] 화면의 집계. 금액은 토큰 수에 단가를 곱한 추정값이다. */
@@ -36,15 +40,54 @@ public class AiUsageService {
     private final CurrentUser currentUser;
     private final ExamFileRepository exams;
     private final UsageStream stream;
+    /** 계정마다 하루에 쓸 수 있는 횟수(부호화, 보고서 각각). 0이면 제한하지 않는다 */
+    private final int dailyLimit;
+    /** 지금 돌고 있어 아직 기록에 없는 요청 수. 열쇠는 "기능:이용자 번호". 서버가 하나일 때만 맞다 */
+    private final Map<String, Integer> running = new HashMap<>();
 
     public AiUsageService(AiUsageRepository usages, AiBudgetRepository budgets, AdminUserRepository users,
-                          CurrentUser currentUser, ExamFileRepository exams, UsageStream stream) {
+                          CurrentUser currentUser, ExamFileRepository exams, UsageStream stream,
+                          @Value("${inksight.ai.daily-limit:0}") int dailyLimit) {
         this.usages = usages;
         this.budgets = budgets;
         this.users = users;
         this.currentUser = currentUser;
         this.exams = exams;
         this.stream = stream;
+        this.dailyLimit = dailyLimit;
+    }
+
+    /** 화면에 보일 하루 한도와 오늘 남은 횟수. limit이 0이면 제한이 없다 */
+    public record DailyLimit(int limit, long codingLeft, long reportLeft) {}
+
+    public synchronized DailyLimit dailyLimit() {
+        Long me = currentUser.id();
+        return new DailyLimit(dailyLimit, left(AiUsage.CODING, me), left(AiUsage.REPORT, me));
+    }
+
+    /**
+     * 오늘 쓸 수 있는 횟수가 남았으면 한 번을 잡아 둔다. 다 썼으면 429. 끝나면 {@link #record}로 남긴 뒤 {@link #release}를 부른다.
+     *
+     * @return release에 넘길 이용자 번호. 뒤에서 도는 작업에는 로그인 정보가 없을 수 있어 미리 돌려준다
+     */
+    public synchronized Long reserve(String feature) {
+        Long me = currentUser.id();
+        if (dailyLimit > 0 && me != null && left(feature, me) <= 0) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "파일럿 운영 중이라 "
+                    + (AiUsage.CODING.equals(feature) ? "AI 부호화 분석은" : "AI 보고서 초안은")
+                    + " 하루 " + dailyLimit + "번까지 할 수 있습니다. 내일 다시 해 주세요.");
+        }
+        running.merge(feature + ":" + me, 1, Integer::sum);
+        return me;
+    }
+
+    public synchronized void release(String feature, Long userId) {
+        running.computeIfPresent(feature + ":" + userId, (k, n) -> n > 1 ? n - 1 : null);
+    }
+
+    private long left(String feature, Long userId) {
+        return Math.max(0, dailyLimit - usages.countUsed(userId, feature, LocalDate.now().atStartOfDay())
+                - running.getOrDefault(feature + ":" + userId, 0));
     }
 
     /**

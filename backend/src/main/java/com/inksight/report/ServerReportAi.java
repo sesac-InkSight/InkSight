@@ -94,6 +94,7 @@ public class ServerReportAi implements ReportAi {
 
     @Override
     public Draft draft(long examId, Map<String, Object> summary) {
+        Long userId = usage == null ? null : usage.reserve(AiUsage.REPORT); // 하루 한도를 넘으면 여기서 끝난다
         UsageMeter meter = UsageMeter.single();
         String errorCode = "ERROR";
         try {
@@ -107,6 +108,7 @@ public class ServerReportAi implements ReportAi {
         } finally {
             if (usage != null) {
                 usage.record(AiUsage.REPORT, examId, meter, errorCode);
+                usage.release(AiUsage.REPORT, userId);
             }
         }
     }

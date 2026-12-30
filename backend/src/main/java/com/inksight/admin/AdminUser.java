@@ -53,6 +53,10 @@ public class AdminUser {
     @Column(name = "terms_agreed_at")
     private LocalDateTime termsAgreedAt;
 
+    /** 가입 인증 메일의 링크를 아직 누르지 않았다. inksight.email-verification을 켠 동안에는 로그인할 수 없다 */
+    @Column(name = "email_pending", nullable = false)
+    private boolean emailPending;
+
     @PrePersist
     void onCreate() {
         enrollAt = LocalDateTime.now();

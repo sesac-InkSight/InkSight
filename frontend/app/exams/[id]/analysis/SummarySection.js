@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import AiLimitNote from "@/components/AiLimitNote";
 import AiProgress from "@/components/AiProgress";
 import { useToast } from "@/components/Toast";
 import { askNotifyPermission, notify } from "@/lib/notify";
@@ -243,7 +244,9 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
         <div className={styles.secF}>
           {editing ? (
             <>
-              <span className={styles.note}>점수를 확정하면 AI가 아래에 보고서 초안을 작성합니다.</span>
+              <span className={styles.note}>
+                점수를 확정하면 AI가 아래에 보고서 초안을 작성합니다. <AiLimitNote feature="report" doc={doc} />
+              </span>
               {overriddenCells.length > 0 && (
                 <button className="btn sm" disabled={busy} onClick={reset}>
                   계산값으로 되돌리기

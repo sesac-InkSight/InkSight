@@ -6,12 +6,21 @@ import { useEffect, useState } from "react";
 import AuthCard, { AuthField, authStyles as s } from "@/components/AuthCard";
 import { api } from "@/lib/api";
 
-// 임상심리사 로그인. 이메일이 곧 아이디.
+// 임상심리사 로그인. 이메일이 곧 아이디. 가입 인증 메일의 링크(?verify=...)로 들어오면 로그인하면서 인증을 끝낸다.
 export default function LoginPage() {
   const router = useRouter();
   const [form, setForm] = useState({ email: "", password: "", rememberMe: false });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [verifyToken, setVerifyToken] = useState(null);
+
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get("verify");
+    if (!token) return;
+    setVerifyToken(token);
+    // 토큰이 주소창과 방문 기록에 남지 않게 지운다
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
 
   useEffect(() => {
     api
@@ -25,7 +34,7 @@ export default function LoginPage() {
     setError("");
     setBusy(true);
     try {
-      await api.accountLogin({ email: form.email.trim(), password: form.password, rememberMe: form.rememberMe });
+      await api.accountLogin({ email: form.email.trim(), password: form.password, rememberMe: form.rememberMe, verifyToken });
       router.replace("/");
     } catch (err) {
       setError(err.message);
@@ -48,6 +57,11 @@ export default function LoginPage() {
         {error && (
           <div className={s.error} role="alert">
             {error}
+          </div>
+        )}
+        {verifyToken && !error && (
+          <div className={s.success} role="status">
+            가입한 이메일과 비밀번호로 로그인하면 이메일 인증이 끝납니다.
           </div>
         )}
         <AuthField label="이메일">

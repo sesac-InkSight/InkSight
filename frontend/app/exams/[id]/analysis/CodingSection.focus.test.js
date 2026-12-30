@@ -11,7 +11,7 @@ const answer = () => ({ id: 1, state: "ENCODING", responses: [row("r1", 1), row(
 
 vi.mock("@/lib/api", async (original) => ({
   ...(await original()),
-  api: { analysisStatus: async () => ({ status: "NONE" }), updateCode: async (_, rid) => (confirmed.add(rid), answer()) },
+  api: { aiLimit: async () => null, analysisStatus: async () => ({ status: "NONE" }), updateCode: async (_, rid) => (confirmed.add(rid), answer()) },
 }));
 
 function Page() {
