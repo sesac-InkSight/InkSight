@@ -47,7 +47,7 @@ public class AdminLogoutTest {
 
         // 로그인 시각이 없는 세션은 다른 테스트의 전체 로그아웃 기록 때문에 끊길 수 있다
         admin = new MockHttpSession();
-        sessions.markLogin(admin);
+        sessions.markLogin(admin, "force-logout-admin"); // asAdmin()의 아이디와 같다
     }
 
     @Test
