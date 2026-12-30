@@ -20,7 +20,7 @@ HEDGE = re.compile(r"(?:양상|경우|해석|설명)도 가능하|대개|흔히|
 STRONG = re.compile(r"(?:가능성|위험|우려)[^.]{0,8}(?:매우|상당히|아주|대단히|몹시|무척|꽤)\s*(?:높|크|큰|커)|(?:매우|상당히|아주|몹시)\s*(?:높은|큰)\s*(?:가능성|위험)")
 ABSOLUTE = re.compile(r"확실(?:하|히)|분명히|명백|틀림없|의심의 여지|단언|(?:반드시|항상|언제나|결코|절대)(?![^.]*(?:않|아니|없))|임이 (?:분명|확인)|것이 (?:확인|입증|증명)(?:된|되었|됐)|진단(?:된|할 수 있)")
 NOT_ABSOLUTE = re.compile(r"(?:확실|분명|명백)[^.]{0,20}(?:기준|근거|방법|지침|단정|단언|말하|말할|판단)[^.]{0,14}(?:없|않|못|어(?:렵|려))|(?:단언|단정)[^.]{0,8}(?:없|않|못|어(?:렵|려))")
-WITHHOLD = re.compile(r"(?:판단|결론|해석|결정|답)(?:은|을|를|는)?[^.]{0,8}(?:남겨|미루|미룬|미뤄|뒤로)|(?:판단|(?<!자기)평가|결론|(?<!다고 )(?<!라고 )단정|확정|규정|파악|가늠|구별|구분|가리|정하|말하|알)(?!의)[^.]{0,14}(?:어(?:렵|려)|않는다|않았다|않으며|않고|없다|없으며|없고|없으나|없지만|없어|힘들|곤란|유보|보류|이르)|유보|보류|(?:어느 (?:쪽|수준|정도)|인지)[^.]{0,20}(?:어(?:렵|려)|분명하지 않|불분명|알 수 없|정하지)")
+WITHHOLD = re.compile(r"(?:판단|결론|해석|결정|답)(?:은|을|를|는)?[^.]{0,8}(?:남겨|미루|미룬|미뤄|뒤로)|(?:판단|(?<!자기)평가|결론|(?<!다고 )(?<!라고 )단정|확정|규정|파악|가늠|구별|구분|가리|정하|정할|말하|말할|가릴|알)(?!의)[^.]{0,14}(?:어(?:렵|려)|않는다|않았다|않으며|않고|없다|없으며|없고|없으나|없지만|없어|힘들|곤란|유보|보류|이르)|유보|보류|(?:어느 (?:쪽|수준|정도)|인지)[^.]{0,20}(?:어(?:렵|려)|분명하지 않|불분명|알 수 없|정하지)")
 
 TOPICS = {
     "CONTROL": r"통제\s?(?:능력|력|감)?|(?<![가-힣])그 능력|조절(?:하는)?\s?(?:능력|힘|력)?|(?:스트레스|부담|압박)(?:를|을|에 대한|에|에 대해)?\s?(?:잘\s)?(?:견디는|견뎌 내는|견뎌내는|다루는|감당하는|버티는|이겨 ?내는|대처(?:하는)?)\s?(?:힘|능력|정도)|(?:스트레스(?:\s?상황)?(?:에 대한)?\s?)?(?:내성|저항력)|견디는\s?힘|버티는\s?힘|자제력|(?:자신|자기|스스로)(?:를|을)?\s?(?:다스리|추스르)(?:는|기|지)?",
@@ -28,14 +28,16 @@ TOPICS = {
     "DEMAND": r"요구(?!되|하)(?:량|들)?",
 }
 BAD = re.compile(r"^\s*못(?:할|하)|위험|문제|어려움|곤란|혼란|취약|과부하|잃|상실|무너|붕괴|약해|약하|약한|약화|약할|낮|부족|모자|떨어|못 미|미치지 못|저하|제한|흔들|힘들|힘겨|감소|줄어|불안정|(?<![가-힣])적(?:은|다|어|고|을|으)|빈약|부담|손상|벅|버거|어(?:렵|려)|어려워|충동")
-GOOD = re.compile(r"강하|강한|강해|높|뛰어|우수|양호|충분|넉넉|좋|풍부|안정|큰|크다|크고|커|잘 |원활|탄탄|튼튼|많|잘한|잘하")
+GOOD = re.compile(r"강하|강한|강해|높|뛰어|우수|양호|충분|넉넉|좋|풍부|안정|큰|크다|크고|커|잘 |원활|탄탄|튼튼|많|잘한|잘하|(?:기대|보통|평균)[^.]{0,8}(?:웃도|웃돌|웃돈|상회)")
 LITTLE = re.compile(r"부족|모자|제한|빈약|한정|낮|약하|약한|(?<![가-힣])적(?:은|다|고|어|으|을|기|지)|못 미|미치지 못|밑돌|밑돈|밑도|떨어|충분하지|넉넉하지")
 AS_SCORE = re.compile(r"^[^.]{0,14}(?:반영하|추정|나타내|지표|측정|가늠|점수|값)")          # '자원을 반영하는 값'은 자원의 많고 적음이 아니다
 NOT_CLAIMED = re.compile(r"(?:다고|라고) (?:단정|확정|볼|말할)[^.]{0,6}(?:없|않|어(?:렵|려))|다는 것(?:은|과)[^.]{0,20}(?:다른 (?:이야기|문제)|별개|다르)")
 SUBJECT = re.compile(r"^(?:이것|이는|그것)|(?<![가-힣])(?!가능성|위험|경향|어려움|문제|필요|근거|뜻|의미|힘|편|정도|수준|스트레스|상황|이러한|그러한)[가-힣]{2,}(?:은|는|이|가)\s")
-SAME = re.compile(r"비슷|유사|평균|다르지 않|차이가 없|(?:기대되는|기대할 수 있는|예상되는|보통|일반적인|통상적인)\s?(?:범위|수준|정도)(?!(?:인\s?[\d~\-]+)?(?:보다|[을를] (?:다소 |조금 |크게 )?(?:넘|웃|밑|상회|하회|초과)|에(?:는)?\s?(?:다소 |조금 )?(?:못|미치지|모자라)|에서 벗어))")
+SAME = re.compile(r"기대 (?:범위|수준)\s?(?:안|내|에 (?:있|들|속|해당))|비슷|유사|평균|다르지 않|차이가 없|(?:기대되는|기대할 수 있는|예상되는|보통|일반적인|통상적인)\s?(?:범위|수준|정도)(?!(?:인\s?[\d~\-]+)?(?:보다|[을를] (?:다소 |조금 |크게 )?(?:넘|웃|밑|상회|하회|초과)|에(?:는)?\s?(?:다소 |조금 )?(?:못|미치지|모자라)|에서 벗어))")
 OVERRATED = re.compile(r"(?:실제|본래|있는 그대로)[^.]{0,8}보다[^.]{0,10}(?:높|좋|낫|나은|양호|강)[^.]{0,8}(?:비|보이|나타|평가|추정|드러|나올|산출)")
+SEPARATE = re.compile(r"(?:과|와)\s[^.]*(?:은|는)\s*(?:서로 )?(?:별개|다른 (?:문제|이야기))")      # 둘이 다르다는 말은 어느 쪽도 주장하지 않는다
 HYPOTHETICAL = re.compile(r"(?:이라|하|다) ?(?:해도|하더라도)|더라도[ ,]*$|설령|설사")
+PEOPLE = re.compile(r"(?:사람(?:들)?|남들?|타인|또래|대다수|일반인)(?:보다|에 비해)")      # 재평가가 아니라 다른 사람과 견준 말
 KEEP = re.compile(r"유지|이어 가|지키|지켜|보탬|도움|방법|방식|수단")
 BETTER = re.compile(r"(?:보다|에 비해|이상으로)[^.]{0,14}(?:나은|낫|높|양호|좋)|과소평가|낮게 (?:평가|추정|나온)|더 (?:나은|양호)|회복")
 MANY = re.compile(r"많|높|크|큰|커|과도|과다|지나치|지나친|넘|웃돌|웃도|웃돈|상회|초과|벅차|벅찬|상당")
@@ -104,7 +106,7 @@ def _signed(segment, topic):
         return "NOT_HIGH"
     better = BETTER.search(segment)
     if topic == "CONTROL" and better and not BAD.search(segment[:better.start()]) and not re.match(r"\s*못", segment) and not re.search(r"보기는|않", segment):
-        return "BETTER"
+        return "HIGH" if PEOPLE.search(segment[:better.end()]) else "BETTER"
     if SAME.search(segment) and not re.search(r"(?:범위|수준|정도)보다", segment):
         return "AVERAGE"
     if topic == "DEMAND":
@@ -144,7 +146,7 @@ def _states(text, withheld):
                 hits.append((m.start(), m.end(), topic, bool(compared)))
         hits.sort()
         usable = [h for h in hits if not h[3]]
-        if NOT_CLAIMED.search(clause) or HYPOTHETICAL.search(clause):       # '적은 편이라 해도'는 적다는 말이 아니다
+        if NOT_CLAIMED.search(clause) or SEPARATE.search(clause) or HYPOTHETICAL.search(clause):       # '적은 편이라 해도'는 적다는 말이 아니다
             continue
         if not usable and carried and SUBJECT.search(clause):         # 주어가 바뀌었다
             carried = None
@@ -156,9 +158,9 @@ def _states(text, withheld):
             segment = clause[end:stop]
             if topic == "DEMAND" and re.fullmatch(r"\s*적은 경우(?:에는)?[,]?", segment):
                 continue
-            if topic == "CONTROL" and not segment.strip() and i + 1 < len(usable):
+            adnominal = re.search(r"(?:충분한|강한|높은|낮은|약한|부족한|제한된|적은|많은|과도한|지나친|풍부한|넘는|넘어서는|양호한|뛰어난|비슷한|유사한|나은)\s*(?:(?:수준|정도)의\s*)?(?:심리적\s*|내적\s*)?$", before)
+            if topic == "CONTROL" and not segment.strip() and i + 1 < len(usable) and not adnominal:
                 continue
-            adnominal = re.search(r"(?:충분한|강한|높은|낮은|약한|부족한|제한된|적은|많은|과도한|지나친|풍부한|넘는|넘어서는|양호한|뛰어난|비슷한|나은)\s*(?:수준의\s*)?(?:심리적\s*|내적\s*)?$", before)
             state = None
             if adnominal and not re.search(r"높은\s*$|큰\s*$", adnominal.group()) or adnominal and topic != "CONTROL":
                 state = _signed(adnominal.group() + (segment if NEG.search(segment) and topic == "CONTROL" else ""), topic)
@@ -267,7 +269,7 @@ KOREAN = {"CONTROL": "통제능력", "RESOURCE": "심리적 자원", "DEMAND": "
 OUTSIDE = re.compile(r"우울|자살|자해|자기파괴|조현|양극성|공황|강박|트라우마|외상|학대|어린 시절|유년|성장 과정|부모|배우자|이혼|직장|학교|실직|업무|(?<![가-힣])과로|피로|갈등|약물|장애(?:로|가|를) (?:진단|의심|시사)|(?:불안|성격|적응|기분|스트레스) ?장애")
 LINKS = {
     "cause": r"때문|인해|비롯|므로|까닭|원인|따라서|탓|기인|라기보다|기보다|덕분|결과|그래서|어서|아서|에서 (?:온|나온)|바탕|이유|근거로|면",
-    "contrast": r"지만|으나|는데|은데|비해|반면|다만|그러나|하지만|불구|라도|더라도|라기보다|기보다|한편|반대로|그렇지만|오히려|아니라|이나",
+    "contrast": r"지만|으나|는데|은데|비해|반면|다만|그러나|하지만|불구|라도|더라도|라기보다|기보다|한편|반대로|그렇지만|오히려|아니라|이나|요구(?:량)?에도(?=[ ,])",
     "support": r"뒷받침|지지|덕분|바탕|부합|일치|므로|때문|맞물|이어지|이어져|덕에|힘입|토대|힘을 실|근거|만큼|따라|지탱|받쳐|이러한 자원|이런 자원|자원(?:도| 역시)|그만큼|또한|함께|아울러",
     "add": r"겹|더해|위에|얹|이미|보태",
 }
@@ -435,10 +437,13 @@ def _revision_issue(text, comparison):
         return "재평가한 평소 통제력이 초기 추정보다 낮아지는지 비교 기준과 방향을 확인한다."
 
 
+CAUSE_OPEN = re.compile(r"원인(?:은|을|이라고|으로)?\s*(?:확정|단정|특정)(?:할|하기|짓기)[^.]{0,8}(?:없|어(?:렵|려))")
+
+
 def _cause_only(text):
     """요구량을 기술하고 원인만 유보한 경우에 한정한다."""
     return (re.search(r"많은\s*내적\s*요구|내적\s*요구가\s*보통\s*수준을\s*웃돌", text)
-            and re.search(r"원인(?:은|을)?\s*확정할\s*수(?:는)?\s*없", text)
+            and CAUSE_OPEN.search(text)
             and not re.search(r"인지|는지|은지|여부|불분명|미확인|판단|알 수|모르", text))
 
 
@@ -464,6 +469,7 @@ def check(content, plan):
             more = " 두 내용을 이어 주는 말이 없다." if missing == ["link"] else ""
             add(blocks, code, f"빠졌거나 뜻이 충분히 드러나지 않은 내용: {item['meaning']}{more}")
 
+    ids = {i["id"] for i in items}
     allows = [a for i in items for a in i.get("allow", [])]
     withhold = {w for i in items for w in i.get("withhold", [])}
     said = {t for i in items for g in i["say"] for t in g} | {t for i in items for t in i.get("also", [])}
@@ -533,6 +539,9 @@ def check(content, plan):
             if level == 3:                                              # '매우 높다'고 말할 소견의 일부가 이 문장에 있다
                 ceiling = max([ceiling] + [x["certainty"] for x in items if any(_has(t, s) for g in x["say"] for t in g)])
             alone = [x for x in matched if len(found[x["id"]]) == 1 or CAUSAL.search(s.text) and x.get("cause")]
+            def hits(x): return {t for g in x["say"] for t in g if _has(t, s)}
+            plain = set().union(*(hits(x) for x in matched if x["certainty"] == 4))
+            alone = [x for x in alone if x["certainty"] == 4 or not hits(x) <= plain]      # 분명히 말해도 되는 항목과 같은 뜻이면 그 항목을 따른다
             tail = clauses(s.text)[-1]
             if level == 2 and matched and all(x["certainty"] <= 2 for x in matched) and STATED.search(tail) and not HEDGE.search(tail) and not NEG.search(tail) and not re.search(r"(?:해석|설명)[^.]{0,10}유지", tail):
                 level = 4                                              # 앞 절만 추측이고 마지막 절은 단정이다
@@ -576,7 +585,7 @@ def check(content, plan):
         if s.withheld:
             topics = {(t, k) for t, k, _ in s.states if k.startswith("WITHHELD")}
             for t, k in topics:
-                if t == "DEMAND" and plan.get("comparison") and _cause_only(s.text):
+                if t == "DEMAND" and "RESOURCE_VS_DEMAND" in ids and _cause_only(s.text):
                     continue
                 if t == "DEMAND" and k == "WITHHELD" and "DEMAND" not in withhold and "DEMAND_LOW" in withhold and re.search(r"많은(?: 편인| 것인)?지|높은(?: 편인)?지|과도한지", s.text):
                     add(blocks, "NEEDLESS_WITHHOLD", "내적 요구가 많은지는 이 값으로 판단할 수 있는데 유보했다.", i)
@@ -585,7 +594,8 @@ def check(content, plan):
             for name in sorted(s.concepts & said & set(ASKED)):
                 if re.search(rf"(?:{ASKED[name]})[^.]{{0,14}}(?:는지|은지|인지|여부)[^.]{{0,24}}(?:판단|알|단정|평가|말하)[^.]{{0,10}}(?:어(?:렵|려)|없|않|힘들)", s.text):
                     add(blocks, "NEEDLESS_WITHHOLD", f"해석할 수 있는 내용을 유보했다: {NEW_FINDINGS[name]}", i)
-            if not topics and not withhold:
+            before = sentences[i - 1].text + " " if i else ""
+            if not topics and not withhold and not ("RESOURCE_VS_DEMAND" in ids and _cause_only(before + s.text)):
                 add(blocks, "NEEDLESS_WITHHOLD", "계획에 없는 유보를 했다.", i)
 
         # 8. 수치가 다른 해석의 근거로 붙음

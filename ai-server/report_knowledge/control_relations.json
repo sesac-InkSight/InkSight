@@ -114,7 +114,7 @@
 
     {"id": "FLOODED", "theme": "state", "kind": "finding", "when": ["016"], "covers": ["CONTROL_016"], "certainty": 2, "cite": ["EB"], "pages": [54, 55],
      "meaning": "강한 정서를 효율적으로 처리하지 못해 감정에 압도된 상태. 의사결정 때의 주의집중 곤란, 충동적 사고나 행동의 가능성 증가, 현재 행동 조절의 불안정 가능성. 오래된 성격 특성이 아니라 일시적 상태", "relate": "감정의 압도와 주의, 충동성, 현재의 조절을 이음",
-     "say": [["FLOODED"], ["ATTENTION_DROP"], ["IMPULSIVE"]], "span": 3, "link": "cause", "allow": ["CONTROL:LOW@NOW", "CONTROL:LOW@AFFECT", "CONTROL:LOW@STATE"], "also": ["IMPULSIVE"], "cause": ["DISTRESS-THOUGHT", "DISTRESS-IMPULSE", "DISTRESS-CONTROL", "AFFECT-THOUGHT", "AFFECT-IMPULSE", "AFFECT-CONTROL"]},
+     "say": [["FLOODED"], ["ATTENTION_DROP"], ["IMPULSIVE"]], "span": 3, "link": "cause", "allow": ["CONTROL:LOW@NOW", "CONTROL:LOW@AFFECT", "CONTROL:LOW@STATE"], "also": ["IMPULSIVE"], "cause": ["DISTRESS-THOUGHT", "DISTRESS-IMPULSE", "DISTRESS-CONTROL", "AFFECT-THOUGHT", "AFFECT-IMPULSE", "AFFECT-CONTROL", "FLOOD-THOUGHT", "FLOOD-IMPULSE", "FLOOD-CONTROL"]},
     {"id": "CONSTRICTED", "theme": "state", "kind": "finding", "when": ["017"], "covers": ["CONTROL_017"], "certainty": 3, "cite": ["EB"], "pages": [56],
      "meaning": "감정의 억제나 차단에 상당한 에너지를 씀. 자극이 지나치면 감당하지 못하고 장애를 겪을 취약성이 상당히 높음", "relate": "감정 억제에 드는 에너지와 과부하의 위험을 이음",
      "say": [["CONSTRICTED"], ["CONTROL:LOW", "OVERLOAD", "RISK"]], "span": 2, "allow": ["CONTROL:LOW"], "also": ["INHIBIT_AFFECT", "OVERLOAD"], "cause": ["AFFECT-CONTROL", "AFFECT-DEMAND"]},
