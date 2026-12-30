@@ -52,7 +52,7 @@ class AiUsageTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"availableUsd\":30}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total.costUsd").value(0.05))
-                .andExpect(jsonPath("$.remainingUsd").value(30)) // 금액을 입력하기 전에 쓴 것은 빼지 않는다
+                .andExpect(jsonPath("$.remainingUsd").value(29.95)) // 금액을 입력하기 전에 쓴 것도 뺀다
                 .andExpect(jsonPath("$.total.inputTokens").value(28000))
                 .andExpect(jsonPath("$.succeeded").value(0))
                 .andExpect(jsonPath("$.partial").value(1))
@@ -62,7 +62,14 @@ class AiUsageTest {
         service.record(AiUsage.REPORT, 1, report, null);
         AiUsageService.Summary after = service.summary();
         assertThat(service.recentCodings()).isEmpty(); // 모두 성공한 부호화만 대기 시간 계산에 쓴다(보고서, 실패, 시연용은 빼고)
-        assertThat(after.remainingUsd()).isEqualByComparingTo("29.97");
+        assertThat(after.remainingUsd()).isEqualByComparingTo("29.92");
+        // 금액을 다시 고쳐도 그 전에 쓴 금액이 그대로 빠진다. 시연용 기록은 쓴 돈이 아니라 빼지 않는다
+        UsageMeter demo = UsageMeter.single();
+        demo.answered("gpt-6.1-terra (시연용)", "v16", usage("5"));
+        service.record(AiUsage.REPORT, 1, demo, null);
+        AiUsageService.Summary changed = service.changeBudget(new BigDecimal("40"));
+        assertThat(changed.usedUsd()).isEqualByComparingTo("0.08");
+        assertThat(changed.remainingUsd()).isEqualByComparingTo("39.92");
         assertThat(after.byFeature()).extracting(AiUsageService.Total::label).containsExactlyInAnyOrder("CODING", "REPORT");
         assertThat(after.exams()).isEqualTo(2); // 검사 1에서 부호화와 보고서를 썼어도 검사는 하나다
         assertThat(after.byDay()).singleElement().satisfies(d -> assertThat(d.byFeature()).isEqualTo(after.byFeature()));

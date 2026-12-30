@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** 입력한 때에 쓸 수 있던 금액(달러). 고칠 때마다 한 줄이 쌓이고 마지막 줄을 쓴다. 남은 금액은 여기서 그 뒤에 쓴 금액을 뺀 값이다. */
+/** 쓸 수 있는 총금액(달러, 이미 쓴 금액 포함). 고칠 때마다 한 줄이 쌓이고 마지막 줄을 쓴다. 남은 금액은 여기서 지금까지 쓴 금액을 모두 뺀 값이다. */
 @Entity
 @Table(name = "ai_budget")
 @Getter
