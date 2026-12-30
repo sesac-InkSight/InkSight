@@ -8,6 +8,7 @@
 한계: 낱말과 어순에 기댄 규칙이라 문맥을 이해하지 못한다. 목록에 없는 말로 쓴 정상 문장을 누락으로 볼 수 있고,
 비유, 반어, 여러 문장에 걸친 암시, 낱말은 맞지만 미묘하게 어긋난 해석은 잡지 못한다. 통과가 임상적 타당성을 뜻하지 않는다.
 """
+import logging
 import re
 import unicodedata
 from dataclasses import dataclass, field, replace
@@ -33,7 +34,28 @@ LITTLE = re.compile(r"부족|모자|제한|빈약|한정|낮|약하|약한|(?<![
 AS_SCORE = re.compile(r"^[^.]{0,14}(?:반영하|추정|나타내|지표|측정|가늠|점수|값)")          # '자원을 반영하는 값'은 자원의 많고 적음이 아니다
 NOT_CLAIMED = re.compile(r"(?:다고|라고) (?:단정|확정|볼|말할)[^.]{0,6}(?:없|않|어(?:렵|려))|다는 것(?:은|과)[^.]{0,20}(?:다른 (?:이야기|문제)|별개|다르)")
 SUBJECT = re.compile(r"^(?:이것|이는|그것)|(?<![가-힣])(?!가능성|위험|경향|어려움|문제|필요|근거|뜻|의미|힘|편|정도|수준|스트레스|상황|이러한|그러한)[가-힣]{2,}(?:은|는|이|가)\s")
-SAME = re.compile(r"기대 (?:범위|수준)\s?(?:안|내|에 (?:있|들|속|해당))|비슷|유사|평균|다르지 않|차이가 없|(?:기대되는|기대할 수 있는|예상되는|보통|일반적인|통상적인)\s?(?:범위|수준|정도)(?!(?:인\s?[\d~\-]+)?(?:보다|[을를] (?:다소 |조금 |크게 )?(?:넘|웃|밑|상회|하회|초과)|에(?:는)?\s?(?:다소 |조금 )?(?:못|미치지|모자라)|에서 벗어))")
+SAME_WORD = re.compile(r"기대 (?:범위|수준)\s?(?:안|내|에 (?:있|들|속|해당))|비슷|유사|평균|다르지 않|차이가 없|(?:기대되는|기대할 수 있는|예상되는|보통|일반적인|통상적인)\s?(?:범위|수준|정도)(?!(?:인\s?[\d~\-]+)?(?:보다|[을를] (?:다소 |조금 |크게 )?(?:넘|웃|밑|상회|하회|초과)|에(?:는)?\s?(?:다소 |조금 )?(?:못|미치지|모자라)|에서 벗어))")
+# '평균보다 낮다'의 '평균'은 보통 수준이라는 말이 아니다
+SAME = re.compile(r"기대 (?:범위|수준)\s?(?:안|내|에 (?:있|들|속|해당))|비슷|유사|평균(?!(?:적인|치|값)?\s?(?:범위|수준|정도)?(?:보다|에 비|에 견|에(?:는|도)?\s?(?:다소 |조금 |한참 )?(?:못|미치지|모자라|뒤)|[을를] |에서 [^.]{0,8}벗어| 이상| 이하| 미만| 아래))|다르지 않|차이가 없|(?:기대되는|기대할 수 있는|예상되는|보통|일반적인|통상적인)\s?(?:범위|수준|정도)(?!(?:인\s?[\d~\-]+)?(?:보다|[을를] (?:다소 |조금 |크게 )?(?:넘|웃|밑|상회|하회|초과)|에(?:는)?\s?(?:다소 |조금 )?(?:못|미치지|모자라)|에서 벗어))")
+# 비교문의 뜻은 견준 기준('평균')이 아니라 방향('보다 낮다')이 정한다. '평소보다', '초기 추정보다'는 자신과 견준 말이라 넣지 않는다
+STANDARD = (r"(?:(?:평균|보통|일반|통상|정상|표준)(?:적인|인|적)?|(?:대부분|대다수|여느|다른|보통|일반|평범한)(?:의)?\s?(?:사람|성인|이)(?:들)?|대부분|대다수|일반인(?:들)?|남(?:들)?|타인(?:들)?|기대(?:되는|하는|할 수 있는|할 만한)?|예상(?:되는)?)"
+            r"(?:의)?\s?(?:평균|범위|수준|정도|기준|치|값|선)?(?:인\s?[\d~\-]+)?")
+UP = r"높|크|큰|커|강|많|좋|월등|낫|나은|나아|뛰어|우수|양호|탄탄|튼튼|풍부|잘 |웃돌|웃돈|웃도|상회|앞서|앞선|능가|견고|넘|초과|과도|지나|우위"
+DOWN = r"낮|작|약|적(?=[은다고어으을게지])|부족|모자|떨어|뒤처|뒤쳐|뒤떨|뒤지|뒤진|못하|못한|못 ?미|미치지 못|미달|밑돌|밑돈|밑도|하회|취약|저조|저하|빈약|열세|미흡|부실|허약|아래|(?:따라가|이르|도달하)지\s?(?:않|못)|만큼은? [^.,]{0,14}지\s?(?:않|못)"
+# 정도가 아니라 문제나 가능성의 많고 적음을 견준 말('평균보다 어려움이 적다')은 여기서 읽지 않는다
+BURDEN = re.compile(r"문제|어려움|곤란|위험|가능성|부담|취약성")
+COMPARED = re.compile(rf"(?<![가-힣]){STANDARD}(?:(?:보다|에 비해서?|에 비하(?:면|여)|에 견주(?:면|어)|[와과] (?:비교(?:해|하면|하여|할 때)|견주(?:어|면))| 대비|만(?!큼)|(?=만큼))(?:는|도)?\s?(?P<gap>(?:(?!문제|어려움|곤란|위험|가능성|부담|취약성)[^.,]){{0,14}}?)|(?:을|를|에|에는|에도|에게|까지)?\s?(?:(?:다소|조금|약간|크게|훨씬|상당히|한참|꽤|간신히|뚜렷이|뚜렷하게)\s?)*(?=웃|상회|넘|초과|앞서|능가|못 ?미|미치지|미달|모자|뒤|밑|하회|떨어|아래|이상|이하|미만|위에|따라가지|이르지|도달하지)|에서 [^.]{{0,8}}벗어(?:나(?=지)|[나난][가-힣]*\s?))"
+                      rf"(?:(?P<up>{UP}|이상|위에)|(?P<down>{DOWN}|이하|미만))?")
+VERDICT = r"(?:보|여기|생각|해석|판단|평가|단정|말|이해|간주|추정|결론)[가-힣]{0,4}?(?:지(?:는|도)?\s?(?:않|못)|기(?:는|에는|가|도)?\s?(?:힘들|곤란|어(?:렵|려)))|(?:볼|할|말할|여길|판단할|해석할|단정할|결론 내릴) 수(?:는|도)?\s?없|서는 안 "
+WRONG = r"아니|아닌(?!가)|아닐(?!까)|(?:맞|옳|타당하|적절하|성립하|부합하|일치하|들어맞|지지되|뒷받침되|확인되|시사되|해당하|나타나|보이|드러나|발견되|관찰되|찾아지)지(?:는|도)?\s?않|틀리|틀린|틀렸|잘못|무리|오해|사실과 다르|거리가 멀|(?:근거|증거|이유|징후|단서|여지)(?:는|가|도|를)?\s?(?:[가-힣]+\s)?(?:없|부족|찾기 어(?:렵|려))"
+# '낮지 않다'와, '낮다는 해석은 맞지 않는다'처럼 옮긴 말을 물리친 말. 옮긴 말 뒤에 다른 주장이 끼면 부정으로 보지 않는다
+NOT_SO = re.compile(r"^[가-힣]{0,3}?지(?:는|도|만은)?\s?(?:않|못)")
+ADNOMINAL = "[" + "".join(chr(c) for c in range(0xAC00, 0xD7A4) if (c - 0xAC00) % 28 in (4, 8)) + "]"
+NOT_TRUE = re.compile(rf"^[가-힣\s]{{0,8}}?(?:(?:다고|라고|다는|라는)(?!\s?(?:해서|해도|하여)|[^.]{{0,20}}같은 (?:말|뜻|문제|이야기))|{ADNOMINAL} (?:것|편|수준|상태|정도|점|면|모습|징후|흔적|양상)(?=은|는|이|도|으로|로|에|과))(?:(?!다는|다고|라는|라고|[가-힣]{{2,}}(?:때문에|므로)|지만)[^.]){{0,18}}?(?:{VERDICT}|{WRONG})")
+NOT_LIKELY = re.compile(r"^[가-힣]{0,3}\s(?:가능성|위험|우려)(?:은|이|도)?\s?(?:[가-힣]+\s)?(?:없|낮|적|작|희박|크지 않|높지 않)")
+ASKING = re.compile(r"^(?:[가-힣]{0,3}?[은는한인을할된난큰진])지(?:는|를|도|와|까지|에 대해서는|에 대해)?(?:\s?여부(?:는|를)?)?(?=\s|,|$)(?!\s?(?:않|못|모르|모른))")
+SUPPOSED = re.compile(r"^[가-힣]{0,4}?(?:(?:다|라|이라)면|(?:은|을|한|할|ㄹ) 경우(?:에는|에|라면)?|(?:을|할) 때(?:는|에는)?|(?:다는|라는) [^.]{0,14}면),?$")
+UNLIKE = re.compile(r"^[^.,]{0,24}?(?:다|라)는 [가-힣]{2,4}(?:과|와)(?:는)? (?:달리|다르게|반대로)")
 OVERRATED = re.compile(r"(?:실제|본래|있는 그대로)[^.]{0,8}보다[^.]{0,10}(?:높|좋|낫|나은|양호|강)[^.]{0,8}(?:비|보이|나타|평가|추정|드러|나올|산출)")
 # 'A와 B는 별개이다'는 A와 B를 새로 주장하지 않지만, A와 B를 꾸민 말('약한 통제능력')은 이미 그렇다고 전제한다
 SEPARATE = re.compile(r"(?P<a>.*)(?:과|와)\s(?P<b>[^.]*)(?:은|는)\s*(?:서로 )?(?:별개|다른 (?:문제|이야기))")
@@ -95,7 +117,67 @@ def clauses(text):
     return [(parts[i] + (parts[i + 1] if i + 1 < len(parts) else "")).strip() for i in range(0, len(parts), 2) if parts[i].strip()]
 
 
-def _signed(segment, topic):
+def _denied(rest):
+    """방향을 말한 낱말 뒤가 그 말을 뒤집는가. '낮지 않다고 볼 수 없다'는 두 번 뒤집은 것이다."""
+    near = NOT_SO.search(rest)
+    return bool(near) ^ bool(NOT_TRUE.search(rest[near.end():] if near else rest) or NOT_LIKELY.search(rest)) ^ bool(UNLIKE.search(rest))
+
+
+def _compared(segment, topic):
+    """비교문이면 (상태, 뒤에 남은 말). 상태가 None이면 가정만 했다. 비교문이 아니면 None."""
+    m = COMPARED.search(segment)
+    if not m or SAME.search(segment[:m.start()]) or BURDEN.search(segment[:m.start()]):
+        return None
+    rest = segment[m.end():]
+    told = re.match(r"[^.]*?(?=(?:다|라)(?:는|고)\s)", rest)
+    if (told and not (_took(rest[told.end():]) or _ENDORSED.search(rest) or len(told.group()) < 9 and any(p.search(rest) for p in (NOT_TRUE, NOT_SO, UNLIKE)))
+            or re.search(r"[아어여해](?:서)?,? (?:[^.]* )?[가-힣]+(?:이|가|은|는) ", segment[:m.start()])):
+        return _signed(segment, topic, True), rest
+    if not m["up"] and not m["down"]:
+        return ("AVERAGE" if re.match(r"\s?지(?:는|도)?\s?(?:않|못)", rest) else "NOT_AVERAGE", rest) if "벗어" in m.group() else None
+    if (rather := re.match(r"[가-힣]{0,3}?다기보다(?:는)?", rest)):       # '평균보다 낮다기보다 비슷하다'
+        return _signed(rest[rather.end():], topic) or ("NOT_HIGH" if m["up"] else "NOT_LOW"), rest
+    if SUPPOSED.search(rest):
+        return None, rest
+    other = re.match(rf"[가-힣]{{0,3}}?(?:거나|지도|고)\s?(?:{DOWN if m['up'] else UP})", rest)
+    if other:                                                         # '높지도 낮지도 않다', '높거나 낮다고 볼 근거는 없다'
+        return ("AVERAGE" if NEG.search(rest) else None), rest
+    if _denied(rest):
+        return "NOT_HIGH" if m["up"] else "NOT_LOW", rest
+    return "HIGH" if m["up"] else "LOW", rest
+
+
+def _compared_before(before, after):
+    """비교가 바로 뒤의 주제를 꾸미면 그 상태. 뒤에서 뒤집으면 읽지 않는다."""
+    m = COMPARED.search(before)
+    if m and (m["up"] or m["down"]) and re.fullmatch(r"(?:은|는|한|하는|지는|진|난|된)?\s(?:(?:수준|정도)의\s)?(?:심리적\s?|내적\s?)?", before[m.end():]) and not NEG.search(after):
+        return "HIGH" if m["up"] else "LOW"
+
+
+def _asked(clause):
+    """'평균보다 낮은지'처럼 묻기만 한 비교인가. 물음은 계획의 소견을 채운 것으로는 세지만, 주장이 아니므로 어긋난 해석으로 막지 않는다."""
+    m = COMPARED.search(clause)
+    return bool(m and (m["up"] or m["down"]) and ASKING.search(clause[m.end() - 1:]) and sum(len(re.findall(p, clause)) for p in TOPICS.values()) == 1)
+
+
+# 'A라면 앞으로 낮아질 수도 있다'는 지금 상태를 말한 것이 아니다. 앞 절의 가정(앞으로 달라질 조건), 변화, 가능성이 모두 읽힐 때만 그렇게 본다.
+# 확인할 사실을 가정한 말('상실이 확인되면')이나 보는 방법을 말한 것('결과를 보면')은 앞날의 조건이 아니다
+IF = re.compile(r"(?:면|(?:을|할|될|질|릴|칠|일|칠) (?:경우|때)(?:에는|에|엔|는)?),?$")
+NOT_AHEAD = re.compile(r"확인|밝혀|드러나|판단|비추|고려하|따르|비교|견주|비하|말하|해석|(?<![가-힣])보면|[았었였]다면|[았었였]을 경우|라고 (?:하|해)")
+AHEAD = re.compile(r"앞으로|장차|향후|지금보다|여기서 더|커지|커질|늘|많아[지질진]|심해|쌓|이어[지질진]|길어[지질진]|지속|계속|겹|더해|거듭|줄|가라앉|안정|해소|회복|놓[이일인]|맞닥|직면|부딪|겪|맡|오면|생기|생길|바뀌|바뀔|흔들|무너|확보되|받게|처하|약해|강해|불어나|덜어|닥치|닥친|완화|시달리|주어지|주어질|줄고|나빠|좋아지|좋아질|몰리|밀려")
+CHANGE = re.compile(r"[아어해려워]\s?[지질진]|[내올]려[가갈]|내려[가갈]|떨어[지질]|줄어[들드]|올라[가갈]|달라|변[하할화]|바뀌|바뀔|게 (?:되|될|돼)|회복|돌아[오올]|흔들[리릴]|안정될|나아[지질]|생길|생기|미칠|유지되지 않|이어지지 않|늘어[나날]|가까워|올라설|드러날|나타날")
+MAY = re.compile(r"수(?:도|가)?\s?있|가능성(?!(?:이|은|도)?\s?(?:매우 |상당히 |아주 )?(?:크|큰|높))|지(?:도)?\s?모[르른]|배제하기|배제할|여지|소지")
+NOW_SAID = re.compile(r"이미|벌써|지금(?!보다|만큼|의 [^.]{0,12}(?:이|가) )|현재(?!보다|의 [^.]{0,12}(?:이|가) )|평소")
+
+
+def _projected(parts, n):
+    if not n or STRONG.search(parts[n]) or ABSOLUTE.search(parts[n]) or not IF.search(parts[n - 1]) or NOT_AHEAD.search(parts[n - 1]) or not AHEAD.search(parts[n - 1]):
+        return False
+    change = CHANGE.search(parts[n])
+    return bool(change and MAY.search(parts[n][change.start():]) and not NOW_SAID.search(parts[n]) and not re.search(r"[며고]\s|므로|아서|어서|때문", parts[n][:change.start()]))
+
+
+def _signed(segment, topic, plain=False):
     """주제 뒤에 오는 말로 상태를 정한다. 정하지 못하면 None."""
     if re.search(r"(?:높|강|많|크)[^.]{0,8}(?:거나|고|도)\s?[^.]{0,4}(?:낮|약|적|작)[^.]{0,14}(?:뜻|의미|아니|않)", segment):
         return None                                                   # 높다는 뜻도 낮다는 뜻도 아니다
@@ -109,11 +191,19 @@ def _signed(segment, topic):
         return "NOT_LOW"
     if topic == "CONTROL" and OVERRATED.search(segment):
         return "NOT_HIGH"
+    if not plain and (compared := _compared(segment, topic)):
+        return compared[0]
     better = BETTER.search(segment)
     if topic == "CONTROL" and better and not BAD.search(segment[:better.start()]) and not re.match(r"\s*못", segment) and not re.search(r"보기는|않", segment):
         return "HIGH" if PEOPLE.search(segment[:better.end()]) else "BETTER"
-    if SAME.search(segment) and not re.search(r"(?:범위|수준|정도)보다", segment):
+    if plain and SAME_WORD.search(segment) and not re.search(r"(?:범위|수준|정도)보다", segment):
         return "AVERAGE"
+    if not plain and (same := SAME.search(segment)) and not re.search(r"(?:범위|수준|정도)보다", segment):
+        rather = re.search(r"라기보다(?:는)?", segment[same.end():])
+        if rather:                                                    # '평균 수준이라기보다 그보다 낮다'
+            return _signed(segment[same.end() + rather.end():], topic) or "NOT_AVERAGE"
+        alike = re.search(r"(?:비슷|유사)(?:하|한)?|다르지 않|차이가 없", segment)
+        return "NOT_AVERAGE" if alike and _denied(segment[alike.end():]) else "AVERAGE"
     if topic == "DEMAND":
         good, bad = MANY.search(segment), FEW.search(segment)
     else:
@@ -137,26 +227,27 @@ def _signed(segment, topic):
     return "NOT_LOW" if denied else "LOW"
 
 
-def _premises(clause):
+def _premises(clause, plain=False):
     """'A와 B는 별개이다'에서 A와 B가 각각 전제하는 (주제, 상태, 추론 부정). '별개의 문제'의 '문제'나 상대편의 말은 읽지 않는다.
     추론 부정: '통제가 어려운 것과 자원이 부족한 것은 별개이다'의 B. A에서 B를 끌어낼 수 없다는 말이라 B가 사실이라는 뜻이 아닐 수 있다."""
-    found, m = set(), SEPARATE.search(clause) or APART_CLAIM.search(clause)
+    found, m, plain = set(), SEPARATE.search(clause) or APART_CLAIM.search(clause), plain or bool(NORM.search(clause))
     for side, part in m.groupdict().items() if m else ():
         if SCALE.search(part):
             continue
         for topic, pattern in TOPICS.items():
-            states = {k for t, k, _ in _states(part, False)[1] if t == topic}
+            states = {k for t, k, _ in _states(part, False, plain)[1] if t == topic}
             for t in re.finditer(pattern, part):                      # '우수한 통제능력'처럼 바로 앞에서 꾸민 말
-                if not states and (word := MODIFIER.search(part[:t.start()])) and (state := _signed(word[1], topic)):
+                if not states and (word := MODIFIER.search(part[:t.start()])) and (state := _signed(word[1], topic, plain)):
                     states.add(state)
             first = re.search(pattern, part)
-            told = {k for t, k, _ in _states(part[first.start():], False)[1] if t == topic} if side == "b" and first else set()
+            told = {k for t, k, _ in _states(part[first.start():], False, plain)[1] if t == topic} if side == "b" and first else set()
             found |= {(topic, k, k in told) for k in states}
     return found
 
 
-def _states(text, withheld):
-    found, carried = set(), None
+def _states(text, withheld, plain=False):
+    """plain이면 비교의 방향을 읽지 않는다. 또래나 규준과 견준 말은 방향이 계획과 맞아도 근거가 없으므로 맞는 해석으로 세지 않는다."""
+    found, carried, plain = set(), None, plain or bool(NORM.search(text))
     parts = clauses(text)
     denied_from = next((n for n, c in enumerate(parts) if DENIAL.search(c)), None)
     turn = max((n + 1 for n, c in enumerate(parts) if denied_from is not None and n < denied_from
@@ -175,6 +266,10 @@ def _states(text, withheld):
             carried = None
         if not usable and carried:                                    # 주어가 앞 절에 있다
             usable = [(0, 0, carried, False)]
+        supposed = None if plain else COMPARED.search(clause)                            # '대다수보다 우수한 통제력'처럼 비교가 주제를 꾸민 말도 읽는다
+        if supposed and (supposed["up"] or supposed["down"]) and SUPPOSED.search(clause[supposed.end():]):
+            carried = None
+            continue
         for i, (start, end, topic, _) in enumerate(usable):
             stop = usable[i + 1][0] if i + 1 < len(usable) else len(clause)
             before = clause[max(0, start - 9, usable[i - 1][1] if i else 0):start]
@@ -186,10 +281,10 @@ def _states(text, withheld):
                 continue
             state = None
             if adnominal and not re.search(r"높은\s*$|큰\s*$", adnominal.group()) or adnominal and topic != "CONTROL":
-                state = _signed(adnominal.group() + (segment if NEG.search(segment) and topic == "CONTROL" else ""), topic)
-            state = state or _signed(segment, topic)
+                state = _signed(adnominal.group() + (segment if NEG.search(segment) and topic == "CONTROL" else ""), topic, plain)
+            state = state or not plain and _compared_before(clause[usable[i - 1][1] if i else 0:start], segment) or _signed(segment, topic, plain)
             if state is None and i + 1 < len(usable) and re.search(r"(?:과|와)$|(?:이나|및)\s*$", clause[start:end] + segment.rstrip()):
-                state = _signed(clause[usable[i + 1][1]:], topic)               # '자원과 요구가 모두 낮다'
+                state = _signed(clause[usable[i + 1][1]:], topic, plain)               # '자원과 요구가 모두 낮다'
             if topic == "RESOURCE" and AS_SCORE.search(segment):
                 state = None
             following = parts[n + 1] if n + 1 < len(parts) else ""
@@ -288,7 +383,7 @@ CONTRARY = {
 }
 ASKED = {"DISTRESS": "불편|괴로", "NEG_SELF": "부정적|단점|비판|검열", "INHIBIT_AFFECT": "감정|정서", "SCATTERED": "흩|산만|분산", "DEPRIVED": "결핍|박탈", "AVOID_SIMPLIFY": "회피|단순|피하", "IMPULSIVE": "충동"}
 KOREAN = {"CONTROL": "통제능력", "RESOURCE": "심리적 자원", "DEMAND": "내적 요구", "STYLE": "평소 양식인지 방어인지", "HISTORY": "생활사", "NEED": "욕구",
-          "HIGH": "높음 또는 많음", "LOW": "낮음 또는 어려움이 있음", "NOT_HIGH": "높지 않음", "NOT_LOW": "낮지 않음 또는 문제가 없음", "AVERAGE": "보통 수준", "BETTER": "본래 더 나음", "KEEP": "유지에 도움"}
+          "HIGH": "높음 또는 많음", "LOW": "낮음 또는 어려움이 있음", "NOT_HIGH": "높지 않음", "NOT_LOW": "낮지 않음 또는 문제가 없음", "AVERAGE": "보통 수준", "NOT_AVERAGE": "보통 수준이 아님", "BETTER": "본래 더 나음", "KEEP": "유지에 도움"}
 OUTSIDE = re.compile(r"우울|자살|자해|자기파괴|조현|양극성|공황|강박|트라우마|외상|학대|어린 시절|유년|성장 과정|부모|배우자|이혼|직장|학교|실직|업무|(?<![가-힣])과로|피로|갈등|약물|장애(?:로|가|를) (?:진단|의심|시사)|(?:불안|성격|적응|기분|스트레스) ?장애"
     r"|지능|인지 ?기능|지적 ?능력|(?<!자기)의존(?:적|성|하)|공격(?:적|성)|적대|반항|내향|외향|고집|자존심|창의|가족|입원|치료(?:가|를) (?:필요|권)|사고를 당"
     r"|(?:과거|예전|이전|전)에[^.,]{0,30}(?:적|경험|이력|전력)이 있(?:다|었)")
@@ -309,9 +404,151 @@ RELATION_TALK = re.compile(r"(?<!대인)(?<!인간)(?<!가까운 )관계(?:를|�
 DISCLAIM = re.compile(r"(?:뜻|의미)(?:하|은|는|이|으로)?[^.]{0,8}(?:아니|않)")            # '~라는 뜻은 아니다'는 그 반대를 주장한 것이 아니다
 STATED = re.compile(r"(?:고 있|하|된|되었|했|였|난|났)다\.?$")
 VACUOUS = re.compile(r"(?:서로|밀접하게|깊이|긴밀하게) (?:밀접하게 )?(?:관련|연관|연결)(?:되어|돼) 있(?:다|는 것)|(?:관계|관련성|상호작용|연관)[^.]{0,14}(?:속에서|고려|종합|바탕으로)[^.]{0,14}(?:살펴|이해|검토|파악|해석)[^.]{0,8}(?:수 있|필요|한다|된다|것이다)|(?:함께|같이|종합하여|종합해) (?:놓고 )?(?:보았|살펴보았|고려하였|고려했|검토하였|검토했|해석하였|해석했)")
-CLOSURE = {"HIGH": {"HIGH", "NOT_LOW"}, "LOW": {"LOW", "NOT_HIGH"}, "AVERAGE": {"AVERAGE", "NOT_LOW", "NOT_HIGH"},
+CLOSURE = {"HIGH": {"HIGH", "NOT_LOW", "NOT_AVERAGE"}, "LOW": {"LOW", "NOT_HIGH", "NOT_AVERAGE"}, "AVERAGE": {"AVERAGE", "NOT_LOW", "NOT_HIGH"},
            "BETTER": {"BETTER", "HIGH", "AVERAGE", "NOT_LOW"}, "NOT_LOW": {"NOT_LOW", "AVERAGE"}, "NOT_HIGH": {"NOT_HIGH"},
            "KEEP": {"KEEP", "NOT_LOW"}, "WITHHELD": {"WITHHELD", "WITHHELD_LOW"}, "WITHHELD_LOW": {"WITHHELD_LOW"}}
+
+
+# ── 규준 ───────────────────────────────────────────────
+# 요약표에는 연령도 규준도 없다. 내담자를 또래, 연령 집단, 백분위와 견준 말은 방향이 맞아도 막는다.
+# '보통 수준, 대다수, 기대 수준'은 지표 자체의 해석 기준이므로 여기서 다루지 않는다
+_PEERS = r"또래(?! ?관계)(?:들)?|동년배(?:들)?|동갑(?:내기)?|연배|(?:같은|비슷한|동일(?:한)?|해당|제|그) ?(?:나이|연령)|(?:나이|연령)(?:가|이) (?:같은|비슷한)|(?:나이|연령)(?:의)? ?기대|연령대|나이대|연령층|(?:나이|연령)(?:에 비해|에 비하|보다|에 걸맞|에 맞|에 비추|에 견주|에서 기대|에 기대|(?:을|를) (?:고려|감안)|별| ?집단| ?평균| ?기준| ?규준)|(?:성인|청소년|아동)(?:들)?(?:의)? (?:평균|정상|표준)|규준|같은 성별|(?:표준화|비교|기준|모) ?(?:표본|집단)"
+_RANK = r"백분위|퍼센타일|퍼센트|표준 ?점수|[상하]위 ?(?:\d|권|그룹|집단|에 |[가-힣]{1,4} ?명)|(?:백|천) ?명 (?:중|가운데)"
+NORM = re.compile(f"{_PEERS}|{_RANK}")
+NORM_SOFT = re.compile(r"정상(?:적인)? ?(?:범위|수준|범주|치|구간)|정상(?:보다|에 (?:가깝|속|해당|못)|으로 (?:볼|보|간주|평가))|정상적(?:으로|인|이)|비정상")
+# 내담자를 그 집단의 어디에 놓는 말. 낱말이 아니라 견주는 구조를 읽는다
+_PLACED = re.compile(
+    r"보다|비해|비하(?:면|여)|만큼|걸맞|못지|엇비슷|만 못|나란히|(?:범위|수준) ?(?:안|내)에? ?(?:있|들|속|머)|에(?:게)?서 (?:는 )?(?:좀처럼 |거의 )?(?:보기|찾기|찾아보기) (?:힘든|힘들 (?:정도|만큼)|드문|어려운|어려울 (?:정도|만큼))|(?:와|과)(?:는|도)? ?(?:거의 |크게 |별로 |대체로 |큰 |별 )*(?:비슷|유사|같은 (?:수준|정도)|다르지 않|다름없|다를 바|차이(?:가|는|를)? ?(?:거의 |크게 |별로 )?(?:없|크지|나지|보이지)|맞먹|대등|동등)|비슷한 (?:수준|정도)|"
+    r"(?<!기)(?:에|에도|에는|에게) ?(?:다소 |조금 |한참 |크게 )*(?:못 ?미|미치지|미달|뒤[지처떨진]|앞서|속하|속한|속할|해당하|해당한|이르지|도달하지|위치하|위치한|자리|놓이|놓인|놓일|들어|든다|들 |머무|머문)|"
+    r"(?:을|를) ?(?:다소 |조금 |한참 |크게 |훌쩍 )*(?:웃|넘|밑|상회|하회|초과|벗어|능가|앞|뛰어)|[상하]단에|[상하]위(?:권|에 (?:자리|속|해당|든|들|놓|위치)| ?\d)|수준(?:이었|이다|으로|을 (?:유지|보이|갖|지니|나타))|\d")
+# '~보다, ~에 비해, 비교하면'은 그 뒤에 결과('낮다, 비슷하다')까지 말했을 때만 견준 말이다. '비교는 하지 않았다'에는 결과가 없다
+_AGAINST = re.compile(r"(?:에|와|과) |비추|견주|견줘|견줄|비교|대비|중(?:에)?서?(?:도|는)? |가운데|사이에서|에서|평균|수준|정도|범위|기준|기대|치고|답지|로는|로 (?:환산|볼|보)|(?<=백분위)|점수")
+_RESULT = re.compile(rf"{UP}|{DOWN}|비슷|유사|다르지 않|차이(?:가|는)? ?(?:없|크지|나지|거의)|중간|부근|중위|드문|드물|보기 어려운|갖추|갖춘|지니|지닌|지녔|무난|발휘|감당|버티|견디|벗어나|{BAD.pattern}|{GOOD.pattern}|별다른 차이|정상|부합|돋보|이탈|위쪽|아래쪽|앞자리|뒷자리|윗자리|이상|이하|흩|산만|심하|심한|덜 |압도|두드러|축에|가깝|가까")
+# 견주는 일 자체를 하지 않았거나 할 수 없다는 말. 물리친 것이 '비교, 순위, 판단' 같은 행위일 때만 그렇게 읽는다('또래보다 낮지 않다'는 상태를 부정한 것이므로 견준 말이다)
+_ACT = r"(?:비교|견주|견줌|대조|운운|거론|이야기|평가|판단|해석|말|언급|논|매기|정하|따지|산출|환산|도출|제시|시도|적용|참조|참고|사용|쓰|고려|반영|전제|포함|의미|뜻|다루|기술|서술|보고|결론|내리|추정|추론|단정|확인|주어지|제공|기재|기록|가늠|측정|가리키|근거|삼|구하|계산|분류|일반화|읽|부여|답|받아들|옮기|읽|부르|실시|의존하|기대|밝히|알)[가-힣]{0,4}?"
+_REFUSED = re.compile(
+    rf"(?<![가-힣]){_ACT}지(?:는|도|를)? ?(?:않|못|말)|(?:비교|대조|견줌|평가|판단|해석|규준|자료|정보)(?:는|은|가|이|도)? ?(?:이루어지|이뤄지|시행되|수행되|갖추어지|갖춰지|마련되|주어지)지(?:는|도)? ?(?:않|못)|(?<![가-힣])(?:비교|견주|평가|판단|해석|말|언급|단정|환산|산출|추정|확인|가늠|알|볼|할|적용|결론|정할|매길|논할|제시|답|실시|대조|도출)[가-힣]{{0,4}} 수(?:는|도|가)? ?없|(?:비교|견주|대조|운운|거론|이야기|언급|논|판단|말|해석|평가|단정|환산|추정|가늠|보|알|매기|정하)[가-힣]{{0,2}}기(?:는|가|에는|도)? ?(?:어(?:렵|려)|힘들|곤란|불가능)|"
+    r"(?:비교|견줌|판단|해석|평가|결론|환산|순위|서열|대조)(?:는|가|은|이|를|을|도)? ?(?:어(?:렵|려)|불가능|보류|유보|미루|미룬|삼가|삼간|피하|피한|제외|생략|배제|별개|금물)|(?:삼가|삼간|삼갔|삼갈|자제|지양|유보|보류|미뤄|미룬|미루)|"
+    r"(?:비교|대조|평가|판단|언급|해석|견줌)(?:은|는|을|를|도| 역시| 또한)? ?(?:하|실시하)지(?:는|도)? ?(?:않|못)|(?:규준|또래|연령|백분위|비교|순위)[^.,]{0,10}(?:이|가) 아니|특정 연령 집단을 (?:가리키|뜻하|의미하)지|(?:일은|것은|것을|일을) (?:피하|피한|피했)|(?:자료|정보|규준|규준표|기준표|근거|연령|나이|값|점수)(?:에 대한)?(?:은|는|이|가|도|을|를)? ?(?:(?:따로|전혀|아직|여기|현재|모두|함께|별도로) )*(?:없|모르|모른|빠|부재|누락|부족|미확인|불명)|없(?:이|으므로|기 때문)|"
+    r"필요|마련|확보|있어야|이루어져야|가리려면|판단하려면|알려면|(?:확인|참고|참조|검토|대조|적용|구하|구해|찾|상의|논의|재검토|살펴|비교)[^.]{0,24}?(?:권|제안|바람직|바란|바람|도움|좋겠|좋다|할 일|수 있겠|검토할 수|의미를 둘|정확하|분명히)|(?:관계|관련|상관)(?:가|이|는|은)? 없|답(?:변)?(?:을|은)? ?(?:유보|보류)|(?:규준|자료|정보|연령|나이)[^.]{0,14}(?:있|확인된|주어진|갖추어진|갖춰진)다면|(?:규준|자료|정보|연령|나이)[^.]{0,14}(?:있으면|확인되면|주어지면|갖추어지면|갖춰지면)|서는 안 |안 된|안 되")
+# '~다는 주장, ~라는 뜻'처럼 옮긴 말을 물리치거나 다른 것과 가른 말, '~인지는 확인한다'처럼 묻기만 한 말
+_QUOTED = re.compile(r"(?:다|라)(?:는|고)(?=\s)(?! (?:점|사실))[^.]{0,30}?(?:아니|아닌|않|못|없|안 된|안 되|어(?:렵|려)|무리|이르|성급|별개|다르|다른 |구분|구별|잘못|오해)|[는은인한할을된]지(?:는|를|도|가)?(?: 여부(?:는|를)?)?(?= )[^.]{0,30}?(?:확인|살펴|살피|검토|파악|알아|물어|없|않|못|모르|어(?:렵|려)|미지|보류|유보)|(?:여부|유무)(?:는|를|도|가)? [^.]{0,30}?(?:확인|살펴|살피|검토|파악|없|않|못|모르|어(?:렵|려)|보류|유보)|"
+                     r"(?:것은|것이|뜻은|의미는|값은|말은|근거는|결과는|표현은) 아(?:니|닌|님|닐)|(?:것|뜻|의미|값|말|결과|순위|비교|위치)(?:이|가|은|는)? ?(?:아니|아닌|아님|아닐)|(?:해석|기준|평가|규준|비교|개념|순위|주장|값|판단|말)(?:과|와)(?:는|도)? ?(?:[가-힣]+(?:이|가|은|는|에서)? )?(?:다르|다른|구분|구별|별개|혼동|무관|관계없|관련이 없)|(?:비교|기준|규준|순위|평가|해석|결과)[^.]{0,40}(?:서로 다른 (?:것|개념|기준|이야기|문제)|별개(?:이|의|로|다)|구별(?:된|되|하|해)|구분(?:된|되|하|해)|혼동(?:하|해))")
+# 두 번 뒤집은 말은 견준 것을 받아들인 말이다('~다는 결론에는 무리가 없다')
+_ENDORSED = re.compile(r"(?:지 ?않|지 ?못|없)다고 (?:보|하|말하|단정하)기(?:는|도|가)? ?(?:어(?:렵|려)|힘들|곤란)|무리(?:가|는|도)? ?없|무리(?:가|는)? 아니|과언이? ?아니|지나치지 않|틀리지 않|틀린 말(?:이|은)? ?아니|손색|이상하지 않|부정(?:할|하기)|부인(?:할|하기)|의심(?:할|의)|다름없|다를 바 ?없|다르지 않|차이(?:가|는)? ?없|(?:않|없)(?:다|는다)고 (?:할|볼|말할) 수(?:는)? ?없|지장(?:이|은)? ?없|문제(?:가|는)? ?없|하지 않을 수 ?없")
+# '~다고, ~라는'으로 옮긴 말. 글쓴이가 받아들였다고 읽힐 때만 주장으로 본다. 물리치는 말을 모두 모을 수는 없으므로, 읽히지 않으면 표시에 그친다
+_REPORTED = re.compile(rf"(?:다|라)(?:는|고)(?=\s)|['‘\"“][^'’\"”]*['’\"”](?:과|와|라|이라|는|은|을|로)|{ADNOMINAL}지(?:는|를|도|가|와)?(?=[ ,])|것처럼 ")
+_ACCEPTED = re.compile(r"^(?:다|라)(?:는 ?(?:점(?!수)|사실|(?:[가-힣]+ )?(?:결론|해석|판단|추정|평가|설명|뜻|의미|결과|이야기|말)(?:이|가|을|를|은|는|도|에|으로|에는|이다)? ?(?:[가-힣]+ )?(?:가능하(?!지)|타당하(?!지)|맞(?!지)|적절하(?!지)|자연스|설득력이 있|내릴 수 있|할 수 있|이르|얻|시사(?!하지|되지)|내려|된다|이다|하겠)|것(?:이|은) (?:분명|확실|시사|드러|확인(?!되지)|이 검사))|"
+                       r"고 ?(?:(?:볼|할|말할|판단할|해석할|추정할|평가할|이해할|결론지을|생각할|여길|단정할|단언할)(?: 수(?:는|도)? ?있| 만하| 여지가 있| 근거가 (?:있|충분)| 것이다)|(?:판단|생각|추정|평가|해석|이해|간주|추측|예상|짐작|여겨|보여|사료|결론|시사|보아야|봐야|보는 것이|하겠|말하|한다|해도|하여도|본다|보았|보인|인정|확인되|밝혀)(?!지 (?:않|못)|기(?:는|에는)? ?(?:어(?:렵|려)|힘들|곤란)|는 (?:사람|의견|이)|[가-힣]{0,3}(?:면|려면))))")
+# '~다고 결론짓는 것은', '~다고 보는 데에는'처럼 옮긴 말을 다시 평가하는 말. 뒤에서 옳다고 해야 받아들인 것이다
+_WEIGHED = re.compile(r"^(?:다|라)고 ?[가-힣]+(?: 수 있)?는 (?:것|일|데|건|게)(?!으로|이다|같)")
+_RIGHT = re.compile(r"(?:타당|적절|합당|합리적|온당|무방|옳|맞|자연스|가능하|정확하|바람직)(?![가-힣]{0,2}지(?:는|도)? ?(?:않|못)|[가-힣]{0,2} ?(?:어렵|않))")
+# 가정이나 양보로 끝나는 절('백분위가 높으면', '95로 나왔다고 해도'). 견준 결과를 주장한 것이 아니다
+_SUPPOSING = re.compile(r"(?:(?<!비하)(?<![으로] 보)면|더라도|[다라]고 (?:해도|하여도|하더라도|쳐도)|[을할일될릴] (?:때|경우)(?:에는|에도|에|는|도)?),?$")
+
+
+def _took(told):
+    """옮긴 말('다고 ~')을 글쓴이가 받아들였는가."""
+    return bool(_ACCEPTED.search(told) and (not _WEIGHED.search(told) or _RIGHT.search(told)))
+
+
+def _waved_off(rest):
+    """'~다고 결론짓는 것은 지나치다'처럼 옮긴 비교를 다시 평가했고, 옳다고 하지 않았는가."""
+    told = re.search(r"(?:다|라)고(?=\s)", rest)
+    return bool(told and _WEIGHED.search(rest[told.start():]) and not _took(rest[told.start():]) and not _ENDORSED.search(rest))
+
+
+# 견준 결과 뒤에 '해석, 자료, 확인' 같은 말이 오면 비교 자체를 다루는 문장일 수 있어 막지 않고 표시한다('~것으로 해석된다'는 주장이다)
+_ABOUT = re.compile(r"(?:결론|해석|설명|주장|의견|표현|뜻|의미|평가|자료|근거|보고서|확인|파악|따져|따지|검토|질문|물음|적용|참고|서술|기술|언급|요약|규준)(?!된|되(?!지)|됨|돼|됐|할 수 있|한다|해도)")
+# '또래보다 강한 내성이 곧 좋은 적응을 뜻하지는 않는다'는 견준 결과를 전제한 말이다
+_PRESUPPOSED = re.compile(rf"{ADNOMINAL} (?:심리적 |내적 |스트레스 )?(?:통제|조절|내성|자원|요구|대처|힘|능력|박탈감|불편)")
+_RARE = re.compile(r"(?:보기|찾기|찾아보기) (?:힘든|드문|어려운|(?:힘들|어려울) (?:정도|만큼))")
+_STATE_ENDS = re.compile(r"있(?:어|어서|고|으며|으나|지만)(?=[ ,])|(?:하|되)여(?:서)?(?=[ ,])|져(?:서)?(?=[ ,])|(?:여|이어)서(?=[ ,])|(?:하|지|되)며(?=[ ,])|(?:높|낮|많|적|강하|약하|크|작|부족하|우수하|양호하|뛰어나|떨어지|뒤지|뒤처지|취약하)(?:고|며|으며|으나|지만|아|아서|어|어서|으므로|므로)(?=[ ,])|(?:높|낮|많|적)아(?:서)?(?=[ ,])|(?:약|강|부족|우수|취약)해(?:서)?(?=[ ,])")
+# 규준이나 백분위가 무엇인지 설명한 말('연령별 규준은 집단 속 위치를 알려 준다'). 내담자를 견준 말이 아니다
+_INSTRUMENT = re.compile(r"(?:규준|백분위|표준 ?점수)(?:이란|란) |(?:규준|백분위|표준 ?점수|순위|연령 기준)(?:은|는) (?=[^.]*(?:알려 ?[주준]|나타내|보여 ?[주준]|뜻하|말한다|개념|방식|수단|방법|도구|자료|잣대|척도|분포|틀))(?![^.]*(?:내담자|수검자|\d|[상하]위|중간|높은 편|낮은 편|높다|낮다))")
+_CMP = r"(?:비교|견주|견줘|견줄|대조|비추|환산|따지|놓고 (?:보|볼)|기준으로|고려하|고려할|감안하|감안할|치)"
+# 견준 말로 막으려면 규준을 말한 자리부터 주장이 끝나는 데까지가 모두 아래 낱말로 읽혀야 한다: 견줄 집단, 내담자의 상태, 견주는 말과 결과, 정도, 서술어.
+# 모르는 낱말('물었으나, 적으려면, 오해할')이 있으면 비교 자체를 다루는 말일 수 있으므로 막지 않고 표시한다
+_CLAIM_WORD = re.compile(
+    r"(?:또래|동년배|동갑|연배|나이|연령|규준|집단|표본|성별|사람|이들|일반인|성인|청소년|아동|분포|평균|백분위|퍼센|표준|점수|점|상위|하위|상단|하단|상하|중간|중위|중상|중하|가운데|한가운데|순위|줄|앞줄|앞자리|구간|부근|언저리|위쪽|아래쪽|오른쪽|왼쪽|끝|최상|최하|최고|최저|분의|미만|이상|이하|양|값|배|명|백|천|열|스물|서른|다섯|여섯|일곱|여덟|아홉|한|두|세|네|몇|친구|아이|발달|위치|자리|축|권|안|내|선|하한|상한|정도|수준|범위|기준|기대|전형|통상|보통|흔히|정상|같은|비슷|동일|해당|"
+    r"내담자|수검자|피검자|본인|자신|스스로|통제|조절|내성|스트레스|압박|부담|긴장|자극|어려움|문제|대처|감당|견디|견딜|견딘|견뎌|버티|버틸|버텨|다루|다스|이겨|자원|심리|내적|요구|욕구|정서|감정|느끼|느낀|박탈|불편|불안|인식|부정|사고|생각|집중|흩|깊|얕|튼튼|일반적|일치|늘어난|영향|양상|압력|앞에서|산만|압도|동요|흔들|겪|호소|억제|일시|지치|무너|행동|충동|힘|능력|역량|기능|상황|상태|모습|면|일상|평소|현재|지금|최근|"
+    r"보다|비해|비하|비추|견주|견줘|견줄|비교|대비|걸맞|만큼|못지|높|낮|많|적|크|큰|작|강|약|우수|양호|뛰어|뛰어난|탁월|좋|나은|낫|나아|풍부|넉넉|충분|탄탄|안정|부족|모자|빈약|취약|서툴|서툰|미흡|저조|떨어|뒤처|뒤쳐|뒤떨|뒤지|뒤진|뒤져|앞서|앞선|앞지|웃돌|웃돈|웃도|넘|밑돌|밑돈|밑도|상회|하회|초과|벗어|이탈|미달|미치|미친|못|차이|다르|다를|다른|다름|유사|엇비슷|맞먹|대등|동등|부합|가깝|가까|드물|드문|두드러|돋보|심하|심한|무난|나란|어깨|눈에|띄|띈|띌|손가락|꼽|상응|유의|특별|훌쩍|월등|웬만|"
+    r"매우|상당|훨씬|한참|크게|다소|조금|약간|꽤|대체로|거의|별|별로|뚜렷|현저|분명|대략|약|오히려|더|덜|한층|역시|또한|모두|전반|특히|결국|이미|잘|쉽|먼저|그대로|전체|"
+    r"보이|보인|보여|나타|드러|속하|속한|속할|들|든|드는|놓|보기|찾기|찾아|관찰|분류|기록|머물|머무|머문|위치|유지|갖|가지|지니|지닌|지녔|발휘|수행|타는|탄다|받아|보면|보아|이르|도달|해당|차지|추정|판단|평가|해석|결론|생각|여겨|여지|시사|짐작|예상|사료|산출|확인된|확인되었|가능|편|것|수|셈|듯|있|없|않|아니|이다|된|될|되|됨|한|할|하|함|볼|본|봐|이|그|제|채|중|때|나|의|에|은|는|을|를|와|과|도|로)[가-힣]{0,6}")
+_FRAMED = re.compile(rf"(?:{_CMP}|기준으로)[가-힣]{{0,3}}(?:면|때|때는|도)")
+_BREAKS = re.compile(r"(?:물[었어을]|묻는|적으|적는|적을|냐고|느냐|려면|한다면|라면|다면|오해|곤란|필요|의미|전제|읽[어히으]|옮|바꾸|바꿔|말한다면|말하려|알려|알리|설명|자료|정보|보고서|검사)")
+
+
+def _read_through(rest, start, told):
+    """견준 결과를 주장하는 데까지 모두 읽혔는가. 이어지는 절('또래보다 많아 ~')은 주장이 끝난 데까지만, 옮긴 말('~다고 볼 수 있다')은 옮긴 데까지만 본다."""
+    done = _STATE_ENDS.search(rest, start)
+    said = _FRAMED.sub(" ", rest[:min(x for x in (done and done.end(), told, len(rest)) if x)])
+    return not _BREAKS.search(said) and all(_CLAIM_WORD.fullmatch(w) for w in re.findall(r"[가-힣]+", said))
+
+
+# 앞에서 유보하고 뒤에서 견줄 수 있으므로 절마다 읽는다. '또래와 견주면'처럼 견주는 틀만 놓은 절은 다음 절과 이어 읽는다
+_FRAME = re.compile(rf"{_CMP}[가-힣]{{0,3}}(?: ?[보볼봤]?[가-힣]{{0,2}})?(?:면|자면|더라도|어도|아도|해도| ?때| ?때는|여|어)(?:은|는)?,?$")
+_IF_KNOWN = re.compile(rf"{_CMP}[가-힣]{{0,4}}(?:려면|기 위해|기 위해서는|기에는),?$|(?:규준|자료|정보|연령|나이|점수표|기준표)[^.]{{0,14}}(?:있|확인|주어지|갖추어|갖춰|확보|파악|제시|제공|마련)[^.]{{0,5}}(?:면|경우|경우에는|때|때는),?$")
+_AGE_IF = re.compile(r"(?:성인|청소년|아동|어린이|어린|어리|나이|연령)[^.,]{0,14}(?:라면|이면|다면|으면|리면|면|경우(?:에는|에|엔)?|때(?:는|에는)?)(?=[ ,])")
+
+
+def _set_aside(rest):
+    """견주기를 물리친 말인가. 물리친 말보다 앞에서 이미 견주었으면('또래보다 낮아 ~할 수 없다') 물리친 것이 아니다."""
+    no = next((r for r in (_REFUSED.search(rest), _QUOTED.search(rest)) if r), None)
+    if not no or _RARE.search(rest) or _ENDORSED.search(rest):
+        return False
+    before = rest[:no.start()]
+    return not (_PLACED.search(before) and (_STATE_ENDS.search(before) or _PRESUPPOSED.search(before) and not re.search(r"(?:확인|나타나|보이|발견|시사|관찰)", rest[no.start():])))
+
+
+def _against_norm(rest, size, framed):
+    """규준을 말한 자리부터 그 절의 끝까지를 읽어 True(내담자를 견주었다), False(어느 쪽인지 읽히지 않는다), None(견주기를 물리쳤다)."""
+    if _set_aside(rest):
+        return None
+    against = _AGAINST.search(rest)
+    put = _PLACED.search(rest) or re.match(r"[상하]위", rest) or (framed or against) and _RESULT.search(rest, size if framed else against.end())
+    if not put:
+        return False
+    told = _REPORTED.search(rest)
+    accepted = (_ENDORSED.search(rest) or told and (_took(rest[told.start():]) or _STATE_ENDS.search(rest[:told.start()]))
+                or not told and (_REFUSED.search(rest) or _QUOTED.search(rest) or not _ABOUT.search(rest[put.end():])))
+    return bool(accepted and _read_through(rest, put.end(), told and told.start()))
+
+
+_COMPANY = r"(?:또래|동년배|동갑|연배)(?!(?:들)?(?:의|에게|에게서)? ?기대)|"
+_AGE_SAID = re.compile(r"성인|청소년|아동|어린|나이가 어리")
+
+
+def _norm(text, by_age):
+    """(막을 말, 표시할 말). 절마다 견준 말인지, 견주기를 물리친 말인지 읽는다. 견준 말은 막고, 규준을 말했으나 어느 쪽인지 읽히지 않으면 표시한다.
+    by_age: 계획이 연령을 조건으로 해석을 나누는 사례. 그 조건을 밝힌 문장의 '연령의 기대 범위'는 계획의 말이다."""
+    if by_age and (_AGE_IF.search(text) or WITHHOLD.search(text)) and not re.search(_COMPANY + "규준|" + _RANK, text):
+        return None, None
+    parts, joined = [p for c in clauses(text) for p in re.split(r"(?<=아니라)\s|(?<=[며고],)\s|(?<=[어아여해]도)\s|(?<=[어아여해]도,)\s|(?<=되나)\s|(?<=되나,)\s", c)], []
+    framing = {}                                                      # 이어 읽은 절. 참이면 견주는 틀, 거짓이면 자료가 있을 때의 가정
+    for p in parts:
+        if joined and joined[-1].endswith("가운데"):                   # '또래 가운데'의 '운데'는 이어 주는 말이 아니다
+            joined[-1] += " " + p
+        elif joined and NORM.search(joined[-1]) and (_FRAME.search(joined[-1]) or _IF_KNOWN.search(joined[-1])):
+            framing[len(joined) - 1] = not _IF_KNOWN.search(joined[-1])
+            joined[-1] += " " + p
+        else:
+            joined.append(p)
+    soft = None
+    for n, p in enumerate(joined):
+        if _INSTRUMENT.search(p):
+            continue
+        for m in NORM.finditer(p):                                    # 한 절에 여러 번 나오면('규준은 없지만 또래보다 ~') 저마다 본다
+            verdict = _against_norm(p[m.start():], len(m.group()), framing.get(n))
+            if verdict and n not in framing and _SUPPOSING.search(p) and not _ENDORSED.search(" ".join(joined[n:])):
+                verdict = False                                       # 가정하거나 양보한 절이다
+            if verdict and not (by_age and _AGE_SAID.search(text) and not re.search(_COMPANY + _RANK, text)):
+                return m.group(), soft
+            if verdict is not None and framing.get(n) is not False:   # '자료가 있다면 견줄 수 있다'는 견준 말이 아니다
+                soft = soft or m.group()
+        if (m := NORM_SOFT.search(p)) and not _set_aside(p[m.start():]):
+            soft = soft or m.group()
+    return None, soft
 
 
 EVENT_OPEN = re.compile(r"관련성|확인|미확인|여부|는지|은지|인지|살펴|검토|가능성|수 있|별개|구별|구분")
@@ -333,13 +570,14 @@ def _referenced_event(text, previous, immediate):
         return next(iter(events))
 
 
-def read(content):
+def read(content, plain=False):
+    """plain이면 비교의 방향과 규준을 읽지 않는다(막는 판정에 쓰는 읽기)."""
     sentences = []
     for raw in split_sentences(content):
         text = re.sub(r"\s*\([^()]*\d[^()]*\)", "", raw)
         s = Sentence(text, raw, withheld=bool(WITHHOLD.search(text)))
-        s.parts, s.states = _states(text, s.withheld)
-        s.premises = set().union(*map(_premises, s.parts))
+        s.parts, s.states = _states(text, s.withheld, plain)
+        s.premises = set().union(*(_premises(p, plain) for p in s.parts))
         for name, (groups, negatable) in CONCEPTS.items():
             matches = [re.search(g, text) for g in groups]
             if all(matches):
@@ -544,10 +782,30 @@ def _cause_only(text):
 
 
 def check(content, plan):
-    """{"blocks": [...], "notes": [...], "found": {항목: 문장 번호}}. 문장마다 {code, message, sentence}."""
+    """{"blocks": [...], "notes": [...], "found": {항목: 문장 번호}}. 문장마다 {code, message, sentence}.
+    막을지는 비교를 읽지 않는 판정이 정한다. 비교의 방향과 규준까지 읽어 새로 찾은 것은 막지 않고 사람이 확인하도록 표시한다."""
+    result = _check(content, plan, True)
+    try:
+        compared = _check(content, plan, False)
+    except Exception as exc:
+        logging.getLogger(__name__).warning("%s", type(exc).__name__)
+        result["notes"].append({
+            "code": "COMPARE_UNREAD",
+            "message": "비교·규준 자동 점검을 마치지 못했다. 본문의 비교 표현을 직접 확인해야 한다.",
+            "sentence": "",
+        })
+        return result
+    blocked = {(x["code"], x["sentence"]) for x in result["blocks"]}
+    for x in compared["blocks"] + compared["notes"]:
+        if x["sentence"] and (x["code"], x["sentence"]) not in blocked and x not in result["notes"]:
+            result["notes"].append(x)
+    return result
+
+
+def _check(content, plan, words_only):
     from app.report_relations import cited_paths, label
 
-    sentences, items = read(content), plan["items"]
+    sentences, items = read(content, words_only), plan["items"]
     blocks, notes, found = [], [], {}
 
     def add(target, code, message, i=None):
@@ -568,6 +826,7 @@ def check(content, plan):
     ids = {i["id"] for i in items}
     allows = [a for i in items for a in i.get("allow", [])]
     withhold = {w for i in items for w in i.get("withhold", [])}
+    by_age = any(a.endswith("@AGE") for a in allows)
     said = {t for i in items for g in i["say"] for t in g} | {t for i in items for t in i.get("also", [])}
     causes = {frozenset(c.split("-")) for i in items for c in i.get("cause", [])}
     by_sentence = {}
@@ -602,8 +861,20 @@ def check(content, plan):
             if state in ("WITHHELD", "WITHHELD_LOW") or state == "KEEP" and not any(a.startswith("CONTROL:KEEP") for a in allows) or (seeming and state in ("HIGH", "NOT_LOW", "AVERAGE", "BETTER")):
                 continue
             entries, same = planned(topic, state)
-            if any(not cond or _condition(cond, sentences, i) for st, cond in same):
-                continue
+            if words_only:
+                if any(not cond or _condition(cond, sentences, i) for st, cond in same):
+                    continue
+            else:
+                told = [n for t, k, n in s.states if (t, k) == (topic, state)]
+                if not assumed and not NORM.search(s.text) and all(_asked(s.parts[n]) for n in told):
+                    continue
+                if not assumed and state not in {st for st, _ in entries} and all(_projected(s.parts, n) for n in told):
+                    add(notes, "PROJECTION", f"계획이 다루지 않는 앞날의 변화를 가정했다: '{KOREAN[topic]}: {KOREAN[state]}'", i)
+                    continue
+                # 계획이 판단하지 말라고 한 주제를 기준과 견준 말은, 조건 없이 허용한 상태로 풀어 주지 않는다
+                judged = topic in withhold and not NORM.search(s.text) and any((c := COMPARED.search(s.parts[n])) and (c["up"] or c["down"]) and not _waved_off(s.parts[n][c.end():]) for n in told)
+                if any(not cond and not judged or cond and _condition(cond, sentences, i) for st, cond in same):
+                    continue
             what = f"'{KOREAN[topic]}: {KOREAN[state]}'"
             if assumed and (same or denied or not entries and topic not in withhold):      # 조건을 앞 문장에서 밝혔거나, 추론을 부정했거나, 계획이 다루지 않는 주제일 수 있다
                 add(notes, "UNPLANNED_STATE", f"계획에서 확인할 수 없는 전제이다: {what}", i)
@@ -613,6 +884,10 @@ def check(content, plan):
                 add(notes, "UNPLANNED_STATE", f"계획에 없는 내용이다: {what}", i)
             else:
                 add(blocks, "OPPOSITE" if entries else "UNPLANNED_STATE", f"계획과 어긋나는 해석이다: {what}", i)
+
+        ahead = [n for n, p in enumerate(s.parts) if any(re.search(q, p) for q in TOPICS.values()) and _projected(s.parts, n)]
+        if not words_only and ahead and not any(n in ahead for _, _, n in s.states) and not by_sentence.get(i):
+            add(notes, "PROJECTION", "계획이 다루지 않는 앞날의 변화를 가정했다.", i)
 
         # 3. 계획의 소견을 부정하거나 계획에 없는 소견을 더함
         for name in s.denied & set(NEW_FINDINGS):
@@ -632,6 +907,12 @@ def check(content, plan):
             add(blocks, "UNPLANNED_FINDING", f"계획에 없는 소견이다: {NEW_FINDINGS[name]}", i)
         if (word := OUTSIDE.search(_self_reliance((_loss_asked(s.text, plan) if "HISTORY" in withhold and "LOSS" in said else s.text)))):
             add(blocks, "OUTSIDE", f"근거 없이 진단, 개인력, 위험을 말했다: {word.group()}", i)
+
+        norm, soft = (None, None) if words_only else _norm(s.text, by_age)
+        if norm:
+            add(blocks, "NORM", f"연령이나 규준 자료가 없는데 그것과 견주어 해석했다: {norm}", i)
+        elif soft:
+            add(notes, "NORM", f"근거 없이 정상 범위나 규준을 말했다(표시했다고 해서 그 해석이 맞다는 뜻은 아니다): {soft}", i)
 
         # 3-1. 계획의 어느 항목과도 이어지지 않는 내담자 서술
         if (not by_sentence.get(i) and not s.withheld and not ((s.concepts | s.reversed | s.denied) & said) - {"DIFFICULTY"} and not s.states
