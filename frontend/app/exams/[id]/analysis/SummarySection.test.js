@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import SummarySection from "./SummarySection";
 import { api } from "@/lib/api";
 
-vi.mock("@/lib/api", () => ({ api: { saveSummary: vi.fn(), confirmSummary: vi.fn(), resetSummary: vi.fn(), reopenSummary: vi.fn() } }));
+vi.mock("@/lib/api", () => ({ api: { aiLimit: vi.fn(async () => null), saveSummary: vi.fn(), confirmSummary: vi.fn(), resetSummary: vi.fn(), reopenSummary: vi.fn() } }));
 vi.mock("@/components/Toast", () => ({ useToast: () => () => {} }));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;

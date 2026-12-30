@@ -155,6 +155,7 @@ export const api = {
 
   // 분석은 뒤에서 돈다. analyze가 시작을 알리면 analysisStatus로 끝났는지 확인한다
   analyze: (id, force = false) => request("POST", `/api/exams/${id}/analysis${force ? "?force=true" : ""}`),
+  aiLimit: () => request("GET", "/api/ai-limit"),
   analysisStatus: (id) => request("GET", `/api/exams/${id}/analysis/status`),
   updateCode: (id, rid, code, reviewedWarnings) =>
     request("PUT", `/api/exams/${id}/responses/${rid}/code`, { code, reviewedWarnings }),
