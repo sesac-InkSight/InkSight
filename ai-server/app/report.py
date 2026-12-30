@@ -584,20 +584,41 @@ class FakeReportClient(FakeClient):
             if "기능별 해석" in view and "필수 수치" in view:
                 from app.report_relations import label
 
-                claims = [
-                    claim.split("·", 1)[-1]
-                    for roles in view["기능별 해석"].values()
-                    for rows in roles.values()
-                    for row in rows
-                    for claim in row.get("핵심", [])
-                ]
-                scores = view["필수 수치"]
                 wording = {
+                    "강한 정서를 효율적으로 처리하지 못해 감정에 압도된 상태. 의사결정 때의 주의집중 곤란, 충동적 사고나 행동의 가능성 증가, 현재 행동 조절의 불안정 가능성. 오래된 성격 특성이 아니라 일시적 상태": "현재 감정에 압도되어 그 결과 의사결정 때 집중하기 어렵고 충동적으로 행동할 수 있다. 현재 행동 조절의 불안정은 일시적 상태일 수 있다",
+                    "낮은 EA와 높은 Lambda가 겹쳐 EA를 타당하게 볼 수 없음. EA와 Adj D에 기댄 통제능력 평가를 하지 않음. 통제능력이 높다는 뜻도 낮다는 뜻도 아님": "낮은 EA와 높은 Lambda가 겹치기 때문에 EA를 신뢰하기 어렵다. 전반적인 통제능력 수준의 판단은 유보한다",
                     "억제·차단에 상당한 에너지 소모": "감정을 억제하는 데 상당한 에너지를 쓸 수 있다",
                     "자극 과다 시 감당하기 어려운 상태에 빠질 위험": "자극이 지나치면 감당하기 어려울 위험이 높다",
                     "평소의 통제능력은 이 결과로 판단하지 않음": "평소 통제능력에 대한 판단은 유보한다",
+                    "현재 통제 문제의 절대 위험": "현재 통제 문제의 가능성이 매우 높다",
+                    "내적 요구가 많은 편은 아님": "내적 요구가 많지 않다",
+                    "요구가 적다면 Adj D가 통제 능력을 과대평가": "내적 요구가 적은 경우에는 Adj D가 통제 능력을 과대평가할 수 있다",
+                    "내적 요구가 보통 수준을 웃돎": "내적 요구가 보통보다 많다",
+                    "만성적 자극 과다. 통제력과 스트레스 대처 능력이 기대에 못 미침": "지속적으로 자극이 지나쳐 통제력이 약할 수 있다",
+                    "수치상 요구가 자원을 웃돎": "내적 요구가 자원을 넘어선다",
+                    "제한된 자원에 비해 요구가 과중해 통제가 약해질 수 있음": "자원이 부족한 반면 내적 요구가 많아 통제력이 약할 수 있다",
+                    "평소에 상황적 부담이 추가됨": "최근 상황적 스트레스가 더해졌다",
+                    "현재 내성이 평소보다 낮아짐": "현재 통제력이 평소보다 약할 수 있다",
+                    "양수 Adj D는 낮은 요구에 따른 과대추정일 수 있음": "내적 요구가 적기 때문에 Adj D가 높게 나왔을 수 있다",
+                    "전반적인 통제능력 수준은 확정 불가": "전반적인 통제능력 수준의 판단은 유보한다",
                 }
-                claims = [wording.get(claim, claim) for claim in claims]
+                claims = []
+                for roles in view["기능별 해석"].values():
+                    for rows in roles.values():
+                        for row in rows:
+                            if "핵심" not in row:
+                                continue
+                            condition = row.get("조건", "").replace(". ", ", ")
+                            for claim in row["핵심"]:
+                                level, _, phrase = claim.partition("·")
+                                phrase = wording.get(phrase, phrase).replace("3배", "세 배")
+                                for sentence in phrase.split(". "):
+                                    claims.append(" ".join(filter(None, (condition, sentence, level if level != "명시" else ""))))
+                            claims.extend(row.get("한계", []))
+                            for key in ("검토 후 관련성이 낮을 때", "두 관련성이 모두 낮을 때", "한쪽만 낮고 다른 쪽은 미확인", "미확인 시"):
+                                if key in row:
+                                    claims.append(f"{key} {row[key]}")
+                scores = view["필수 수치"]
                 content = ". ".join(claims + [f"{label(k)}={v}" for k, v in scores.items()])
                 sample = {"content": content, "evidenceScores": [{"section": "테스트 근거",
                           "scores": [{"name": k, "value": v} for k, v in scores.items()]}]}
