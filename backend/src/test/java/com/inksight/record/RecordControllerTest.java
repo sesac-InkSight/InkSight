@@ -115,16 +115,34 @@ class RecordControllerTest {
         org.junit.jupiter.api.Assertions.assertEquals("날개가 곤충 같다", r.getInquiry());
     }
 
-    /** 검사 기록은 200자를 넘는 반응도 저장한다. 그런 반응이 있어도 단어 대체는 돼야 한다(더 길어지지만 않으면) */
+    @Test
+    void longTextsAreRejected() throws Exception {
+        long id = exams.create(new CreateExamRequest("T-" + System.nanoTime(), null, "2026-12-11")).getId();
+        save(id, 200, 1000).andExpect(status().isOk());
+        save(id, 201, 0).andExpect(status().isBadRequest());
+        save(id, 1, 1001).andExpect(status().isBadRequest());
+        words(id, "다", "다다").andExpect(status().isBadRequest()); // 단어를 바꿔 1,000자를 넘겨도 거절한다
+    }
+
+    private org.springframework.test.web.servlet.ResultActions save(long id, int response, int inquiry) throws Exception {
+        return mvc.perform(post("/api/record").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"examId\":" + id + ",\"responses\":[{\"card\":\"I\",\"response\":\"" + "가".repeat(response)
+                        + "\",\"inquiry\":\"" + "다".repeat(inquiry) + "\"}]}"));
+    }
+
+    /** 한도를 두기 전에 저장한 200자 넘는 반응이 있어도 단어 대체는 돼야 한다(더 길어지지만 않으면) */
     @Test
     void patchWordsWorksWithAlreadyLongResponses() throws Exception {
         long id = exams.create(new CreateExamRequest("T-" + System.nanoTime(), null, "2026-12-11")).getId();
         String untouched = "가".repeat(201);
         String named = "홍길동" + "나".repeat(200);
         mvc.perform(post("/api/record").with(csrf()).session(here).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"examId\":" + id + ",\"responses\":[{\"card\":\"I\",\"response\":\"" + untouched
-                                + "\"},{\"card\":\"II\",\"response\":\"" + named + "\"}]}"))
+                        .content("{\"examId\":" + id + ",\"responses\":[{\"card\":\"I\",\"response\":\"가\"},{\"card\":\"II\",\"response\":\"나\"}]}"))
                 .andExpect(status().isOk());
+        var rows = codings.findByExamIdOrderByCardNoAscResponseNoAsc(id);
+        rows.get(0).setResponse(untouched);
+        rows.get(1).setResponse(named);
+        codings.saveAll(rows);
 
         words(id, "홍길동", "A씨").andExpect(status().isOk()).andExpect(jsonPath("$.replaced").value(1));
         org.junit.jupiter.api.Assertions.assertEquals("A씨" + "나".repeat(200),

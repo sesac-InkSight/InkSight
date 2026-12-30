@@ -18,6 +18,19 @@ import styles from "./record.module.css";
 const newId = () =>
   typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `r-${Date.now()}-${Math.random()}`;
 
+// 글자 수 한도. 백엔드 ExamService와 같아야 한다
+const MAX_RESPONSE = 200;
+const MAX_INQUIRY = 1000;
+
+const LengthCount = ({ text, max }) => {
+  const length = (text || "").length;
+  return (
+    <span className={`${styles.count} ${length >= max ? styles.full : ""}`} aria-hidden="true">
+      {length.toLocaleString()} / {max.toLocaleString()}자
+    </span>
+  );
+};
+
 const isBlank = (r) => !r.response?.trim() && !r.inquiry?.trim() && !r.wholeW && r.marks.length === 0;
 
 // 카드 순서대로, 같은 카드 안에서는 적은 순서대로 정렬한다.
@@ -479,13 +492,15 @@ export default function RecordPage() {
                 )}
               </h2>
               <label className={styles.field}>
-                <span>반응</span>
+                <span>
+                  반응{editable && <LengthCount text={r.response} max={MAX_RESPONSE} />}
+                </span>
                 <textarea
                   id={`response-${r.id}`}
                   className="input"
                   rows={2}
                   value={r.response || ""}
-                  maxLength={200}
+                  maxLength={MAX_RESPONSE}
                   readOnly={!editable}
                   onChange={(e) => change(r.id, { response: e.target.value })}
                   placeholder="내담자가 말한 그대로 적습니다"
@@ -493,11 +508,14 @@ export default function RecordPage() {
                 />
               </label>
               <label className={styles.field}>
-                <span>질문 단계</span>
+                <span>
+                  질문 단계{editable && <LengthCount text={r.inquiry} max={MAX_INQUIRY} />}
+                </span>
                 <textarea
                   className="input"
                   rows={3}
                   value={r.inquiry || ""}
+                  maxLength={MAX_INQUIRY}
                   readOnly={!editable}
                   onChange={(e) => change(r.id, { inquiry: e.target.value })}
                   placeholder="어디에서, 무엇 때문에 그렇게 보였는지"
