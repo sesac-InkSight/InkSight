@@ -104,19 +104,19 @@ def test_usage_adds_up_retries_even_when_it_fails():
     class Metered(FakeClient):
         async def complete(self, *args):
             r = await super().complete(*args)
-            return LLMResult(r.text, {"input": 200_000, "output": 100_000, "cache_read": 800_000, "cache_write": 0})
+            return LLMResult(r.text, {"input": 200_000, "output": 100_000, "cache_read": 800_000, "cache_write": 100_000})
 
     def ask(script):
         fake = Metered(script=script)
         fake.model = "gpt-6.1-terra"
         return TestClient(create_app(settings(), fake)).post("/coding/suggest", json=BODY)
 
-    # 한 번에 입력 0.2 + 캐시 0.04 + 출력 0.5 = 0.74달러
+    # 한 번에 입력 0.2 + 캐시 읽기 0.04 + 캐시 저장 0.125 + 출력 0.5 = 0.865달러
     usage = ask(["JSON 아님", GOOD]).json()["usage"]
-    assert usage["input_tokens"] == 2_000_000 and usage["cached_tokens"] == 1_600_000
-    assert usage["cost_usd"] == pytest.approx(1.48)
+    assert usage["input_tokens"] == 2_200_000 and usage["cached_tokens"] == 1_600_000
+    assert usage["cost_usd"] == pytest.approx(1.73)
     failed = ask(["JSON 아님"] * 3)
-    assert failed.status_code == 502 and failed.json()["usage"]["cost_usd"] == pytest.approx(2.22)
+    assert failed.status_code == 502 and failed.json()["usage"]["cost_usd"] == pytest.approx(2.595)
 
 
 def test_no_retry_on_refusal_or_auth():
