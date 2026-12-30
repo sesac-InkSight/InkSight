@@ -165,6 +165,11 @@ def recheck_message(user: str, first: dict, issues: list[str]) -> str:
     ])
 
 
+def _add_usage(trace: Trace, usage: dict) -> None:
+    for k, v in usage.items():
+        trace.usage[k] = trace.usage.get(k, 0) + v
+
+
 async def _ask(client: LLMClient, prompt: Prompt, s: Settings, user: str, trace: Trace) -> dict:
     """LLM에 한 번 묻고 형식을 검사한다. 재요청 규칙(맨 위 설명)대로 최대 AI_MAX_ATTEMPTS번."""
     schema = output_schema(prompt.evidence_first, prompt.fq_table, prompt.review_hints, prompt.popular_list)
@@ -174,8 +179,7 @@ async def _ask(client: LLMClient, prompt: Prompt, s: Settings, user: str, trace:
         trace.attempts += 1
         try:
             result = await client.complete(prompt.text, message, schema)
-            for k, v in result.usage.items():
-                trace.usage[k] = trace.usage.get(k, 0) + v
+            _add_usage(trace, result.usage)
             return validate_output(parse_json(result.text), prompt.fq_table, prompt.review_hints,
                                    prompt.popular_list)
         except QuotaExceededError as e:
@@ -186,6 +190,7 @@ async def _ask(client: LLMClient, prompt: Prompt, s: Settings, user: str, trace:
             raise SuggestFailed(str(e)) from e
         except (RetryableLLMError, OutputFormatError) as e:
             trace.errors.append(f"{type(e).__name__}: {e}")
+            _add_usage(trace, getattr(e, "usage", {}))
             if isinstance(e, OutputFormatError) and prompt.format_feedback:
                 message = f"{user}\n\n이전 답의 형식 문제: {e}. 이 문제를 고쳐서 전체 JSON을 다시 내세요."
             if attempt == s.max_attempts:

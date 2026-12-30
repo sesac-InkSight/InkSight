@@ -8,7 +8,7 @@ import { notify } from "@/lib/notify";
 vi.mock("@/lib/notify", () => ({ askNotifyPermission: vi.fn(), notify: vi.fn() }));
 
 vi.mock("@/lib/api", () => ({
-  api: { analyze: vi.fn(), analysisStatus: vi.fn(), getAnalysis: vi.fn(), updateCode: vi.fn(), acceptCode: vi.fn(), confirmCoding: vi.fn(), unconfirmCode: vi.fn() },
+  api: { aiLimit: vi.fn(async () => null), analyze: vi.fn(), analysisStatus: vi.fn(), getAnalysis: vi.fn(), updateCode: vi.fn(), acceptCode: vi.fn(), confirmCoding: vi.fn(), unconfirmCode: vi.fn() },
   cardImage: () => "",
 }));
 vi.mock("@/components/Toast", () => ({ useToast: () => () => {} }));

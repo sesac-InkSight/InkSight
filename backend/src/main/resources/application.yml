@@ -65,6 +65,10 @@ inksight:
   # 검사 반응(EXAM_CODING)을 암호화하는 AES-256 키(Base64 32바이트). 환경 변수로만 넣는다: openssl rand -base64 32
   # 키를 잃어버리면 저장된 반응을 읽을 수 없고, 키를 바꾸면 기존 데이터를 읽을 수 없다.
   crypto-key: ${INKSIGHT_CRYPTO_KEY:}
+  # 첫 관리자를 만들 때 넣는 가입 키. 관리자가 생긴 뒤에는 쓰지 않는다. 환경 변수로만 넣는다: openssl rand -hex 16
+  admin-key: ${INKSIGHT_ADMIN_KEY:}
+  # 가입 키를 정하지 않았으면 첫 관리자를 만들지 못하게 할지. 개발용(h2, local)만 false라 키 없이 만들 수 있다
+  admin-key-required: true
   ai:
     # dummy: 실제 호출 없이 규칙 기반 가짜 응답(AI 서버를 켜지 않는 팀원용)
     # server: Python AI 서버(ai-server/)를 부른다. 환경 변수 INKSIGHT_AI_PROVIDER=server
@@ -81,6 +85,9 @@ inksight:
     # 확신도가 이 값보다 낮으면 "확신 낮음"으로 표시. v7 정답 세트(130문항)에서 0.5 아래 반응의 89%가 2칸 이상 틀렸다.
     # 0.7이면 반응의 72%가 확신 낮음이 되어 표시 의미가 없었다(12-21). 화면의 3단계(낮음·보통·높음)도 0.5와 0.7로 나눈다
     low-confidence: 0.5
+    # 계정마다 하루에 할 수 있는 AI 부호화 분석과 보고서 초안 횟수(각각). 파일럿 동안만 둔다. 0이면 제한하지 않는다.
+    # 자정에 다시 센다. 가짜 AI(dummy)는 세지 않는다. INKSIGHT_AI_DAILY_LIMIT로 바꾼다
+    daily-limit: ${INKSIGHT_AI_DAILY_LIMIT:2}
     # 보고서 초안 AI. 보고서 담당이 AI 서버(/internal/reports/draft)를 연결하기 전까지 dummy
     report-provider: dummy
   # 비밀번호 찾기 메일의 보내는 사람. SES에서 인증한 도메인의 주소여야 한다
@@ -88,7 +95,10 @@ inksight:
   # 메일을 보내는 Amazon SES의 리전(서울은 ap-northeast-2). 비우면 메일을 보내지 않는다.
   # 키는 넣지 않는다. 서버(EC2)에 붙은 역할의 권한으로 보낸다
   ses-region: ${INKSIGHT_SES_REGION:}
-  # SES 설정이 없을 때 비밀번호 재설정 링크를 서버 로그에 남길지. 개발용(h2)에서만 true
+  # 가입할 때 이메일 링크로 인증하게 할지. SES 샌드박스를 해제하기 전에 켜면 메일이 가지 않아 아무도 가입할 수 없다.
+  # 끄면 가입하자마자 로그인된다. INKSIGHT_EMAIL_VERIFICATION으로 바꾼다
+  email-verification: ${INKSIGHT_EMAIL_VERIFICATION:false}
+  # SES 설정이 없을 때 비밀번호 재설정·가입 인증 링크를 서버 로그에 남길지. 개발용(h2)에서만 true
   mail-log-fallback: false
   # 자동 로그인 유지 기간. 체크하고 로그인한 때부터 센다(단위 필수: 14d, 12h). INKSIGHT_REMEMBER_ME_DURATION으로 바꾼다
   remember-me-duration: ${INKSIGHT_REMEMBER_ME_DURATION:14d}
@@ -116,6 +126,7 @@ inksight:
   # 개발용 고정 키. 운영(mysql)에서는 쓰지 말고 INKSIGHT_CRYPTO_KEY를 넣는다
   crypto-key: ${INKSIGHT_CRYPTO_KEY:ZGV2LW9ubHktaW5rc2lnaHQta2V5LTMyYnl0ZXMhISE=}
   mail-log-fallback: true
+  admin-key-required: false
 
 ---
 # MySQL을 못 쓰는 PC용 개발 DB: 파일 H2(기본 프로필). 표는 같은 Flyway SQL이 만든다.
@@ -146,6 +157,7 @@ inksight:
   crypto-key: ${INKSIGHT_CRYPTO_KEY:ZGV2LW9ubHktaW5rc2lnaHQta2V5LTMyYnl0ZXMhISE=}
   # SES 없이 개발할 때 비밀번호 재설정 링크를 서버 로그로 확인한다
   mail-log-fallback: true
+  admin-key-required: false
 
 ---
 spring:
@@ -189,5 +201,6 @@ spring:
 inksight:
   crypto-key: ZGV2LW9ubHktaW5rc2lnaHQta2V5LTMyYnl0ZXMhISE=
   mail-log-fallback: true
+  admin-key-required: false
   # 시험은 같은 IP에서 여러 번 가입하므로 넉넉히 둔다(한도 자체는 SignupLimitTest가 확인)
   signup-limit-per-ip: 1000

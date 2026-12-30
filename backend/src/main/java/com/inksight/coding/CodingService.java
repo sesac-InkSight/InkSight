@@ -49,6 +49,7 @@ public class CodingService {
     public static final String MISMATCH = "RULE_MISMATCH"; // 규칙 불일치
     public static final String CHECK = "NEEDS_CHECK"; // 확인 필요
     public static final String NO_AI = "NO_AI_SUGGESTION"; // AI 제안 없음
+    public static final String AI_SKIPPED = "AI_SKIPPED"; // AI 분석 안 함(MAX_AI_RESPONSES를 넘은 반응)
     public static final String DONE = "CONFIRMED"; // 확정
 
     /**
@@ -128,6 +129,8 @@ public class CodingService {
      * OpenAI 한도(분당 100만)에 가깝다. 더 늘리려면 한도부터 확인한다.
      */
     static final int MAX_RUNNING = 3;
+    /** 검사 하나에서 AI가 분석하는 반응 수. 넘는 반응은 프로그램이 정하는 반응영역만 채운다. 바꾸면 화면(AiLimitNote.js)도 바꾼다 */
+    static final int MAX_AI_RESPONSES = 30;
     /** 차례를 기다리는 검사(요청한 순서)와 그 검사의 반응 수. 읽고 쓸 때 이 객체로 잠근다 */
     private final Map<Long, Integer> waiting = new LinkedHashMap<>();
     /** 분석을 뒤에서 돌리는 일꾼. 요청한 순서대로 MAX_RUNNING건까지만 돌린다. 요청한 사람의 로그인 정보를 함께 넘긴다. */
@@ -154,16 +157,24 @@ public class CodingService {
             return AnalysisStatus.RUNNING;
         });
         if (started[0]) {
+            Long userId;
+            try {
+                userId = usage.reserve(AiUsage.CODING);
+            } catch (RuntimeException e) {
+                jobs.remove(examId);
+                throw e;
+            }
             try {
                 synchronized (waiting) { // 대기 목록의 순서가 실제로 도는 순서와 같도록 함께 넣는다
-                    waiting.put(examId, doc.getResponses().size());
-                    background.execute(() -> runInBackground(examId, force));
+                    waiting.put(examId, aiCount(doc));
+                    background.execute(() -> runInBackground(examId, force, userId));
                 }
             } catch (RejectedExecutionException e) {
                 synchronized (waiting) {
                     waiting.remove(examId);
                 }
                 jobs.remove(examId);
+                usage.release(AiUsage.CODING, userId);
                 throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, AI_DOWN);
             }
         }
@@ -213,7 +224,11 @@ public class CodingService {
                 .average().orElse(DEFAULT_MS_PER_ROUND);
     }
 
-    private void runInBackground(long examId, boolean force) {
+    private static int aiCount(ExamDocument doc) {
+        return Math.min(doc.getResponses().size(), MAX_AI_RESPONSES);
+    }
+
+    private void runInBackground(long examId, boolean force, Long userId) {
         synchronized (waiting) {
             waiting.remove(examId);
         }
@@ -232,6 +247,7 @@ public class CodingService {
             result = new AnalysisStatus("FAILED", AI_DOWN);
         }
         usage.record(AiUsage.CODING, examId, meter, errorCode);
+        usage.release(AiUsage.CODING, userId);
         jobs.put(examId, result);
         progress.remove(examId);
     }
@@ -266,15 +282,22 @@ public class CodingService {
         List<Response> responses = doc.getResponses();
         List<Coding> results = new ArrayList<>();
         int threads = Math.min(aiProps.threads(), Math.max(1, responses.size()));
-        AnalysisProgress p = new AnalysisProgress(responses.size(), threads, System.currentTimeMillis());
+        AnalysisProgress p = new AnalysisProgress(aiCount(doc), threads, System.currentTimeMillis());
         progress.put(examId, p);
-        meter.start(responses.size());
+        meter.start(aiCount(doc));
         try (ExecutorService pool = Executors.newFixedThreadPool(threads)) {
-            List<Future<Coding>> jobs = responses.stream().map(r -> pool.submit(() -> {
-                Coding c = codeOne(doc, r, meter);
-                p.finished();
-                return c;
-            })).toList();
+            List<Future<Coding>> jobs = new ArrayList<>();
+            for (int i = 0; i < responses.size(); i++) {
+                Response r = responses.get(i);
+                boolean useAi = i < MAX_AI_RESPONSES;
+                jobs.add(pool.submit(() -> {
+                    Coding c = codeOne(doc, r, meter, useAi);
+                    if (useAi) {
+                        p.finished();
+                    }
+                    return c;
+                }));
+            }
             for (Future<Coding> job : jobs) {
                 results.add(job.get());
             }
@@ -323,15 +346,17 @@ public class CodingService {
     }
 
     static final String KEPT_OLD_CODE = "다시 분석: AI 제안을 받지 못해 이전 부호를 남겼습니다.";
+    static final String SKIPPED_ISSUE = "AI 분석 안 함: 파일럿 운영 중이라 검사 하나에 앞의 반응 " + MAX_AI_RESPONSES
+            + "개까지만 AI가 분석합니다. 부호를 직접 입력해 주세요.";
     static final String CODE_ONE_FAILED = "프로그램 오류로 AI 제안을 정리하지 못했습니다. 부호를 직접 입력해 주세요.";
 
     /**
      * 반응 하나의 부호 제안. AI 서버에 연결할 수 없으면 분석 전체를 멈추지만(AiUnavailableException),
      * 그 밖의 예상치 못한 오류(규칙 검사·부호 조립 중 버그 등)는 그 반응만 "AI 제안 없음"으로 두고 나머지 반응은 계속한다.
      */
-    private Coding codeOne(ExamDocument doc, Response r, UsageMeter meter) {
+    private Coding codeOne(ExamDocument doc, Response r, UsageMeter meter, boolean useAi) {
         try {
-            return suggestAndCheck(doc, r, meter);
+            return suggestAndCheck(doc, r, meter, useAi);
         } catch (CodingAi.AiUnavailableException e) {
             throw e;
         } catch (RuntimeException e) {
@@ -348,16 +373,22 @@ public class CodingService {
         }
     }
 
-    private Coding suggestAndCheck(ExamDocument doc, Response r, UsageMeter meter) {
+    private Coding suggestAndCheck(ExamDocument doc, Response r, UsageMeter meter, boolean useAi) {
         Coding c = new Coding();
         LocationJudge.Result loc = judge.judge(r.getCard(), r.isWholeW(), r.getMarks());
         c.setLocation(loc.location());
         c.setAreaCodes(loc.areaCodes());
         c.setSpaceCandidate(loc.spaceCandidate());
         c.setLocationUncertain(loc.uncertain());
+        List<String> issues = new ArrayList<>(loc.notes().stream().map(n -> "반응영역: " + n).toList());
+        if (!useAi) {
+            issues.add(SKIPPED_ISSUE);
+            c.setStatus(AI_SKIPPED);
+            c.setRuleIssues(issues);
+            return c;
+        }
         c.setAiModel(ai.modelName());
         c.setPromptVersion(ai.promptVersion());
-        List<String> issues = new ArrayList<>(loc.notes().stream().map(n -> "반응영역: " + n).toList());
 
         CodingAi.Suggestion s = null;
         CodingAi.Request request = new CodingAi.Request(doc.getId() == null ? 0 : doc.getId(), r.getNo(), r.getCard(),

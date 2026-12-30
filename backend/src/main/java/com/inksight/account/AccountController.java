@@ -67,7 +67,7 @@ public class AccountController {
         }
     }
 
-    /** 가입하면 바로 로그인된다 */
+    /** 가입하면 바로 로그인된다. 이메일 인증을 켰으면 loggedIn이 false이고, 메일의 링크로 들어와 로그인해야 한다 */
     @PostMapping("/signup")
     public AccountDtos.Me signup(@Valid @RequestBody AccountDtos.SignupRequest body, HttpServletRequest req,
                                  HttpServletResponse res) {
@@ -75,13 +75,14 @@ public class AccountController {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "가입 요청이 너무 많습니다. 1시간 뒤에 다시 시도해 주세요.");
         }
         AdminUser u = accounts.signup(body.email(), body.password(), body.work());
-        return logIn(u, req, res);
+        return u == null ? AccountDtos.Me.out() : logIn(u, req, res);
     }
 
     @PostMapping("/login")
     public AccountDtos.Me login(@Valid @RequestBody AccountDtos.LoginRequest body, HttpServletRequest req,
                                 HttpServletResponse res) {
         AdminUser u = accounts.login(body.email(), body.password(), req.getRemoteAddr());
+        accounts.requireVerified(u, body.verifyToken());
         AccountDtos.Me me = logIn(u, req, res);
         if (Boolean.TRUE.equals(body.rememberMe())) {
             rememberMe.issue(u.getEmail(), res); // logIn()이 이전 쿠키를 지우므로 반드시 그 뒤에 발급한다

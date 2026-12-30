@@ -13,6 +13,7 @@ const STATUS_CLASS = {
   RULE_MISMATCH: "p-warn",
   NEEDS_CHECK: "p-warn",
   NO_AI_SUGGESTION: "p-red",
+  AI_SKIPPED: "p-gray",
 };
 const STATUS_LABEL = {
   CONFIRMED: "확정",
@@ -21,6 +22,7 @@ const STATUS_LABEL = {
   RULE_MISMATCH: "규칙 불일치",
   NEEDS_CHECK: "확인 필요",
   NO_AI_SUGGESTION: "AI 제안 없음",
+  AI_SKIPPED: "AI 분석 안 함",
 };
 // 확신도 3단계. 0.5는 서버의 "확신 낮음" 기준값(application.yml low-confidence)과 같다(v7 정답 세트로 정함, 12-21)
 const confidenceLevel = (v) => (v == null ? null : v < 0.5 ? "낮음" : v < 0.7 ? "보통" : "높음");

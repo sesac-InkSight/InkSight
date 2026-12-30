@@ -11,6 +11,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -32,6 +33,10 @@ import java.util.UUID;
 @Service
 public class ExamService {
     public static final List<String> CARDS = List.of("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X");
+
+    /** 반응과 질문 단계의 글자 수 한도. 화면(record/page.js)과 같아야 한다. 평가 문항 300개에서 가장 긴 것은 122자, 281자였다 */
+    private static final int MAX_RESPONSE = 200;
+    private static final int MAX_INQUIRY = 1000;
 
     /** 새 검사의 내담자 코드가 같은 계정에 이미 있을 때의 오류 코드 */
     public static final String DUPLICATE_CLIENT_CODE = "DUPLICATE_CLIENT_CODE";
@@ -129,6 +134,12 @@ public class ExamService {
         // 글자로 시작하는 것이 먼저, 그다음 가나다·알파벳 순(정렬은 안정적이라 코드가 이름보다 앞에 온다)
         all.sort((a, c) -> Boolean.compare(!a.text().toLowerCase().startsWith(lower), !c.text().toLowerCase().startsWith(lower)));
         return all.stream().limit(max).toList();
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public ExamDocument getForReportUpdate(long id) {
+        locked(id);
+        return get(id);
     }
 
     @Transactional(readOnly = true)
@@ -269,6 +280,12 @@ public class ExamService {
             if (!CARDS.contains(r.getCard())) {
                 throw ApiException.badRequest("카드 번호가 올바르지 않습니다.");
             }
+            if (tooLong(r.getResponse(), MAX_RESPONSE)) {
+                throw ApiException.badRequest("카드 " + r.getCard() + "에 200자를 넘는 반응이 있습니다. 줄여 주세요.");
+            }
+            if (tooLong(r.getInquiry(), MAX_INQUIRY)) {
+                throw ApiException.badRequest("카드 " + r.getCard() + "에 1,000자를 넘는 질문 단계가 있습니다. 줄여 주세요.");
+            }
             if (r.getId() == null || r.getId().isBlank() || !ids.add(r.getId())) {
                 r.setId(UUID.randomUUID().toString());
                 ids.add(r.getId());
@@ -321,9 +338,6 @@ public class ExamService {
                 if (text.isEmpty()) {
                     continue;
                 }
-                if (text.length() > 200) {
-                    throw ApiException.badRequest("반응은 200자까지 입력할 수 있습니다.");
-                }
                 ExamDocument.Response r = new ExamDocument.Response();
                 r.setCard(CARDS.get(cardNo - 1));
                 r.setResponse(text);
@@ -337,6 +351,10 @@ public class ExamService {
         }
         saveResponses(id, all);
         return added;
+    }
+
+    private static boolean tooLong(String text, int max) {
+        return text != null && text.length() > max;
     }
 
     /**
@@ -360,9 +378,12 @@ public class ExamService {
                 response = response.replace(p[0], p[1]);
                 reason = reason == null ? null : reason.replace(p[0], p[1]);
             }
-            // 원래 긴 반응은 더 길어질 때만 거절한다. 그렇지 않으면 긴 반응 하나가 전체 대체를 막는다
-            if (response.length() > 200 && response.length() > c.getResponse().length()) {
+            // 원래 긴 글은 더 길어질 때만 거절한다. 그렇지 않으면 긴 글 하나가 전체 대체를 막는다
+            if (tooLong(response, MAX_RESPONSE) && response.length() > c.getResponse().length()) {
                 throw ApiException.badRequest("바꾼 반응이 200자를 넘습니다.");
+            }
+            if (tooLong(reason, MAX_INQUIRY) && reason.length() > c.getReason().length()) {
+                throw ApiException.badRequest("바꾼 질문 단계가 1,000자를 넘습니다.");
             }
             if (!response.equals(c.getResponse()) || !java.util.Objects.equals(reason, c.getReason())) {
                 c.setResponse(response);

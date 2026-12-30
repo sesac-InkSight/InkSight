@@ -19,7 +19,8 @@ vi.mock("@/components/Toast", () => ({ useToast: () => toast }));
 beforeEach(() => {
   toast.mockClear();
   vi.mocked(notify).mockClear();
-  Object.assign(api, { confirmSummary: vi.fn(lost), getAnalysis: vi.fn(async () => doc("REPORT")) });
+  Object.assign(api, {
+    aiLimit: vi.fn(async () => null), confirmSummary: vi.fn(lost), getAnalysis: vi.fn(async () => doc("REPORT")) });
 });
 
 async function pressConfirm() {
