@@ -42,14 +42,14 @@ public class AuthController {
 
     @GetMapping("/signup-open")
     public Map<String, Boolean> signupOpen() {
-        return Map.of("open", admins.signupOpen());
+        return Map.of("open", admins.signupOpen(), "keyRequired", admins.signupKeyRequired());
     }
 
     /** 첫 관리자 가입. 가입하면 바로 로그인된다. */
     @PostMapping("/signup")
     public AdminDtos.Me signup(@Valid @RequestBody AdminDtos.SignupRequest body, HttpServletRequest req,
                                HttpServletResponse res) {
-        AdminUser u = admins.signupFirst(body.loginId(), body.password());
+        AdminUser u = admins.signupFirst(body.loginId(), body.password(), body.adminKey(), req.getRemoteAddr());
         return logIn(u, req, res);
     }
 

@@ -3,6 +3,8 @@ package com.inksight.admin;
 import com.inksight.common.ApiException;
 import com.inksight.common.RateLimiter;
 import com.inksight.exam.ExamFileRepository;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
@@ -11,6 +13,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -33,6 +36,8 @@ public class AdminService {
 
     /** 열려 있는 세션으로 지금 비밀번호를 계속 맞춰 보지 못하게 한다 */
     private final RateLimiter passwordChecks = new RateLimiter(5, Duration.ofMinutes(5));
+    /** 첫 관리자 가입 키를 계속 맞춰 보지 못하게 한다(IP마다) */
+    private final RateLimiter signupKeyChecks = new RateLimiter(5, Duration.ofMinutes(5));
     private final AdminUserRepository users;
     private final PasswordEncoder encoder;
     /** 로그인 실패 기록(서버를 다시 켜면 초기화). 지난 기록은 지우고 개수에 상한을 둔다. */
@@ -44,8 +49,15 @@ public class AdminService {
     /** 아이디가 없을 때도 비밀번호 비교 시간을 비슷하게 맞추려는 값 */
     private final String dummyHash;
     private final ExamFileRepository exams;
+    private final String signupKey;
+    private final boolean signupKeyRequired;
 
-    public AdminService(AdminUserRepository users, PasswordEncoder encoder, ExamFileRepository exams) {
+    public AdminService(AdminUserRepository users, PasswordEncoder encoder, ExamFileRepository exams,
+                        @Value("${inksight.admin-key:}") String signupKey,
+                        @Value("${inksight.admin-key-required:true}") boolean signupKeyRequired) {
+        this.signupKey = signupKey;
+        // 개발용(h2, local)도 키를 정해 두면 확인한다
+        this.signupKeyRequired = signupKeyRequired || !signupKey.isBlank();
         this.users = users;
         this.exams = exams;
         this.encoder = encoder;
@@ -57,15 +69,35 @@ public class AdminService {
         return users.countByRole(AdminUser.ROLE_ADMIN) == 0;
     }
 
-    /** 첫 관리자 가입. 이미 관리자가 있으면 막는다(동시에 두 명이 가입하지 못하게 synchronized). */
+    public boolean signupKeyRequired() {
+        return signupKeyRequired;
+    }
+
+    /** 첫 관리자 가입. 서버에 정해 둔 가입 키가 맞아야 한다. 이미 관리자가 있으면 막는다(동시에 두 명이 가입하지 못하게 synchronized). */
     // @Transactional을 붙이면 잠금이 풀린 뒤에 commit되어 동시 가입이 둘 다 통과한다. save()가 잠금 안에서 commit한다.
-    public synchronized AdminUser signupFirst(String loginId, String password) {
+    public synchronized AdminUser signupFirst(String loginId, String password, String key, String ip) {
         if (!signupOpen()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "이미 관리자가 있습니다. 기존 관리자에게 계정 추가를 요청해 주세요.");
+        }
+        if (signupKeyRequired) {
+            checkSignupKey(key, ip);
         }
         AdminUser u = create(loginId, password);
         log.info("첫 관리자를 만들었습니다. user_id={}", u.getId());
         return u;
+    }
+
+    private void checkSignupKey(String key, String ip) {
+        if (signupKey.isBlank()) {
+            throw ApiException.badRequest("서버에 관리자 가입 키가 설정되어 있지 않아 관리자를 만들 수 없습니다.");
+        }
+        if (!signupKeyChecks.allow(ip)) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "가입 키를 여러 번 시도했습니다. 5분 뒤에 다시 시도해 주세요.");
+        }
+        if (key == null || !MessageDigest.isEqual(
+                key.getBytes(StandardCharsets.UTF_8), signupKey.getBytes(StandardCharsets.UTF_8))) {
+            throw ApiException.badRequest("관리자 가입 키가 맞지 않습니다.");
+        }
     }
 
     /** 로그인한 관리자가 새 관리자를 추가한다 */
