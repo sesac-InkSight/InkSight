@@ -68,6 +68,7 @@ class ReportServiceTest {
     @BeforeEach
     void setUp() {
         exams = mock(ExamService.class);
+        when(exams.getForReportUpdate(ID)).thenAnswer(inv -> exams.get(ID)); // #187: 저장·확정은 잠근 뒤 같은 검사를 읽는다
         ai = mock(ReportAi.class);
         summaries = ReportSummaryTestSupport.repositoryOf(id -> exam(ExamState.SUMMARY).getSummary());
         service = new ReportService(exams, ai, summaries);
