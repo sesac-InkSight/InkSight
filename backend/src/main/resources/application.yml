@@ -83,7 +83,10 @@ inksight:
   # 메일을 보내는 Amazon SES의 리전(서울은 ap-northeast-2). 비우면 메일을 보내지 않는다.
   # 키는 넣지 않는다. 서버(EC2)에 붙은 역할의 권한으로 보낸다
   ses-region: ${INKSIGHT_SES_REGION:}
-  # SES 설정이 없을 때 비밀번호 재설정 링크를 서버 로그에 남길지. 개발용(h2)에서만 true
+  # 가입할 때 이메일 링크로 인증하게 할지. SES 샌드박스를 해제하기 전에 켜면 메일이 가지 않아 아무도 가입할 수 없다.
+  # 끄면 가입하자마자 로그인된다. INKSIGHT_EMAIL_VERIFICATION으로 바꾼다
+  email-verification: ${INKSIGHT_EMAIL_VERIFICATION:false}
+  # SES 설정이 없을 때 비밀번호 재설정·가입 인증 링크를 서버 로그에 남길지. 개발용(h2)에서만 true
   mail-log-fallback: false
   # 자동 로그인 유지 기간. 체크하고 로그인한 때부터 센다(단위 필수: 14d, 12h). INKSIGHT_REMEMBER_ME_DURATION으로 바꾼다
   remember-me-duration: ${INKSIGHT_REMEMBER_ME_DURATION:14d}

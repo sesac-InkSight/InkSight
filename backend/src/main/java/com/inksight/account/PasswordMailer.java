@@ -15,7 +15,7 @@ import software.amazon.awssdk.services.sesv2.SesV2Client;
 import software.amazon.awssdk.services.sesv2.model.Content;
 
 /**
- * 비밀번호 재설정 링크 메일을 보낸다(HTML + 일반 텍스트). Amazon SES로 보낸다({@link SesConfig}).
+ * 비밀번호 재설정 링크와 가입 인증 링크 메일을 보낸다(HTML + 일반 텍스트). Amazon SES로 보낸다({@link SesConfig}).
  * SES 설정이 없으면: 개발용(inksight.mail-log-fallback=true)은 서버 로그에 남기고, 그 밖에는 실패로 알린다.
  */
 @Component
@@ -48,12 +48,32 @@ public class PasswordMailer {
      */
     @Async("mailExecutor")
     public void sendResetLink(String to, String link) {
+        send(RESET, to, link);
+    }
+
+    /** 가입 인증 링크. sendResetLink와 같은 이유로 뒤에서 보낸다 */
+    @Async("mailExecutor")
+    public void sendVerifyLink(String to, String link) {
+        send(VERIFY, to, link);
+    }
+
+    /** 메일마다 다른 문구 */
+    private record Letter(String name, String intro, String action, String limit, String ignore) {}
+
+    private static final Letter RESET = new Letter("비밀번호 재설정", "비밀번호 재설정을 요청하셨습니다.", "새 비밀번호를 정해 주세요.",
+            "링크는 " + ResetToken.TTL.toMinutes() + "분 동안만 쓸 수 있고, 한 번 쓰면 못 씁니다.",
+            "직접 요청하지 않았다면 이 메일을 무시하세요. 링크를 누르기 전에는 비밀번호가 바뀌지 않습니다.");
+    private static final Letter VERIFY = new Letter("이메일 인증", "이 이메일로 회원가입을 요청하셨습니다.", "로그인하면 가입이 끝납니다.",
+            "링크는 " + ResetToken.VERIFY_TTL.toHours() + "시간 동안 쓸 수 있습니다.",
+            "직접 가입하지 않았다면 이 메일을 무시하세요. 인증하기 전에는 이 계정을 쓸 수 없습니다.");
+
+    private void send(Letter letter, String to, String link) {
         SesV2Client client = ses.getIfAvailable();
         if (client == null) {
             if (logFallback) {
-                log.warn("[개발용] 메일(SES) 설정이 없어 메일을 보내지 않았습니다. {} 의 비밀번호 재설정 링크: {}", to, link);
+                log.warn("[개발용] 메일(SES) 설정이 없어 메일을 보내지 않았습니다. {} 의 {} 링크: {}", to, letter.name(), link);
             } else {
-                log.warn("메일(SES)이 설정되지 않아 비밀번호 재설정 메일을 보내지 못했습니다."); // 링크는 로그에 남기지 않는다
+                log.warn("메일(SES)이 설정되지 않아 {} 메일을 보내지 못했습니다.", letter.name()); // 링크는 로그에 남기지 않는다
             }
             return;
         }
@@ -62,15 +82,15 @@ public class PasswordMailer {
                     .fromEmailAddress(NAME + " <" + from + ">") // 받는 사람에게 "InkSight"라는 이름으로 보인다
                     .destination(d -> d.toAddresses(to))
                     .content(c -> c.simple(m -> m
-                            .subject(utf8("[InkSight] 비밀번호 재설정 안내"))
-                            .body(b -> b.text(utf8(text(link))).html(utf8(html(link)))))));
+                            .subject(utf8("[InkSight] " + letter.name() + " 안내"))
+                            .body(b -> b.text(utf8(text(letter, link))).html(utf8(html(letter, link)))))));
         } catch (AwsServiceException e) {
             // SES 오류 문장에는 받는 사람 이메일이 들어올 수 있어 코드만 남긴다. 링크도 남기지 않는다
-            log.warn("비밀번호 재설정 메일 발송 실패: SES {} (HTTP {}, 요청 {})",
+            log.warn("{} 메일 발송 실패: SES {} (HTTP {}, 요청 {})", letter.name(),
                     e.awsErrorDetails() == null ? "알 수 없는 오류" : e.awsErrorDetails().errorCode(), e.statusCode(), e.requestId());
         } catch (SdkException e) {
             // SES에 닿지 못했거나 자격 증명(서버의 EC2 역할)이 없다
-            log.warn("비밀번호 재설정 메일 발송 실패: {}", e.getMessage());
+            log.warn("{} 메일 발송 실패: {}", letter.name(), e.getMessage());
         }
     }
 
@@ -79,20 +99,20 @@ public class PasswordMailer {
     }
 
     /** HTML을 못 읽는 메일 앱을 위한 글 */
-    private String text(String link) {
+    private String text(Letter letter, String link) {
         return """
-                InkSight 비밀번호 재설정을 요청하셨습니다.
+                InkSight입니다. %s
 
-                아래 링크에서 새 비밀번호를 정해 주세요. 링크는 %d분 동안만 쓸 수 있고, 한 번 쓰면 못 씁니다.
+                아래 링크를 눌러 %s %s
                 %s
 
-                직접 요청하지 않았다면 이 메일을 무시하세요. 링크를 누르기 전에는 비밀번호가 바뀌지 않습니다.
+                %s
                 이 메일은 발신 전용이라 답장을 받지 않습니다.
-                """.formatted(ResetToken.TTL.toMinutes(), link);
+                """.formatted(letter.intro(), letter.action(), letter.limit(), link, letter.ignore());
     }
 
     /** 표와 인라인 스타일만 쓴다. 메일 앱은 외부 CSS와 스크립트를 무시한다 */
-    private String html(String link) {
+    private String html(Letter letter, String link) {
         String url = HtmlUtils.htmlEscape(link);
         return """
                 <!DOCTYPE html>
@@ -100,11 +120,11 @@ public class PasswordMailer {
                 <table role="presentation" width="100%%" cellpadding="0" cellspacing="0"><tr><td align="center">
                 <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:8px;padding:32px;">
                 <tr><td style="font-size:20px;font-weight:bold;padding-bottom:16px;">Ink<span style="color:#4f46e5;">Sight</span></td></tr>
-                <tr><td style="font-size:15px;line-height:1.6;padding-bottom:8px;">비밀번호 재설정을 요청하셨습니다.<br>아래 버튼을 눌러 새 비밀번호를 정해 주세요.</td></tr>
-                <tr><td align="center" style="padding:24px 0 8px;"><a href="%s" style="display:inline-block;padding:12px 28px;background:#4f46e5;color:#ffffff;text-decoration:none;border-radius:6px;font-size:15px;">비밀번호 재설정</a></td></tr>
-                <tr><td style="font-size:13px;line-height:1.6;color:#667085;padding-top:16px;">링크는 %d분 동안만 쓸 수 있고, 한 번 쓰면 못 씁니다.<br>버튼이 눌리지 않으면 아래 주소를 브라우저에 붙여 넣어 주세요.<br><span style="word-break:break-all;">%s</span></td></tr>
-                <tr><td style="font-size:12px;line-height:1.6;color:#667085;padding-top:24px;">직접 요청하지 않았다면 이 메일을 무시하세요. 링크를 누르기 전에는 비밀번호가 바뀌지 않습니다.<br>이 메일은 발신 전용이라 답장을 받지 않습니다.</td></tr>
+                <tr><td style="font-size:15px;line-height:1.6;padding-bottom:8px;">%s<br>아래 버튼을 눌러 %s</td></tr>
+                <tr><td align="center" style="padding:24px 0 8px;"><a href="%s" style="display:inline-block;padding:12px 28px;background:#4f46e5;color:#ffffff;text-decoration:none;border-radius:6px;font-size:15px;">%s</a></td></tr>
+                <tr><td style="font-size:13px;line-height:1.6;color:#667085;padding-top:16px;">%s<br>버튼이 눌리지 않으면 아래 주소를 브라우저에 붙여 넣어 주세요.<br><span style="word-break:break-all;">%s</span></td></tr>
+                <tr><td style="font-size:12px;line-height:1.6;color:#667085;padding-top:24px;">%s<br>이 메일은 발신 전용이라 답장을 받지 않습니다.</td></tr>
                 </table></td></tr></table></body></html>
-                """.formatted(url, ResetToken.TTL.toMinutes(), url);
+                """.formatted(letter.intro(), letter.action(), url, letter.name(), letter.limit(), url, letter.ignore());
     }
 }
