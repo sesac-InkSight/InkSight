@@ -17,6 +17,14 @@ public record AppProperties(String storagePath, String privateDataPath, String c
     public record Ai(String provider, String serverUrl, Integer timeoutSeconds, Integer concurrency,
                      Double lowConfidence, String serverToken) {
 
+        /** 토큰에 줄바꿈 등이 섞이면 HTTP 클라이언트가 오류 문장에 토큰 값을 그대로 넣어 로그에 남는다. 여기서 먼저 거른다 */
+        public Ai {
+            serverToken = serverToken == null ? null : serverToken.strip();
+            if (serverToken != null && !serverToken.matches("[!-~]*")) {
+                throw new IllegalStateException("AI_SERVER_TOKEN에 쓸 수 없는 글자가 있습니다. 영문, 숫자, 기호만 넣으세요.");
+            }
+        }
+
         public int timeout() {
             return timeoutSeconds == null ? 200 : timeoutSeconds;
         }

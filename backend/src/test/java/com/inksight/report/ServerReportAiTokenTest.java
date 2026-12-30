@@ -95,6 +95,14 @@ class ServerReportAiTokenTest {
     }
 
     @Test
+    void lineBreakAroundTokenIsRemovedAndBadTokenIsRejectedWithoutItsValue() {
+        real(SECRET + "\r\n").draft(1, summary());
+        assertThat(received).containsExactly(List.of(SECRET));
+        assertThatThrownBy(() -> real(SECRET + "\r" + SECRET))
+                .isInstanceOf(IllegalStateException.class).hasMessageNotContaining(SECRET);
+    }
+
+    @Test
     void tokenHeaderSentOnEveryRequest() {
         ServerReportAi ai = real(SECRET);
         ai.draft(1, summary());
