@@ -23,7 +23,7 @@ class InquiryControllerTest {
 
     @Test
     void postSavesInquiryToDatabase() throws Exception {
-        String res = mvc.perform(post("/api/inquiries").contentType(MediaType.APPLICATION_JSON)
+        String res = mvc.perform(post("/api/inquiries").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"category\":\"버그\",\"targetFunc\":\"부호 검토\",\"writer\":\"서울병원\",\"text\":\" 오류가 납니다 \"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber())
@@ -39,7 +39,7 @@ class InquiryControllerTest {
 
     @Test
     void blankTextIsRejected() throws Exception {
-        mvc.perform(post("/api/inquiries").contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"  \"}"))
+        mvc.perform(post("/api/inquiries").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"  \"}"))
                 .andExpect(status().isBadRequest());
     }
 
@@ -49,8 +49,8 @@ class InquiryControllerTest {
         Inquiry i = new Inquiry();
         i.setText("상태 변경 테스트");
         long id = inquiries.save(i).getId();
-        mvc.perform(patch("/api/admin/inquiries/" + id).with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"state\":\"RESOLVED\"}"))
+        mvc.perform(patch("/api/admin/inquiries").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\":" + id + ",\"state\":\"RESOLVED\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.state").value("RESOLVED"));
         assertEquals(InquiryState.RESOLVED, inquiries.findById(id).orElseThrow().getState());
@@ -58,8 +58,8 @@ class InquiryControllerTest {
 
     @Test
     void patchWithoutAdminIsRejected() throws Exception {
-        mvc.perform(patch("/api/admin/inquiries/1").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"state\":\"RESOLVED\"}"))
+        mvc.perform(patch("/api/admin/inquiries").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\":1,\"state\":\"RESOLVED\"}"))
                 .andExpect(status().is4xxClientError());
     }
 }

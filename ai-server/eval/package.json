@@ -1,0 +1,12 @@
+{
+  "name": "inksight-ai-eval",
+  "private": true,
+  "description": "정답 세트로 프롬프트·모델 비교 (Promptfoo)",
+  "scripts": {
+    "eval": "promptfoo eval -c promptfooconfig.yaml",
+    "view": "promptfoo view"
+  },
+  "devDependencies": {
+    "promptfoo": "^0.127.0"
+  }
+}

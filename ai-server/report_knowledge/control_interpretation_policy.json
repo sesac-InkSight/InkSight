@@ -1,0 +1,122 @@
+{
+  "schema_version": "1.0",
+  "policy_version": "v1",
+  "cluster": "control",
+  "cluster_name": "통제와 스트레스 내성",
+  "policy_type": "interpretation_policy",
+  "clinical_review_status": "pending",
+  "entries": [
+    {
+      "policy_id": "CONTROL_POLICY_001",
+      "knowledge_id": "CONTROL_CONTEXT_001",
+      "source_knowledge_version": "v1",
+      "indicator": "EA",
+      "definition_field": "description",
+      "required_paths": [
+        "core.EA",
+        "core.Adj D"
+      ],
+      "conditions": [],
+      "review_requirements": [
+        "EA의 실제 값을 기술한다.",
+        "EA와 Adj D를 함께 검토한다.",
+        "가용자원의 양과 자원 활용의 효율성을 구분한다.",
+        "EB와 Lambda에 따른 해석 제한을 고려한다."
+      ],
+      "interpretation_limits": [
+        "EA의 정의에 자원 활용 효율성을 포함하지 않는다.",
+        "EA만으로 자원 활용의 효율성을 판단하지 않는다.",
+        "EA만으로 적응 수준이나 통제능력을 확정하지 않는다."
+      ],
+      "normative_policy": {
+        "requires_age": true,
+        "automatic_normative_interpretation": false,
+        "thresholds_available": false
+      },
+      "unavailable_policy": "누락된 지표를 추측하지 않고 관련 해석의 제한을 명시한다."
+    },
+    {
+      "policy_id": "CONTROL_POLICY_002",
+      "knowledge_id": "CONTROL_CONTEXT_002",
+      "source_knowledge_version": "v1",
+      "indicator": "EB",
+      "definition_field": "description",
+      "required_paths": [
+        "core.EB.left",
+        "core.EB.right",
+        "core.EA",
+        "core.Adj D"
+      ],
+      "conditions": [
+        {
+          "condition_id": "CONTROL_CONDITION_001",
+          "operator": "or",
+          "items": [
+            {
+              "path": "core.EB.left",
+              "value_type": "nonnegative_numeric",
+              "operator": "eq",
+              "value": 0
+            },
+            {
+              "path": "core.EB.right",
+              "value_type": "nonnegative_numeric",
+              "operator": "eq",
+              "value": 0
+            }
+          ],
+          "on_matched": "EA와 Adj D의 해석에 주의가 필요함을 고려한다.",
+          "on_not_matched": "해당 주의 조건은 충족되지 않았다. 이 사실만으로 EA와 Adj D의 해석 제한이 없다고 판단하지 않는다.",
+          "on_unknown": "사용 가능한 근거만으로 해당 조건의 충족 여부를 판단할 수 없다."
+        }
+      ],
+      "review_requirements": [
+        "EB의 양쪽 구성값을 함께 확인한다.",
+        "서버에서 판단한 조건 결과를 사용한다.",
+        "EA와 Adj D의 해석 가능성을 함께 검토한다."
+      ],
+      "interpretation_limits": [
+        "조건 미충족을 해석의 타당성 확보로 간주하지 않는다.",
+        "한쪽 구성값이 0이라는 이유만으로 정서적 문제나 심리적 혼란을 확정하지 않는다."
+      ],
+      "normative_policy": {
+        "requires_age": false,
+        "automatic_normative_interpretation": false,
+        "thresholds_available": false
+      },
+      "unavailable_policy": "확인할 수 없는 구성값을 추측하지 않는다. 조건 판단 결과와 별도로 결측값에 따른 해석 제한을 유지한다."
+    },
+    {
+      "policy_id": "CONTROL_POLICY_003",
+      "knowledge_id": "CONTROL_CONTEXT_003",
+      "source_knowledge_version": "v1",
+      "indicator": "Lambda",
+      "definition_field": "description",
+      "required_paths": [
+        "core.L",
+        "core.R",
+        "core.EA",
+        "core.Adj D"
+      ],
+      "conditions": [],
+      "review_requirements": [
+        "Lambda를 전체 반응 수 및 EA와 함께 검토한다.",
+        "자극을 단순화하는 반응 경향과 통제능력의 관계를 고려한다.",
+        "상황적 방어와 지속적인 회피적 반응유형을 구분할 필요성을 설명한다.",
+        "반응 수에 따른 EA와 Adj D의 해석 제한을 고려한다."
+      ],
+      "interpretation_limits": [
+        "Lambda만으로 회피적 성향이나 방어적 태도를 확정하지 않는다.",
+        "판단 기준 없이 반응 수가 충분하거나 부족하다고 판단하지 않는다.",
+        "반응 수의 실제 값만으로 해석 제한이 감소했다고 판단하지 않는다."
+      ],
+      "normative_policy": {
+        "requires_age": true,
+        "automatic_normative_interpretation": false,
+        "thresholds_available": false,
+        "response_count_thresholds_available": false
+      },
+      "unavailable_policy": "누락된 지표를 추측하지 않는다. 판단 기준이나 근거가 부족하면 관련 해석의 제한을 명시한다."
+    }
+  ]
+}

@@ -4,7 +4,7 @@
   align-items: center;
   gap: 16px;
   padding: 12px 24px;
-  background: #fff;
+  background: var(--card);
   border-bottom: 1px solid var(--line);
   position: sticky;
   top: 0;
@@ -35,6 +35,10 @@
   padding-left: 14px;
   border-left: 1px solid var(--line);
 }
+.email:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
 .email {
   font-size: 13px;
   color: var(--muted);
@@ -42,7 +46,4 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.email:hover {
-  color: var(--accent);
 }

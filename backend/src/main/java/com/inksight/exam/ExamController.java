@@ -6,7 +6,15 @@ import com.inksight.exam.ExamDtos.PageResult;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/exams")
@@ -42,6 +50,13 @@ public class ExamController {
     @PostMapping("/{id}/record/reopen")
     public ExamDocument reopenRecord(@PathVariable long id) {
         return service.reopenRecord(id);
+    }
+
+    /** 내담자 코드·이름·검사일을 고친다(DB와 검사 기록 파일에 바로 반영). */
+    @PatchMapping("/{id}")
+    public ResponseEntity<Void> update(@PathVariable long id, @Valid @RequestBody ExamDtos.UpdateExamRequest req) {
+        service.update(id, req);
+        return ResponseEntity.ok().build();
     }
 
     @DeleteMapping("/{id}")

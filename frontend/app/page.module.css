@@ -4,6 +4,10 @@
   margin-bottom: 12px;
 }
 
+.newExam {
+  margin-left: auto; /* 검색 줄의 오른쪽 끝 */
+}
+
 .search {
   display: flex;
   gap: 6px;
@@ -20,7 +24,7 @@
   padding: 6px 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fff;
+  background: var(--card);
   cursor: default;
 }
 .progDone {
@@ -80,14 +84,6 @@
   padding: 32px;
 }
 
-.pager {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
 .newForm {
   display: grid;
   grid-template-columns: 1fr 1fr 180px auto;
@@ -113,3 +109,11 @@
   display: flex;
   gap: 6px;
 }
+
+
+/* 새 검사: 이미 있는 내담자 코드 */
+.field input.invalid { border-color: var(--red); }
+.field { position: relative; }
+/* 경고는 칸 아래에 띄워 둔다. 흐름에 넣으면 이 칸만 높아져 다른 칸과 줄이 어긋난다 */
+.field .fieldError { position: absolute; top: 100%; left: 0; margin: 3px 0 0; white-space: nowrap; color: var(--red); font-size: 12.5px; font-weight: 600; }
+.withError { padding-bottom: 28px; } /* 경고가 들어갈 자리 */

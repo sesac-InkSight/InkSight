@@ -1,59 +1,127 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import AiLimitNote from "@/components/AiLimitNote";
+import AiProgress from "@/components/AiProgress";
 import { useToast } from "@/components/Toast";
+import { askNotifyPermission, notify } from "@/lib/notify";
 import { api } from "@/lib/api";
+import { buildPayload } from "@/lib/summaryEdits";
+import { useLeaveWarning } from "@/lib/useLeaveWarning";
 import styles from "./analysis.module.css";
 
 const KEY_BOXES = [
-  ["핵심", ["R", "L", "EB", "EA", "D", "Adj D"]],
-  ["중재", ["XA%", "WDA%", "X+%", "X-%", "P"]],
-  ["정서", ["FC:CF+C", "SumC':WSumC", "Afr", "Blends:R"]],
-  ["대인관계", ["COP", "AG", "GHR:PHR", "Pure H", "Isol Index"]],
-  ["특수지표", ["S-CON", "PTI", "DEPI", "CDI", "HVI", "OBS"]],
+  ["핵심", "core", ["R", "L", "EB", "EA", "D", "Adj D"]],
+  ["중재", "mediation", ["XA%", "WDA%", "X+%", "X-%", "P"]],
+  ["정서", "affect", ["FC:CF+C", "SumC':WSumC", "Afr", "Blends:R"]],
+  ["대인관계", "interpersonal", ["COP", "AG", "GHR:PHR", "Pure H", "Iso Index"]],
+  ["특수지표", "specialIndices", ["S-CON", "PTI", "DEPI", "CDI", "HVI", "OBS"]],
 ];
 
 const GROUPS = [
-  ["핵심 (Core)", ["R", "L", "EB", "EA", "EBPer", "eb", "es", "D", "Adj es", "Adj D", "FM", "m", "SumC'", "SumT", "SumV", "SumY"]],
-  ["관념 (Ideation)", ["a:p", "Ma:Mp", "2AB+Art+Ay", "MOR", "Sum6", "Lv2", "WSum6", "M-", "Mnone"]],
-  ["정서 (Affect)", ["FC:CF+C", "Pure C", "SumC':WSumC", "Afr", "S", "Blends:R", "CP"]],
-  ["중재 (Mediation)", ["XA%", "WDA%", "X-%", "S-", "P", "X+%", "Xu%"]],
-  ["처리 (Processing)", ["Zf", "ZSum", "Zest", "Zd", "W:D:Dd", "W:M", "PSV", "DQ+", "DQv"]],
-  ["대인관계 (Interpersonal)", ["COP", "AG", "GHR:PHR", "a:p", "Food", "SumT", "Human Cont", "Pure H", "PER", "Isol Index"]],
-  ["자기지각 (Self-perception)", ["3r+(2)/R", "Fr+rF", "SumV", "FD", "An+Xy", "MOR", "H:(H)+Hd+(Hd)"]],
-  ["특수지표", ["PTI", "DEPI", "CDI", "S-CON", "HVI", "OBS"]],
+  ["핵심 (Core)", "core", ["R", "L", "EB", "EA", "EBPer", "eb", "es", "D", "Adj es", "Adj D", "FM", "m", "SumC'", "SumT", "SumV", "SumY"]],
+  ["관념 (Ideation)", "ideation", ["a:p", "Ma:Mp", "2AB+Art+Ay", "MOR", "Sum6", "Lv2", "WSum6", "M-", "Mnone"]],
+  ["정서 (Affect)", "affect", ["FC:CF+C", "Pure C", "SumC':WSumC", "Afr", "S", "Blends:R", "CP"]],
+  ["중재 (Mediation)", "mediation", ["XA%", "WDA%", "X-%", "S-", "P", "X+%", "Xu%"]],
+  ["처리 (Processing)", "processing", ["Zf", "Zd", "W:D:Dd", "W:M", "PSV", "DQ+", "DQv"]],
+  ["대인관계 (Interpersonal)", "interpersonal", ["COP", "AG", "GHR:PHR", "a:p", "Food", "SumT", "Human Cont", "Pure H", "PER", "Iso Index"]],
+  ["자기지각 (Self-perception)", "selfPerception", ["3r+(2)/R", "Fr+rF", "SumV", "FD", "An+Xy", "H:(H)+Hd+(Hd)"]],
+  ["특수지표", "specialIndices", ["PTI", "DEPI", "CDI", "S-CON", "HVI", "OBS"]],
 ];
 
-const isPositive = (v) => typeof v === "string" && (v.includes("(해당)") || v === "해당");
+const isPositive = (v) => v?.positive === true;
+
+// 값 표시: {left, right} → "7:4", 특수지표 → "음성 (4개 일치)", 목록 → "W, D"
+const fmt = (v) =>
+  v === null || v === undefined ? "-"
+  : Array.isArray(v) ? v.join(", ")
+  : typeof v !== "object" ? String(v)
+  : "left" in v ? `${v["left"]}:${v["right"]}`
+  : "positive" in v ? (v["positive"] ? "양성" : "음성") + (v["score"] != null ? ` (${v["score"]}개 일치)` : "")
+  : Object.entries(v).map(([a, b]) => `${a} ${b}`).join(", ");
+
+const fmtKey = (v) =>
+  v instanceof Object && "positive" in v
+    ? v["score"] != null ? `${v["score"]}${v["positive"] ? " (해당)" : ""}` : v["positive"] ? "해당" : "해당 없음"
+    : fmt(v);
 
 // ② 구조적 요약. 프로그램이 계산한 값이며, 임상심리사가 값을 직접 고칠 수 있다.
 export default function SummarySection({ doc, setDoc, busy, run }) {
   const toast = useToast();
   const [full, setFull] = useState(false);
   const [edits, setEdits] = useState({});
+  const [drafting, setDrafting] = useState(null); // 보고서 초안 작성을 시작한 시각. 진행 창을 띄운다
   const summary = doc.summary;
   const editing = doc.state === "SUMMARY";
   const reached = summary && ["SUMMARY", "REPORT", "COMPLETE"].includes(doc.state);
 
   useEffect(() => {
-    setEdits(summary ? { ...summary.overrides } : {});
+    setEdits({});
   }, [summary]);
 
-  const value = (k) => (summary.overrides?.[k] ?? summary.values?.[k]);
-  const dirty = summary && JSON.stringify(edits) !== JSON.stringify(summary.overrides || {});
+  const dirty = Object.keys(edits).length > 0;
+  useLeaveWarning(editing && dirty, "저장하지 않은 고친 값이 있습니다. 저장하지 않고 이동할까요?");
+
+  const payload = () => buildPayload(edits, summary);
 
   const saveEdits = () =>
     run(async () => {
-      setDoc(await api.saveSummary(doc.id, edits));
+      setDoc(await api.saveSummary(doc.id, payload(), doc.recordVersion));
       toast("고친 값을 저장했습니다.");
     });
 
-  const confirm = () =>
-    run(async () => {
-      if (dirty) await api.saveSummary(doc.id, edits);
-      setDoc(await api.confirmSummary(doc.id));
+  const confirm = () => {
+    askNotifyPermission(); // 다른 탭에서 기다려도 끝나면 알려 줄 수 있게 허용을 묻는다
+    const drafted = () => notify("보고서 초안이 만들어졌습니다", "화면에서 확인해 주세요.");
+    return run(async () => {
+      let seen = doc.recordVersion;
+      let updated;
+      try {
+        if (dirty) {
+          const saved = await api.saveSummary(doc.id, payload(), seen);
+          setDoc(saved); // 초안 작성이 실패해도 다시 누를 수 있게 새 번호를 갖는다
+          seen = saved.recordVersion;
+        }
+        setDrafting(Date.now());
+        updated = await api.confirmSummary(doc.id, seen);
+      } catch (e) {
+        // 서버는 초안을 만들었는데 응답만 못 받았을 수 있다. 다음 단계로 넘어가 있으면 그 상태를 보여 준다.
+        // 아직 이 단계면 화면의 고친 값이 지워지지 않게 그대로 둔다.
+        const latest = await api.getAnalysis(doc.id).catch(() => null);
+        if (!latest || latest.state === "SUMMARY") {
+          notify("보고서 초안을 만들지 못했습니다", "화면에서 확인해 주세요.");
+          throw e;
+        }
+        drafted();
+        setDoc(latest);
+        toast("이미 만들어진 보고서 초안을 불러왔습니다.");
+        return;
+      } finally {
+        setDrafting(null);
+      }
+      setDoc(updated);
       toast("점수를 확정했습니다. 보고서 초안을 만들었습니다.");
+      drafted();
     });
+  };
+
+  const overriddenCells = summary?.overridden || [];
+  const reset = () => {
+    if (!window.confirm("직접 고친 값을 모두 버리고 부호로 다시 계산합니다. 계속할까요?")) return;
+    run(async () => {
+      setDoc(await api.resetSummary(doc.id, doc.recordVersion));
+      toast("계산값으로 되돌렸습니다.");
+    });
+  };
+
+  // 저장해 둔 직접 고친 값의 이름 옆 표시
+  const mark = (category, k) =>
+    overriddenCells.includes(`${category}.${k}`) && (
+      <>
+        {" "}
+        <span role="img" aria-label="직접 고친 값" title="직접 고친 값">✎</span>
+      </>
+    );
 
   const reopen = () => {
     if (!window.confirm("점수를 다시 고칩니다. 점수를 다시 확정하면 보고서 초안을 새로 만들고, 지금 고친 보고서 글은 바뀝니다." +
@@ -62,33 +130,42 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
     run(async () => setDoc(await api.reopenSummary(doc.id)));
   };
 
-  const cell = (k) => {
-    const original = summary.values?.[k];
-    const overridden = summary.overrides?.[k] !== undefined;
-    if (editing && full) {
-      const shown = edits[k] ?? "";
+  const cell = (category, k, group) => {
+    const original = summary[category]?.[k];
+    const value = edits[category]?.[k] ?? original; // 저장 전에 고친 값은 접은 표에도 보인다
+    const overridden = edits[category]?.[k] !== undefined || overriddenCells.includes(`${category}.${k}`);
+    if (editing && full && (!(original instanceof Object) || "left" in original)) {
+      const shown = edits[category]?.[k] ?? "";
       return (
         <input
-          className={`${styles.vInput} ${edits[k] !== undefined && edits[k] !== "" ? styles.edited : ""}`}
+          className={`${styles.vInput} ${overridden ? styles.edited : ""}`}
+          aria-label={`${group} ${k}${overridden ? ", 고친 값" : ""}`}
           value={shown}
-          placeholder={String(original ?? "")}
+          placeholder={fmt(original)}
+          disabled={busy} // 저장·확정 중 넣은 값은 응답이 오면 지워지므로 막는다
           onChange={(e) => {
-            const next = { ...edits };
-            if (e.target.value === "") delete next[k];
-            else next[k] = e.target.value;
+            const next = { ...edits, [category]: { ...edits[category] } };
+            if (e.target.value === "") delete next[category][k];
+            else next[category][k] = e.target.value;
+            if (Object.keys(next[category]).length === 0) delete next[category];
             setEdits(next);
           }}
         />
       );
     }
     return (
-      <span className={`${styles.v} ${isPositive(value(k)) ? styles.yes : ""} ${overridden ? styles.edited : ""}`} title={overridden ? `계산값 ${original}` : undefined}>
-        {String(value(k) ?? "-")}
+      <span className={`${styles.v} ${isPositive(original) ? styles.yes : ""} ${overridden ? styles.edited : ""}`} title={original?.met?.length ? `일치한 항목\n${original.met.join("\n")}` : undefined}>
+        {full ? fmt(value) : fmtKey(value)}
+        {overridden && <span className="sr-only"> (고친 값)</span>}
       </span>
     );
   };
 
   return (
+    <>
+    {drafting && (
+      <AiProgress title="AI가 보고서 초안을 작성하고 있습니다" since={drafting} />
+    )}
     <section
       id="summary"
       data-locked={reached ? undefined : "1"}
@@ -114,23 +191,21 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
 
       {reached && (
         <div className={styles.secB}>
-          {summary.notes?.length > 0 && (
+          {summary["note"] && (
             <ul className={styles.notes}>
-              {summary.notes.map((n, i) => (
-                <li key={i}>{n}</li>
-              ))}
+              <li>{summary["note"]}</li>
             </ul>
           )}
 
           {!full && (
             <div className={styles.keyRow}>
-              {KEY_BOXES.map(([title, keys]) => (
+              {KEY_BOXES.map(([title, category, keys]) => (
                 <div key={title} className={styles.kbox}>
                   <h5>{title}</h5>
                   {keys.map((k) => (
                     <div key={k} className={styles.kv}>
-                      <span>{k}</span>
-                      {cell(k)}
+                      <span>{k}{mark(category, k)}</span>
+                      {cell(category, k, title)}
                     </div>
                   ))}
                 </div>
@@ -142,19 +217,19 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
             <>
               {editing && (
                 <p className="ex" style={{ margin: "0 0 10px" }}>
-                  확정한 부호를 세어 계산한 전체 표입니다. 칸에 값을 넣으면 계산값 대신 그 값을 씁니다(빈 칸은 계산값). 고친 값은
-                  노란색으로 표시됩니다.
+                  확정한 부호를 세어 계산한 전체 표입니다. 칸에 값을 넣으면 계산값 대신 그 값을 씁니다. 고친 값은 노란색이고,
+                  저장한 뒤에는 이름 옆에 ✎ 표시가 붙습니다.
                 </p>
               )}
-              <UpperTables upper={summary.values["상단부"]} />
+              <UpperTables upper={summary} />
               <div className={styles.sheet}>
-                {GROUPS.map(([title, keys]) => (
+                {GROUPS.map(([title, category, keys]) => (
                   <div key={title} className={styles.sb}>
                     <h6>{title}</h6>
                     {keys.map((k) => (
                       <div key={k} className={styles.p}>
-                        <span>{k}</span>
-                        {cell(k)}
+                        <span>{k}{mark(category, k)}</span>
+                        {cell(category, k, title)}
                       </div>
                     ))}
                   </div>
@@ -169,7 +244,14 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
         <div className={styles.secF}>
           {editing ? (
             <>
-              <span className={styles.note}>점수를 확정하면 AI가 아래에 보고서 초안을 작성합니다.</span>
+              <span className={styles.note}>
+                점수를 확정하면 AI가 아래에 보고서 초안을 작성합니다. <AiLimitNote feature="report" doc={doc} />
+              </span>
+              {overriddenCells.length > 0 && (
+                <button className="btn sm" disabled={busy} onClick={reset}>
+                  계산값으로 되돌리기
+                </button>
+              )}
               {dirty && (
                 <button className="btn sm" disabled={busy} onClick={saveEdits}>
                   고친 값 저장
@@ -192,6 +274,7 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
         </div>
       )}
     </section>
+    </>
   );
 }
 
@@ -200,12 +283,27 @@ function Pairs({ title, map, cols = 1 }) {
     <div className={styles.sb}>
       <h6>{title}</h6>
       <div className={styles.pairGrid} style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
-        {Object.entries(map || {}).map(([k, v]) => (
-          <div key={k} className={styles.p}>
-            <span>{k}</span>
-            <span className={styles.v}>{String(v)}</span>
-          </div>
-        ))}
+        {Object.entries(map || {}).map(([k, v]) =>
+          // 안에 항목이 더 있는 값(location 의 DQ 등)은 하위 항목을 한 줄씩 들여 써서 보여준다
+          v instanceof Object && !Array.isArray(v) && !("left" in v) && !("positive" in v) ? (
+            <div key={k} style={{ gridColumn: "1 / -1" }}>
+              <div className={styles.p}>
+                <span>{k}</span>
+              </div>
+              {Object.entries(v).map(([sk, sv]) => (
+                <div key={sk} className={styles.p} style={{ paddingLeft: 12 }}>
+                  <span>{sk}</span>
+                  <span className={styles.v}>{fmt(sv)}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div key={k} className={styles.p}>
+              <span>{k}</span>
+              <span className={styles.v}>{fmt(v)}</span>
+            </div>
+          )
+        )}
       </div>
     </div>
   );
@@ -213,13 +311,13 @@ function Pairs({ title, map, cols = 1 }) {
 
 function UpperTables({ upper }) {
   if (!upper) return null;
-  const fq = upper["형태질"] || {};
+  const determinants = upper["determinants"] || {};
+  const fq = upper["fq"] || {};
   const groups = Object.keys(fq);
   const levels = groups.length ? Object.keys(fq[groups[0]]) : [];
   return (
     <div className={styles.upper}>
-      <Pairs title="반응영역" map={upper["반응영역"]} />
-      <Pairs title="발달질 (DQ)" map={upper["발달질"]} />
+      <Pairs title="반응영역" map={upper["location"]} />
       <div className={styles.sb}>
         <h6>형태질</h6>
         <table className={styles.ftab}>
@@ -242,14 +340,37 @@ function UpperTables({ upper }) {
             ))}
           </tbody>
         </table>
-        <h6 style={{ marginTop: 10 }}>혼합반응</h6>
-        <div className="ex">{upper["혼합반응"]?.length ? upper["혼합반응"].join(", ") : "없음"}</div>
-        <h6 style={{ marginTop: 10 }}>쌍반응 (2)</h6>
-        <div className="ex">{upper["쌍반응"]}</div>
       </div>
-      <Pairs title="단일 결정인" map={upper["단일 결정인"]} cols={2} />
-      <Pairs title="반응내용" map={upper["반응내용"]} cols={3} />
-      <Pairs title="특수점수" map={upper["특수점수"]} cols={2} />
+      <div className={styles.sb}>
+        <h6>결정인</h6>
+        <div className="ex" style={{ margin: "6px 0 2px", fontWeight: 600 }}>혼합</div>
+        {determinants["blends"]?.length ? (
+          determinants["blends"].map((b, i) => (
+            <div key={i} className={styles.p}>
+              <span>{b}</span>
+            </div>
+          ))
+        ) : (
+          <div className="ex">없음</div>
+        )}
+        <div className="ex" style={{ margin: "10px 0 2px", fontWeight: 600 }}>단일</div>
+        <div className={styles.pairGrid} style={{ gridTemplateColumns: "repeat(2, 1fr)" }}>
+          {Object.entries(determinants["single"] || {}).map(([k, v]) => (
+            <div key={k} className={styles.p}>
+              <span>{k}</span>
+              <span className={styles.v}>{fmt(v)}</span>
+            </div>
+          ))}
+        </div>
+        <div className="ex" style={{ margin: "10px 0 2px", fontWeight: 600 }}>쌍반응</div>
+        <div className={styles.p}>
+          <span>(2)</span>
+          <span className={styles.v}>{fmt(determinants["pair"])}</span>
+        </div>
+      </div>
+      <Pairs title="반응내용" map={upper["contents"]} cols={3} />
+      <Pairs title="접근방식" map={upper["approach"]} cols={1} />
+      <Pairs title="특수점수" map={upper["specialScores"]} cols={2} />
     </div>
   );
 }

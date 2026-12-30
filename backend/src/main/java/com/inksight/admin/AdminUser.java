@@ -13,11 +13,11 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * 계정(테이블 정의서의 USER). 관리자(ADMIN)와 임상심리사(USER)가 함께 들어 있다. 임상심리사는 이메일을 login_id로 쓴다. USER는 DB 예약어라 테이블 이름은 users로 둔다.
- * 정의서의 로그인 아이디 컬럼 id는 PK와 헷갈리지 않게 login_id로 둔다.
+ * 계정(테이블 정의서의 USER). 관리자(ADMIN)와 임상심리사(USER)가 함께 들어 있다. user는 H2에서 예약어라 application.yml에서 허용해 둔다.
+ * 로그인할 때 쓰는 값은 email 칸에 둔다. 임상심리사는 이메일, 관리자는 이메일이 아닌 아이디다.
  */
 @Entity
-@Table(name = "users")
+@Table(name = "user")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -31,31 +31,31 @@ public class AdminUser {
     @Column(name = "user_id")
     private Long id;
 
-    @Column(name = "login_id", nullable = false, unique = true, length = 45)
-    private String loginId;
+    @Column(nullable = false, unique = true, length = 255)
+    private String email;
 
     /** bcrypt 해시. 원문은 저장하지 않는다. */
     @Column(nullable = false, length = 255)
     private String password;
 
     /** ADMIN 또는 USER(임상심리사) */
-    @Column(nullable = false, length = 45)
-    private String role = ROLE_ADMIN;
+    @Column(nullable = false, length = 20)
+    private String role = ROLE_USER;
 
     /** 소속 병원(테이블 정의서의 work). 선택 */
     @Column(length = 100)
     private String work;
 
-    /** 비밀번호 찾기로 받은 임시 비밀번호로 바뀐 상태. 로그인하면 비밀번호 변경 화면으로 보낸다. */
-    @Column(name = "temp_password")
-    private Boolean tempPassword;
-
-    public boolean isUsingTempPassword() {
-        return Boolean.TRUE.equals(tempPassword);
-    }
-
     @Column(name = "enroll_at", nullable = false)
     private LocalDateTime enrollAt;
+
+    /** 가입하며 이용약관과 개인정보 수집·이용에 동의한 때. 관리자와 예전 계정은 null */
+    @Column(name = "terms_agreed_at")
+    private LocalDateTime termsAgreedAt;
+
+    /** 가입 인증 메일의 링크를 아직 누르지 않았다. inksight.email-verification을 켠 동안에는 로그인할 수 없다 */
+    @Column(name = "email_pending", nullable = false)
+    private boolean emailPending;
 
     @PrePersist
     void onCreate() {

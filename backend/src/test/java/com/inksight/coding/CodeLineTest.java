@@ -10,6 +10,23 @@ import org.junit.jupiter.api.Test;
 /** 부호 규칙 시험. 근거는 로르샤하 워크북 쪽수로 적는다. */
 class CodeLineTest {
 
+    @Test
+    void readsAreaNumbersAndSeparatedQualitySymbols() {
+        for (String input : java.util.List.of("D1o Mao A", "D1 o Ma o A")) {
+            CodeLine code = CodeLine.parse(input);
+            assertEquals("D", code.location);
+            assertEquals("D1", code.areaCode);
+            assertEquals("o", code.dq);
+            assertEquals("o", code.fq);
+            assertEquals("D1o Mao A", code.format());
+        }
+        assertEquals("Dd99v CFo Na", CodeLine.parse("Dd99 v CF o Na").format());
+        assertEquals("WSo Fo A 1.0", CodeLine.parse("WS o F o A 1.0").format());
+        assertEquals("D1o Ma.FCo A", CodeLine.parse("D1 o Ma.FC o A").format());
+        assertThrows(CodeLine.CodeFormatException.class, () -> CodeLine.parseForCalculation("D1 Fo A"));
+        assertThrows(CodeLine.CodeFormatException.class, () -> CodeLine.parseForCalculation("D1o F A"));
+    }
+
     private static void ok(String card, String code) {
         assertDoesNotThrow(() -> CodeLine.parse(code).validateFor(card), code);
     }
@@ -77,5 +94,52 @@ class CodeLineTest {
     void popularMayHaveMinusFormQuality() {
         // 교육용 매뉴얼 정답 부호에 P이면서 형태질 -인 예가 있어 막지 않는다
         ok("III", "D+ Mp- 2 H,Cg P 3.0 PHR");
+    }
+
+    @Test
+    void zOnlyWhenOrganized() {
+        // 결정도 Z: Do·흰 공간 없는 Dd o에는 Z가 없다. 흰 공간을 함께 쓴 DSo는 ZS가 될 수 있다(워크북 정답 78)
+        bad("I", "Do Fo A 4.0");
+        ok("II", "DSo FDo An 4.5 DV1");
+        ok("II", "Dd+ mpu Hh 3.0");
+    }
+
+    @Test
+    void colorNamingStandsAlone() {
+        ok("VIII", "Wv Cn Art");
+        bad("VIII", "Wv Cn.CF Art");
+    }
+
+    @Test
+    void contamExcludesOtherCombinationScores() {
+        ok("VI", "Do Fu (A) CONTAM");
+        bad("VI", "Do Fu (A) CONTAM INCOM1");
+    }
+
+    @Test
+    void colorProjectionHasNoChromaticDeterminant() {
+        ok("IV", "D+ ma.YFo Fi 2.5 CP");
+        bad("IV", "Wo FCo A 2.0 CP");
+    }
+
+    @Test
+    void workbookLevelNotationIsAccepted() {
+        // 워크북 124쪽 첫 줄처럼 수준 1을 숫자 없이 적어도 받고, 서비스 표기로 저장한다
+        ok("VI", "Wo Fo (A) 2.5 MOR,DV");
+        assertEquals("Wo Fo (A) 2.5 MOR DV1", CodeLine.parse("Wo Fo (A) 2.5 MOR,DV").format());
+        assertEquals(java.util.List.of("DR1", "INCOM1", "FABCOM1"),
+                CodeLine.parse("Do Fo A DR INC FAB").specials);
+        assertEquals(java.util.List.of("DV2", "DR2", "INCOM2", "FABCOM2"),
+                CodeLine.parse("Do Fo A DV2 DR2 INC2 FAB2").specials);
+        // 같은 것을 두 표기로 적으면 하나만 남는다
+        assertEquals(java.util.List.of("DV1"), CodeLine.parse("Do Fo A DV DV1").specials);
+        bad("I", "Do Fo A DV3");
+    }
+
+    @Test
+    void workbookWhiteSpaceNotationIsAccepted() {
+        // 화면과 워크북은 흰 공간 영역을 DS5, DdS26처럼 적는다. 서비스 표기(D5S)로 저장한다
+        assertEquals("D5So Fo A", CodeLine.parse("DS5o Fo A").format());
+        assertEquals("Dd26S+ Fo A", CodeLine.parse("DdS26 + Fo A").format());
     }
 }

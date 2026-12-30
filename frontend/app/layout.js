@@ -1,19 +1,50 @@
+import localFont from "next/font/local";
 import "./globals.css";
+import LegalLink from "@/components/LegalLink";
 import { ToastProvider } from "@/components/Toast";
+import AuthGate from "@/components/AuthGate";
+import EnvWarning from "@/components/EnvWarning";
 import InquiryWidget from "@/components/InquiryWidget";
 
+// 글꼴 파일을 빌드 때 함께 묶어 미리 내려받게 한다. 글꼴이 바뀔 때 글자가 출렁이는 것도 줄인다
+const pretendard = localFont({
+  src: "../public/fonts/Pretendard.woff2",
+  weight: "45 920", // 가변 글꼴이라 굵기를 한 파일로 다 쓴다
+  display: "swap",
+  variable: "--font-pretendard",
+});
+
+// 부호·점수처럼 자리를 맞춰 보여 줄 값에 쓰는 고정폭 글꼴
+const sfMono = localFont({
+  src: "../public/fonts/SFMono.otf",
+  weight: "400",
+  display: "swap",
+  variable: "--font-sfmono",
+});
+
 export const metadata = {
-  title: "InkSight · 로르샤흐 검사 결과지 작성",
+  // 화면마다 title을 주면 "화면 이름 · InkSight"가 된다. 처음 화면은 default를 쓴다
+  title: { default: "InkSight · 로르샤흐 검사 결과지 작성", template: "%s · InkSight" },
   description: "로르샤흐 검사 기록, 부호화 검토, 구조적 요약, 보고서 초안 작성",
 };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="ko">
+    <html lang="ko" className={`${pretendard.variable} ${sfMono.variable}`}>
       <body>
+        <a href="#main" className="skip">
+          본문으로 건너뛰기
+        </a>
         <ToastProvider>
-          {children}
+          <AuthGate>{children}</AuthGate>
           <InquiryWidget />
+          <footer style={{ textAlign: "center", padding: "16px 0", fontSize: 12 }}>
+            <LegalLink doc="terms">이용약관</LegalLink> ·{" "}
+            <LegalLink doc="privacy">
+              <strong>개인정보 처리방침</strong>
+            </LegalLink>
+          </footer>
+          <EnvWarning />
         </ToastProvider>
       </body>
     </html>

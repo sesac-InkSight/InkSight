@@ -12,11 +12,12 @@ import org.springframework.stereotype.Component;
  * 문장은 팀이 직접 쓴 것이며 해석서 문장을 옮기지 않았다. 흐름 시험용이다.
  */
 @Component
-@ConditionalOnProperty(prefix = "inksight.ai", name = "provider", havingValue = "dummy", matchIfMissing = true)
+// 보고서 AI는 부호 AI와 따로 켠다(inksight.ai.report-provider). 보고서 담당이 AI 서버를 연결하기 전까지 더미
+@ConditionalOnProperty(prefix = "inksight.ai", name = "report-provider", havingValue = "dummy", matchIfMissing = true)
 public class DummyReportAi implements ReportAi {
 
     @Override
-    public Draft draft(Map<String, Object> s) {
+    public Draft draft(long examId, Map<String, Object> s) {
         List<String> sentences = new ArrayList<>();
         Map<String, String> basis = new LinkedHashMap<>();
 
@@ -76,7 +77,12 @@ public class DummyReportAi implements ReportAi {
             sentences.add("구조적 요약에서 두드러지게 벗어난 수치는 보이지 않습니다.");
         }
         sentences.add("이상의 소견은 가설이며 다른 검사 결과와 임상 면담을 종합하여 판단해야 합니다.");
-        return new Draft(String.join(" ", sentences), basis);
+        return new Draft(
+                String.join(" ", sentences),
+                basis,
+                "dummy",
+                null
+        );
     }
 
     private static Double num(Object o) {

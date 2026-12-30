@@ -1,29 +1,7 @@
-/* 중요도별 색: 1 긴급(빨강), 2 중요(주황), 3 일반(보라), 4 참고(회색) */
+/* 색은 중요도에 따라 globals.css의 .tone-N이 정한다 */
 .band {
-  --tone: var(--accent);
-  --tone-bg: var(--accent-bg);
   background: var(--tone-bg);
   border-bottom: 1px solid color-mix(in srgb, var(--tone) 20%, transparent);
-}
-
-.p1 {
-  --tone: var(--red);
-  --tone-bg: var(--red-bg);
-}
-
-.p2 {
-  --tone: var(--warn);
-  --tone-bg: var(--warn-bg);
-}
-
-.p3 {
-  --tone: var(--accent);
-  --tone-bg: var(--accent-bg);
-}
-
-.p4 {
-  --tone: var(--muted);
-  --tone-bg: #eef0f3;
 }
 
 .inner {

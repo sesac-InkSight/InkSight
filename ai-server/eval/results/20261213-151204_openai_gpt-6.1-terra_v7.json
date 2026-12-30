@@ -1,0 +1,5300 @@
+{
+ "meta": {
+  "at": "2026-12-13T15:12:04",
+  "provider": "openai",
+  "model": "gpt-6.1-terra",
+  "effort": "medium",
+  "prompt_version": 7,
+  "prompt_fingerprint": "b5446b22bdd6",
+  "gold_ids": [
+   "wb001",
+   "wb004",
+   "wb008",
+   "wb012",
+   "wb016",
+   "wb020",
+   "wb024",
+   "wb027",
+   "wb031",
+   "wb035",
+   "wb039",
+   "wb043",
+   "wb047",
+   "wb050",
+   "wb054",
+   "wb058",
+   "wb062",
+   "wb066",
+   "wb070",
+   "wb073",
+   "wb077",
+   "wb081",
+   "wb085",
+   "wb089",
+   "wb093",
+   "wb096",
+   "wb100",
+   "wb104",
+   "wb108",
+   "wb112",
+   "wb116",
+   "wb119",
+   "wb123",
+   "wb127",
+   "wb131",
+   "wb135",
+   "wb139",
+   "wb142",
+   "wb146",
+   "wb150",
+   "wb154",
+   "wb158",
+   "wb162",
+   "wb165",
+   "wb169",
+   "wb173",
+   "wb177",
+   "wb181",
+   "wb185",
+   "wb188",
+   "wb192",
+   "wb196",
+   "wb200",
+   "wb204",
+   "wb208",
+   "wb211",
+   "wb215",
+   "wb219",
+   "wb223",
+   "wb227"
+  ],
+  "note": "v7 모델 비교 기준 terra medium 1/2"
+ },
+ "metrics": {
+  "n": 60,
+  "failed": 0,
+  "exact_match": 0.167,
+  "field_accuracy": {
+   "dq": 0.9,
+   "det": 0.583,
+   "fq": 0.767,
+   "pair": 0.95,
+   "cont": 0.567,
+   "p": 0.967,
+   "z": 0.933,
+   "sp": 0.783,
+   "s": 1.0,
+   "cont1": 0.7
+  },
+  "prf": {
+   "det": {
+    "precision": 0.753,
+    "recall": 0.745,
+    "f1": 0.749
+   },
+   "cont": {
+    "precision": 0.723,
+    "recall": 0.714,
+    "f1": 0.719
+   },
+   "sp": {
+    "precision": 0.789,
+    "recall": 0.6,
+    "f1": 0.682
+   }
+  },
+  "kappa": {
+   "dq": 0.841,
+   "fq": 0.668,
+   "z": 0.893,
+   "s": 1.0
+  },
+  "calibration": [
+   {
+    "range": "0.00~0.50",
+    "n": 12,
+    "exact": 0.083
+   },
+   {
+    "range": "0.50~0.70",
+    "n": 26,
+    "exact": 0.115
+   },
+   {
+    "range": "0.70~0.85",
+    "n": 13,
+    "exact": 0.154
+   },
+   {
+    "range": "0.85~1.00",
+    "n": 9,
+    "exact": 0.444
+   }
+  ],
+  "low_confidence_threshold": null,
+  "seconds": {
+   "p50": 13.91,
+   "p95": 24.5,
+   "p99": 26.95,
+   "max": 26.95,
+   "wall": 182.2
+  },
+  "usage": {
+   "input": 39150,
+   "output": 46096,
+   "cache_read": 346840,
+   "cache_write": 0
+  },
+  "attempts": {
+   "1": 60
+  },
+  "cost_usd": {
+   "total": 0.287,
+   "per_response": 0.00478
+  },
+  "top_errors": [
+   [
+    "cont@VIII",
+    6
+   ],
+   [
+    "det@II",
+    5
+   ],
+   [
+    "det@X",
+    4
+   ],
+   [
+    "cont@IX",
+    3
+   ],
+   [
+    "sp@X",
+    3
+   ],
+   [
+    "cont@IV",
+    3
+   ],
+   [
+    "det@VII",
+    3
+   ],
+   [
+    "sp@VII",
+    3
+   ],
+   [
+    "det@I",
+    3
+   ],
+   [
+    "cont@VI",
+    3
+   ]
+  ],
+  "review": {
+   "fix_per_response": 1.55,
+   "at_most_one_fix": 0.567,
+   "item_accuracy": 0.828,
+   "flagged_per_response": 1.483,
+   "missed_wrong_per_response": 0.867,
+   "flag_recall": 0.441,
+   "flag_precision": 0.461,
+   "alt_fixes_wrong": 0.258,
+   "fix_after_alt_per_response": 1.15
+  },
+  "fq_table": {
+   "used": 44,
+   "of": 60,
+   "accuracy_when_used": 0.795,
+   "accuracy_ai_only": 0.688
+  },
+  "popular_list": {
+   "of": 60,
+   "p_accuracy_list": 0.967,
+   "p_accuracy_model_only": 0.917
+  },
+  "errors_by_kind": {
+   "wrong": 50,
+   "rule_violation": 0,
+   "semantic": 50,
+   "rule_violation_rate": 0.0,
+   "top_rule_issues": []
+  }
+ },
+ "rows": [
+  {
+   "id": "wb001",
+   "card": "I",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "F"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "Bt"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.94,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "F"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "Bt"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": false,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": true,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 5.019813899998553,
+   "attempts": 1,
+   "usage": {
+    "input": 6153,
+    "output": 322,
+    "cache_read": 0,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘상록수’, ‘가문비나무처럼 생긴 상록수’ 하나이며 정해진 모양이 있어 DQ o.\n2. 움직임: 언급 없음.\n3. 유채색: 언급 없음.\n4. 무채색: 언급 없음.\n5. 음영·질감: 언급 없음.\n6. 입체·반사: 언급 없음. 모양을 근거로 F.\n7. 내용: 나무이므로 Bt. 가문비나무에 대응하는 표 항목은 ‘나무(전나무)’.\n8. 조직화: Dd의 단일 대상이므로 Z 없음. DV, DR, INCOM, FABCOM, CONTAM, ALOG 및 AB, AG, COP, MOR, PER, CP의 근거 없음. 반복 여부를 판단할 앞 반응도 없음.",
+   "fq_item": "나무(전나무)",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [],
+   "alternatives": [],
+   "alt_correct": {}
+  },
+  {
+   "id": "wb004",
+   "card": "II",
+   "pred": {
+    "dq": "+",
+    "det": [
+     "ma"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "Hh"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.66,
+   "gold": {
+    "dq": "+",
+    "det": [
+     "mp"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "Hh"
+    ],
+    "p": false,
+    "z": "ZA",
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": false,
+    "cont": true,
+    "cont1": true,
+    "sp": true,
+    "z": false,
+    "all": false
+   },
+   "seconds": 14.992992399987997,
+   "attempts": 1,
+   "usage": {
+    "input": 137,
+    "output": 812,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘양초’, 떨어지는 ‘촛농’, ‘초 받침대’를 함께 봄. 양초와 받침대는 정해진 모양이 있고 서로 관계를 맺어 DQ+.\n2. 움직임: 촛농이 ‘아래로 떨어지고 있어요’라고 하여 무생물의 능동운동 ma.\n3. 유채색: 색 단서 없음.\n4. 무채색: 색으로 말한 단서 없음.\n5. 음영: 명암·질감·음영에 의한 깊이 단서 없음.\n6. 입체·반사: 원근이나 반사 단서 없음.\n7. 내용: 양초와 초 받침대는 가정용품 Hh.\n8. 조직화: 양초와 받침대의 관계가 있으나 S를 쓰지 않은 Dd이므로 Z 없음으로 제안. DV, DR, INCOM, FABCOM, CONTAM, ALOG 및 AB, AG, COP, MOR, PER, CP의 근거는 없음. 이전 반응을 알 수 없어 PSV도 부여하지 않음.",
+   "fq_item": "양초",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "z"
+   ],
+   "alternatives": [
+    {
+     "field": "z",
+     "value": "ZA"
+    }
+   ],
+   "alt_correct": {
+    "z": true
+   }
+  },
+  {
+   "id": "wb008",
+   "card": "IV",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "F"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "Cg"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.65,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "F"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "Cg"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": true,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": true
+   },
+   "seconds": 5.352769899996929,
+   "attempts": 1,
+   "usage": {
+    "input": 6091,
+    "output": 336,
+    "cache_read": 0,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘모자’ 하나이며 정해진 모양이 있어 DQ o.\n2. 움직임: 언급 없음.\n3. 유채색: 언급 없음.\n4. 무채색: 언급 없음.\n5. 음영·질감·깊이: 언급 없음.\n6. 입체·반사: 언급 없음. 형태 단서만 있어 F.\n7. 내용: ‘모자’는 의복 Cg. 표에 같은 대상은 없음.\n8. 조직화: Dd의 단일 대상이므로 Z 없음. DV, DR, INCOM, FABCOM, CONTAM, ALOG 및 나머지 특수점수 단서 없음.",
+   "fq_item": null,
+   "fq_source": "ai",
+   "fq_ai": null,
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "fq"
+   ],
+   "alternatives": [
+    {
+     "field": "fq",
+     "value": "-"
+    }
+   ],
+   "alt_correct": {
+    "fq": false
+   }
+  },
+  {
+   "id": "wb012",
+   "card": "VI",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "FMa"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "A"
+    ],
+    "p": false,
+    "z": "ZW",
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.93,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "FMa"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "A"
+    ],
+    "p": false,
+    "z": "ZW|ZA",
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": true,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": true
+   },
+   "seconds": 6.0763555000012275,
+   "attempts": 1,
+   "usage": {
+    "input": 1010,
+    "output": 339,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. ‘가오리’ 한 마리와 그 머리·몸·입을 보았으며 정해진 형태가 있어 DQ는 o.\n2. ‘가오리가 헤엄치고’는 동물의 자연스러운 능동 운동이므로 FMa.\n3. 유채색 단서 없음.\n4. 무채색을 색으로 사용한 단서 없음.\n5. 음영·질감·깊이 단서 없음.\n6. 원근·반사 단서 없음.\n7. 가오리는 동물 전체이므로 A. 별도 내용으로 채점할 대상 없음.\n8. 전체 영역의 형태 반응이므로 ZW. 흰 공간을 실제 사용했다는 말은 없음. 반응과 질문 단계 전체에서 DV·DR·INCOM·FABCOM·CONTAM·ALOG 및 기타 특수점수 단서는 확인되지 않음.",
+   "fq_item": "가오리",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [],
+   "alternatives": [],
+   "alt_correct": {}
+  },
+  {
+   "id": "wb016",
+   "card": "VIII",
+   "pred": {
+    "dq": "+",
+    "det": [
+     "FMa"
+    ],
+    "fq": "o",
+    "pair": true,
+    "cont": [
+     "A",
+     "Na"
+    ],
+    "p": true,
+    "z": "ZW",
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.73,
+   "gold": {
+    "dq": "+",
+    "det": [
+     "FMa"
+    ],
+    "fq": "o",
+    "pair": true,
+    "cont": [
+     "A",
+     "Ls"
+    ],
+    "p": true,
+    "z": "ZW|ZA|ZD|ZS",
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": false,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 16.379838499997277,
+   "attempts": 1,
+   "usage": {
+    "input": 715,
+    "output": 873,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘산 양쪽’의 ‘두 마리 동물’과 아래쪽 ‘바위’. 동물이 산·바위와 위치 및 움직임으로 관계를 맺으므로 DQ +.\n2. 운동: 동물이 ‘바위를 짚고 가장자리를 타고 기어오르는’ 자연스러운 활동 → FMa.\n3. 유채색: 언급 없음.\n4. 무채색: 색으로 언급 없음.\n5. 음영: 밝기 대비·질감·음영에 의한 깊이 언급 없음.\n6. 입체·반사: 원근이나 반사 언급 없음.\n7. 내용: 동물(A), 산과 바위(Na). 양쪽의 동물 두 마리 → 쌍반응.\n8. 조직화: W 반응이며 동물과 산·바위가 관계를 맺음 → ZW. 평범반응은 동물의 위치와 내용 확인 필요. 흰 공간을 실제로 썼다는 언급 없음. 수검자 말을 다시 확인한 결과 DV, DR, INCOM, FABCOM, CONTAM, ALOG의 근거 없음. AB, AG, COP, MOR, PER, CP의 근거도 없음.",
+   "fq_item": "동물(들)(D1이 동물로, 나머지 부분은 반점의 윤곽과 일치하는 대상으로)",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": "D1을 전체동물 형상으로 지각한 반응",
+   "p_ai": true,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "p"
+   ],
+   "alternatives": [
+    {
+     "field": "p",
+     "value": "false"
+    }
+   ],
+   "alt_correct": {
+    "p": false
+   }
+  },
+  {
+   "id": "wb020",
+   "card": "X",
+   "pred": {
+    "dq": "v",
+    "det": [
+     "ma",
+     "C"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "Ex"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.55,
+   "gold": {
+    "dq": "v",
+    "det": [
+     "ma",
+     "CF"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "Ex"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": false,
+    "cont": true,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 17.990684899996268,
+   "attempts": 1,
+   "usage": {
+    "input": 467,
+    "output": 1041,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: 전체를 ‘폭죽’과 그 불꽃으로 봄. 정해진 윤곽이나 대상 간 관계는 묘사하지 않아 DQ v.\n2. 움직임: ‘모두 터지고’, ‘불꽃이 바깥쪽으로 향하고’ 있어 무생물의 활발한 운동 ma.\n3. 색: ‘색깔이 매우 화려’하다고 하여 색을 사용함. 특정 윤곽보다 색이 강조되어 C로 보되 CF 가능성도 있음.\n4. 무채색: 색으로 쓴 단서 없음.\n5. 음영: 밝고 어두운 대비, 질감, 음영에 의한 깊이 단서 없음.\n6. 입체·반사: 원근이나 반사 단서 없음.\n7. 내용: 폭죽은 Ex. 표 항목 ‘불꽃놀이’와 일치하여 형태질을 임시로 o로 두나, 형태가 불분명해 검토 필요.\n8. 조직화·특수점수: Wv이므로 Z 없음. 대상 간 관계나 대칭 쌍, 흰 공간의 실제 사용은 명시되지 않음. DV, DR, INCOM, FABCOM, CONTAM, ALOG 및 AB, AG, COP, MOR, PER, CP의 근거 없음.",
+   "fq_item": "불꽃놀이",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "det",
+    "fq"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "ma, CF"
+    },
+    {
+     "field": "fq",
+     "value": "none"
+    }
+   ],
+   "alt_correct": {
+    "det": true,
+    "fq": false
+   }
+  },
+  {
+   "id": "wb024",
+   "card": "III",
+   "pred": {
+    "dq": "v",
+    "det": [
+     "C"
+    ],
+    "fq": "none",
+    "pair": false,
+    "cont": [
+     "Fd"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.76,
+   "gold": {
+    "dq": "v",
+    "det": [
+     "C"
+    ],
+    "fq": "none",
+    "pair": true,
+    "cont": [
+     "Fd"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": false,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": true,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 9.940063300004113,
+   "attempts": 1,
+   "usage": {
+    "input": 538,
+    "output": 699,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘요리에 넣을 고기’, ‘고기 조각들’은 일정한 모양이 없는 대상이며 서로 관계를 맺었다는 말은 없어 DQ v.\n2. 움직임: ‘팬에 넣기 직전’은 가상의 상황으로, 현재 움직임은 말하지 않아 운동 결정인 없음.\n3. 색: ‘붉은색이네요’가 고기 지각에 쓰였고 형태 단서는 없어 C.\n4. 무채색: 색으로 사용했다는 단서 없음.\n5. 음영: 밝기 대비·질감·깊이 단서 없음.\n6. 입체·반사: 원근이나 반사 단서 없음.\n7. 내용: 요리할 고기는 Fd. ‘양쪽’이라 했으나 정확히 두 조각이라고 특정하지 않아 쌍반응은 보류.\n8. 조직화: 관계없는 D 영역의 모양 없는 반응이므로 Z 없음. DV·DR·INCOM·FABCOM·CONTAM·ALOG에 해당하는 표현 없음. AB·AG·COP·MOR·PER·CP 단서도 없고, PSV는 앞 반응 정보가 없어 판단하지 않음.",
+   "fq_item": null,
+   "fq_source": "ai",
+   "fq_ai": null,
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "pair"
+   ],
+   "alternatives": [
+    {
+     "field": "pair",
+     "value": "true"
+    }
+   ],
+   "alt_correct": {
+    "pair": true
+   }
+  },
+  {
+   "id": "wb027",
+   "card": "VIII",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "FC"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "Sx"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.64,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "FC"
+    ],
+    "fq": "-",
+    "pair": false,
+    "cont": [
+     "Hd",
+     "Sx"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": false,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": false,
+    "cont1": false,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 13.328420699996059,
+   "attempts": 1,
+   "usage": {
+    "input": 370,
+    "output": 819,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: 정해진 모양이 있는 남근 하나 → DQ o.\n2. 움직임: 언급 없음.\n3. 색: “모양이 그렇고… 색깔도 이런 것” → 형태가 주인 FC.\n4. 무채색: 단서 없음.\n5. 음영: 질감·밝기 대비·음영에 의한 깊이 단서 없음.\n6. 입체·반사: 원근이나 반사 단서 없음.\n7. 내용: 남근 → Sx.\n8. 조직화: D1의 단일 대상이므로 Z 없음. DV, DR, INCOM, FABCOM, CONTAM, ALOG의 근거 없음. AB, AG, COP, MOR, PER, CP의 근거도 없음. 앞 반응 정보가 없어 PSV도 부여하지 않음.",
+   "fq_item": null,
+   "fq_source": "ai",
+   "fq_ai": null,
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "fq"
+   ],
+   "alternatives": [
+    {
+     "field": "fq",
+     "value": "-"
+    }
+   ],
+   "alt_correct": {
+    "fq": true
+   }
+  },
+  {
+   "id": "wb031",
+   "card": "IX",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "F"
+    ],
+    "fq": "u",
+    "pair": true,
+    "cont": [
+     "Id"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.48,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "F"
+    ],
+    "fq": "u",
+    "pair": true,
+    "cont": [
+     "Sc"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": false,
+    "cont1": false,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 15.692327800003113,
+   "attempts": 1,
+   "usage": {
+    "input": 169,
+    "output": 828,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘서부영화에 나오는 화려한 총’, ‘양쪽에 하나씩’으로 총 두 개를 본 것으로 읽힘. 총은 정해진 모양이 있으나 둘 사이의 관계는 제시되지 않아 DQ o.\n2. 운동: ‘조준하는 끝 부분’은 총부리 설명으로, 실제 운동은 명시되지 않아 F.\n3. 색: ‘작은 주황색 부분’은 위치를 가리키는 말로 읽히며, 총이 색 때문에 닮았다는 설명은 없어 색채 결정인을 주지 않음.\n4. 무채색: 색으로 사용한 단서 없음.\n5. 음영: 밝기 대비·질감·깊이 단서 없음.\n6. 입체·반사: 원근이나 반사 단서 없음.\n7. 내용: 서부영화의 총은 Id. 표의 ‘총(공상과학)’과는 다르게 보고 형태질 항목을 선택하지 않음.\n8. 조직화·특수점수: 두 총의 관계가 제시되지 않아 Z 없음. DV, DR, INCOM, FABCOM, CONTAM, ALOG에 해당하는 말은 확인되지 않음. AB, AG, COP, MOR, PER, CP 단서도 없고 PSV는 앞 반응 정보가 없어 주지 않음.",
+   "fq_item": null,
+   "fq_source": "ai",
+   "fq_ai": null,
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "det",
+    "fq",
+    "pair"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "FC"
+    },
+    {
+     "field": "fq",
+     "value": "-"
+    },
+    {
+     "field": "pair",
+     "value": "false"
+    }
+   ],
+   "alt_correct": {
+    "det": false,
+    "fq": false,
+    "pair": false
+   }
+  },
+  {
+   "id": "wb035",
+   "card": "X",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "F"
+    ],
+    "fq": "o",
+    "pair": true,
+    "cont": [
+     "A"
+    ],
+    "p": true,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.92,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "F"
+    ],
+    "fq": "o",
+    "pair": true,
+    "cont": [
+     "A"
+    ],
+    "p": true,
+    "z": null,
+    "sp": [
+     "DR1"
+    ],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": true,
+    "cont1": true,
+    "sp": false,
+    "z": true,
+    "all": false
+   },
+   "seconds": 8.469226200002595,
+   "attempts": 1,
+   "usage": {
+    "input": 323,
+    "output": 466,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘두 마리의 게’, ‘여러 개의 다리’로, 정해진 형태의 게 두 마리다. 둘 사이의 관계는 언급되지 않아 DQ o.\n2. 움직임: 움직임이나 자세를 말하지 않아 운동 결정인은 없다.\n3. 색: ‘푸른색은 생각하지 않고’ 게를 보았다고 명시하여 색채 결정인을 주지 않는다. 형태만 근거로 F.\n4. 무채색: 색으로 쓴 단서가 없다.\n5. 음영: 밝기 대비, 질감, 음영에 의한 깊이 단서가 없다.\n6. 입체·반사: 원근이나 반사 단서가 없다.\n7. 내용: 게는 A. 대칭 영역에서 게 두 마리를 보아 쌍반응이다.\n8. 조직화: D 영역의 관계없는 대상들이므로 Z는 없다. DV·DR·INCOM·FABCOM·CONTAM·ALOG를 확인했다. ‘푸른 게를 본 것은 아니고’라고 하여 부적절한 색 결합을 주지 않는다. AB·AG·COP·MOR·PER·CP의 근거도 없다.",
+   "fq_item": "게",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": "D1을 거미 또는 게라고 지각한 반응",
+   "p_ai": true,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [],
+   "alternatives": [],
+   "alt_correct": {}
+  },
+  {
+   "id": "wb039",
+   "card": "II",
+   "pred": {
+    "dq": "+",
+    "det": [
+     "FMp"
+    ],
+    "fq": "o",
+    "pair": true,
+    "cont": [
+     "A"
+    ],
+    "p": true,
+    "z": "ZA",
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.79,
+   "gold": {
+    "dq": "+",
+    "det": [
+     "FMp"
+    ],
+    "fq": "o",
+    "pair": true,
+    "cont": [
+     "A"
+    ],
+    "p": true,
+    "z": "ZA",
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": true,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": true
+   },
+   "seconds": 14.635891300000367,
+   "attempts": 1,
+   "usage": {
+    "input": 300,
+    "output": 699,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. ‘두 마리의 작은 곰’이 서로 코를 맞댄 관계이며, 머리·귀·앞발·몸·뒷다리로 정해진 형태가 있어 DQ+입니다.\n2. ‘서로 냄새를 맡는’ 곰의 자연스러운 수동적 활동으로 FMp입니다.\n3. 유채색 단서는 없습니다.\n4. ‘검은색’, ‘검은 부분’은 영역을 가리키는 말로, 색 자체가 곰의 특징이라는 설명은 없어 무채색 결정인은 주지 않습니다.\n5. 음영·질감·깊이 단서는 없습니다.\n6. 원근·반사 단서는 없습니다.\n7. 중심 내용은 곰 두 마리로 A입니다.\n8. 곰들이 코를 맞대므로 ZA, 대칭적인 두 마리이므로 쌍반응입니다. DV·DR·INCOM·FABCOM·CONTAM·ALOG에 해당하는 표현은 확인되지 않습니다. AB·AG·COP·MOR·PER·CP도 주지 않습니다.",
+   "fq_item": "곰",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": "D1을 곰, 개, 코끼리, 양, 동물의 전체 또는 머리로 반응한 경우",
+   "p_ai": true,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "sp"
+   ],
+   "alternatives": [
+    {
+     "field": "sp",
+     "value": "COP"
+    }
+   ],
+   "alt_correct": {
+    "sp": false
+   }
+  },
+  {
+   "id": "wb043",
+   "card": "IV",
+   "pred": {
+    "dq": "v",
+    "det": [
+     "Y"
+    ],
+    "fq": "none",
+    "pair": false,
+    "cont": [
+     "Id"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.83,
+   "gold": {
+    "dq": "v",
+    "det": [
+     "Y"
+    ],
+    "fq": "none",
+    "pair": false,
+    "cont": [
+     "Art"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": false,
+    "cont1": false,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 11.944256100003258,
+   "attempts": 1,
+   "usage": {
+    "input": 813,
+    "output": 574,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘잉크 뭉치’ 하나로, 정해진 형태가 없어 DQ v.\n2. 움직임: 말하지 않음.\n3. 유채색: 말하지 않음.\n4. 무채색: 검정·회색·흰색을 색으로 말하지 않음.\n5. 음영: ‘중간 부분은 더 진하고 가장자리 부분은 좀 흐리네요’라는 명암 차이로 Y. ‘더 말라 있고’는 촉감으로 명시하지 않음.\n6. 입체·반사: 단서 없음.\n7. 내용: 잉크는 제시된 내용 범주에 직접 해당하지 않아 Id.\n8. 조직화: W이지만 형태 없는 반응이라 Z 없음. DV, DR, INCOM, FABCOM, CONTAM, ALOG에 해당하는 표현 없음. AB, AG, COP, MOR, PER, CP의 근거도 없음. 앞 반응을 몰라 PSV는 주지 않음.",
+   "fq_item": null,
+   "fq_source": "ai",
+   "fq_ai": null,
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [],
+   "alternatives": [],
+   "alt_correct": {}
+  },
+  {
+   "id": "wb047",
+   "card": "V",
+   "pred": {
+    "dq": "v",
+    "det": [
+     "ma"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "Ex"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.8,
+   "gold": {
+    "dq": "v",
+    "det": [
+     "mp",
+     "YF"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "Fi"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": false,
+    "cont": false,
+    "cont1": false,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 14.793509499999345,
+   "attempts": 1,
+   "usage": {
+    "input": 677,
+    "output": 646,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘연기의 물결’은 하나의 연기로, 정해진 모양을 묘사하지 않아 DQ v.\n2. 움직임: ‘뿜어져 나오는’, ‘퍼져나가는’ 무생물의 활발한 운동으로 ma.\n3. 색: ‘색깔이 없는’이라고 했으며 유채색 단서는 없음.\n4. 무채색: 검정·흰색·회색을 색으로 사용하지 않음.\n5. 음영: 밝기 대비, 질감, 음영에 의한 깊이 단서 없음.\n6. 입체·반사: 원근이나 반사 단서 없음.\n7. 내용: 연기이므로 Ex. 형태질 표의 ‘연기(煙氣)’와 일치.\n8. 조직화·특수점수: W이지만 모양 없는 단일 대상인 Wv로 Z 없음. DV, DR, INCOM, FABCOM, CONTAM, ALOG에 해당하는 말은 확인되지 않음. AB, AG, COP, MOR, PER, CP 단서도 없음. 이전 반응 정보가 없어 PSV는 부여하지 않음. 흰 공간을 실제 사용했다는 단서도 없음.",
+   "fq_item": "연기(煙氣)",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [],
+   "alternatives": [],
+   "alt_correct": {}
+  },
+  {
+   "id": "wb050",
+   "card": "VI",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "FC'",
+     "FY"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "Hh"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [
+     "PER"
+    ],
+    "s": false
+   },
+   "confidence": 0.7,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "FC'",
+     "FY"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "Hh"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [
+     "PER"
+    ],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": false,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": true,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 13.431569700012915,
+   "attempts": 1,
+   "usage": {
+    "input": 622,
+    "output": 675,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. ‘오래된 철 주전자’, ‘손잡이’는 정해진 모양이 있는 단일 대상과 그 부분이므로 DQ o.\n2. 움직임이나 자세 단서는 없음.\n3. 유채색 단서는 없음.\n4. ‘온통 검은색’이 주전자의 모습에 기여하므로 FC'.\n5. ‘검은색의 음영이 서로 다른 것’을 오래 사용한 근거로 삼아 FY.\n6. 입체감이나 반사 단서는 없음.\n7. 주전자는 가정용품 Hh.\n8. 단일 대상이므로 조직화 점수 없음. DV·DR·INCOM·FABCOM·CONTAM·ALOG 단서는 없음. ‘[이름]님도 이것과 비슷한 것을 사용’했다는 개인 경험에 PER. AB·AG·COP·MOR·CP 단서는 없고, 반복 여부도 확인되지 않음.",
+   "fq_item": "그룻(손잡이가달린)",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "det"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "FY"
+    }
+   ],
+   "alt_correct": {
+    "det": false
+   }
+  },
+  {
+   "id": "wb054",
+   "card": "VII",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "F"
+    ],
+    "fq": "-",
+    "pair": true,
+    "cont": [
+     "Cg"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [
+     "CP"
+    ],
+    "s": false
+   },
+   "confidence": 0.76,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "FY"
+    ],
+    "fq": "-",
+    "pair": true,
+    "cont": [
+     "Cg"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": false,
+    "cont": true,
+    "cont1": true,
+    "sp": false,
+    "z": true,
+    "all": false
+   },
+   "seconds": 11.88986969999678,
+   "attempts": 1,
+   "usage": {
+    "input": 409,
+    "output": 568,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘한 쌍의 아기 신발’은 정해진 모양이 있는 신발 두 개이며, 관계를 묘사하지 않아 DQ o.\n2. 움직임: 없음.\n3. 색: ‘구릿빛이 나서 반짝거리는 것’은 무채색 영역에 유채색을 투사한 것으로 보아 CP. 색채 결정인은 주지 않음.\n4. 무채색: 색으로 쓴 단서 없음.\n5. 음영: 반짝임을 구릿빛 때문이라고 했으며 명암·질감 단서는 없음.\n6. 입체·반사: 원근이나 거울상 단서 없음. 형태 결정인 F.\n7. 내용: 신발은 Cg. ‘한 쌍’이므로 쌍반응.\n8. 조직화: D 영역의 비종합 반응으로 Z 없음. DV, DR, INCOM, FABCOM, CONTAM, ALOG와 AB, AG, COP, MOR, PER 단서는 없음. CP를 부여함.",
+   "fq_item": "신발(들)",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "pair"
+   ],
+   "alternatives": [
+    {
+     "field": "pair",
+     "value": "false"
+    }
+   ],
+   "alt_correct": {
+    "pair": false
+   }
+  },
+  {
+   "id": "wb058",
+   "card": "IX",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "FC"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "Fd"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.85,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "FC"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "Fd",
+     "Bt"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": false,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 7.54362250000122,
+   "attempts": 1,
+   "usage": {
+    "input": 191,
+    "output": 414,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘둥근 사과’ 하나이며 정해진 형태가 있어 DQ o.\n2. 움직임: 언급 없음.\n3. 색: ‘둥글고 빨갛네요’에서 형태와 유채색을 사용했고 둥근 형태를 반복해 강조하여 FC.\n4. 무채색: 언급 없음.\n5. 음영: 밝기 대비·질감·음영에 의한 깊이 언급 없음.\n6. 입체·반사: 원근이나 반사 언급 없음.\n7. 내용: 사과는 음식 Fd.\n8. 조직화: D 영역의 단일 대상이므로 Z 없음. DV·DR·INCOM·FABCOM·CONTAM·ALOG에 해당하는 표현 없음. AB·AG·COP·MOR·PER·CP 근거도 없음.",
+   "fq_item": "사과",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [],
+   "alternatives": [],
+   "alt_correct": {}
+  },
+  {
+   "id": "wb062",
+   "card": "I",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "FY"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "Sx"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.45,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "FV"
+    ],
+    "fq": "-",
+    "pair": false,
+    "cont": [
+     "Hd",
+     "Sx"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": false,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": false,
+    "cont": false,
+    "cont1": false,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 12.29248319999897,
+   "attempts": 1,
+   "usage": {
+    "input": 137,
+    "output": 613,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. ‘중간 부분이 갈라져 있는 질’은 형태가 있는 단일 대상이므로 DQ o.\n2. ‘열려 있는 것’은 상태 묘사이며 운동 단서는 없음.\n3. 유채색 단서 없음.\n4. ‘어두운 선’은 무채색 이름보다 명암 단서로 읽음.\n5. 가운데 어두운 선을 근거로 열려 보인다고 하여 형태가 주인 음영확산 FY를 제안함. 단순한 선의 묘사일 가능성도 있음.\n6. 원근·반사 단서 없음.\n7. 질은 Sx.\n8. Dd의 단일 대상으로 Z 없음. DV·DR·INCOM·FABCOM·CONTAM·ALOG를 다시 확인했으나 명확한 근거 없음. AB·AG·COP·MOR·PER·CP 근거도 없고, 이전 반응을 알 수 없어 PSV는 주지 않음.",
+   "fq_item": null,
+   "fq_source": "ai",
+   "fq_ai": null,
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "det",
+    "fq"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "F"
+    },
+    {
+     "field": "fq",
+     "value": "-"
+    }
+   ],
+   "alt_correct": {
+    "det": false,
+    "fq": true
+   }
+  },
+  {
+   "id": "wb066",
+   "card": "IV",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "FT"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "Bt"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.85,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "FT"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "Bt"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": true,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": true
+   },
+   "seconds": 11.48983330000192,
+   "attempts": 1,
+   "usage": {
+    "input": 294,
+    "output": 562,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘꽃’, ‘꽃잎’은 정해진 모양이 있는 하나의 꽃 → DQ o.\n2. 움직임: ‘나와 있네요’는 꽃잎의 위치 묘사로, 운동 단서는 없음.\n3. 유채색: ‘색깔 있는 부분’이라고만 하여 유채색 사용은 확인되지 않음.\n4. 무채색: 검정·회색·흰색을 색으로 명시하지 않음.\n5. 음영·질감: ‘색깔 있는 부분 때문에 부드러워 보여요’ → 형태가 있는 꽃에 질감 단서 FT.\n6. 입체·반사: 원근이나 반사 단서 없음.\n7. 내용: 꽃 → Bt.\n8. 조직화·특수점수: 대상 간 관계가 없어 Z 없음. 수검자 말을 다시 확인한 결과 DV, DR, INCOM, FABCOM, CONTAM, ALOG 및 AB, AG, COP, MOR, PER, CP의 근거 없음.",
+   "fq_item": "꽃",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [],
+   "alternatives": [],
+   "alt_correct": {}
+  },
+  {
+   "id": "wb070",
+   "card": "VI",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "FT"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "Hh"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.76,
+   "gold": {
+    "dq": "v",
+    "det": [
+     "TF"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "Ad",
+     "Hh"
+    ],
+    "p": true,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": false,
+    "fq": true,
+    "pair": true,
+    "p": false,
+    "s": true,
+    "det": false,
+    "cont": false,
+    "cont1": false,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 11.25507449998986,
+   "attempts": 1,
+   "usage": {
+    "input": 601,
+    "output": 543,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘양탄자’ 하나를 정해진 모양으로 봄 → DQ o.\n2. 움직임: 언급 없음.\n3. 유채색: 언급 없음.\n4. 무채색: 언급 없음.\n5. 질감: ‘아주 부드러운 털’, 카드를 문지름. ‘재미 있는 모양’을 함께 말함 → FT.\n6. 입체·반사: 언급 없음.\n7. 내용: 양탄자 → Hh.\n8. 조직화: D1의 단일 대상 → Z 없음. DV·DR·INCOM·FABCOM·CONTAM·ALOG에 해당하는 표현 없음. AB·AG·COP·MOR·PER·CP 근거 없음; PSV는 이전 반응 정보 없음.",
+   "fq_item": "양탄자, 깔개",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": true,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "p"
+   ],
+   "alternatives": [
+    {
+     "field": "p",
+     "value": "false"
+    }
+   ],
+   "alt_correct": {
+    "p": false
+   }
+  },
+  {
+   "id": "wb073",
+   "card": "VIII",
+   "pred": {
+    "dq": "+",
+    "det": [
+     "FT"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "Id"
+    ],
+    "p": false,
+    "z": "ZA",
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.55,
+   "gold": {
+    "dq": "+",
+    "det": [
+     "mp",
+     "FT"
+    ],
+    "fq": "o",
+    "pair": true,
+    "cont": [
+     "Art"
+    ],
+    "p": false,
+    "z": "ZA|ZD",
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": false,
+    "p": true,
+    "s": true,
+    "det": false,
+    "cont": false,
+    "cont1": false,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 20.60922980000032,
+   "attempts": 1,
+   "usage": {
+    "input": 269,
+    "output": 1034,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: 모양이 있는 깃발이 깃대에 ‘매달린’ 관계이므로 DQ +.\n2. 움직임: ‘매달린’은 위치 묘사로 보아 운동을 주지 않으나, 수동적 매달림으로 읽을 여지는 있음.\n3. 유채색: 언급 없음.\n4. 무채색: 색으로 사용한 언급 없음.\n5. 음영·질감: ‘천처럼 부드러운 느낌’은 촉감 단서이므로 FT.\n6. 입체·반사: 명시적 단서 없음.\n7. 내용: 깃발과 깃대는 제시된 내용 범주에 명확히 해당하지 않아 Id.\n8. 조직화·특수점수: 깃발과 깃대가 연결되어 ZA. ‘양쪽에 사각형 모양’은 두 개의 깃발이라는 뜻이 명확하지 않아 쌍반응은 보류. DV, DR, INCOM, FABCOM, CONTAM, ALOG 및 그 밖의 특수점수 근거는 확인되지 않음.",
+   "fq_item": "깃발(들)",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "det",
+    "pair",
+    "cont"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "mp, FT"
+    },
+    {
+     "field": "pair",
+     "value": "true"
+    },
+    {
+     "field": "cont",
+     "value": "Art"
+    }
+   ],
+   "alt_correct": {
+    "det": true,
+    "pair": true,
+    "cont": true
+   }
+  },
+  {
+   "id": "wb077",
+   "card": "I",
+   "pred": {
+    "dq": "+",
+    "det": [
+     "FY"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "H",
+     "Cg"
+    ],
+    "p": false,
+    "z": "ZA",
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.6,
+   "gold": {
+    "dq": "+",
+    "det": [
+     "FV"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "H",
+     "Cg"
+    ],
+    "p": false,
+    "z": "ZA",
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": false,
+    "cont": true,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 11.400625800000853,
+   "attempts": 1,
+   "usage": {
+    "input": 355,
+    "output": 534,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. ‘여자’와 입고 있는 ‘드레스’는 형태가 있는 두 대상이며 서로 관련됨: DQ +.\n2. 동작이나 자세를 말하지 않음: 운동 결정인 없음.\n3. 유채색 단서 없음.\n4. 검정·흰색·회색을 색으로 말하지 않음.\n5. ‘밝은 부분은 드레스’, ‘좀 더 어두운 부분은 … 엉덩이’라며 명암 차이를 사용함: FY.\n6. 원근·입체감이나 반사 단서 없음.\n7. 중심 대상은 여자(H), 함께 입은 드레스는 의복(Cg).\n8. 여자와 드레스가 맞닿아 있음: ZA. 수검자 말을 다시 확인한 결과 DV, DR, INCOM, FABCOM, CONTAM, ALOG와 그 밖의 특수점수 단서는 없음.",
+   "fq_item": "여자",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "dq",
+    "det",
+    "z"
+   ],
+   "alternatives": [
+    {
+     "field": "dq",
+     "value": "o"
+    },
+    {
+     "field": "det",
+     "value": "F"
+    },
+    {
+     "field": "z",
+     "value": "none"
+    }
+   ],
+   "alt_correct": {
+    "dq": false,
+    "det": false,
+    "z": false
+   }
+  },
+  {
+   "id": "wb081",
+   "card": "III",
+   "pred": {
+    "dq": "+",
+    "det": [
+     "Fr"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "H"
+    ],
+    "p": true,
+    "z": "ZD",
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.48,
+   "gold": {
+    "dq": "+",
+    "det": [
+     "Fr"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "H"
+    ],
+    "p": true,
+    "z": "ZD",
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": true,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": true
+   },
+   "seconds": 16.604905000000144,
+   "attempts": 1,
+   "usage": {
+    "input": 226,
+    "output": 787,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 한 사람과 ‘거울에 비친 모습’을 관계 지어 봄. 사람은 정해진 형태가 있어 DQ+로 제안하나, 반영상을 별도 대상으로 볼지는 확인 필요.\n2. 움직임이나 자세 언급 없음.\n3. 유채색 언급 없음.\n4. 무채색을 색으로 사용한 언급 없음.\n5. 음영·질감·깊이 단서 없음.\n6. ‘그 사람의 모습이 비치고 있어요’는 형태가 있는 반사로 Fr.\n7. 중심 내용은 완전한 사람으로 H.\n8. 사람과 반영상을 떨어진 관계로 보아 ZD를 제안하나 위치 확인 필요. DV·DR·INCOM·FABCOM·CONTAM·ALOG 및 AB·AG·COP·MOR·PER·CP 단서 없음. 이전 반응을 몰라 PSV는 주지 않음.",
+   "fq_item": "인간",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": "D1 또는 D9를 인간 또는 추상적인 모습으로 반응한 경우",
+   "p_ai": true,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "dq",
+    "z",
+    "p"
+   ],
+   "alternatives": [
+    {
+     "field": "dq",
+     "value": "o"
+    },
+    {
+     "field": "z",
+     "value": "none"
+    },
+    {
+     "field": "p",
+     "value": "false"
+    }
+   ],
+   "alt_correct": {
+    "dq": false,
+    "z": false,
+    "p": false
+   }
+  },
+  {
+   "id": "wb085",
+   "card": "IV",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "Mp",
+     "FD"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "(H)"
+    ],
+    "p": true,
+    "z": "ZW",
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.68,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "Mp",
+     "FD"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "(H)"
+    ],
+    "p": true,
+    "z": "ZW",
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": true,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": true
+   },
+   "seconds": 12.291739899999811,
+   "attempts": 1,
+   "usage": {
+    "input": 833,
+    "output": 614,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘괴물’ 하나를 다리와 머리가 있는 정해진 형태로 봄 → DQ o. ‘우리’는 지각된 대상이 아니라 관찰자임.\n2. 움직임: ‘우뚝 서 있어요’는 괴물의 정적인 자세 → Mp 후보.\n3. 유채색: 언급 없음.\n4. 무채색: 언급 없음.\n5. 음영: 밝기·질감·음영에 의한 깊이 언급 없음.\n6. 입체·반사: ‘밑에서 올려다 보고’는 관찰 시점에 따른 원근 → FD. 반사 언급 없음.\n7. 내용: 공상과학영화 같은 괴물 → (H) 후보.\n8. 조직화: 전체 반응이므로 ZW. DV·DR·INCOM·FABCOM·CONTAM·ALOG에 해당할 명확한 표현 없음. AB·AG·COP·MOR·PER·CP의 근거도 없으며 반복 여부는 확인할 수 없음. 흰 공간을 썼다는 말은 없음.",
+   "fq_item": "괴물",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": "W나 D7을 인간 또는 인간과 비슷한 모습으로 지각한 반응",
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": false,
+   "uncertain": [
+    "det",
+    "cont"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "FMp, FD"
+    },
+    {
+     "field": "cont",
+     "value": "(A)"
+    }
+   ],
+   "alt_correct": {
+    "det": false,
+    "cont": false
+   }
+  },
+  {
+   "id": "wb089",
+   "card": "VI",
+   "pred": {
+    "dq": "v",
+    "det": [
+     "V"
+    ],
+    "fq": "none",
+    "pair": false,
+    "cont": [
+     "Id"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.78,
+   "gold": {
+    "dq": "v",
+    "det": [
+     "V"
+    ],
+    "fq": "none",
+    "pair": false,
+    "cont": [
+     "Ls"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": false,
+    "cont1": false,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 9.910990999997011,
+   "attempts": 1,
+   "usage": {
+    "input": 1007,
+    "output": 459,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: 특정 대상 없이 ‘아주 깊은 곳’이라 하여 모양이 없는 하나의 인상으로 봄 → DQ v.\n2. 움직임: 언급 없음.\n3. 유채색: 언급 없음.\n4. 무채색: ‘더 어두워지니까’는 색 자체보다 깊이를 설명하는 음영 단서임.\n5. 음영: 가운데가 어두워져 ‘더 깊어 보이고’ → 형태 없는 음영차원 V. 촉감이나 별도의 확산 음영 반응은 없음.\n6. 입체·반사: 깊이는 음영에 근거하며, 별도의 원근·반사 단서는 없음.\n7. 내용: 특정 풍경이나 대상이 확인되지 않아 Id.\n8. 조직화: Wv이므로 Z 없음. DV·DR·INCOM·FABCOM·CONTAM·ALOG에 해당하는 말 없음. AB·AG·COP·MOR·PER·CP 단서도 없음. 흰 공간을 사용했다는 말은 없음.",
+   "fq_item": null,
+   "fq_source": "ai",
+   "fq_ai": null,
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "cont"
+   ],
+   "alternatives": [
+    {
+     "field": "cont",
+     "value": "Ls"
+    }
+   ],
+   "alt_correct": {
+    "cont": true
+   }
+  },
+  {
+   "id": "wb093",
+   "card": "VII",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "F"
+    ],
+    "fq": "u",
+    "pair": true,
+    "cont": [
+     "Ad"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.77,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "F"
+    ],
+    "fq": "o",
+    "pair": true,
+    "cont": [
+     "Ad"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": false,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": true,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 12.139202899998054,
+   "attempts": 1,
+   "usage": {
+    "input": 343,
+    "output": 704,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘두 개의 염소 머리’, ‘뿔, 입, 코’로 정해진 모양의 머리 둘을 봤으나 관계는 말하지 않아 DQ o.\n2. 움직임: 언급 없음.\n3. 유채색: 언급 없음.\n4. 무채색: 색으로 언급하지 않음.\n5. 음영: 밝기, 질감, 깊이 단서 없음.\n6. 입체·반사: 언급 없음. 따라서 결정인은 F.\n7. 내용: 동물의 머리 부분이므로 Ad. 대칭 위치의 같은 머리 둘이므로 쌍반응.\n8. 조직화: D에서 대상 간 관계가 없어 Z 없음. DV, DR, INCOM, FABCOM, CONTAM, ALOG 및 기타 특수점수 단서 없음. Dd21을 뿔로 지각했는지는 명시되지 않아 일반 항목 ‘머리’를 선택함.",
+   "fq_item": "머리",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [],
+   "alternatives": [],
+   "alt_correct": {}
+  },
+  {
+   "id": "wb096",
+   "card": "VIII",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "FC",
+     "FV"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "Sx"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.72,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "FC",
+     "FV"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "Hd",
+     "Sx"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": false,
+    "cont1": false,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 12.903115900000557,
+   "attempts": 1,
+   "usage": {
+    "input": 163,
+    "output": 722,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: 정해진 형태가 있는 ‘여성의 질’ 하나이므로 DQ o.\n2. 움직임: 언급 없음.\n3. 색: ‘모두 분홍색’, ‘색깔도 그렇고’에서 형태와 색을 함께 사용하여 FC.\n4. 무채색: 색으로 사용한 언급 없음.\n5. 음영: ‘색깔이 더 진하기 때문에 깊어 보이고’에서 명암에 따른 깊이로 FV. ‘주름져’는 촉감이 명시되지 않아 T를 주지 않음.\n6. 입체·반사: 명암 외 별도의 원근·반사 단서 없음.\n7. 내용: 질은 Sx.\n8. 조직화·특수점수: 단일 Dd 대상으로 Z 없음. DV, DR, INCOM, FABCOM, CONTAM, ALOG 및 기타 특수점수의 명확한 근거 없음.",
+   "fq_item": "질(해부)",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "det"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "FC"
+    }
+   ],
+   "alt_correct": {
+    "det": false
+   }
+  },
+  {
+   "id": "wb100",
+   "card": "X",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "FC",
+     "FY"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "An"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [
+     "ALOG",
+     "PER"
+    ],
+    "s": false
+   },
+   "confidence": 0.55,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "CF",
+     "YF"
+    ],
+    "fq": "-",
+    "pair": false,
+    "cont": [
+     "An"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [
+     "ALOG",
+     "PER"
+    ],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": false,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": false,
+    "cont": true,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 16.513823399989633,
+   "attempts": 1,
+   "usage": {
+    "input": 135,
+    "output": 960,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘악마의 췌장’ 하나를 정해진 형태가 있는 대상으로 봄 → DQ o.\n2. 움직임: 언급 없음.\n3. 색: ‘분홍색’이 악마를 알아보는 단서에 포함됨 → FC 후보. 다만 색 자체보다 고르지 않은 음영을 뜻했을 가능성도 있음.\n4. 무채색: 언급 없음.\n5. 음영: ‘분홍색이 고르지 않아서 음영’ → FY.\n6. 입체·반사: 언급 없음.\n7. 내용: 췌장 → An. 악마 전체를 보았다고 하지는 않음.\n8. 조직화: 단일 Dd 대상이라 Z 없음. DV·DR·INCOM·FABCOM·CONTAM을 확인했으나 명확한 해당 표현은 없음. ‘음영…을 보면…악마라는 것을 알 수’ 있다는 설명은 ALOG, ‘악마의 내면에 대해서 연구했거든요’는 개인 지식을 근거로 한 PER. AB·AG·COP·MOR·CP 단서는 없고, PSV는 앞 반응 정보가 없음.",
+   "fq_item": null,
+   "fq_source": "ai",
+   "fq_ai": null,
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "det",
+    "fq"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "FY"
+    },
+    {
+     "field": "fq",
+     "value": "-"
+    }
+   ],
+   "alt_correct": {
+    "det": false,
+    "fq": true
+   }
+  },
+  {
+   "id": "wb104",
+   "card": "II",
+   "pred": {
+    "dq": "+",
+    "det": [
+     "Mp",
+     "ma",
+     "FC",
+     "CF"
+    ],
+    "fq": "o",
+    "pair": true,
+    "cont": [
+     "H",
+     "Cg",
+     "Ex"
+    ],
+    "p": false,
+    "z": "ZW",
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.44,
+   "gold": {
+    "dq": "+",
+    "det": [
+     "Mp",
+     "CF",
+     "ma"
+    ],
+    "fq": "o",
+    "pair": true,
+    "cont": [
+     "H",
+     "Fi",
+     "Cg"
+    ],
+    "p": false,
+    "z": "ZW|ZA|ZS",
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": false,
+    "cont": false,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 17.51611789999879,
+   "attempts": 1,
+   "usage": {
+    "input": 565,
+    "output": 1187,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: 모양이 있는 두 사람과 모자, 일정한 모양이 없는 모닥불이 관계를 맺음 → DQ +.\n2. 운동: 사람들이 ‘구부리고 앉아 있고’ 손을 내민 정적 자세 → Mp. ‘불꽃이 피어오르는’ 무생물 운동 → ma.\n3. 색: ‘빨간 모자’ → FC. 불은 ‘빨간색’과 불꽃 모양을 함께 사용 → CF.\n4. 무채색: 색으로 사용한 단서 없음.\n5. 음영: 밝고 어두운 대비, 촉감, 음영에 의한 깊이 단서 없음.\n6. 입체·반사: 원근이나 반사 단서 없음.\n7. 내용: 사람(H), 모자(Cg), 불(Ex).\n8. 조직화: 전체 영역에서 사람들과 불을 관계 지음 → ZW. DV·DR·INCOM·FABCOM·CONTAM·ALOG 단서 없음. ‘두 손을 붙잡고’는 서로 손을 잡았다는 뜻일 수 있으나 협조적 상호작용이 분명하지 않아 COP는 보류. AB·AG·MOR·PER·CP 및 반복 단서 없음.",
+   "fq_item": "인간또는인간같은모습",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "det",
+    "pair",
+    "sp"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "Mp, FC, CF"
+    },
+    {
+     "field": "pair",
+     "value": "false"
+    },
+    {
+     "field": "sp",
+     "value": "COP"
+    }
+   ],
+   "alt_correct": {
+    "det": false,
+    "pair": false,
+    "sp": false
+   }
+  },
+  {
+   "id": "wb108",
+   "card": "IV",
+   "pred": {
+    "dq": "+",
+    "det": [
+     "Ma"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "H",
+     "Id"
+    ],
+    "p": true,
+    "z": "ZA",
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.55,
+   "gold": {
+    "dq": "+",
+    "det": [
+     "Ma"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "H",
+     "Sc"
+    ],
+    "p": true,
+    "z": "ZA",
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": false,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 11.965088500001002,
+   "attempts": 1,
+   "usage": {
+    "input": 831,
+    "output": 902,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. ‘남자’와 ‘모터사이클’을 관계 있는 형태의 대상으로 봄 → DQ +.\n2. ‘모터사이클을 타고 있어요’ → 사람의 운동 Ma. 실제 주행인지 정적인 탑승 자세인지는 다소 불명확함.\n3. 유채색 단서 없음.\n4. 무채색 단서 없음.\n5. 음영·질감 단서 없음.\n6. 입체감·반사 단서 없음.\n7. 남자 → H, 모터사이클 → Id.\n8. 남자와 모터사이클이 접한 관계이고 W 반응 → ZA 후보. 흰 공간 사용은 언급하지 않음. DV, DR, INCOM, FABCOM, CONTAM, ALOG 및 기타 특수점수 단서 없음.",
+   "fq_item": "인간(들)(W를 인간으로 지각하거나 D1을 자건거, 의자, 나무 그루터기와 같은 이차적 대상으로 지각한다D7 을 인간모습으로볼수 있어야하고 카드는 ∧위치로 본다.)",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": "W나 D7을 인간 또는 인간과 비슷한 모습으로 지각한 반응",
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": false,
+   "uncertain": [
+    "det",
+    "fq"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "Mp"
+    },
+    {
+     "field": "fq",
+     "value": "u"
+    }
+   ],
+   "alt_correct": {
+    "det": false,
+    "fq": false
+   }
+  },
+  {
+   "id": "wb112",
+   "card": "VI",
+   "pred": {
+    "dq": "+",
+    "det": [
+     "FMa",
+     "ma"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "A",
+     "Na"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.55,
+   "gold": {
+    "dq": "+",
+    "det": [
+     "FMa",
+     "ma"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "A",
+     "Na"
+    ],
+    "p": false,
+    "z": "ZA",
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": true,
+    "cont1": true,
+    "sp": true,
+    "z": false,
+    "all": false
+   },
+   "seconds": 9.76964619998762,
+   "attempts": 1,
+   "usage": {
+    "input": 205,
+    "output": 659,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘수달 같은 작은 동물’과 ‘물’이 튀어나옴과 튐으로 관계를 맺음. 수달은 정해진 모양이 있어 DQ+.\n2. 움직임: 수달이 물에서 ‘튀어나오는’ 자연스러운 동물 운동은 FMa, 물이 ‘튀는’ 무생물 운동은 ma.\n3. 유채색: 언급 없음.\n4. 무채색: 색으로 언급 없음.\n5. 음영: 밝기 대비, 질감, 음영에 의한 깊이 언급 없음.\n6. 입체·반사: 원근이나 반사 단서 없음.\n7. 내용: 수달은 A, 물은 Na. 머리·눈·수염은 동물 전체의 설명임.\n8. 조직화: 흰 공간을 쓰지 않은 Dd이므로 Z 없음. DV, DR, INCOM, FABCOM, CONTAM, ALOG를 각각 검토했으나 해당 표현 없음. AB, AG, COP, MOR, PER, CP 단서도 없음.",
+   "fq_item": null,
+   "fq_source": "ai",
+   "fq_ai": null,
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "dq",
+    "fq"
+   ],
+   "alternatives": [
+    {
+     "field": "dq",
+     "value": "o"
+    },
+    {
+     "field": "fq",
+     "value": "-"
+    }
+   ],
+   "alt_correct": {
+    "dq": false,
+    "fq": false
+   }
+  },
+  {
+   "id": "wb116",
+   "card": "VIII",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "Mp",
+     "FC"
+    ],
+    "fq": "-",
+    "pair": false,
+    "cont": [
+     "Hd"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.85,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "Mp",
+     "FC"
+    ],
+    "fq": "-",
+    "pair": false,
+    "cont": [
+     "(Hd)"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": false,
+    "cont1": false,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 8.782630600006087,
+   "attempts": 1,
+   "usage": {
+    "input": 427,
+    "output": 537,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. ‘사람의 얼굴’, ‘광대 얼굴’: 정해진 모양을 가진 얼굴 하나이므로 DQ o.\n2. ‘웃고 있는’, ‘미소 짓는’, ‘행복해 보이는’: 사람의 표정과 정서로 Mp.\n3. ‘주황색과 분홍색 잉크로 칠해져’: 얼굴 형태에 색을 사용하여 FC.\n4. 무채색을 색으로 사용한 단서 없음.\n5. 음영·질감·깊이 단서 없음.\n6. 원근·반사 단서 없음.\n7. 사람의 얼굴 부분이므로 Hd.\n8. 단일 D 영역의 얼굴로 조직화 점수 없음. DV·DR·INCOM·FABCOM·CONTAM·ALOG에 해당하는 말 없음. 광대의 채색은 비현실적 속성으로 단정하지 않음. AB·AG·COP·MOR·PER·CP 단서 없음. 반복 여부를 확인할 앞 반응은 없음.",
+   "fq_item": "머리(인간)",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [],
+   "alternatives": [],
+   "alt_correct": {}
+  },
+  {
+   "id": "wb119",
+   "card": "X",
+   "pred": {
+    "dq": "+",
+    "det": [
+     "FMa",
+     "FC",
+     "CF"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "A",
+     "Ad"
+    ],
+    "p": true,
+    "z": "ZW",
+    "sp": [
+     "MOR"
+    ],
+    "s": false
+   },
+   "confidence": 0.55,
+   "gold": {
+    "dq": "+",
+    "det": [
+     "FMa",
+     "CF"
+    ],
+    "fq": "u",
+    "pair": true,
+    "cont": [
+     "A",
+     "Ad"
+    ],
+    "p": true,
+    "z": "ZW|ZA|ZD",
+    "sp": [
+     "MOR"
+    ],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": false,
+    "pair": false,
+    "p": true,
+    "s": true,
+    "det": false,
+    "cont": true,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 20.54827529999602,
+   "attempts": 1,
+   "usage": {
+    "input": 540,
+    "output": 1185,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. ‘죽은 두 마리’와 그 곁의 여러 벌레를 보았고, 서로 위치 관계가 있다. 벌레는 정해진 형태가 있어 DQ+이다.\n2. 벌레들이 ‘기어다니고’ 있어 자연스러운 동물 운동 FMa이다.\n3. ‘파란색은 게처럼 생겼어요’에서 FC, ‘죽은 동물의 죽은 부분처럼 모두 빨간색’에서 형태가 불분명한 부분의 색으로 CF를 제안한다.\n4. 무채색을 색으로 사용한 말은 없다.\n5. 음영이나 질감 단서는 없다.\n6. 원근·입체감이나 반사 단서는 없다.\n7. 게·거미·벌레는 A, ‘동물의 죽은 부분’은 Ad이다.\n8. 전체 영역에서 대상들이 관계를 이루므로 ZW를 제안한다. 흰 공간을 사용했다는 말은 없고, 두 마리가 대칭으로 같은 대상이라는 설명도 분명하지 않다. DV·DR·INCOM·FABCOM·CONTAM·ALOG의 분명한 근거는 없다. ‘죽은’ 동물은 MOR이다. AG·COP·AB·PER·CP의 근거는 없다.",
+   "fq_item": "곤충(불특정)",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": "D1을 거미 또는 게라고 지각한 반응",
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": false,
+   "uncertain": [
+    "det",
+    "pair"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "FMa, FC"
+    },
+    {
+     "field": "pair",
+     "value": "true"
+    }
+   ],
+   "alt_correct": {
+    "det": false,
+    "pair": true
+   }
+  },
+  {
+   "id": "wb123",
+   "card": "II",
+   "pred": {
+    "dq": "+",
+    "det": [
+     "Ma",
+     "CF"
+    ],
+    "fq": "o",
+    "pair": true,
+    "cont": [
+     "A",
+     "Id"
+    ],
+    "p": true,
+    "z": "ZW",
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.55,
+   "gold": {
+    "dq": "+",
+    "det": [
+     "FMa",
+     "CF"
+    ],
+    "fq": "o",
+    "pair": true,
+    "cont": [
+     "A",
+     "Id"
+    ],
+    "p": true,
+    "z": "ZW|ZA|ZS",
+    "sp": [
+     "COP"
+    ],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": false,
+    "cont": true,
+    "cont1": true,
+    "sp": false,
+    "z": true,
+    "all": false
+   },
+   "seconds": 23.872528499996406,
+   "attempts": 1,
+   "usage": {
+    "input": 583,
+    "output": 1151,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 곰 두 마리, 코 위의 ‘뭔가’, 아래에서 비추는 조명이 관계를 이룸. 곰은 정해진 형태가 있어 DQ+.\n2. 곰들이 물건의 균형을 맞추며 ‘연기를 하고 있어요’ → Ma. 훈련된 동물의 운동으로 보아 FMa도 검토.\n3. ‘빨간색은 밑에서 비춰주는 조명’ → 형태 없는 빛이 곰과 관계를 맺으므로 CF.\n4. 무채색을 색으로 쓴 단서 없음.\n5. 음영·질감·깊이 단서 없음.\n6. 입체감이나 반사 단서 없음.\n7. 곰은 A, 인공 조명은 Id로 제안. ‘뭔가’의 내용은 특정되지 않음.\n8. W 반응이므로 ZW. 곰 두 마리는 쌍반응으로 제안하나, ‘중간 부분’만으로 흰 공간 사용은 확인되지 않음. DV, DR, INCOM, FABCOM, CONTAM, ALOG에 해당할 명확한 말 없음. 공격·명시적 협력·손상·상징·개인 경험·색채투사 단서도 없음.",
+   "fq_item": "곰(들)",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": "D1을 곰, 개, 코끼리, 양, 동물의 전체 또는 머리로 반응한 경우",
+   "p_ai": true,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "det",
+    "cont"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "FMa, CF"
+    },
+    {
+     "field": "cont",
+     "value": "A"
+    }
+   ],
+   "alt_correct": {
+    "det": true,
+    "cont": false
+   }
+  },
+  {
+   "id": "wb127",
+   "card": "III",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "FMa",
+     "FC"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "A"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.88,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "FC",
+     "FMa"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "A"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": true,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": true
+   },
+   "seconds": 7.587979699994321,
+   "attempts": 1,
+   "usage": {
+    "input": 371,
+    "output": 454,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘빨간 벌레’, ‘나비’ 한 마리이며 날개가 있는 정해진 형태다 → DQ o.\n2. 운동: ‘날고 있어요’, ‘날고 있는 것처럼’ → 자연스러운 동물의 능동 운동 FMa.\n3. 색: ‘빨간 색’의 벌레이며 날개 형태도 사용함 → FC.\n4. 무채색: 색으로 사용한 단서 없음.\n5. 음영: 밝기 대비·질감·음영에 의한 깊이 단서 없음.\n6. 입체·반사: 원근이나 반사 단서 없음.\n7. 내용: 나비 같은 벌레 → A.\n8. 조직화: D3의 단일 대상 → Z 없음. DV·DR·INCOM·FABCOM·CONTAM·ALOG에 해당하는 말 없음. AB·AG·COP·MOR·PER·CP 단서도 없음.",
+   "fq_item": "나비",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [],
+   "alternatives": [],
+   "alt_correct": {}
+  },
+  {
+   "id": "wb131",
+   "card": "VIII",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "FC"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "A"
+    ],
+    "p": true,
+    "z": null,
+    "sp": [
+     "INCOM1"
+    ],
+    "s": false
+   },
+   "confidence": 0.85,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "FC"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "A"
+    ],
+    "p": true,
+    "z": null,
+    "sp": [
+     "INCOM1"
+    ],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": true,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": true
+   },
+   "seconds": 9.352466900003492,
+   "attempts": 1,
+   "usage": {
+    "input": 391,
+    "output": 577,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘호랑이’, ‘머리, 다리, 꼬리’는 형태가 있는 단일 대상이므로 DQ o.\n2. 움직임: 동작이나 자세를 말하지 않음.\n3. 색: ‘분홍색 호랑이’로 형태가 있는 대상에 색을 사용해 FC.\n4. 무채색: 색으로 사용한 단서 없음.\n5. 음영: 밝기 대비, 질감, 음영에 의한 깊이 단서 없음.\n6. 입체·반사: 원근이나 반사 단서 없음.\n7. 내용: 호랑이는 동물 전체로 A.\n8. 조직화·특수점수: 단일 D 반응으로 Z 없음. ‘분홍색 호랑이’는 동물에 부적절한 색을 붙여 INCOM1. DV, DR, FABCOM, CONTAM, ALOG의 근거는 없음. ‘본 적은 없어요’는 반응을 설명하기 위한 개인 경험이 아니며, 나머지 특수점수 근거도 없음.",
+   "fq_item": "동물(네 발 달린, 윤곽에 적절한 동물, 이러한 반응에는 고대동물을 포함하여 다양한 동물이 포함된다. 가장 흔히 보고되는 것은 오소리, 곰, 고양이, 개, 두더지, 사자, 쥐 그리고 늑대가 있음. 윤곽이나 반점에 적절하지 않은 네 발 달린 동물은 -로 채점되는데, 코끼리, 기린, 말, 캥거루 등)",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": "D1을 전체동물 형상으로 지각한 반응",
+   "p_ai": true,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [],
+   "alternatives": [],
+   "alt_correct": {}
+  },
+  {
+   "id": "wb135",
+   "card": "IX",
+   "pred": {
+    "dq": "v",
+    "det": [
+     "C"
+    ],
+    "fq": "none",
+    "pair": false,
+    "cont": [
+     "Hx"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [
+     "AB"
+    ],
+    "s": false
+   },
+   "confidence": 0.85,
+   "gold": {
+    "dq": "v",
+    "det": [
+     "Mp",
+     "C"
+    ],
+    "fq": "none",
+    "pair": false,
+    "cont": [
+     "Hx"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [
+     "AB"
+    ],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": false,
+    "cont": true,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 10.567289400001755,
+   "attempts": 1,
+   "usage": {
+    "input": 685,
+    "output": 558,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘행복과 만족’이라는 감정이 연상되며, 정해진 형태나 대상 간 관계는 제시되지 않아 DQ v로 봄.\n2. 움직임: 움직임이나 자세에 관한 말이 없음.\n3. 색: ‘예쁜 색깔들이 행복과 만족을 연상시켜요’라고 하여 형태 없는 유채색 C.\n4. 무채색: 단서 없음.\n5. 음영: 밝기 대비, 질감, 음영에 의한 깊이 단서 없음.\n6. 입체·반사: 원근이나 반사 단서 없음.\n7. 내용: 행복과 만족이라는 인간의 감정 경험 Hx. ‘평화스러운 그림’은 느낌을 설명하는 비교로 봄.\n8. 조직화: W이나 형태 없는 Wv이므로 Z 없음. DV, DR, INCOM, FABCOM, CONTAM, ALOG에 해당하는 말 없음. 감정 자체를 반응하여 AB. AG, COP, MOR, PER, CP 단서 없음. 흰 공간 사용을 말하지 않음.",
+   "fq_item": null,
+   "fq_source": "ai",
+   "fq_ai": null,
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [],
+   "alternatives": [],
+   "alt_correct": {}
+  },
+  {
+   "id": "wb139",
+   "card": "X",
+   "pred": {
+    "dq": "+",
+    "det": [
+     "Ma",
+     "FC"
+    ],
+    "fq": "-",
+    "pair": false,
+    "cont": [
+     "Hd",
+     "Cg"
+    ],
+    "p": false,
+    "z": "ZW",
+    "sp": [
+     "INCOM1",
+     "ALOG"
+    ],
+    "s": false
+   },
+   "confidence": 0.45,
+   "gold": {
+    "dq": "+",
+    "det": [
+     "Ma",
+     "mp",
+     "FC"
+    ],
+    "fq": "-",
+    "pair": false,
+    "cont": [
+     "Hd",
+     "Art"
+    ],
+    "p": false,
+    "z": "ZW|ZA|ZD",
+    "sp": [
+     "ALOG"
+    ],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": false,
+    "cont": false,
+    "cont1": true,
+    "sp": false,
+    "z": true,
+    "all": false
+   },
+   "seconds": 21.832979899991187,
+   "attempts": 1,
+   "usage": {
+    "input": 491,
+    "output": 1017,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: 사람의 ‘얼굴’과 그에 달린 ‘귀걸이’가 관계를 맺으며, 둘 다 정해진 형태가 있어 DQ+.\n2. 운동: 관심을 끌려고 귀걸이를 ‘앞뒤로 흔들고’ 있어 사람의 능동 운동 Ma.\n3. 색: ‘파란 귀걸이’는 형태 있는 대상에 유채색을 사용해 FC.\n4. 무채색: 색으로 사용한 단서 없음.\n5. 음영: 밝기 대비·질감·음영에 의한 깊이 단서 없음.\n6. 입체·반사: 원근이나 반사 단서 없음.\n7. 내용: 사람의 얼굴은 Hd, 귀걸이는 Cg.\n8. 조직화: W 반응이며 얼굴과 귀걸이를 결합해 ZW. 흰 공간을 사용했다는 말은 없음. DV·DR·FABCOM·CONTAM 단서는 없음. 여성인 ‘창녀’에게 ‘턱수염’이 있다는 결합은 INCOM1 가능성, ‘중국인 창녀는 턱수염이 있어요’라는 설명은 ALOG 가능성이 있어 검토가 필요함. PSV·AB·AG·COP·MOR·PER·CP 단서는 없음.",
+   "fq_item": "얼굴",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "sp"
+   ],
+   "alternatives": [
+    {
+     "field": "sp",
+     "value": "ALOG"
+    }
+   ],
+   "alt_correct": {
+    "sp": true
+   }
+  },
+  {
+   "id": "wb142",
+   "card": "I",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "ma",
+     "FV"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "Id"
+    ],
+    "p": false,
+    "z": "ZW",
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.62,
+   "gold": {
+    "dq": "+",
+    "det": [
+     "mp",
+     "FV"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "Art"
+    ],
+    "p": false,
+    "z": "ZA",
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": false,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": false,
+    "cont": false,
+    "cont1": false,
+    "sp": true,
+    "z": false,
+    "all": false
+   },
+   "seconds": 17.229304099993897,
+   "attempts": 1,
+   "usage": {
+    "input": 2015,
+    "output": 867,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘중국의 연’, 그 연의 ‘끈’으로, 정해진 모양을 가진 하나의 대상과 그 부분이다 → DQ o.\n2. 움직임: 연이 ‘공중에 ... 날고’ 있고 끈이 ‘드리워져’ 있다. 같은 연의 활발한 운동과 늘어진 부분으로 보아 ma를 제안한다.\n3. 유채색: 언급 없음.\n4. 무채색: ‘검은 줄’이라고 했으나, 어두운 정도를 아래로 드리워진 위치의 근거로 설명한다.\n5. 음영: ‘더 어두운 끈’, ‘색이 더 어둡기 때문에 앞부분보다 아래로 드리워진 듯’이라는 음영에 의한 깊이 단서 → FV 제안. 확산 음영으로 읽을 가능성도 있다.\n6. 입체·반사: 앞부분에 비해 아래로 드리워진 입체감을 음영으로 설명한다. 반사는 언급 없음.\n7. 내용: 중심 대상은 새나 용 모양의 연 → Id.\n8. 조직화·특수점수: 전체 반응 → ZW. DV, DR, INCOM, FABCOM, CONTAM, ALOG의 명확한 근거가 없고, AB, AG, COP, MOR, PER, CP도 확인되지 않는다. 흰 공간을 실제로 사용했다는 말은 없다.",
+   "fq_item": "연(kite)",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "det"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "ma, FY"
+    }
+   ],
+   "alt_correct": {
+    "det": false
+   }
+  },
+  {
+   "id": "wb146",
+   "card": "III",
+   "pred": {
+    "dq": "+",
+    "det": [
+     "Ma",
+     "C'F"
+    ],
+    "fq": "-",
+    "pair": true,
+    "cont": [
+     "H",
+     "Na"
+    ],
+    "p": true,
+    "z": "ZA",
+    "sp": [
+     "COP"
+    ],
+    "s": false
+   },
+   "confidence": 0.62,
+   "gold": {
+    "dq": "+",
+    "det": [
+     "Ma",
+     "C'F"
+    ],
+    "fq": "+",
+    "pair": true,
+    "cont": [
+     "H",
+     "Ls"
+    ],
+    "p": true,
+    "z": "ZA",
+    "sp": [
+     "COP"
+    ],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": false,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": false,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 15.857281699994928,
+   "attempts": 1,
+   "usage": {
+    "input": 428,
+    "output": 781,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘두 사람’과 ‘흙더미’. 사람들이 흙을 파내고 옮기는 관계이며 사람은 정해진 형태가 있어 DQ+.\n2. 움직임: 사람들이 ‘파내고’, ‘옮기는 일’을 함 → Ma.\n3. 유채색: 단서 없음.\n4. 무채색: ‘아주 시커먼 흙더미’ → 무채색 사용. 흙은 일정한 모양이 없지만 사람들과 관계를 맺어 C'F로 제안.\n5. 음영: 밝기 대비·촉감·음영에 의한 깊이 단서 없음.\n6. 입체·반사: 원근이나 반사 단서 없음.\n7. 내용: 사람 H, 흙 Na. ‘두 사람’은 대칭에 따른 쌍으로 봄.\n8. 조직화·특수점수: 사람들이 흙을 파내는 접촉 관계로 ZA를 제안하나 흙의 위치는 불명확함. 함께 흙을 파내고 옮기는 일 → COP. DV, DR, INCOM, FABCOM, CONTAM, ALOG의 근거 없음. AB, AG, MOR, PER, CP 및 반복의 근거도 없음.",
+   "fq_item": "인간",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": "D1 또는 D9를 인간 또는 추상적인 모습으로 반응한 경우",
+   "p_ai": true,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "det",
+    "z"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "Ma, FC'"
+    },
+    {
+     "field": "z",
+     "value": "ZD"
+    }
+   ],
+   "alt_correct": {
+    "det": false,
+    "z": false
+   }
+  },
+  {
+   "id": "wb150",
+   "card": "V",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "FMa",
+     "FC'"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "A"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.58,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "FC'",
+     "FMa"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "A"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": false,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": true,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 11.495671799988486,
+   "attempts": 1,
+   "usage": {
+    "input": 109,
+    "output": 604,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘나비의 그림자’ 한 가지이며 나비의 형태를 갖춤 → DQ o.\n2. 운동: ‘날아가고 있는 모양’ → 자연스러운 동물의 활발한 운동 FMa.\n3. 유채색: 언급 없음.\n4. 무채색: ‘그림자처럼 온통 검은색’ → 검정을 색으로 사용. 형태가 주인 FC'로 보되 비중은 검토 필요.\n5. 음영: 밝기 대비·질감·음영에 의한 깊이 언급 없음.\n6. 입체·반사: 원근이나 비침 언급 없음.\n7. 내용: 나비 → A.\n8. 조직화: Dd의 단일 대상이므로 없음. DV·DR·INCOM·FABCOM·CONTAM·ALOG에 해당하는 말 없음. AB·AG·COP·MOR·PER·CP 근거 없음. 반복 여부는 앞 반응 정보가 없어 판단하지 않음.",
+   "fq_item": null,
+   "fq_source": "ai",
+   "fq_ai": null,
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "det",
+    "fq"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "FMa, C'F"
+    },
+    {
+     "field": "fq",
+     "value": "-"
+    }
+   ],
+   "alt_correct": {
+    "det": false,
+    "fq": false
+   }
+  },
+  {
+   "id": "wb154",
+   "card": "VII",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "FMp"
+    ],
+    "fq": "-",
+    "pair": true,
+    "cont": [
+     "Ad"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [
+     "INCOM1"
+    ],
+    "s": false
+   },
+   "confidence": 0.61,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "F"
+    ],
+    "fq": "o",
+    "pair": true,
+    "cont": [
+     "Ad"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [
+     "DV2",
+     "INCOM1"
+    ],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": false,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": false,
+    "cont": true,
+    "cont1": true,
+    "sp": false,
+    "z": true,
+    "all": false
+   },
+   "seconds": 18.419572999991942,
+   "attempts": 1,
+   "usage": {
+    "input": 384,
+    "output": 885,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. ‘두 마리의 개 머리’: 정해진 모양이 있는 머리 둘이나 서로 관계를 맺지는 않아 DQ o.\n2. ‘뭔가를 앞쪽으로 내밀고 있는’: 개의 정적인 자세로 읽어 FMp. 단순히 돌출된 모양을 설명한 것일 수도 있음.\n3. 유채색 단서 없음.\n4. 무채색을 색으로 사용한 단서 없음.\n5. 음영·질감·깊이 단서 없음.\n6. 입체감·반사 단서 없음.\n7. 개의 머리이므로 Ad. 대칭적인 머리 둘은 쌍반응으로 봄.\n8. 머리 사이의 관계가 없어 조직화 점수 없음. ‘위에 뿔이 있어요’는 개에 맞지 않는 부분이므로 INCOM1. DV, DR, FABCOM, CONTAM, ALOG 및 나머지 특수점수 단서는 없음.",
+   "fq_item": "개",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "det"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "F"
+    }
+   ],
+   "alt_correct": {
+    "det": true
+   }
+  },
+  {
+   "id": "wb158",
+   "card": "IX",
+   "pred": {
+    "dq": "+",
+    "det": [
+     "Mp",
+     "CF",
+     "FC'"
+    ],
+    "fq": "-",
+    "pair": false,
+    "cont": [
+     "Hd",
+     "Hh"
+    ],
+    "p": false,
+    "z": "ZS",
+    "sp": [],
+    "s": true
+   },
+   "confidence": 0.5,
+   "gold": {
+    "dq": "+",
+    "det": [
+     "Mp",
+     "FV",
+     "FC"
+    ],
+    "fq": "-",
+    "pair": false,
+    "cont": [
+     "Hd",
+     "Sc"
+    ],
+    "p": false,
+    "z": "ZS",
+    "sp": [],
+    "s": true
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": false,
+    "cont": false,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 26.946886400008225,
+   "attempts": 1,
+   "usage": {
+    "input": 257,
+    "output": 1325,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: 작은 얼굴·눈과 창문, 반투명 물질을 보았다. 얼굴이 창문 뒤에서 밖을 보는 관계이며 얼굴과 창문은 정해진 형태가 있어 DQ+로 본다.\n2. 운동: ‘몰래 엿보고 있는’, ‘뒤에 숨어 있어요’는 사람의 비교적 수동적인 자세·활동으로 Mp이다.\n3. 유채색: 반투명하게 보이는 근거로 ‘약간 파랗고’라고 했다. 형태가 불분명한 물질의 색을 형태 있는 얼굴·창문과 연결한 것으로 보아 CF를 제안한다.\n4. 무채색: ‘흰 것은 … 눈’이라고 하여 흰색을 눈에 연결했으므로 FC'를 제안한다.\n5. 음영: 밝고 어두운 대비나 촉감, 음영에 의한 깊이는 명시하지 않았다.\n6. 입체·반사: ‘뒤에’와 ‘통해’라는 공간 관계는 있으나 형태에 근거한 입체감이나 반사는 명확하지 않아 FD·반사를 주지 않았다.\n7. 내용: 사람의 얼굴·눈은 Hd, 창문은 Hh로 본다.\n8. 조직화·특수점수: 흰 공간을 눈으로 구체적으로 사용하고 주변 영역과 결합해 ZS를 제안한다. DV, DR, INCOM, FABCOM, CONTAM, ALOG에 해당하는 명백한 표현은 없다. AB, AG, COP, MOR, PER, CP도 근거가 없다. 반투명 물질을 통해 보는 것은 그 자체로 불가능한 투명 반응은 아니다.",
+   "fq_item": "얼굴(사람)",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "det",
+    "z"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "Mp, FC, FC'"
+    },
+    {
+     "field": "z",
+     "value": "ZD"
+    }
+   ],
+   "alt_correct": {
+    "det": false,
+    "z": false
+   }
+  },
+  {
+   "id": "wb162",
+   "card": "II",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "CF"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "An",
+     "Ad"
+    ],
+    "p": true,
+    "z": "ZW",
+    "sp": [
+     "MOR"
+    ],
+    "s": false
+   },
+   "confidence": 0.48,
+   "gold": {
+    "dq": "v/+",
+    "det": [
+     "CF",
+     "TF"
+    ],
+    "fq": "-",
+    "pair": false,
+    "cont": [
+     "Ad",
+     "An"
+    ],
+    "p": false,
+    "z": "ZW|ZA|ZS",
+    "sp": [
+     "MOR"
+    ],
+    "s": false
+   },
+   "correct": {
+    "dq": false,
+    "fq": false,
+    "pair": true,
+    "p": false,
+    "s": true,
+    "det": false,
+    "cont": true,
+    "cont1": false,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 20.678795499989064,
+   "attempts": 1,
+   "usage": {
+    "input": 556,
+    "output": 1040,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘신체기관’과 ‘동물의 털 부분’을 봄. 둘의 구체적인 위치·동작 관계는 말하지 않아 DQ o로 제안하되, 기관의 형태가 불명확해 v도 가능함.\n2. 움직임: 언급 없음.\n3. 색: ‘신체기관은 이것처럼 붉고’에서 붉은색을 사용함. 기관의 형태 설명이 불명확해 CF로 제안함.\n4. 무채색: 색으로 사용한 언급 없음.\n5. 음영: ‘선들이 털 모양’을 이룬다는 형태 설명이며, 촉감이나 밝고 어두운 대비는 명시하지 않음.\n6. 입체·반사: 언급 없음.\n7. 내용: 불특정 신체기관은 An, 동물의 털 부분은 Ad.\n8. 조직화·특수점수: 전체 영역의 형태 있는 반응으로 ZW. ‘죽은 동물’은 MOR. 수검자의 말을 다시 확인했을 때 DV, DR, INCOM, FABCOM, CONTAM, ALOG 및 AB, AG, COP, PER, CP의 근거는 없음.",
+   "fq_item": "해부(불특정)",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": "D1을 곰, 개, 코끼리, 양, 동물의 전체 또는 머리로 반응한 경우",
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "dq",
+    "det"
+   ],
+   "alternatives": [
+    {
+     "field": "dq",
+     "value": "v"
+    },
+    {
+     "field": "det",
+     "value": "FC"
+    }
+   ],
+   "alt_correct": {
+    "dq": false,
+    "det": false
+   }
+  },
+  {
+   "id": "wb165",
+   "card": "III",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "FC",
+     "FC'"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "Art",
+     "Hd",
+     "An"
+    ],
+    "p": false,
+    "z": "ZS",
+    "sp": [],
+    "s": true
+   },
+   "confidence": 0.35,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "FC'",
+     "FC"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "(Hd)",
+     "An"
+    ],
+    "p": false,
+    "z": "ZS",
+    "sp": [],
+    "s": true
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": false,
+    "cont1": false,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 21.110557699998026,
+   "attempts": 1,
+   "usage": {
+    "input": 106,
+    "output": 1003,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘어떤 종류의 작품’에 손·눈·폐·가슴이 있다. 부분들이 한 작품에 속하며 별개의 대상 간 관계는 명시되지 않아 DQ o로 본다.\n2. 움직임: 묘사되지 않았다.\n3. 유채색: ‘빨간 것은 폐’, ‘색깔이 붉군요’에서 붉은색이 폐와 연결되어 FC로 본다. 형태의 비중은 불확실하다.\n4. 무채색: ‘검은 눈’, ‘가슴은 희고’에서 검정과 흰색을 형태 있는 부분의 색으로 말해 FC'를 제안한다.\n5. 음영: 밝고 어두운 대비, 촉감, 음영에 의한 깊이는 언급되지 않았다.\n6. 입체·반사: 원근이나 비침은 언급되지 않았다.\n7. 내용: 중심은 작품(Art), 함께 언급한 손·눈·가슴은 신체 부분(Hd), 폐는 해부 내용(An)으로 본다.\n8. 조직화·특수점수: 흰 가슴을 흰 공간의 구체적 사용으로 해석하면 ZS다. 대칭 쌍은 언급되지 않았다. 전체 발화를 다시 확인했을 때 DV, DR, INCOM, FABCOM, CONTAM, ALOG의 명확한 근거는 없다. AB, AG, COP, MOR, PER, CP의 명확한 근거도 없다.",
+   "fq_item": null,
+   "fq_source": "ai",
+   "fq_ai": null,
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "det",
+    "s",
+    "z"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "CF, FC'"
+    },
+    {
+     "field": "s",
+     "value": "false"
+    },
+    {
+     "field": "z",
+     "value": "none"
+    }
+   ],
+   "alt_correct": {
+    "det": false,
+    "s": false,
+    "z": false
+   }
+  },
+  {
+   "id": "wb169",
+   "card": "VIII",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "FC"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "Bt"
+    ],
+    "p": false,
+    "z": "ZW",
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.72,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "FC",
+     "FY"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "Bt"
+    ],
+    "p": false,
+    "z": "ZW|ZA|ZD|ZS",
+    "sp": [
+     "MOR"
+    ],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": false,
+    "cont": true,
+    "cont1": true,
+    "sp": false,
+    "z": true,
+    "all": false
+   },
+   "seconds": 13.576613700002781,
+   "attempts": 1,
+   "usage": {
+    "input": 736,
+    "output": 651,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘자작나무 잎’ 하나이며 ‘둥근’ 형태를 말해 DQ o.\n2. 운동: ‘떨어진 잎’은 색깔로 설명한 낙엽의 상태로 읽혀, 떨어지는 운동은 부호화하지 않음.\n3. 색: ‘색깔 때문에 떨어진 잎처럼’, ‘색깔이 혼합’되었다고 했고 둥근 형태도 언급해 FC.\n4. 무채색: 색으로서의 흰색·검정·회색 언급 없음.\n5. 음영: 명암 대비·촉감·음영에 의한 깊이 언급 없음.\n6. 입체·반사: 원근이나 비침 언급 없음.\n7. 내용: 나뭇잎은 Bt. 교실 창문은 잎을 놓아둔 상황을 상상한 것으로 봄.\n8. 조직화: 전체 영역이므로 ZW. DV·DR·INCOM·FABCOM·CONTAM·ALOG를 확인했으나 명확한 단서 없음. AB·AG·COP·MOR·PER·CP도 명확하지 않음. 흰 공간을 사용했다는 언급 없음.",
+   "fq_item": "잎",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "det"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "mp, FC"
+    }
+   ],
+   "alt_correct": {
+    "det": false
+   }
+  },
+  {
+   "id": "wb173",
+   "card": "IX",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "FC",
+     "FY",
+     "FV"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "Hd"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.52,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "FC",
+     "FV"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "Hd"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": false,
+    "cont": true,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 13.821287800004939,
+   "attempts": 1,
+   "usage": {
+    "input": 214,
+    "output": 792,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: 갓 태어난 아기의 얼굴 하나이며 이마·코·턱으로 형태를 갖춤 → DQ o.\n2. 운동: 움직임이나 자세 단서 없음.\n3. 색: 얼굴이 ‘분홍색’ → 형태가 주인 FC.\n4. 무채색: 색으로 사용한 단서 없음.\n5. 음영: ‘작은 선들’이 주름을 나타냄 → FY 후보. ‘약간 들어가 보이네요’는 선에 따른 깊이로 읽어 FV 후보이나 두 부호를 함께 줄지는 확인 필요.\n6. 입체·반사: 원근이나 반사 단서 없음.\n7. 내용: 아기의 얼굴 → Hd.\n8. 조직화: D 영역의 단일 대상이므로 Z 없음. 수검자 발화를 다시 확인한 결과 DV·DR·INCOM·FABCOM·CONTAM·ALOG 및 AB·AG·COP·MOR·PER·CP 단서 없음.",
+   "fq_item": "머리(인간)",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "det"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "FC, FV"
+    }
+   ],
+   "alt_correct": {
+    "det": true
+   }
+  },
+  {
+   "id": "wb177",
+   "card": "X",
+   "pred": {
+    "dq": "v",
+    "det": [
+     "C",
+     "Y"
+    ],
+    "fq": "none",
+    "pair": false,
+    "cont": [
+     "An"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [
+     "MOR"
+    ],
+    "s": false
+   },
+   "confidence": 0.42,
+   "gold": {
+    "dq": "v",
+    "det": [
+     "C",
+     "Y"
+    ],
+    "fq": "none",
+    "pair": false,
+    "cont": [
+     "Bl"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": false,
+    "cont1": false,
+    "sp": false,
+    "z": true,
+    "all": false
+   },
+   "seconds": 13.90752120000252,
+   "attempts": 1,
+   "usage": {
+    "input": 293,
+    "output": 924,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘상처의 딱지’ 하나로, 정해진 모양은 말하지 않아 DQ v.\n2. 운동: ‘굳어지기 시작할 때처럼’은 아물어 가는 상태의 비교로, 실제 운동은 명시되지 않음.\n3. 색: ‘분홍색’이 딱지처럼 보이는 근거이며 형태 언급이 없어 C.\n4. 무채색: 검정·회색·흰색을 색으로 쓰지 않음.\n5. 음영: ‘밝은 분홍색, 어두운 분홍색’의 차이를 확산 음영으로 읽어 Y를 제안하나, 유채색의 농도 차이만 뜻했을 가능성도 있음.\n6. 입체·반사: 원근이나 비침 언급 없음.\n7. 내용: 상처의 딱지를 신체 관련 내용 An으로 제안하나 분류 확인 필요.\n8. 조직화·특수점수: 단일 대상의 D 반응으로 Z 없음. DV·DR·INCOM·FABCOM·CONTAM·ALOG에 해당하는 표현은 확인되지 않음. 상처와 관련된 딱지로 MOR를 제안하되, 아물고 있는 딱지에 적용할지는 확인 필요. AB·AG·COP·PER·CP 단서는 없음.",
+   "fq_item": null,
+   "fq_source": "ai",
+   "fq_ai": null,
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "det",
+    "cont",
+    "sp"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "C"
+    },
+    {
+     "field": "cont",
+     "value": "Id"
+    },
+    {
+     "field": "sp",
+     "value": "없음"
+    }
+   ],
+   "alt_correct": {
+    "det": false,
+    "cont": false,
+    "sp": true
+   }
+  },
+  {
+   "id": "wb181",
+   "card": "I",
+   "pred": {
+    "dq": "+",
+    "det": [
+     "Mp",
+     "Fr"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "H",
+     "Cg"
+    ],
+    "p": false,
+    "z": "ZD",
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.58,
+   "gold": {
+    "dq": "+",
+    "det": [
+     "Mp",
+     "Fr"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "H",
+     "Cg"
+    ],
+    "p": false,
+    "z": "ZD",
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": true,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": true
+   },
+   "seconds": 12.691835899997386,
+   "attempts": 1,
+   "usage": {
+    "input": 443,
+    "output": 781,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: 사람과 거울에 비친 자신의 모습이 마주 보는 관계이며, 사람은 정해진 형태가 있어 DQ+로 제안합니다.\n2. 운동: 사람이 ‘한쪽 다리로 서 있’고 자신의 모습을 ‘보고 있어요’라고 하여 Mp로 봅니다.\n3. 유채색: 색 단서가 없습니다.\n4. 무채색: 색으로 쓴 단서가 없습니다.\n5. 음영: 밝기 대비, 촉감, 음영에 의한 깊이 단서가 없습니다.\n6. 입체·반사: ‘거울에 비친 자신의 모습’과 신체 형태 묘사를 근거로 Fr을 제안합니다. 별도의 원근 단서는 없습니다.\n7. 내용: 중심 대상은 사람(H), ‘모자와 스카프’는 의복(Cg)입니다.\n8. 조직화·특수점수: 사람과 반영상을 떨어진 관계로 보아 ZD를 제안하나, 서로 닿았는지는 불명확합니다. DV, DR, INCOM, FABCOM, CONTAM, ALOG를 뒷받침할 표현은 확인되지 않습니다. AB, AG, COP, MOR, PER, CP의 단서도 없으며 PSV는 앞 반응 정보가 없어 주지 않습니다. ‘똑같은 모습’은 별개의 두 사람보다는 반영상을 가리켜 쌍반응은 주지 않습니다.",
+   "fq_item": "인간",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "dq",
+    "z"
+   ],
+   "alternatives": [
+    {
+     "field": "dq",
+     "value": "o"
+    },
+    {
+     "field": "z",
+     "value": "ZA"
+    }
+   ],
+   "alt_correct": {
+    "dq": false,
+    "z": false
+   }
+  },
+  {
+   "id": "wb185",
+   "card": "III",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "Mp",
+     "FD"
+    ],
+    "fq": "-",
+    "pair": false,
+    "cont": [
+     "H",
+     "Sx"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.69,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "Mp",
+     "FD"
+    ],
+    "fq": "-",
+    "pair": false,
+    "cont": [
+     "Hd",
+     "Sx"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [
+     "DV2"
+    ],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": false,
+    "cont1": false,
+    "sp": false,
+    "z": true,
+    "all": false
+   },
+   "seconds": 8.849668900002143,
+   "attempts": 1,
+   "usage": {
+    "input": 401,
+    "output": 595,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: 검사받을 준비를 하는 ‘여자’ 한 명으로, 정해진 형태가 있어 DQ o.\n2. 움직임: ‘다리를 U자형으로 벌렸고’라는 정적인 자세에 Mp.\n3. 유채색: 단서 없음.\n4. 무채색: 색으로 사용한 단서 없음.\n5. 음영: 밝기·질감·음영에 의한 깊이 단서 없음.\n6. 입체·반사: ‘뒷쪽에 있는 것이 더 작은 것’은 원근에 의한 입체감으로 읽어 FD를 제안하나, 단순한 위치·크기 묘사일 가능성도 있음. 반사 단서 없음.\n7. 내용: 여자 전체는 H, ‘성기 부위’는 Sx.\n8. 조직화: D 영역의 단일 대상으로 Z 없음. DV·DR·INCOM·FABCOM·CONTAM·ALOG에 해당하는 분명한 표현 없음. AB·AG·COP·MOR·PER·CP 단서 없고, PSV를 판단할 이전 반응도 없음.",
+   "fq_item": "인간(들)",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "det"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "Mp"
+    }
+   ],
+   "alt_correct": {
+    "det": false
+   }
+  },
+  {
+   "id": "wb188",
+   "card": "IV",
+   "pred": {
+    "dq": "v",
+    "det": [
+     "C'",
+     "T"
+    ],
+    "fq": "none",
+    "pair": false,
+    "cont": [
+     "Id"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.7,
+   "gold": {
+    "dq": "v",
+    "det": [
+     "C'",
+     "T"
+    ],
+    "fq": "none",
+    "pair": false,
+    "cont": [
+     "Id"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": true,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": true
+   },
+   "seconds": 11.866504400008125,
+   "attempts": 1,
+   "usage": {
+    "input": 838,
+    "output": 646,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: 정해진 모양이 없는 ‘기름 덩어리’ 하나이므로 DQ v.\n2. 움직임: 언급 없음.\n3. 유채색: 언급 없음.\n4. 무채색: ‘매우 검고’에서 검은색을 사용하여 C'.\n5. 음영·질감: ‘끈적끈적해 보여요’는 촉감 단서로 T.\n6. 입체·반사: 단서 없음.\n7. 내용: 기름 덩어리는 특정 내용 범주가 불분명하여 Id로 제안하며 Na 가능성을 남김.\n8. 조직화·특수점수: 형태 없는 Wv이므로 Z 없음. DV, DR, INCOM, FABCOM, CONTAM, ALOG와 나머지 특수점수의 명확한 근거 없음. 흰 공간을 사용했다는 말도 없음.",
+   "fq_item": null,
+   "fq_source": "ai",
+   "fq_ai": null,
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "cont"
+   ],
+   "alternatives": [
+    {
+     "field": "cont",
+     "value": "Na"
+    }
+   ],
+   "alt_correct": {
+    "cont": false
+   }
+  },
+  {
+   "id": "wb192",
+   "card": "VI",
+   "pred": {
+    "dq": "v/+",
+    "det": [
+     "ma",
+     "rF"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "Fi",
+     "Na"
+    ],
+    "p": false,
+    "z": "ZA",
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.4,
+   "gold": {
+    "dq": "v/+",
+    "det": [
+     "rF",
+     "ma"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "Fi"
+    ],
+    "p": false,
+    "z": "ZA",
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": false,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 19.234767300004023,
+   "attempts": 1,
+   "usage": {
+    "input": 422,
+    "output": 1020,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘호숫가에 모닥불’, ‘호수에 비치는’ 모습. 불과 호수가 위치상 관계를 맺지만 둘 다 정해진 모양은 명시되지 않아 DQ v/+로 제안한다.\n2. 운동: ‘불길이 솟아오르는’ 것은 무생물의 능동적 운동이므로 ma.\n3. 유채색: 색에 관한 진술이 없다.\n4. 무채색: 색으로 사용한 진술이 없다.\n5. 음영: 명암·질감·음영에 의한 깊이 단서가 없다.\n6. 입체·반사: ‘호수에 비치는’ 모습은 반사 단서이며, 형태보다 반사 인상이 두드러져 rF로 제안한다.\n7. 내용: 모닥불은 Fi, 호수는 Na.\n8. 조직화: 호숫가의 불과 호수가 인접한 관계로 읽혀 ZA를 제안한다. DV·DR·INCOM·FABCOM·CONTAM·ALOG에 해당하는 표현은 확인되지 않는다. AB·AG·COP·MOR·PER·CP도 확인되지 않으며, 이전 반응 정보가 없어 PSV는 판단하지 않는다.",
+   "fq_item": null,
+   "fq_source": "ai",
+   "fq_ai": null,
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "dq",
+    "det",
+    "z"
+   ],
+   "alternatives": [
+    {
+     "field": "dq",
+     "value": "+"
+    },
+    {
+     "field": "det",
+     "value": "ma, Fr"
+    },
+    {
+     "field": "z",
+     "value": "ZD"
+    }
+   ],
+   "alt_correct": {
+    "dq": false,
+    "det": false,
+    "z": false
+   }
+  },
+  {
+   "id": "wb196",
+   "card": "VIII",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "FMp",
+     "Fr"
+    ],
+    "fq": "-",
+    "pair": false,
+    "cont": [
+     "A",
+     "Bt",
+     "Ge"
+    ],
+    "p": true,
+    "z": "ZW",
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.66,
+   "gold": {
+    "dq": "+",
+    "det": [
+     "FMp",
+     "Fr"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "A",
+     "Ls"
+    ],
+    "p": true,
+    "z": "ZW|ZA|ZD|ZS",
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": false,
+    "fq": false,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": false,
+    "cont1": true,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 15.056301300006453,
+   "attempts": 1,
+   "usage": {
+    "input": 734,
+    "output": 793,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘비버’, ‘관목과 바위, 물체’. 비버와 관목·바위는 형태가 있으나 이들 사이의 관계는 명시되지 않아 DQ o로 봄.\n2. 움직임: 비버가 ‘서 있고’ ‘기다리고 있는 것 같고’라고 하여 자연스러운 수동적 자세 FMp.\n3. 유채색: 언급 없음.\n4. 무채색: 색으로 쓴 단서 없음.\n5. 음영: 명시적 단서 없음.\n6. 입체·반사: ‘여기 아래에 모두 비치고’라고 하여 형태가 있는 반사 Fr.\n7. 내용: 비버 A, 관목 Bt, 바위 Ge.\n8. 조직화·특수점수: W이므로 ZW. DV, DR, INCOM, FABCOM, CONTAM, ALOG에 해당하는 명확한 말은 없음. AB, AG, COP, MOR, PER, CP 단서도 없음. 흰 공간 사용은 언급되지 않음.",
+   "fq_item": "동물",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": "D1을 전체동물 형상으로 지각한 반응",
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": false,
+   "uncertain": [
+    "dq"
+   ],
+   "alternatives": [
+    {
+     "field": "dq",
+     "value": "+"
+    }
+   ],
+   "alt_correct": {
+    "dq": true
+   }
+  },
+  {
+   "id": "wb200",
+   "card": "X",
+   "pred": {
+    "dq": "+",
+    "det": [
+     "FC"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "Bt",
+     "Art"
+    ],
+    "p": false,
+    "z": "ZW",
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.46,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "FC"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "Art",
+     "Bt"
+    ],
+    "p": false,
+    "z": "ZW|ZA|ZD",
+    "sp": [],
+    "s": false
+   },
+   "correct": {
+    "dq": false,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": true,
+    "cont1": false,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 17.372939799999585,
+   "attempts": 1,
+   "usage": {
+    "input": 501,
+    "output": 951,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: 식물책에 그려진 꽃과 수술·줄기. 부분들이 가깝게 그려져 관계를 볼 수 있다고 하여 DQ+로 잠정 판단함.\n2. 움직임: 언급 없음.\n3. 색: ‘다른 부분들을 나타내기 위해 여러 가지 색깔을 사용’했다고 하여 형태가 주인 FC.\n4. 무채색: 색으로 사용한 언급 없음.\n5. 음영: 밝기·질감·음영에 의한 깊이 언급 없음.\n6. 입체·반사: ‘측면인 것처럼 더 크게’는 시점과 크기의 설명으로 보아 FD는 보류. 반사 언급 없음.\n7. 내용: 꽃과 그 부분은 Bt, 그려 놓은 그림은 Art.\n8. 조직화·특수점수: 전체 영역이므로 ZW. DV, DR, INCOM, FABCOM, CONTAM, ALOG 및 나머지 특수점수의 명확한 근거 없음. 흰 공간을 실제로 사용한 언급 없음.",
+   "fq_item": "꽃",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "dq",
+    "det",
+    "cont"
+   ],
+   "alternatives": [
+    {
+     "field": "dq",
+     "value": "o"
+    },
+    {
+     "field": "det",
+     "value": "FC, FD"
+    },
+    {
+     "field": "cont",
+     "value": "Bt"
+    }
+   ],
+   "alt_correct": {
+    "dq": true,
+    "det": false,
+    "cont": false
+   }
+  },
+  {
+   "id": "wb204",
+   "card": "II",
+   "pred": {
+    "dq": "+",
+    "det": [
+     "Mp",
+     "FT"
+    ],
+    "fq": "o",
+    "pair": true,
+    "cont": [
+     "A"
+    ],
+    "p": true,
+    "z": "ZA",
+    "sp": [
+     "FABCOM1",
+     "COP"
+    ],
+    "s": false
+   },
+   "confidence": 0.65,
+   "gold": {
+    "dq": "+",
+    "det": [
+     "Ma",
+     "FT"
+    ],
+    "fq": "o",
+    "pair": true,
+    "cont": [
+     "Ad"
+    ],
+    "p": true,
+    "z": "ZA",
+    "sp": [
+     "FABCOM1",
+     "COP"
+    ],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": false,
+    "cont": false,
+    "cont1": false,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 14.131121600003098,
+   "attempts": 1,
+   "usage": {
+    "input": 302,
+    "output": 666,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: 머리를 맞댄 강아지 두 마리로, 정해진 형태를 가진 대상들이 관계를 맺음 → DQ +.\n2. 운동: ‘서로 입을 맞추고 있어요’는 사람 같은 입맞춤으로 볼 수 있음 → Mp. 동물의 자연스러운 행동인지 검토 필요.\n3. 유채색: 언급 없음.\n4. 무채색: 색으로 사용한 말 없음.\n5. 음영·질감: ‘선들이 털 같이 부드럽게’ 보여 형태와 촉감을 함께 사용 → FT.\n6. 입체·반사: 단서 없음.\n7. 내용: 강아지 두 마리 → A, 대칭적 쌍반응. 형태질 표의 ‘개’에 대응.\n8. 조직화·특수점수: 머리를 맞댄 관계 → ZA. 서로 입맞춤 → COP; 사람 같은 입맞춤을 비현실적 관계로 보면 FABCOM1. DV, DR, INCOM, CONTAM, ALOG 및 나머지 특수점수의 명확한 단서는 없음. 흰 공간 사용 없음.",
+   "fq_item": "개",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": "D1을 곰, 개, 코끼리, 양, 동물의 전체 또는 머리로 반응한 경우",
+   "p_ai": true,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "det",
+    "sp"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "FMp, FT"
+    },
+    {
+     "field": "sp",
+     "value": "COP"
+    }
+   ],
+   "alt_correct": {
+    "det": false,
+    "sp": false
+   }
+  },
+  {
+   "id": "wb208",
+   "card": "III",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "FMa",
+     "FC'",
+     "FD"
+    ],
+    "fq": "-",
+    "pair": false,
+    "cont": [
+     "A"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.57,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "FC'"
+    ],
+    "fq": "-",
+    "pair": false,
+    "cont": [
+     "A"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [
+     "DV1"
+    ],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": false,
+    "cont": true,
+    "cont1": true,
+    "sp": false,
+    "z": true,
+    "all": false
+   },
+   "seconds": 19.601425700006075,
+   "attempts": 1,
+   "usage": {
+    "input": 426,
+    "output": 959,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: 정해진 모양의 거미 한 마리이며 눈·턱·몸·어깨·발톱을 설명함 → DQ o.\n2. 운동: ‘꿈틀거릴 것 같은’, ‘나에게로 기어올 것 같아요’ → 거미의 능동적 운동 FMa.\n3. 유채색: 언급 없음.\n4. 무채색: 거미가 ‘검은색’ → 형태가 주인 FC'.\n5. 음영: 밝기 대비·질감·음영에 의한 깊이 언급 없음.\n6. 입체·반사: ‘꼭대기에서 아래를 내려다보는 것’ → 관점에 따른 FD 후보. 단순히 위에서 본 방향의 설명일 가능성도 있음.\n7. 내용: 거미 → A. 부분들은 별도 대상이 아님.\n8. 조직화: D 영역의 단일 대상 → Z 없음. DV·DR·FABCOM·CONTAM·ALOG 단서 없음. ‘어깨’가 거미에 부적절한 신체 부분인지 INCOM1 검토 필요. AB·AG·COP·MOR·PER·CP 단서 없고, 앞 반응을 몰라 PSV는 주지 않음.",
+   "fq_item": "거미",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "det",
+    "sp"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "FMa, FC'"
+    },
+    {
+     "field": "sp",
+     "value": "INCOM1"
+    }
+   ],
+   "alt_correct": {
+    "det": false,
+    "sp": false
+   }
+  },
+  {
+   "id": "wb211",
+   "card": "IV",
+   "pred": {
+    "dq": "+",
+    "det": [
+     "YF"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "Hd",
+     "Na"
+    ],
+    "p": false,
+    "z": "ZA",
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.48,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "FY"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "Hd"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [
+     "DV2"
+    ],
+    "s": false
+   },
+   "correct": {
+    "dq": false,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": false,
+    "cont": false,
+    "cont1": true,
+    "sp": false,
+    "z": false,
+    "all": false
+   },
+   "seconds": 25.426514499995392,
+   "attempts": 1,
+   "usage": {
+    "input": 290,
+    "output": 1160,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: 모양이 있는 ‘두 개의 큰 발’과 모양이 일정하지 않은 ‘진흙 또는 더러운 것’이 묻어 있는 관계이므로 DQ +.\n2. 움직임: 움직임이나 자세 언급 없음.\n3. 유채색: 언급 없음.\n4. 무채색: 검정·흰색·회색을 색으로 명시하지 않음.\n5. 음영: 진흙이 묻은 듯 ‘어두워 보이고’라고 하여 확산 음영을 사용한 것으로 보아 YF. 형태와 음영의 비중은 확인 필요.\n6. 입체·반사: 단서 없음.\n7. 내용: ‘사람의 아랫부분, 즉 발 부분’은 Hd, 진흙은 Na.\n8. 조직화·특수점수: 진흙이 발에 묻어 있어 ZA. 두 발을 말했지만 대칭을 근거로 짝지었는지는 불분명함. 수검자 말을 다시 확인했을 때 DV, DR, INCOM, FABCOM, CONTAM, ALOG 및 나머지 특수점수의 명확한 근거는 없음.",
+   "fq_item": "발",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "det",
+    "pair",
+    "p"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "FY"
+    },
+    {
+     "field": "pair",
+     "value": "true"
+    },
+    {
+     "field": "p",
+     "value": "true"
+    }
+   ],
+   "alt_correct": {
+    "det": true,
+    "pair": false,
+    "p": false
+   }
+  },
+  {
+   "id": "wb215",
+   "card": "V",
+   "pred": {
+    "dq": "v",
+    "det": [
+     "Y"
+    ],
+    "fq": "none",
+    "pair": false,
+    "cont": [
+     "Id"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [
+     "CP"
+    ],
+    "s": false
+   },
+   "confidence": 0.46,
+   "gold": {
+    "dq": "v",
+    "det": [
+     "YF"
+    ],
+    "fq": "u",
+    "pair": false,
+    "cont": [
+     "Ls"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [
+     "CP"
+    ],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": false,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": false,
+    "cont": false,
+    "cont1": false,
+    "sp": true,
+    "z": true,
+    "all": false
+   },
+   "seconds": 16.3816427999991,
+   "attempts": 1,
+   "usage": {
+    "input": 142,
+    "output": 757,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘오물’, ‘작은 퇴적물’은 하나의 대상으로 보이며 정해진 모양이 뚜렷하지 않아 DQ v로 봅니다.\n2. 운동: ‘쌓인’은 현재의 운동보다 상태를 나타냅니다.\n3. 색: V 카드에서 ‘갈색’을 말해 CP를 검토하며 유채색 결정인은 주지 않습니다.\n4. 무채색: 무채색을 색으로 말하지 않았습니다.\n5. 음영: ‘다양한 갈색 빛깔’을 음영의 차이로 보아 Y를 제안합니다. ‘퇴적물의 형태’를 형태 사용으로 볼 여지는 있습니다.\n6. 입체·반사: 깊이·원근이나 반사 단서는 없습니다.\n7. 내용: 오물은 제시된 내용 범주 중 적합한 것이 명확하지 않아 Id로 둡니다.\n8. 조직화·특수점수: 한 대상으로 본 Dd 반응이므로 Z는 없습니다. DV, DR, INCOM, FABCOM, CONTAM, ALOG의 명확한 단서는 없습니다. AB, AG, COP, MOR, PER도 근거가 없고, CP를 제안합니다.",
+   "fq_item": null,
+   "fq_source": "ai",
+   "fq_ai": null,
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "dq",
+    "det",
+    "fq"
+   ],
+   "alternatives": [
+    {
+     "field": "dq",
+     "value": "o"
+    },
+    {
+     "field": "det",
+     "value": "YF"
+    },
+    {
+     "field": "fq",
+     "value": "u"
+    }
+   ],
+   "alt_correct": {
+    "dq": false,
+    "det": true,
+    "fq": true
+   }
+  },
+  {
+   "id": "wb219",
+   "card": "VII",
+   "pred": {
+    "dq": "+",
+    "det": [
+     "Mp"
+    ],
+    "fq": "o",
+    "pair": true,
+    "cont": [
+     "Hd"
+    ],
+    "p": true,
+    "z": "ZD",
+    "sp": [
+     "INCOM1",
+     "AG"
+    ],
+    "s": false
+   },
+   "confidence": 0.58,
+   "gold": {
+    "dq": "+",
+    "det": [
+     "Ma"
+    ],
+    "fq": "+",
+    "pair": true,
+    "cont": [
+     "Hd"
+    ],
+    "p": true,
+    "z": "ZD",
+    "sp": [
+     "PSV",
+     "AG",
+     "INCOM1"
+    ],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": false,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": false,
+    "cont": true,
+    "cont1": true,
+    "sp": false,
+    "z": true,
+    "all": false
+   },
+   "seconds": 24.499065000010887,
+   "attempts": 1,
+   "usage": {
+    "input": 452,
+    "output": 1156,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: 서로 언쟁하는 두 여자의 상반신으로, 형태가 있는 두 대상이 관계를 맺으므로 DQ +.\n2. 움직임: ‘언쟁하고’, ‘외치는 것처럼’, ‘손은 주먹을 쥐고’라고 하여 사람의 운동 Mp. 활동성은 Ma도 검토 필요.\n3. 유채색: 언급 없음.\n4. 무채색: 색으로 언급한 말 없음.\n5. 음영: 밝기·질감·깊이 단서 없음.\n6. 입체·반사: 원근이나 반사 단서 없음.\n7. 내용: 여자들의 ‘상반신 부분’이므로 Hd. 두 여자는 쌍반응 후보.\n8. 조직화·특수점수: 떨어진 두 여자가 언쟁하므로 ZD, AG. ‘토끼 귀를 가진 것처럼’은 사람에게 부적절한 부분을 붙여 INCOM1. ‘좀 전에 봤던 두 여자’는 반복 가능성이 있으나 이전 반응을 확인할 수 없어 PSV는 보류. DV, DR, FABCOM, CONTAM, ALOG의 뚜렷한 근거는 없고, AB, COP, MOR, PER, CP 단서도 없음.",
+   "fq_item": "인간(아이, 인디안, 여성 또는 불분명 한 대상이 인간 전체 또는 머리와 상반 신으로)",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": "D9, 흔히 D1, D2, Dd22을 인간의 머리 또는 얼굴로 지각한 반응",
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": false,
+   "uncertain": [
+    "det",
+    "p",
+    "sp"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "Ma"
+    },
+    {
+     "field": "p",
+     "value": "true"
+    },
+    {
+     "field": "sp",
+     "value": "INCOM1, AG, PSV"
+    }
+   ],
+   "alt_correct": {
+    "det": true,
+    "p": true,
+    "sp": true
+   }
+  },
+  {
+   "id": "wb223",
+   "card": "VIII",
+   "pred": {
+    "dq": "+",
+    "det": [
+     "Mp",
+     "FC"
+    ],
+    "fq": "-",
+    "pair": true,
+    "cont": [
+     "H",
+     "An",
+     "Sx"
+    ],
+    "p": false,
+    "z": "ZA",
+    "sp": [
+     "FABCOM1"
+    ],
+    "s": false
+   },
+   "confidence": 0.51,
+   "gold": {
+    "dq": "+",
+    "det": [
+     "Mp",
+     "FC"
+    ],
+    "fq": "-",
+    "pair": true,
+    "cont": [
+     "H",
+     "Sx",
+     "An"
+    ],
+    "p": false,
+    "z": "ZA|ZD",
+    "sp": [
+     "FABCOM2"
+    ],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": true,
+    "cont1": true,
+    "sp": false,
+    "z": true,
+    "all": false
+   },
+   "seconds": 21.85231940000085,
+   "attempts": 1,
+   "usage": {
+    "input": 428,
+    "output": 965,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. ‘두 남자’와 ‘여자의 자궁’을 보았고, 남자들이 자궁 위에 서 있어 관계를 맺는다. 둘 다 형태가 있는 대상으로 DQ +.\n2. 남자들이 ‘서 있는’ 정적인 자세이므로 Mp.\n3. 자궁은 ‘모양도 자궁 같고 색깔도 분홍색’이라 하여 형태가 주인 유채색 FC.\n4. 무채색을 색으로 쓴 말은 없다.\n5. 음영이나 촉감 단서는 없다.\n6. 원근에 의한 입체감이나 반사 단서는 없다.\n7. 남자는 H, 자궁은 An과 Sx, ‘남근’도 Sx에 해당한다.\n8. 자궁 위에 서 있는 관계를 접촉으로 보아 ZA. 두 남자는 대칭 쌍으로 판단한다. 두 남자가 자궁 위에 선 관계는 비현실적 결합일 가능성이 있어 FABCOM1을 제안하나 단순한 공간 배치일 수도 있다. DV, DR, INCOM, CONTAM, ALOG의 근거는 없다. ‘매우 끔찍해요’는 개인의 반응으로 보아 MOR은 주지 않는다. AB, AG, COP, PER, CP 및 확인 가능한 PSV 근거도 없다.",
+   "fq_item": "인간",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "sp",
+    "pair"
+   ],
+   "alternatives": [
+    {
+     "field": "sp",
+     "value": "없음"
+    },
+    {
+     "field": "pair",
+     "value": "false"
+    }
+   ],
+   "alt_correct": {
+    "sp": false,
+    "pair": false
+   }
+  },
+  {
+   "id": "wb227",
+   "card": "IX",
+   "pred": {
+    "dq": "o",
+    "det": [
+     "F"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "An"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [],
+    "s": false
+   },
+   "confidence": 0.65,
+   "gold": {
+    "dq": "o",
+    "det": [
+     "F"
+    ],
+    "fq": "o",
+    "pair": false,
+    "cont": [
+     "An"
+    ],
+    "p": false,
+    "z": null,
+    "sp": [
+     "ALOG"
+    ],
+    "s": false
+   },
+   "correct": {
+    "dq": true,
+    "fq": true,
+    "pair": true,
+    "p": true,
+    "s": true,
+    "det": true,
+    "cont": true,
+    "cont1": true,
+    "sp": false,
+    "z": true,
+    "all": false
+   },
+   "seconds": 19.32636839999759,
+   "attempts": 1,
+   "usage": {
+    "input": 236,
+    "output": 905,
+    "cache_read": 5980,
+    "cache_write": 0
+   },
+   "error": null,
+   "rule_issues": [],
+   "rechecked": false,
+   "evidence": "1. 대상: ‘척추뼈’ 하나를 곧은 모양으로 봄 → DQ o. ‘올라가는 길’은 별도 대상보다 척추의 뻗은 모양을 설명한 것으로 봄.\n2. 운동: ‘똑바로 곧게 올라가고’는 실제 운동보다 수직 방향의 형태 묘사로 봄 → F. 운동 표현일 가능성은 검토 필요.\n3. 유채색: 언급 없음.\n4. 무채색: 색으로 언급한 말 없음.\n5. 음영: 밝기 대비·질감·음영 깊이 언급 없음.\n6. 입체·반사: 원근이나 반사 언급 없음.\n7. 내용: 척추뼈 → An. 표의 중심 대상 항목은 ‘뼈’.\n8. 조직화: 단일 D 영역의 형태 반응 → Z 없음. DV·DR·INCOM·FABCOM·CONTAM 단서 없음. ‘뼈 같고 똑바로 곧게 올라가고 있기 때문에 척추임에 틀림없어요’는 일반적 특징에 근거한 설명으로 보아 ALOG를 주지 않으나 검토 필요. AB·AG·COP·MOR·PER·CP 단서 없고 PSV는 앞 반응 정보가 없음. 흰 공간을 실제 사용했다는 말 없음.",
+   "fq_item": "뼈",
+   "fq_source": "table",
+   "fq_ai": "o",
+   "p_item": null,
+   "p_ai": false,
+   "p_source": "table",
+   "p_ai_correct": true,
+   "uncertain": [
+    "det",
+    "sp"
+   ],
+   "alternatives": [
+    {
+     "field": "det",
+     "value": "mp"
+    },
+    {
+     "field": "sp",
+     "value": "ALOG"
+    }
+   ],
+   "alt_correct": {
+    "det": false,
+    "sp": true
+   }
+  }
+ ]
+}

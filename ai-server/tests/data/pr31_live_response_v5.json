@@ -1,0 +1,15 @@
+{
+  "_note": "PR #31 report-v5 실제 OpenAI 응답(gpt-4.1-mini, 프롬프트 v5 7477b93c0e48, 2026-12-16 1회 호출). 입력은 tests/test_report.py BACKEND_SUMMARY(가상 데이터). 배열 항목 상단부.혼합반응의 원소를 문자열 근거 점수로 2번 넣어 502 OUTPUT_CHECK_FAILED. 실제 내담자 데이터 아님.",
+  "prompt_label": "v5",
+  "prompt_fingerprint": "7477b93c0e48",
+  "model": "gpt-4.1-mini-2025-04-14",
+  "status": "completed",
+  "http_status": 502,
+  "http_body": {
+    "error": {
+      "code": "OUTPUT_CHECK_FAILED",
+      "message": "AI 보고서에 요약표에 존재하지 않는 지표가 포함되어 있습니다."
+    }
+  },
+  "output_text": "{\"content\":\"내담자의 반응 수(R)는 18입니다. L은 0.64로 기록되어 있습니다. EB는 \\\"3:2.5\\\", EA는 \\\"5.5\\\"이며, eb는 \\\"4:3\\\"입니다. 조정된 반응 수(Adj es)는 6, SumC'는 1, a:p 비율은 \\\"4:3\\\"으로 나타났습니다. FC:CF+C는 \\\"2:1\\\"입니다. XA%는 0.83, X-%는 0.17입니다. Zd는 \\\"+1.5\\\"로 기록되어 있습니다. 각 지표에 대한 임상적 의미는 추가 검토가 필요합니다. \\n\\n상단부 반응영역에서는 Zf가 10이고 ZSum은 \\\"31.5\\\"입니다. W는 6, D는 10, W+D는 16, Dd는 2, S는 2로 나타났습니다. 발달질에서는 +가 4, o가 13, v/+는 0, v는 1입니다. 형태질의 FQx는 + 0, o 9, u 6, - 3이며, W+D는 + 0, o 9, u 5, - 2입니다. 혼합반응은 \\\"M.CF\\\"와 \\\"FM.FC'\\\"가 보고되었고, 쌍반응은 5입니다. 반응내용은 H 2, (H) 1, Hd 1, (Hd) 1로 나타났습니다. 특수점수에서는 DV1 1, INCOM1 0, COP 1입니다. 전체 지표는 임상심리사의 추가 검토가 필요합니다.\",\"evidenceScores\":[{\"section\":\"기본 지표\",\"scores\":[{\"name\":\"R\",\"value\":18},{\"name\":\"L\",\"value\":0.64},{\"name\":\"EB\",\"value\":\"3:2.5\"},{\"name\":\"EA\",\"value\":\"5.5\"},{\"name\":\"eb\",\"value\":\"4:3\"},{\"name\":\"Adj es\",\"value\":6},{\"name\":\"SumC'\",\"value\":1},{\"name\":\"a:p\",\"value\":\"4:3\"},{\"name\":\"FC:CF+C\",\"value\":\"2:1\"},{\"name\":\"XA%\",\"value\":0.83},{\"name\":\"X-%\",\"value\":0.17},{\"name\":\"Zd\",\"value\":\"+1.5\"}]},{\"section\":\"반응영역\",\"scores\":[{\"name\":\"상단부.반응영역.Zf\",\"value\":10},{\"name\":\"상단부.반응영역.ZSum\",\"value\":\"31.5\"},{\"name\":\"상단부.반응영역.W\",\"value\":6},{\"name\":\"상단부.반응영역.D\",\"value\":10},{\"name\":\"상단부.반응영역.W+D\",\"value\":16},{\"name\":\"상단부.반응영역.Dd\",\"value\":2},{\"name\":\"상단부.반응영역.S\",\"value\":2}]},{\"section\":\"발달질\",\"scores\":[{\"name\":\"상단부.발달질.+\",\"value\":4},{\"name\":\"상단부.발달질.o\",\"value\":13},{\"name\":\"상단부.발달질.v/+\",\"value\":0},{\"name\":\"상단부.발달질.v\",\"value\":1}]},{\"section\":\"형태질\",\"scores\":[{\"name\":\"상단부.형태질.FQx.+\",\"value\":0},{\"name\":\"상단부.형태질.FQx.o\",\"value\":9},{\"name\":\"상단부.형태질.FQx.u\",\"value\":6},{\"name\":\"상단부.형태질.FQx.-\",\"value\":3},{\"name\":\"상단부.형태질.W+D.+\",\"value\":0},{\"name\":\"상단부.형태질.W+D.o\",\"value\":9},{\"name\":\"상단부.형태질.W+D.u\",\"value\":5},{\"name\":\"상단부.형태질.W+D.-\",\"value\":2}]},{\"section\":\"혼합반응\",\"scores\":[{\"name\":\"상단부.혼합반응\",\"value\":\"M.CF\"},{\"name\":\"상단부.혼합반응\",\"value\":\"FM.FC'\"}]},{\"section\":\"쌍반응\",\"scores\":[{\"name\":\"상단부.쌍반응\",\"value\":5}]},{\"section\":\"반응내용\",\"scores\":[{\"name\":\"상단부.반응내용.H\",\"value\":2},{\"name\":\"상단부.반응내용.(H)\",\"value\":1},{\"name\":\"상단부.반응내용.Hd\",\"value\":1},{\"name\":\"상단부.반응내용.(Hd)\",\"value\":1}]},{\"section\":\"특수점수\",\"scores\":[{\"name\":\"상단부.특수점수.DV1\",\"value\":1},{\"name\":\"상단부.특수점수.INCOM1\",\"value\":0},{\"name\":\"상단부.특수점수.COP\",\"value\":1}]}]}"
+}

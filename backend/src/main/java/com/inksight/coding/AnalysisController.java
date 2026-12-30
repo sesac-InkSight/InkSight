@@ -17,6 +17,7 @@ public class AnalysisController {
 
     @GetMapping("/api/analysis")
     public ExamDocument get(@RequestParam long examId) {
+        exams.requireOwned(examId);
         return exams.get(examId);
     }
 }

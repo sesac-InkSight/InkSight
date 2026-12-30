@@ -68,6 +68,42 @@ public class CryptoConverter implements AttributeConverter<String, String> {
         }
     }
 
+    /** 암호화한 파일(사진)의 맨 앞 표시. 이 표시가 없으면 암호화 도입 전의 평문 파일로 본다. */
+    private static final byte[] FILE_MAGIC = {'I', 'N', 'K', 'E', 'N', 'C', '1', 0};
+
+    public boolean isEncryptedBytes(byte[] data) {
+        return data != null && data.length > FILE_MAGIC.length + 12 && java.util.Arrays.equals(data, 0, FILE_MAGIC.length, FILE_MAGIC, 0, FILE_MAGIC.length);
+    }
+
+    /** 파일 내용 암호화: 표시(8) + IV(12) + 암호문. */
+    public byte[] encryptBytes(byte[] plain) {
+        try {
+            byte[] iv = new byte[12];
+            RANDOM.nextBytes(iv);
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, iv));
+            byte[] ct = c.doFinal(plain);
+            return ByteBuffer.allocate(FILE_MAGIC.length + iv.length + ct.length).put(FILE_MAGIC).put(iv).put(ct).array();
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("암호화하지 못했습니다.", e);
+        }
+    }
+
+    /** 표시가 없으면 암호화 도입 전의 평문이라 그대로 돌려준다. */
+    public byte[] decryptBytes(byte[] stored) {
+        if (!isEncryptedBytes(stored)) {
+            return stored;
+        }
+        try {
+            int off = FILE_MAGIC.length;
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, stored, off, 12));
+            return c.doFinal(stored, off + 12, stored.length - off - 12);
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("복호화하지 못했습니다. 암호화 키가 바뀌었는지 확인해 주세요.", e);
+        }
+    }
+
     public String decrypt(String stored) {
         if (!isEncrypted(stored)) {
             return stored; // 암호화 도입 전의 평문

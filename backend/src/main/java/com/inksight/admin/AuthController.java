@@ -1,17 +1,13 @@
 package com.inksight.admin;
 
+import com.inksight.account.SessionLogin;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
-import java.util.List;
 import java.util.Map;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -24,11 +20,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/auth")
 public class AuthController {
     private final AdminService admins;
-    private final SecurityContextRepository contextRepository;
+    private final SessionLogin sessionLogin;
 
-    public AuthController(AdminService admins, SecurityContextRepository contextRepository) {
+    public AuthController(AdminService admins, SessionLogin sessionLogin) {
         this.admins = admins;
-        this.contextRepository = contextRepository;
+        this.sessionLogin = sessionLogin;
     }
 
     /** 로그인·관리자 요청에 담을 CSRF 토큰 */
@@ -46,21 +42,21 @@ public class AuthController {
 
     @GetMapping("/signup-open")
     public Map<String, Boolean> signupOpen() {
-        return Map.of("open", admins.signupOpen());
+        return Map.of("open", admins.signupOpen(), "keyRequired", admins.signupKeyRequired());
     }
 
     /** 첫 관리자 가입. 가입하면 바로 로그인된다. */
     @PostMapping("/signup")
     public AdminDtos.Me signup(@Valid @RequestBody AdminDtos.SignupRequest body, HttpServletRequest req,
                                HttpServletResponse res) {
-        AdminUser u = admins.signupFirst(body.loginId(), body.password());
+        AdminUser u = admins.signupFirst(body.loginId(), body.password(), body.adminKey(), req.getRemoteAddr());
         return logIn(u, req, res);
     }
 
     @PostMapping("/login")
     public AdminDtos.Me login(@Valid @RequestBody AdminDtos.LoginRequest body, HttpServletRequest req,
                               HttpServletResponse res) {
-        AdminUser u = admins.authenticate(body.loginId(), body.password());
+        AdminUser u = admins.authenticate(body.loginId(), body.password(), req.getRemoteAddr());
         return logIn(u, req, res);
     }
 
@@ -75,15 +71,7 @@ public class AuthController {
     }
 
     private AdminDtos.Me logIn(AdminUser u, HttpServletRequest req, HttpServletResponse res) {
-        var auth = UsernamePasswordAuthenticationToken.authenticated(u.getLoginId(), null,
-                List.of(new SimpleGrantedAuthority("ROLE_" + u.getRole())));
-        SecurityContext ctx = SecurityContextHolder.createEmptyContext();
-        ctx.setAuthentication(auth);
-        SecurityContextHolder.setContext(ctx);
-        // 세션 고정 공격을 막으려고 로그인할 때 세션 번호를 바꾼다
-        req.getSession(true);
-        req.changeSessionId();
-        contextRepository.saveContext(ctx, req, res);
-        return new AdminDtos.Me(true, u.getLoginId());
+        sessionLogin.logIn(u, req, res);
+        return new AdminDtos.Me(true, u.getEmail());
     }
 }

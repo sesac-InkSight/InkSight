@@ -2,11 +2,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import ExamEditModal from "@/components/ExamEditModal";
 import ExamSearchInput from "@/components/ExamSearchInput";
 import NoticeBanner from "@/components/NoticeBanner";
+import Pager from "@/components/Pager";
 import TopBar from "@/components/TopBar";
 import { useToast } from "@/components/Toast";
+import { useLatest } from "@/lib/useLatest";
 import { api, STATES, stateIndex } from "@/lib/api";
 import styles from "./page.module.css";
 
@@ -63,15 +67,20 @@ export default function ClientListPage() {
   const [error, setError] = useState("");
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [codeError, setCodeError] = useState(""); // 내담자 코드가 이미 있을 때 칸 아래에 보여 줄 경고
 
+  const next = useLatest();
   const load = useCallback(async () => {
+    const fresh = next();
     try {
-      setData(await api.listExams({ q: query, state, page }));
+      const res = await api.listExams({ q: query, state, page });
+      if (!fresh()) return;
+      setData(res);
       setError("");
     } catch (e) {
-      setError(e.message);
+      if (fresh()) setError(e.message);
     }
-  }, [query, state, page]);
+  }, [query, state, page]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     load();
@@ -79,6 +88,7 @@ export default function ClientListPage() {
 
   const create = async (e) => {
     e.preventDefault();
+    setCodeError("");
     setSaving(true);
     try {
       const doc = await api.createExam({
@@ -88,16 +98,32 @@ export default function ClientListPage() {
       });
       router.push(`/exams/${doc.id}/record`);
     } catch (err) {
+      if (err.code === "DUPLICATE_CLIENT_CODE") setCodeError(err.message);
       toast(err.message, "error");
       setSaving(false);
     }
   };
 
+  const [editing, setEditing] = useState(null); // 정보를 고치는 중인 검사
+  const newExamRef = useRef(null); // 새 검사 칸을 닫으면 여기로 포커스를 돌려놓는다
+  // 받다가 실패하면(로그인 풀림, 지워진 검사 등) 오류 화면으로 가지 않고 서버가 준 사유를 알림으로 보여 준다
+  const downloadWord = async (item, hwpx = false) => {
+    try {
+      await (hwpx ? api.downloadHwpx(item.id) : api.downloadDocx(item.id));
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  };
+
   const remove = async (item) => {
-    if (!window.confirm(`${item.clientCode} (${item.examDate}) 검사 기록을 지울까요? 지운 기록은 되살릴 수 없습니다.`)) return;
+    if (!window.confirm(`${item.clientCode} (${item.examDate}) 검사 기록을 지울까요? 휴지통에서 30일 안에 되살릴 수 있습니다.`)) return;
+    const i = data.items.findIndex((it) => it.id === item.id);
+    const near = data.items[i + 1] ?? data.items[i - 1];
     try {
       await api.deleteExam(item.id);
-      toast("검사 기록을 지웠습니다.");
+      // 지운 줄이 없어지므로 옆 줄로 옮긴다. Enter가 이어져도 지워지지 않게 [삭제]가 아닌 작업 링크로 간다
+      (near ? document.getElementById(`open-${near.id}`) : newExamRef.current)?.focus();
+      toast("검사 기록을 휴지통으로 옮겼습니다.");
       load();
     } catch (err) {
       toast(err.message, "error");
@@ -106,27 +132,84 @@ export default function ClientListPage() {
 
   return (
     <>
-      <TopBar showListLink={false}>
-        <button className="btn pri sm" onClick={() => setForm({ clientCode: "", clientName: "", examDate: today() })}>
-          + 새 검사
-        </button>
-      </TopBar>
+      <TopBar showListLink={false} />
       <NoticeBanner />
-      <main className="wrap">
+      <main id="main" className="wrap">
+        <h1 className="sr-only">내담자 리스트</h1>
+        <div className={styles.filters}>
+          <form
+            className={styles.search}
+            onSubmit={(e) => {
+              e.preventDefault();
+              setPage(0);
+              setQuery(q.trim());
+            }}
+          >
+            <ExamSearchInput
+              className="input"
+              aria-label="내담자 코드 또는 이름"
+              placeholder="내담자 코드 또는 이름"
+              value={q}
+              onChange={setQ}
+              onPick={(text) => {
+                setPage(0);
+                setQuery(text);
+              }}
+            />
+            <button className="btn">검색</button>
+          </form>
+          <select
+            className={`input ${styles.select}`}
+            aria-label="검사 상태로 거르기"
+            value={state}
+            onChange={(e) => {
+              setPage(0);
+              setState(e.target.value);
+            }}
+          >
+            <option value="">전체 단계</option>
+            {STATES.map((s) => (
+              <option key={s.key} value={s.key}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+          <button
+            ref={newExamRef}
+            className={`btn pri ${styles.newExam}`}
+            disabled={!!form}
+            onClick={() => setForm({ clientCode: "", clientName: "", examDate: today() })}
+          >
+            + 새 검사
+          </button>
+          <Link href="/trash" className="btn">
+            휴지통
+          </Link>
+        </div>
+
         {form && (
-          <form className={`sec ${styles.newForm}`} onSubmit={create}>
+          <form className={`sec ${styles.newForm} ${codeError ? styles.withError : ""}`} onSubmit={create}>
             <h2 className={styles.formTitle}>새 검사 시작</h2>
             <label className={styles.field}>
               <span>내담자 코드</span>
               <input
-                className="input"
+                className={`input ${codeError ? styles.invalid : ""}`}
                 required
                 maxLength={45}
                 placeholder="예: C-0010"
                 value={form.clientCode}
-                onChange={(e) => setForm({ ...form, clientCode: e.target.value })}
+                onChange={(e) => {
+                  setCodeError("");
+                  setForm({ ...form, clientCode: e.target.value });
+                }}
+                aria-invalid={!!codeError}
                 autoFocus
               />
+              {codeError && (
+                <span className={styles.fieldError} role="alert">
+                  {codeError}
+                </span>
+              )}
             </label>
             <label className={styles.field}>
               <span>내담자 이름 (선택)</span>
@@ -148,7 +231,13 @@ export default function ClientListPage() {
               />
             </label>
             <div className={styles.formButtons}>
-              <button type="button" className="btn" onClick={() => setForm(null)}>
+              <button type="button" className="btn" onClick={() => {
+                  flushSync(() => {
+                    setForm(null);
+                    setCodeError("");
+                  });
+                  newExamRef.current.focus(); // 칸이 닫혀 버튼이 다시 눌리게 된 뒤에 옮긴다
+                }}>
                 취소
               </button>
               <button type="submit" className="btn pri" disabled={saving}>
@@ -158,56 +247,20 @@ export default function ClientListPage() {
           </form>
         )}
 
-        <div className={styles.filters}>
-          <form
-            className={styles.search}
-            onSubmit={(e) => {
-              e.preventDefault();
-              setPage(0);
-              setQuery(q.trim());
-            }}
-          >
-            <ExamSearchInput
-              className="input"
-              placeholder="내담자 코드 또는 이름"
-              value={q}
-              onChange={setQ}
-              onPick={(text) => {
-                setPage(0);
-                setQuery(text);
-              }}
-            />
-            <button className="btn">검색</button>
-          </form>
-          <select
-            className={`input ${styles.select}`}
-            value={state}
-            onChange={(e) => {
-              setPage(0);
-              setState(e.target.value);
-            }}
-          >
-            <option value="">전체 단계</option>
-            {STATES.map((s) => (
-              <option key={s.key} value={s.key}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {error && <div className="error">{error}</div>}
+        {error && <div className="error" role="alert">{error}</div>}
 
         <div className="sec">
           <table>
             <thead>
               <tr>
                 <th style={{ width: 120 }}>내담자 코드</th>
-                <th style={{ width: 110 }}>이름</th>
+                <th style={{ width: 160 }}>이름</th>
                 <th style={{ width: 110 }}>검사일</th>
                 <th style={{ width: 130 }}>작업</th>
                 <th style={{ textAlign: "right" }}>진행도</th>
-                <th style={{ width: 60 }} />
+                <th style={{ width: 110 }}>
+                  <span className="sr-only">수정과 삭제</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -216,17 +269,21 @@ export default function ClientListPage() {
                 return (
                   <tr key={item.id}>
                     <td>{item.clientCode}</td>
-                    <td>{item.clientName || <span className="ex">-</span>}</td>
+                    <td>
+                      {item.clientName || <span className="ex">-</span>}
+                    </td>
                     <td>{item.examDate}</td>
                     <td>
-                      <Link href={act.href} className={`btn sm ${act.primary ? "pri" : ""}`}>
+                      <Link id={`open-${item.id}`} href={act.href} className={`btn sm ${act.primary ? "pri" : ""}`} aria-label={`${act.label}, ${item.clientCode}`}>
                         {act.label}
                       </Link>
                     </td>
                     <td>
                       <div className={styles.rt}>
-                        <a
-                          href={api.docxUrl(item.id)}
+                        <button
+                          type="button"
+                          onClick={() => downloadWord(item)}
+                          aria-label={`Word (.docx), ${item.clientCode}`}
                           className="btn sm"
                           title={
                             item.state === "COMPLETE"
@@ -235,12 +292,26 @@ export default function ClientListPage() {
                           }
                         >
                           ⤓ Word (.docx)
-                        </a>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => downloadWord(item, true)}
+                          aria-label={`한글 (.hwpx), ${item.clientCode}`}
+                          className="btn sm"
+                          title="지금까지 작성한 내용을 한글(.hwpx)로 내려받습니다."
+                        >
+                          ⤓ 한글 (.hwpx)
+                        </button>
                         <Progress state={item.state} />
                       </div>
                     </td>
                     <td>
-                      <button className="btn sm danger" onClick={() => remove(item)} title="검사 기록 지우기">
+                      <button className="btn sm" onClick={() => setEditing(item)} title="검사 정보 수정" aria-label={`수정, ${item.clientCode}`}>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M17 3l4 4L8 20l-5 1 1-5L17 3zM14 6l4 4" />
+                        </svg>
+                      </button>{" "}
+                      <button className="btn sm danger" onClick={() => remove(item)} title="검사 기록 지우기" aria-label={`삭제, ${item.clientCode}`}>
                         삭제
                       </button>
                     </td>
@@ -258,19 +329,19 @@ export default function ClientListPage() {
           </table>
         </div>
 
-        {data && data.totalPages > 1 && (
-          <div className={styles.pager}>
-            <button className="btn sm" disabled={page === 0} onClick={() => setPage(page - 1)}>
-              ‹ 이전
-            </button>
-            <span className="ex">
-              {page + 1} / {data.totalPages}
-            </span>
-            <button className="btn sm" disabled={page + 1 >= data.totalPages} onClick={() => setPage(page + 1)}>
-              다음 ›
-            </button>
-          </div>
+        {editing && (
+          <ExamEditModal
+            item={editing}
+            onClose={() => setEditing(null)}
+            onSaved={() => {
+              setEditing(null);
+              toast("검사 정보를 고쳤습니다.");
+              load(); // 검사일이 바뀌면 줄 순서가 달라진다
+            }}
+          />
         )}
+
+        <Pager data={data} page={page} setPage={setPage} />
 
         <p className="ex">
           &apos;검사 완료&apos; 상태인 내담자부터 [결과지 분석]을 시작할 수 있습니다. Word(.docx)는 어느 단계에서든

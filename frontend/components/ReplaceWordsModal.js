@@ -1,29 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import ModalShell from "@/components/ModalShell";
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
 import styles from "./ReplaceWordsModal.module.css";
 
 // 검사 반응(response)과 질문 단계 답변(reason)에 든 단어를 한꺼번에 바꾸는 창.
 // 확인을 누르면 PATCH /api/record/words로 보내고, 끝나면 onDone(바뀐 반응 수)을 부른다.
-export default function ReplaceWordsModal({ examId, onClose, onDone }) {
+// allowEmpty: 단어를 하나도 안 넣고 확인해도 서버 호출 없이 onDone(0)을 부른다(Word 저장 뒤 화면을 옮기는 길목에서 쓴다).
+export default function ReplaceWordsModal({ examId, onClose, onDone, allowEmpty = false }) {
   const toast = useToast();
   const [words, setWords] = useState([{ from: "", to: "" }]);
   const [sending, setSending] = useState(false);
-
-  useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && !sending && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, sending]);
 
   const edit = (i, patch) => setWords(words.map((w, j) => (j === i ? { ...w, ...patch } : w)));
 
   const send = async () => {
     const list = words.map((w) => ({ from: w.from.trim(), to: w.to.trim() })).filter((w) => w.from);
     if (list.length === 0) {
-      toast("바꿀 단어를 입력해 주세요.", "error");
+      if (allowEmpty) onDone(0);
+      else toast("바꿀 단어를 입력해 주세요.", "error");
       return;
     }
     setSending(true);
@@ -37,16 +34,16 @@ export default function ReplaceWordsModal({ examId, onClose, onDone }) {
   };
 
   return (
-    <div className={styles.backdrop} role="dialog" aria-modal="true" aria-label="대체할 단어 입력">
+    <ModalShell label="대체할 단어 입력" onClose={sending ? undefined : onClose}>
       <div className={styles.modal}>
         <h2>대체할 단어 입력</h2>
         <p>검사 기록의 반응과 질문 단계 답변에서 해당 단어를 모두 찾아 바꿉니다.</p>
         <ul className={styles.words}>
           {words.map((w, i) => (
             <li key={i}>
-              <input className="input" autoFocus={i === 0} value={w.from} onChange={(e) => edit(i, { from: e.target.value })} />
+              <input className="input" aria-label={`바꿀 단어 ${i + 1}`} autoFocus={i === 0} value={w.from} onChange={(e) => edit(i, { from: e.target.value })} />
               <span>을(를)</span>
-              <input className="input" value={w.to} onChange={(e) => edit(i, { to: e.target.value })} />
+              <input className="input" aria-label={`바꾼 뒤 단어 ${i + 1}`} value={w.to} onChange={(e) => edit(i, { to: e.target.value })} />
               <span>(으)로 바꿔주세요.</span>
               <button
                 className="btn sm"
@@ -71,6 +68,6 @@ export default function ReplaceWordsModal({ examId, onClose, onDone }) {
           </button>
         </div>
       </div>
-    </div>
+    </ModalShell>
   );
 }

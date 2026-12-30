@@ -3,20 +3,21 @@ package com.inksight.report;
 import com.inksight.exam.ExamDocument;
 import com.inksight.exam.ExamState;
 import com.inksight.score.ScoreService;
-import java.nio.charset.StandardCharsets;
-import java.util.Map;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.nio.charset.StandardCharsets;
 
 @RestController
 @RequestMapping("/api/exams/{id}")
@@ -24,23 +25,19 @@ public class ReportController {
     private final ReportService reports;
     private final ScoreService scores;
     private final DocxExporter docx;
+    private final HwpxExporter hwpx;
 
-    public ReportController(ReportService reports, ScoreService scores, DocxExporter docx) {
+    public ReportController(ReportService reports, ScoreService scores, DocxExporter docx, HwpxExporter hwpx) {
         this.reports = reports;
         this.scores = scores;
         this.docx = docx;
-    }
-
-    /** 구조적 요약 값 고치기 */
-    @PutMapping("/summary")
-    public ExamDocument saveSummary(@PathVariable long id, @RequestBody Map<String, Object> overrides) {
-        return scores.saveOverrides(id, overrides);
+        this.hwpx = hwpx;
     }
 
     /** [점수 확정] → 보고서 초안 */
     @PostMapping("/summary/confirm")
-    public ExamDocument confirmSummary(@PathVariable long id) {
-        return reports.confirmSummary(id);
+    public ExamDocument confirmSummary(@PathVariable long id, @RequestParam(required = false) Long recordVersion) {
+        return reports.confirmSummary(id, recordVersion);
     }
 
     @PostMapping("/summary/reopen")
@@ -48,11 +45,11 @@ public class ReportController {
         return reports.backToSummary(id);
     }
 
-    public record TextRequest(String text) {}
+    public record TextRequest(String text, String baseText) {}
 
     @PutMapping("/report")
     public ExamDocument saveReport(@PathVariable long id, @RequestBody TextRequest req) {
-        return reports.saveText(id, req.text());
+        return reports.saveText(id, req.text(), req.baseText());
     }
 
     /** [보고서 확정] → 작성 완료 */
@@ -78,5 +75,18 @@ public class ReportController {
                 .contentType(MediaType.parseMediaType(
                         "application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
                 .body(docx.export(doc, DocxExporter.fontFor(userAgent))); // Mac은 Apple SD Gothic Neo, 그 밖에는 맑은 고딕
+    }
+
+    @GetMapping("/report.hwpx")
+    public ResponseEntity<byte[]> downloadHwpx(@PathVariable long id) {
+        ExamDocument doc = reports.forDownload(id);
+        String suffix = doc.getState() == ExamState.COMPLETE ? "" : "_" + doc.getState().getLabel().replace(" ", "");
+        String name = "결과지_" + doc.getClientCode() + "_" + doc.getExamDate() + suffix + ".hwpx";
+        byte[] body = hwpx.export(doc);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(name, StandardCharsets.UTF_8).build().toString())
+                .contentType(MediaType.parseMediaType("application/vnd.hancom.hwpx"))
+                .body(body);
     }
 }

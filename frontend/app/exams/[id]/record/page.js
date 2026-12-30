@@ -3,16 +3,33 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import CardCanvas from "@/components/CardCanvas";
 import ExamSteps from "@/components/ExamSteps";
-import OcrUnavailableModal from "@/components/OcrUnavailableModal";
+import ModalShell, { modalOpen } from "@/components/ModalShell";
+import ReplaceWordsModal from "@/components/ReplaceWordsModal";
 import TopBar from "@/components/TopBar";
 import { useToast } from "@/components/Toast";
 import { api, CARDS, cardImage } from "@/lib/api";
+import { useAutosave } from "@/lib/useAutosave";
+import { useLeaveWarning } from "@/lib/useLeaveWarning";
 import styles from "./record.module.css";
 
 const newId = () =>
   typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `r-${Date.now()}-${Math.random()}`;
+
+// 글자 수 한도. 백엔드 ExamService와 같아야 한다
+const MAX_RESPONSE = 200;
+const MAX_INQUIRY = 1000;
+
+const LengthCount = ({ text, max }) => {
+  const length = (text || "").length;
+  return (
+    <span className={`${styles.count} ${length >= max ? styles.full : ""}`} aria-hidden="true">
+      {length.toLocaleString()} / {max.toLocaleString()}자
+    </span>
+  );
+};
 
 const isBlank = (r) => !r.response?.trim() && !r.inquiry?.trim() && !r.wholeW && r.marks.length === 0;
 
@@ -26,7 +43,14 @@ const ordered = (list) => {
     .map(({ r }) => ({ ...r, no: isBlank(r) ? null : ++n }));
 };
 
-const blankFor = (card) => ({ id: newId(), card, response: "", inquiry: "", wholeW: false, marks: [] });
+const blankFor = (card) => ({ id: newId(), card, response: "", inquiry: "", wholeW: false, rotation: null, marks: [] });
+// 카드 방향. 값 null = 바로 봄. 형태질 표 항목이 방향에 따라 달라 AI 부호 제안에 쓴다
+const ROTATIONS = [
+  { value: null, label: "∧", title: "바로 봄" },
+  { value: "<", label: "<", title: "왼쪽으로 돌림" },
+  { value: "v", label: "∨", title: "거꾸로" },
+  { value: ">", label: ">", title: "오른쪽으로 돌림" },
+];
 
 // 반응이 하나도 없는 카드에 빈 반응 칸을 하나씩 미리 만들어 둔다
 const withBlankCards = (list) => {
@@ -39,46 +63,33 @@ const SAVE_LABEL = {
   dirty: { text: "저장 대기", cls: "p-gray" },
   saving: { text: "저장 중…", cls: "p-gray" },
   error: { text: "저장 실패 · 다시 시도 중", cls: "p-red" },
+  halted: { text: "저장 중단 · 저장할 수 없음", cls: "p-red" },
+  conflict: { text: "저장 중단 · 다른 탭에서 바뀜", cls: "p-red" },
 };
-
-const AUTOSAVE_MS = 5000;
 
 export default function RecordPage() {
   const { id } = useParams();
   const router = useRouter();
-  const [ocrBlocked, setOcrBlocked] = useState(null); // 사진 읽기를 쓸 수 없을 때 그 이유
-  const [checkingOcr, setCheckingOcr] = useState(false);
-
-  // 이 서버에서 사진 읽기(AI)를 쓸 수 있을 때만 다음 화면으로 넘어간다
-  const openOcr = async () => {
-    setCheckingOcr(true);
-    try {
-      const s = await api.getOcrStatus();
-      if (s.available) router.push(`/exams/${id}/ocr`);
-      else setOcrBlocked(s.reason || "UNKNOWN");
-    } catch {
-      setOcrBlocked("UNKNOWN");
-    } finally {
-      setCheckingOcr(false);
-    }
-  };
   const toast = useToast();
   const [doc, setDoc] = useState(null);
   const [responses, setResponses] = useState([]);
   const [card, setCard] = useState("I");
-  const [save, setSave] = useState("saved");
   const [error, setError] = useState("");
   const [fresh, setFresh] = useState(null);
   const [askWords, setAskWords] = useState(false); // 저장 안내 다음에 뜨는 '대체할 단어 입력' 창
-  const [words, setWords] = useState([{ from: "", to: "" }]);
-  const [sendingWords, setSendingWords] = useState(false);
   const [savedTo, setSavedTo] = useState(null); // Word 저장 안내 창이 열려 있으면 확인 뒤에 갈 주소
   const latest = useRef(responses);
-  const timer = useRef(null);
-  const saving = useRef(Promise.resolve());
+  const addRef = useRef(null); // [+ 반응 추가]
+  // 자동 저장 규칙(5초 뒤 저장, 재시도, 충돌·중단)은 lib/autosave.js에 있다
+  const [autosave, { status: save, conflict: conflicted, halted, haltedMessage: haltedMsg, loggedOut }] = useAutosave({
+    save: (items, version) => api.autoSave(id, items.filter((r) => !isBlank(r)), version), // 빈 칸은 저장하지 않는다. 번호는 서버가 다시 붙인다
+    getItems: () => latest.current,
+    onFailure: (e) => toast(`${e.message} 4초마다 다시 시도합니다.`, "error"),
+  });
   // 서버에서 받은 검사로 화면을 채운다. 고칠 수 있는 단계면 반응이 없는 카드에 빈 칸을 만든다.
   const applyDoc = useCallback((d, keepCard) => {
     setDoc(d);
+    autosave.setVersion(d.recordVersion);
     const saved = d.responses || [];
     const canEdit = d.state === "WRITING" || d.state === "EXAMINATION";
     const list = ordered(canEdit ? withBlankCards(saved) : saved);
@@ -86,7 +97,7 @@ export default function RecordPage() {
     latest.current = list;
     const last = saved.length ? ordered(saved)[saved.length - 1] : null;
     if (last && !keepCard) setCard(last.card);
-  }, []);
+  }, [autosave]);
 
   useEffect(() => {
     api
@@ -111,48 +122,23 @@ export default function RecordPage() {
 
   const editable = doc && (doc.state === "WRITING" || doc.state === "EXAMINATION");
 
-  const flush = useCallback(() => {
-    clearTimeout(timer.current);
-    timer.current = null;
-    saving.current = saving.current.then(async () => {
-      setSave("saving");
-      try {
-        // 빈 칸은 저장하지 않는다. 번호는 서버가 다시 붙인다.
-        await api.autoSave(id, latest.current.filter((r) => !isBlank(r)));
-        setSave("saved");
-        return true;
-      } catch (e) {
-        setSave("error");
-        toast(e.message, "error");
-        timer.current = setTimeout(flush, 4000);
-        return false;
-      }
-    });
-    return saving.current;
-  }, [id, toast]);
-
+  // 5초마다 한 번, 그때까지 바뀐 반응 전체를 보내 서버의 기록을 덮어쓴다(계속 쓰는 중에도 미뤄지지 않는다)
   const update = (next) => {
     const list = ordered(next);
     latest.current = list;
     setResponses(list);
-    setSave("dirty");
-    // 5초마다 한 번, 그때까지 바뀐 반응 전체를 보내 서버의 기록을 덮어쓴다(계속 쓰는 중에도 미뤄지지 않는다)
-    if (!timer.current) timer.current = setTimeout(flush, AUTOSAVE_MS);
+    autosave.touch(); // 저장이 멈춘 동안은 화면에서만 고치고, 어느 쪽을 쓸지 정한 뒤에 보낸다
   };
 
-  // 화면을 떠날 때 저장하지 않은 내용이 있으면 알려 준다
-  useEffect(() => {
-    const warn = (e) => {
-      if (save !== "saved") {
-        e.preventDefault();
-        e.returnValue = "";
-      }
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [save]);
+  // 검사 기록 중에 화면을 떠나려 하면 경고한다. 결과지 분석으로 가는 링크는 saveWordThenGo가 저장하고 옮기므로 제외한다
+  const guarding = editable || (!!doc && save !== "saved");
+  const leaveMessage =
+    save === "saved" ? "검사 기록 화면을 벗어날까요?" : "아직 저장되지 않은 내용이 있습니다. 검사 기록 화면을 벗어날까요?";
+  useLeaveWarning(guarding, leaveMessage, `/exams/${id}/analysis`, true);
 
   const cardResponses = useMemo(() => responses.filter((r) => r.card === card), [responses, card]);
+  // 이 카드의 마지막 반응이 비어 있으면 빈 반응을 또 만들지 못하게 한다
+  const lastBlank = cardResponses.length > 0 && isBlank(cardResponses[cardResponses.length - 1]);
   const filledCount = useMemo(() => responses.filter((r) => !isBlank(r)).length, [responses]);
   const cardsWithResponses = useMemo(
     () => new Set(responses.filter((r) => !isBlank(r)).map((r) => r.card)),
@@ -169,21 +155,30 @@ export default function RecordPage() {
 
   const removeResponse = (r) => {
     if (!isBlank(r) && !window.confirm(`반응 ${r.no}을(를) 지울까요?`)) return;
-    update(responses.filter((x) => x.id !== r.id));
+    const i = cardResponses.findIndex((x) => x.id === r.id);
+    const left = cardResponses.filter((x) => x.id !== r.id);
+    const near = left[Math.min(i, left.length - 1)];
+    flushSync(() => update(responses.filter((x) => x.id !== r.id)));
+    // 누른 버튼이 없어지므로 같은 카드의 가까운 반응 칸으로, 남은 반응이 없으면 [+ 반응 추가]로 옮긴다
+    (near ? document.getElementById(`response-${near.id}`) : addRef.current)?.focus();
   };
 
   const draw = (r, shape) => {
     // 같은 카드 안에서 표시한 순서. 부호화 때 조직화 판단에 쓴다.
+    // [전체(W)]를 켠 채로 그리면 W는 그대로 두고 부분 표시(예: 눈·입을 짚은 곳)로 남긴다. 흰 공간(S) 판단과 검토에 쓴다
     const order = Math.max(0, ...cardResponses.flatMap((x) => x.marks.map((m) => m.order || 0))) + 1;
-    change(r.id, { wholeW: false, marks: [...r.marks, { order, ...shape }] });
+    change(r.id, { marks: [...r.marks, { order, ...shape }] });
   };
 
+  // 그린 표시가 있으면 마지막 표시부터 지우고, 표시가 없을 때 W를 끈다
   const removeLastMark = (r) => {
-    if (r.wholeW) {
-      change(r.id, { wholeW: false });
+    if (r.marks.length > 0) {
+      change(r.id, { marks: r.marks.slice(0, -1) });
       return;
     }
-    change(r.id, { marks: r.marks.slice(0, -1) });
+    if (r.wholeW) {
+      change(r.id, { wholeW: false });
+    }
   };
 
   // 앞(-1) 또는 뒤(+1) 카드로 옮긴다
@@ -201,9 +196,11 @@ export default function RecordPage() {
   // 글을 적는 중이 아닐 때 키보드 ←, →로도 카드를 옮긴다
   useEffect(() => {
     const onKey = (e) => {
+      if (modalOpen()) return; // 창이 떠 있는 동안에는 방향키로 카드를 넘기지 않는다
       const tag = e.target?.tagName;
       if (tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT" || e.target?.isContentEditable) return;
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.target?.closest?.(`.${styles.rblock}`)) return; // 방향 버튼 등 반응 칸 안에서는 카드를 넘기지 않는다
       if (e.key === "ArrowLeft") move(-1);
       if (e.key === "ArrowRight") move(1);
     };
@@ -213,18 +210,36 @@ export default function RecordPage() {
 
   // 반응 전체를 한 번에 보낸다(저장 + JSON 기록 + 기록 중이면 검사 완료). 보내지 못하면 false
   const submit = async () => {
-    clearTimeout(timer.current);
-    timer.current = null;
-    await saving.current; // 이미 나간 자동 저장이 끝난 뒤에 보낸다
-    setSave("saving");
+    const r = await autosave.submit((items, version) =>
+      api.submitRecord(id, items.filter((x) => !isBlank(x)), version),
+    );
+    if (r.blocked) toast("다른 탭에서 기록이 바뀌었습니다. 위 안내에서 어느 쪽을 쓸지 먼저 골라 주세요.", "error");
+    else if (!r.ok) {
+      if (r.error.code !== "RECORD_CONFLICT") toast(r.error.message, "error");
+    } else setDoc(r.result);
+    return r.ok;
+  };
+
+  // 충돌 해결 ①: 다른 탭에서 저장한 최신 기록을 불러온다(이 화면에서 고친 내용은 버린다)
+  const loadLatest = async () => {
     try {
-      setDoc(await api.submitRecord(id, latest.current.filter((r) => !isBlank(r))));
-      setSave("saved");
-      return true;
+      const d = await api.getRecord(id);
+      applyDoc(d, true);
+      autosave.reset(d.recordVersion);
+      toast("최신 기록을 불러왔습니다.");
     } catch (e) {
-      setSave("error");
       toast(e.message, "error");
-      return false;
+    }
+  };
+
+  // 충돌 해결 ②: 이 화면의 내용으로 덮어쓴다(다른 탭에서 저장한 내용은 사라진다)
+  const keepMine = async () => {
+    if (!window.confirm("다른 탭에서 저장한 내용이 사라지고, 이 화면의 내용으로 바뀝니다. 계속할까요?")) return;
+    try {
+      const d = await api.getRecord(id);
+      autosave.overwrite(d.recordVersion);
+    } catch (e) {
+      toast(e.message, "error");
     }
   };
 
@@ -257,14 +272,16 @@ export default function RecordPage() {
     router.push("/");
   };
 
-  // 다음 단계로 넘어가기 직전에 기록을 Word로 저장한다. 저장에 실패해도 화면은 옮긴다
+  // 다음 단계로 넘어가기 직전에 기록을 Word로 저장한다. 저장에 실패해도 화면은 옮긴다.
+  // 읽기 전용(결과지 분석이 시작된 뒤)이면 기록이 바뀔 수 없으니 저장·다운로드 없이 그냥 옮긴다.
   const leaving = useRef(false);
   const saveWordThenGo = async (e, href) => {
+    if (!editable) return; // 링크가 그대로 화면을 옮긴다
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; // 새 탭으로 여는 클릭은 그대로 둔다
     e.preventDefault();
     if (leaving.current) return;
     leaving.current = true;
-    if (editable && !(await submit())) {
+    if (!(await submit())) {
       leaving.current = false;
       return;
     }
@@ -278,29 +295,19 @@ export default function RecordPage() {
     router.push(href);
   };
 
-  // 입력한 대체 단어를 서버로 보낸 뒤 화면을 옮긴다. 보내지 못하면 입력을 남겨 두고 창에 머문다
-  const sendWords = async () => {
-    const list = words.map((w) => ({ from: w.from.trim(), to: w.to.trim() })).filter((w) => w.from);
-    if (list.length > 0) {
-      setSendingWords(true);
-      try {
-        await api.saveReplaceWords(id, list);
-      } catch (err) {
-        toast(err.message, "error");
-        setSendingWords(false);
-        return;
-      }
-      setSendingWords(false);
-    }
-    router.push(savedTo);
+  // Esc: 다음 화면으로 가려던 것을 취소하고 이 화면에 머문다(검사지 파일은 이미 내려받았다)
+  const cancelMove = () => {
+    setSavedTo(null);
+    setAskWords(false);
+    leaving.current = false;
   };
 
   if (error) {
     return (
       <>
         <TopBar />
-        <main className="wrap">
-          <div className="error">{error}</div>
+        <main id="main" className="wrap">
+          <div className="error" role="alert">{error}</div>
         </main>
       </>
     );
@@ -312,59 +319,62 @@ export default function RecordPage() {
 
   return (
     <>
-      <TopBar client={doc.clientCode}>{editable && <span className={`pill ${status.cls}`}>{status.text}</span>}</TopBar>
-      {savedTo && (
-        <div className={styles.backdrop} role="dialog" aria-modal="true">
+      <TopBar client={doc.clientCode} logoutWarning={guarding ? leaveMessage : undefined}>{editable && <span className={`pill ${status.cls}`}>{status.text}</span>}</TopBar>
+      {savedTo && !askWords && (
+        <ModalShell label="검사지 파일 저장 안내" onClose={cancelMove}>
           <div className={styles.modal}>
             <p>검사지 원본 파일이 다운로드되었습니다. 확인하신 다음, 검사지에서 대체할 단어를 입력해주세요.</p>
             <button className="btn pri" autoFocus onClick={() => setAskWords(true)}>
               확인
             </button>
           </div>
-        </div>
+        </ModalShell>
       )}
       {savedTo && askWords && (
-        <div className={styles.backdrop} role="dialog" aria-modal="true" aria-label="대체할 단어 입력">
-          <div className={styles.modal}>
-            <h2>대체할 단어 입력</h2>
-            <ul className={styles.words}>
-              {words.map((w, i) => (
-                <li key={i}>
-                  <input
-                    className="input"
-                    value={w.from}
-                    onChange={(e) => setWords(words.map((x, j) => (j === i ? { ...x, from: e.target.value } : x)))}
-                  />
-                  <span>을(를)</span>
-                  <input
-                    className="input"
-                    value={w.to}
-                    onChange={(e) => setWords(words.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)))}
-                  />
-                  <span>(으)로 바꿔주세요.</span>
-                  <button
-                    className="btn sm"
-                    aria-label="이 줄 지우기"
-                    disabled={words.length === 1}
-                    onClick={() => setWords(words.filter((_, j) => j !== i))}
-                  >
-                    ✕
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <button className="btn sm" onClick={() => setWords([...words, { from: "", to: "" }])}>
-              + 추가
+        <ReplaceWordsModal examId={id} allowEmpty onClose={cancelMove} onDone={() => router.push(savedTo)} />
+      )}
+      <ExamSteps id={id} state={doc.state} current="record" beforeGo={saveWordThenGo} />
+      <main id="main" className="wrap" style={editable ? { paddingBottom: 80 } : undefined}>
+        <h1 className="sr-only">검사 기록</h1>
+        {loggedOut && (
+          <div className={styles.notice} role="alert">
+            <span>
+              <b>로그인이 풀려 저장하지 못하고 있습니다.</b> 적은 내용은 이 화면에 그대로 있습니다. 새 탭에서 로그인하면 이 화면은
+              닫지 않아도 저장이 이어집니다.
+            </span>
+            <span className="sp" />
+            <a className="btn sm pri" href="/login" target="_blank" rel="noopener noreferrer">
+              새 탭에서 로그인
+            </a>
+          </div>
+        )}
+        {conflicted && (
+          <div className={styles.notice} role="alert">
+            <span>
+              <b>다른 탭이나 화면에서 이 검사 기록이 먼저 바뀌었습니다.</b> 덮어쓰지 않도록 저장을 멈췄습니다. 어느 쪽을 쓸지 골라 주세요.
+            </span>
+            <span className="sp" />
+            <button className="btn sm pri" onClick={loadLatest}>
+              최신 기록 불러오기 (이 화면의 변경은 버림)
             </button>
-            <button className="btn pri" disabled={sendingWords} onClick={sendWords}>
-              확인
+            <button className="btn sm danger" onClick={keepMine}>
+              이 화면 내용으로 덮어쓰기
             </button>
           </div>
-        </div>
-      )}
-      {ocrBlocked && <OcrUnavailableModal reason={ocrBlocked} onClose={() => setOcrBlocked(null)} />}
-      <ExamSteps id={id} state={doc.state} current="record" beforeGo={saveWordThenGo} />
-      <main className="wrap" style={editable ? { paddingBottom: 80 } : undefined}>
+        )}
+
+        {halted && (
+          <div className={styles.notice} role="alert">
+            <span>
+              <b>저장을 멈췄습니다.</b> {haltedMsg} 이 화면에서 고친 내용은 저장되지 않았습니다.
+            </span>
+            <span className="sp" />
+            <button className="btn sm pri" onClick={loadLatest}>
+              최신 기록 불러오기 (이 화면의 변경은 버림)
+            </button>
+          </div>
+        )}
+
         {!editable && (
           <div className={styles.notice}>
             결과지 분석이 시작되어 검사 기록은 읽기만 할 수 있습니다.
@@ -378,14 +388,6 @@ export default function RecordPage() {
           </div>
         )}
 
-        {editable && (
-          <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
-            <button className="btn sm" disabled={checkingOcr} onClick={openOcr}>
-              검사지 사진으로 입력 (시험)
-            </button>
-          </div>
-        )}
-
         <div className={styles.cards}>
           <button
             className={styles.arrow}
@@ -396,7 +398,7 @@ export default function RecordPage() {
           >
             ‹
           </button>
-          <span className={styles.slider} style={{ "--i": cardIndex }}>
+          <span className={styles.slider} style={{ "--i": cardIndex }} aria-hidden="true">
             {card}
           </span>
           {CARDS.map((c) => (
@@ -404,6 +406,8 @@ export default function RecordPage() {
               key={c}
               className={`${styles.c} ${c === card ? styles.on : cardsWithResponses.has(c) ? styles.done : ""}`}
               onClick={() => setCard(c)}
+              aria-current={c === card ? "true" : undefined}
+              aria-label={cardsWithResponses.has(c) ? `카드 ${c}, 반응 있음` : `카드 ${c}`}
             >
               {c}
             </button>
@@ -437,7 +441,7 @@ export default function RecordPage() {
                 alt={`카드 ${card}`}
                 width={480}
                 editable={editable}
-                marks={r.marks.map((m, i) => ({ ...m, label: i + 1 }))}
+                marks={r.marks}
                 wholeLabel={r.wholeW ? `W : ${r.no}` : null}
                 onDraw={(shape) => draw(r, shape)}
               />
@@ -445,18 +449,38 @@ export default function RecordPage() {
                 <div className={styles.tools}>
                   <button
                     className={`btn sm ${r.wholeW ? "pri" : ""}`}
-                    onClick={() => change(r.id, { wholeW: !r.wholeW, marks: r.wholeW ? r.marks : [] })}
+                    onClick={() => change(r.id, { wholeW: !r.wholeW })}
+                    aria-pressed={!!r.wholeW}
+                    title="잉크 반점 전체를 썼을 때만 누릅니다(흰 바탕 제외, 일부라도 빼면 W 아님)"
                   >
                     전체(W)
                   </button>
                   <button className="btn sm" onClick={() => removeLastMark(r)} disabled={!r.wholeW && r.marks.length === 0}>
                     마지막 표시 지우기
                   </button>
+                  <span className={styles.rotation} role="group" aria-label="카드 방향">
+                    <span className="ex">방향</span>
+                    {ROTATIONS.map((o) => (
+                      <button
+                        key={o.label}
+                        className={`btn sm ${(r.rotation ?? null) === o.value ? "pri" : ""}`}
+                        title={o.title}
+                        aria-label={o.title}
+                        aria-pressed={(r.rotation ?? null) === o.value}
+                        onClick={() => change(r.id, { rotation: o.value })}
+                      >
+                        {o.label}
+                      </button>
+                    ))}
+                  </span>
                 </div>
+              )}
+              {!editable && r.rotation && (
+                <div className="ex">방향 {ROTATIONS.find((o) => o.value === r.rotation)?.label} ({ROTATIONS.find((o) => o.value === r.rotation)?.title})</div>
               )}
             </div>
             <div>
-              <h4 className={styles.h4}>
+              <h2 className={styles.h4}>
                 <span className={`pill ${r.no ? "p-blue" : "p-gray"}`}>{r.no ? `반응 ${r.no}` : "새 반응"}</span>
                 카드 {card}
                 {r.id === fresh && <span className="ex">· 새로 추가됨</span>}
@@ -466,13 +490,17 @@ export default function RecordPage() {
                     반응 지우기
                   </button>
                 )}
-              </h4>
+              </h2>
               <label className={styles.field}>
-                <span>반응</span>
+                <span>
+                  반응{editable && <LengthCount text={r.response} max={MAX_RESPONSE} />}
+                </span>
                 <textarea
+                  id={`response-${r.id}`}
                   className="input"
                   rows={2}
                   value={r.response || ""}
+                  maxLength={MAX_RESPONSE}
                   readOnly={!editable}
                   onChange={(e) => change(r.id, { response: e.target.value })}
                   placeholder="내담자가 말한 그대로 적습니다"
@@ -480,11 +508,14 @@ export default function RecordPage() {
                 />
               </label>
               <label className={styles.field}>
-                <span>질문 단계</span>
+                <span>
+                  질문 단계{editable && <LengthCount text={r.inquiry} max={MAX_INQUIRY} />}
+                </span>
                 <textarea
                   className="input"
                   rows={3}
                   value={r.inquiry || ""}
+                  maxLength={MAX_INQUIRY}
                   readOnly={!editable}
                   onChange={(e) => change(r.id, { inquiry: e.target.value })}
                   placeholder="어디에서, 무엇 때문에 그렇게 보였는지"
@@ -497,33 +528,68 @@ export default function RecordPage() {
         {editable && (
           <>
             <div className={styles.addrow}>
-              <button className="btn" onClick={addResponse}>
+              <button
+                ref={addRef}
+                className="btn"
+                onClick={addResponse}
+                disabled={lastBlank}
+                title={lastBlank ? "방금 추가한 반응에 아무것도 적지 않았습니다. 먼저 적어 주세요." : undefined}
+              >
                 + 반응 추가
               </button>
             </div>
             <p className={`ex ${styles.help}`}>
-              그림 위를 마우스로 끌어 동그라미를 그리면 그린 순서대로 1, 2, 3 번호가 붙습니다. 카드 전체를 보고 말했다면 [전체(W)]를 누릅니다.
+              그림 위를 마우스로 끌어 동그라미를 그리면 그린 순서대로 1, 2, 3 번호가 붙습니다. 반응 하나에 여러 곳을 그려도 반응영역은
+              하나로 정해집니다(그린 곳을 합친 범위).
+              <br />
+              [전체(W)]는 내담자가 <b>잉크 반점 전체</b>를 썼을 때만 누릅니다. 흰 바탕은 W에 들지 않고, 반점의 일부라도 빼고 말했다면 W가
+              아닙니다. 여러 곳을 짚었다고 W가 되지는 않으니, 그때는 쓴 부분을 동그라미로 그려 주세요. 버튼을 누르지 않고 반점 전체를 크게
+              감싸도 W로 판정합니다.
+              <br />
+              [전체(W)]를 누른 뒤에도 내담자가 짚은 부분(예: 눈, 입)을 그릴 수 있습니다. 반응영역은 W 그대로이고, 흰 공간(S)을 썼는지
+              판단할 때만 씁니다. 흰 공간 자체를 본 반응(예: 가운데 흰 부분이 로켓)은 그 흰 부분을 그리면 됩니다.
+              <br />
               적은 내용은 자동 저장됩니다.
             </p>
           </>
         )}
       </main>
       {editable && (
+        <>
+          <button
+            className={`btn ${styles.sideNav} ${styles.sidePrev}`}
+            onClick={() => move(-1)}
+            disabled={cardIndex === 0}
+            aria-label="이전 카드"
+            title="이전 카드 (←)"
+          >
+            <span className={styles.glyph} aria-hidden="true">‹</span>
+            이전 카드
+          </button>
+          <button
+            className={`btn ${styles.sideNav} ${styles.sideNext}`}
+            onClick={() => move(1)}
+            disabled={cardIndex === CARDS.length - 1}
+            aria-label="다음 카드"
+            title="다음 카드 (→)"
+          >
+            다음 카드
+            <span className={styles.glyph} aria-hidden="true">›</span>
+          </button>
+        </>
+      )}
+      {editable && (
         <footer className={styles.footer}>
-          <span className="ex">[검사 완료]를 누르면 기록이 저장됩니다. 이때 AI 분석은 실행되지 않습니다.</span>
-          <span className="sp" />
-          <button className="btn" onClick={() => move(-1)} disabled={cardIndex === 0}>
-            ‹ 이전 카드
-          </button>
-          <button className="btn" onClick={() => move(1)} disabled={cardIndex === CARDS.length - 1}>
-            다음 카드 ›
-          </button>
           {doc.state === "WRITING" ? (
-            <button className="btn pri" onClick={complete}>
+            <button
+              className={`btn pri ${styles.finish}`}
+              onClick={complete}
+              title="[검사 완료]를 누르면 기록이 저장됩니다. 이때 AI 분석은 실행되지 않습니다."
+            >
               검사 완료
             </button>
           ) : (
-            <Link href={`/exams/${id}/analysis`} className="btn pri" onClick={(e) => saveWordThenGo(e, `/exams/${id}/analysis`)}>
+            <Link href={`/exams/${id}/analysis`} className={`btn pri ${styles.finish}`} onClick={(e) => saveWordThenGo(e, `/exams/${id}/analysis`)}>
               결과지 분석
             </Link>
           )}

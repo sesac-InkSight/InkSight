@@ -1,38 +1,25 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
-import CardCanvas from "@/components/CardCanvas";
+import { useEffect, useRef, useState } from "react";
+import AiLimitNote, { MAX_AI_RESPONSES } from "@/components/AiLimitNote";
+import AiProgress from "@/components/AiProgress";
+import CodingRow from "./CodingRow";
 import { useToast } from "@/components/Toast";
-import { api, cardImage } from "@/lib/api";
+import { askNotifyPermission, notify } from "@/lib/notify";
+import { api } from "@/lib/api";
+import { pollAnalysis as runPoll } from "@/lib/pollAnalysis";
+import { useLeaveWarning } from "@/lib/useLeaveWarning";
 import styles from "./analysis.module.css";
 
-// 반응별 상태 코드(서버가 계산해서 보낸다) → 알약 색과 화면에 보일 한국어
-const STATUS_CLASS = {
-  CONFIRMED: "p-ok",
-  PENDING: "p-blue",
-  LOW_CONFIDENCE: "p-warn",
-  RULE_MISMATCH: "p-warn",
-  NEEDS_CHECK: "p-warn",
-  NO_AI_SUGGESTION: "p-red",
-};
-const STATUS_LABEL = {
-  CONFIRMED: "확정",
-  PENDING: "확정 대기",
-  LOW_CONFIDENCE: "확신 낮음",
-  RULE_MISMATCH: "규칙 불일치",
-  NEEDS_CHECK: "확인 필요",
-  NO_AI_SUGGESTION: "AI 제안 없음",
-};
-// 상태 코드를 영어로 바꾸기 전에 저장된 검사 파일은 한국어 상태가 들어 있다
-const LEGACY_STATUS = Object.fromEntries(Object.entries(STATUS_LABEL).map(([code, ko]) => [ko, code]));
-const statusOf = (c) => (c.status ? LEGACY_STATUS[c.status] || c.status : "");
-
+// v7 정답 세트(130문항)에서 틀린 칸의 약 82%가 이 네 칸이었다(12-21)
+const OFTEN_WRONG = "결정인 · 반응내용 · 특수점수 · 형태질";
 // ① 부호 검토. AI가 제안한 부호를 반응마다 확인하고 확정한다(한꺼번에 수락하는 버튼은 두지 않는다).
-export default function CodingSection({ doc, setDoc, busy, run }) {
+export default function CodingSection({ doc, setDoc, busy, run, onLeaveWarning }) {
   const toast = useToast();
   const [drafts, setDrafts] = useState({});
   const [open, setOpen] = useState(() => new Set());
   const [folded, setFolded] = useState(true);
+  const [progress, setProgress] = useState(null); // AI 분석 진행 창에 보일 서버 진행 상태
 
   const id = doc.id;
   const analyzed = doc.responses.some((r) => r.coding);
@@ -41,13 +28,34 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
   const confirmedCount = doc.responses.filter((r) => r.coding?.confirmed).length;
   const total = doc.responses.length;
 
+  // 서버 값이 바뀐 줄만 입력칸을 서버 값으로 맞춘다. 서버 값이 그대로인 줄은 사용자가 고치던 글을 지키지 않으면
+  // 한 줄을 수락할 때마다(doc이 새로 바뀔 때마다) 다른 줄에 고쳐 둔 값이 사라진다.
+  const serverCodes = useRef({});
   useEffect(() => {
-    const next = {};
+    const before = serverCodes.current;
+    const now = {};
     doc.responses.forEach((r) => {
-      next[r.id] = r.coding?.code || "";
+      now[r.id] = r.coding?.code || "";
     });
-    setDrafts(next);
+    serverCodes.current = now;
+    setDrafts((cur) => {
+      const next = {};
+      for (const rid of Object.keys(now)) {
+        next[rid] = rid in cur && before[rid] === now[rid] ? cur[rid] : now[rid];
+      }
+      return next;
+    });
   }, [doc]);
+
+  // 고치고 아직 확정하지 않은 부호는 화면에만 있어서, 벗어나기 전에 묻는다
+  const unsaved =
+    editing && doc.responses.some((r) => !r.coding?.confirmed && r.id in drafts && drafts[r.id].trim() !== (r.coding?.code || ""));
+  const leaveMessage = "고치고 확정하지 않은 부호가 있습니다. 저장하지 않고 이동할까요?";
+  useLeaveWarning(unsaved, leaveMessage, undefined, true);
+  // 로그아웃 버튼은 위쪽 막대에 있어서 화면에 알려 준다
+  useEffect(() => {
+    onLeaveWarning?.(unsaved ? leaveMessage : undefined);
+  }, [unsaved, onLeaveWarning]);
 
   const toggle = (rid) => {
     const next = new Set(open);
@@ -55,28 +63,96 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
     setOpen(next);
   };
 
-  const analyze = (force) =>
-    run(async () => {
+  // 분석은 서버가 뒤에서 돌리므로, 시작한 뒤 끝날 때까지 2초마다 상태를 확인하고 결과를 가져온다.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  const startAnalysis = async (start) => {
+    setProgress({ total: Math.min(doc.responses.length, MAX_AI_RESPONSES), done: 0, since: Date.now() });
+    try {
+      if (await pollAnalysis(start)) notify("AI 부호 제안이 끝났습니다", "화면에서 반응마다 확인해 주세요.");
+    } catch (e) {
+      // 409는 "다시 분석할까요?"를 묻는 경우라 실패가 아니다
+      if (e.status !== 409) notify("AI 부호 제안을 마치지 못했습니다", "화면에서 확인해 주세요.");
+      throw e;
+    } finally {
+      if (alive.current) setProgress(null);
+    }
+  };
+  const pollAnalysis = async (start) => {
+    const done = await runPoll({
+      start,
+      status: () => api.analysisStatus(id),
+      fetchResult: () => api.getAnalysis(id),
+      onProgress: (s) => setProgress({ ...s, since: Date.now() }),
+      alive: () => alive.current,
+    });
+    if (done) setDoc(done);
+    return done;
+  };
+
+  const analyze = (force) => {
+    askNotifyPermission(); // 다른 탭에서 기다려도 끝나면 알려 줄 수 있게 허용을 묻는다
+    return run(async () => {
       try {
-        setDoc(await api.analyze(id, force));
+        await startAnalysis(() => api.analyze(id, force));
         toast("AI 부호 제안을 받았습니다. 반응마다 확인해 주세요.");
       } catch (e) {
         if (e.status === 409 && !force && window.confirm(e.message)) {
-          setDoc(await api.analyze(id, true));
+          await startAnalysis(() => api.analyze(id, true));
           toast("다시 분석했습니다.");
         } else if (e.status !== 409) {
           throw e;
         }
       }
     });
+  };
+
+  // 새로 고쳤거나 다른 탭에서 시작한 분석이 돌고 있으면 이어서 기다린다. 새로 시작하지는 않는다
+  const checked = useRef(false);
+  useEffect(() => {
+    if (checked.current || (doc.state !== "EXAMINATION" && doc.state !== "ENCODING")) return;
+    checked.current = true;
+    api
+      .analysisStatus(id)
+      .then((s) => s.status === "RUNNING" && run(() => startAnalysis(() => {})))
+      .catch(() => {}); // 확인하지 못해도 화면은 쓸 수 있다. 분석 중의 저장은 서버가 막는다
+    // 화면을 처음 열 때 한 번만 확인한다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // 수락하면 그 입력칸이 없어지므로 다음에 할 일로 포커스를 옮긴다: 아래쪽부터 찾은 미확정 칸, 없으면 [부호 확정]
+  const finishRef = useRef(null);
+  const toFinish = useRef(false);
+  useEffect(() => {
+    if (busy || !toFinish.current) return; // [부호 확정]은 저장이 끝나야 눌리고 포커스를 받는다
+    toFinish.current = false;
+    finishRef.current?.focus();
+  }, [busy]);
+  const accepted = (next, rid) => {
+    setDoc(next);
+    const i = next.responses.findIndex((x) => x.id === rid);
+    const todo = [...next.responses.slice(i + 1), ...next.responses.slice(0, i)].find((x) => !x.coding?.confirmed);
+    if (todo) document.getElementById(`code-${todo.id}`)?.focus();
+    else toFinish.current = true;
+  };
 
   const accept = (r) =>
     run(async () => {
       const draft = (drafts[r.id] || "").trim();
-      if (draft && draft !== r.coding?.code) {
-        setDoc(await api.updateCode(id, r.id, draft));
-      } else {
-        setDoc(await api.acceptCode(id, r.id));
+      if (!draft) return;
+      // 안 고친 부호도 화면에 보이는 것을 보낸다. 서버에 있는 것을 확정하면, 다른 탭에서 다시 분석해 바뀐 부호가 확정된다
+      const submit = (reviewedWarnings) => api.updateCode(id, r.id, draft, reviewedWarnings);
+      try {
+        accepted(await submit(), r.id);
+      } catch (error) {
+        if (error.code !== "CODING_WARNINGS") throw error;
+        if (window.confirm(`${error.message}\n\n이 경고를 확인하고 입력한 부호를 확정할까요?`)) {
+          accepted(await submit(error.message), r.id);
+        }
       }
     });
 
@@ -98,6 +174,18 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
   };
 
   return (
+    <>
+    {progress && (
+      <AiProgress
+        title="AI가 부호를 제안하고 있습니다"
+        since={progress.since}
+        done={progress.done}
+        total={progress.total}
+        running={progress.running}
+        ahead={progress.ahead}
+        waitMs={progress.waitMs}
+      />
+    )}
     <section id="coding" className={`sec ${styles.anchor} ${passed ? styles.done : ""}`}>
       <div className={styles.secH}>
         <span className={styles.num}>1</span>
@@ -135,6 +223,9 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                 AI 분석 시작
               </button>
             </div>
+            <div style={{ marginTop: 10 }}>
+              <AiLimitNote feature="coding" doc={doc} />
+            </div>
           </div>
         </div>
       )}
@@ -154,6 +245,9 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
 
       {analyzed && (editing || !folded) && (
         <>
+          <p className="ex" style={{ margin: "0 0 8px", padding: "0 20px" }}>
+            AI가 자주 틀리는 칸: <b>{OFTEN_WRONG}</b>. 확정하기 전에 이 칸과 &quot;확인 필요&quot;로 표시된 칸을 먼저 보세요.
+          </p>
           <div className={styles.tableWrap}>
             <table className={styles.ctable}>
               <thead>
@@ -168,129 +262,20 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
                 </tr>
               </thead>
               <tbody>
-                {doc.responses.map((r) => {
-                  const c = r.coding || {};
-                  const isOpen = open.has(r.id);
-                  const status = statusOf(c);
-                  const warn = !c.confirmed && status && status !== "PENDING";
-                  const changed = (drafts[r.id] || "").trim() !== (c.code || "");
-                  return (
-                    <Fragment key={r.id}>
-                      <tr className={`${warn ? styles.low : ""} ${isOpen ? styles.openRow : ""}`}>
-                        <td>{r.card}</td>
-                        <td>{r.no}</td>
-                        <td>
-                          <button
-                            className={styles.thumb}
-                            onClick={() => toggle(r.id)}
-                            title="눌러서 크게 보기"
-                            aria-label={`반응 ${r.no} 표시 위치 크게 보기`}
-                          >
-                            <CardCanvas
-                              src={cardImage(r.card)}
-                              alt=""
-                              width={78}
-                              compact
-                              marks={r.marks.map((m, i) => ({ ...m, label: i + 1 }))}
-                              wholeLabel={r.wholeW ? "W" : null}
-                            />
-                          </button>
-                          <div className={styles.locLine}>
-                            {c.location || (r.wholeW ? "W" : "-")}
-                            {c.areaCodes?.length > 0 && ` ${c.areaCodes.join(",")}`}
-                          </div>
-                        </td>
-                        <td>
-                          <button className={styles.respBtn} onClick={() => toggle(r.id)}>
-                            <span className={styles.tw}>{isOpen ? "▼" : "▶"}</span>
-                            {r.response}
-                          </button>
-                        </td>
-                        <td className={styles.inquiry}>{r.inquiry}</td>
-                        <td>
-                          {editing && !c.confirmed ? (
-                            <div className={styles.sug}>
-                              <input
-                                className={`input code ${styles.codeInput}`}
-                                value={drafts[r.id] ?? ""}
-                                placeholder="예: W+ Mpo (H) Cg 1.0 GHR"
-                                onChange={(e) => setDrafts({ ...drafts, [r.id]: e.target.value })}
-                                onKeyDown={(e) => e.key === "Enter" && accept(r)}
-                              />
-                              <button className="btn sm pri" disabled={busy || !(drafts[r.id] || "").trim()} onClick={() => accept(r)}>
-                                {changed ? "고쳐서 확정" : "수락"}
-                              </button>
-                            </div>
-                          ) : (
-                            <span className="code">{c.code || "-"}</span>
-                          )}
-                          {c.aiCode && c.code !== c.aiCode && <div className="ex">AI 제안: <span className="code">{c.aiCode}</span></div>}
-                        </td>
-                        <td>
-                          <span className={`pill ${STATUS_CLASS[status] || "p-gray"}`}>
-                            {c.confirmed ? "✓ 확정" : STATUS_LABEL[status] || status || "-"}
-                          </span>
-                          {editing && c.confirmed && (
-                            <button className={`btn sm ${styles.undo}`} disabled={busy} onClick={() => unconfirm(r)}>
-                              확정 취소
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                      {isOpen && (
-                        <tr className={styles.expRow}>
-                          <td colSpan={7}>
-                            <div className={styles.expIn}>
-                              <CardCanvas
-                                src={cardImage(r.card)}
-                                alt={`카드 ${r.card}`}
-                                width={280}
-                                marks={r.marks.map((m, i) => ({ ...m, label: i + 1 }))}
-                                wholeLabel={r.wholeW ? `W : ${r.no}` : null}
-                              />
-                              <div className={styles.expText}>
-                                <p className={styles.expTitle}>
-                                  카드 {r.card} · 반응 {r.no} 위치
-                                </p>
-                                <p className="ex">
-                                  프로그램 판정: <b>{c.location || "판정 못 함"}</b>
-                                  {c.areaCodes?.length > 0 && ` (${c.areaCodes.join(", ")})`}
-                                  {c.spaceCandidate && " · 흰 공간(S) 후보"}
-                                  {c.locationUncertain && " · 확인 필요"}
-                                </p>
-                                <p className="ex">
-                                  {r.wholeW
-                                    ? "검사 기록 때 [전체(W)]로 표시했습니다."
-                                    : `검사 기록 때 그린 표시 ${r.marks.length}개 (그린 순서대로 1, 2, 3 …)`}
-                                </p>
-                                {c.evidence && (
-                                  <p className="ex">
-                                    AI 근거: {c.evidence} {c.confidence && `(확신 ${c.confidence})`}
-                                  </p>
-                                )}
-                                {c.ruleIssues?.length > 0 && (
-                                  <ul className={styles.issues}>
-                                    {c.ruleIssues.map((t, i) => (
-                                      <li key={i}>{t}</li>
-                                    ))}
-                                  </ul>
-                                )}
-                              </div>
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                      {!isOpen && !c.confirmed && c.ruleIssues?.length > 0 && (
-                        <tr className={styles.issueRow}>
-                          <td colSpan={3} />
-                          <td colSpan={4}>
-                            <span className="ex">⚠ {c.ruleIssues.join(" · ")}</span>
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
-                  );
-                })}
+                {doc.responses.map((r) => (
+                  <CodingRow
+                    key={r.id}
+                    r={r}
+                    isOpen={open.has(r.id)}
+                    draft={drafts[r.id] ?? ""}
+                    editing={editing}
+                    busy={busy}
+                    onToggle={() => toggle(r.id)}
+                    onDraft={(value) => setDrafts({ ...drafts, [r.id]: value })}
+                    onAccept={() => accept(r)}
+                    onUnconfirm={() => unconfirm(r)}
+                  />
+                ))}
               </tbody>
             </table>
           </div>
@@ -299,11 +284,13 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
               <>
                 <span className={styles.note}>
                   반응이나 카드 그림을 누르면 검사 기록 때 표시한 위치를 크게 볼 수 있습니다. 모든 부호를 확정하면 아래 구조적 요약으로 이동합니다.
+                  <br />
+                  <AiLimitNote feature="coding" doc={doc} />
                 </span>
                 <button className="btn sm" disabled={busy} onClick={() => analyze(false)}>
                   다시 분석
                 </button>
-                <button className="btn pri" disabled={busy || confirmedCount < total} onClick={confirmAll}>
+                <button ref={finishRef} className="btn pri" disabled={busy || confirmedCount < total} onClick={confirmAll}>
                   부호 확정
                 </button>
               </>
@@ -322,5 +309,6 @@ export default function CodingSection({ doc, setDoc, busy, run }) {
         </>
       )}
     </section>
+    </>
   );
 }

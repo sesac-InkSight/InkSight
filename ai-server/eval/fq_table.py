@@ -1,0 +1,68 @@
+"""평가에서 AI 서버에 보낼 형태질 표 A 항목과 평범반응 목록을 만든다.
+
+서비스에서는 Spring이 표시한 영역의 것을 골라 보낸다. 평가에서도 같은 목록을 보내야 "서비스가 실제로 내는 답"을 잰다.
+
+표 파일은 private-data/fq-table.json (Spring refdata와 같은 파일).
+"""
+import json
+import re
+from functools import lru_cache
+from pathlib import Path
+
+
+TABLE = Path(__file__).resolve().parents[2] / "private-data" / "fq-table.json"
+
+
+@lru_cache(maxsize=1)
+def _cards() -> dict:
+    return json.loads(TABLE.read_text(encoding="utf-8"))["cards"]
+
+
+def area_codes(area: str, space: bool) -> list[str]:
+    """정답 영역(D3 등)과 흰 공간 여부로 표에서 찾을 영역 이름들. 표에는 DdS23처럼 S가 붙은 제목이 있다."""
+    if area == "W":
+        return ["W"]
+    codes = [area]
+    if space:
+        codes.append(re.sub(r"^(Dd|D)", r"\1S", area))
+    return codes
+
+
+def rotation_of(e: dict) -> str | None:
+    """표 항목의 방향 조건: v(거꾸로), < >(옆으로), 없으면 None(바로 본 위치)"""
+    if e.get("v"):
+        return "v"
+    return e.get("rot") or None
+
+
+def entries(card: str, areas: list[str]) -> list[dict]:
+    """표시한 영역들의 표 항목 전부 [{item, fq, rot}]. 서비스에서 Spring이 AI 서버로 보내는 것과 같은 목록.
+    같은 이름이라도 방향 조건이 다르면 따로 둔다(AI 서버가 방향으로 거른다)."""
+    card_node = _cards().get(card, {})
+    out, seen = [], set()
+    for area in areas:
+        rows = card_node.get(area)
+        if rows is None:
+            rows = next((v for k, v in card_node.items() if area in k.split("/")), [])
+        for e in rows:
+            item, fq, rot = e.get("item", "").strip(), e.get("fq", "-"), rotation_of(e)
+            if item and fq in ("o", "u", "-") and (item, rot) not in seen:
+                seen.add((item, rot))
+                out.append({"item": item, "fq": fq, "rot": rot})
+    return out
+
+
+@lru_cache(maxsize=1)
+def _card_tables() -> dict:
+    return json.loads((TABLE.parent / "card-tables.json").read_text(encoding="utf-8"))
+
+
+def populars(card: str, location: str, area_codes: list[str]) -> list[dict]:
+    """표시한 영역의 평범반응 목록 [{description, contents}]. Spring RuleChecker.popularEntries와 같은 규칙:
+    평범반응의 영역이 반응영역(W 등)이나 표시한 영역 번호 가운데 하나와 같으면 넣는다. W면 카드 전체."""
+    out = []
+    for p in _card_tables().get(card, {}).get("populars", []):
+        if location == "W" or any(a == location or a in area_codes for a in p.get("areas", [])):
+            out.append({"description": p.get("description", ""), "contents": p.get("contents", []),
+                        "names": p.get("keywords", []) if p.get("nameRequired") else []})
+    return out

@@ -14,6 +14,8 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /** 문의 사항(테이블 정의서의 INQUIRY). 자바에서는 HTTP 요청과 헷갈리지 않게 Inquiry로 부른다. */
 @Entity
@@ -41,14 +43,19 @@ public class Inquiry {
     @Column(name = "target_func", length = 100)
     private String targetFunc;
 
-    /** 작성자 소속 병원. 고르지 않으면 익명 */
-    @Column(name = "affiliation", nullable = false, length = 100)
-    private String writer = ANONYMOUS;
+    /** 작성자(user.user_id). 로그인하지 않았으면 비어 있다 */
+    @Column(name = "user_id")
+    private Long userId;
+
+    /** 작성자 소속 병원. 비우면 화면에 익명으로 보인다 */
+    @Column(name = "affiliation", length = 100)
+    private String writer;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 20)
     private InquiryState state = InquiryState.WAITING;
 

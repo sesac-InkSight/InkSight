@@ -1,0 +1,7 @@
+# Python 3.12 기준 보고서 테스트 의존성
+# 설치: pip install -r requirements-report-test.txt
+
+-r requirements.txt
+
+# 보고서 JSON Schema 검증 테스트
+jsonschema==4.26.0

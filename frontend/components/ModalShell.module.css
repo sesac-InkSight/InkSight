@@ -1,0 +1,5 @@
+/* 모든 모달의 어두운 배경. 알림(토스트, 80)은 이 위에 떠야 한다 */
+.backdrop {
+  position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, 0.35);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}

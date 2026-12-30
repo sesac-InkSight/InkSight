@@ -1,0 +1,271 @@
+{
+  "location" : {
+    "Zf" : 8,
+    "ZSum" : "18.5",
+    "ZEst" : "24",
+    "W" : 6,
+    "D" : 14,
+    "W+D" : 20,
+    "Dd" : 2,
+    "S" : 2,
+    "DQ" : {
+      "+" : 3,
+      "o" : 19,
+      "v/+" : 0,
+      "v" : 0
+    }
+  },
+  "fq" : {
+    "FQx" : {
+      "+" : 0,
+      "o" : 10,
+      "u" : 8,
+      "-" : 4,
+      "none" : 0
+    },
+    "MQual" : {
+      "+" : 0,
+      "o" : 2,
+      "u" : 0,
+      "-" : 0,
+      "none" : 0
+    },
+    "W+D" : {
+      "+" : 0,
+      "o" : 9,
+      "u" : 8,
+      "-" : 3,
+      "none" : 0
+    }
+  },
+  "determinants" : {
+    "single" : {
+      "M" : 0,
+      "FM" : 1,
+      "m" : 0,
+      "FC" : 1,
+      "CF" : 1,
+      "C" : 0,
+      "Cn" : 0,
+      "FC'" : 1,
+      "C'F" : 1,
+      "C'" : 0,
+      "FT" : 1,
+      "TF" : 0,
+      "T" : 0,
+      "FV" : 0,
+      "VF" : 0,
+      "V" : 0,
+      "FY" : 2,
+      "YF" : 0,
+      "Y" : 0,
+      "Fr" : 0,
+      "rF" : 0,
+      "FD" : 0,
+      "F" : 8
+    },
+    "blends" : [ "FMa.FC'", "FMp.FY", "Mp.mp", "mp.FV", "Mp.FY", "FMp.FC'" ],
+    "pair" : 6
+  },
+  "contents" : {
+    "H" : 1,
+    "(H)" : 1,
+    "Hd" : 1,
+    "(Hd)" : 1,
+    "Hx" : 0,
+    "A" : 6,
+    "(A)" : 1,
+    "Ad" : 2,
+    "(Ad)" : 0,
+    "An" : 0,
+    "Art" : 0,
+    "Ay" : 0,
+    "Bl" : 0,
+    "Bt" : 2,
+    "Cg" : 0,
+    "Cl" : 1,
+    "Ex" : 0,
+    "Fd" : 1,
+    "Fi" : 0,
+    "Ge" : 1,
+    "Hh" : 1,
+    "Ls" : 1,
+    "Na" : 2,
+    "Sc" : 0,
+    "Sx" : 0,
+    "Xy" : 0,
+    "Id" : 0
+  },
+  "approach" : {
+    "I" : [ "W", "WS" ],
+    "II" : [ "D", "D" ],
+    "III" : [ "D", "D" ],
+    "IV" : [ "W", "D" ],
+    "V" : [ "W", "D" ],
+    "VI" : [ "W", "D" ],
+    "VII" : [ "W", "Dd" ],
+    "VIII" : [ "D", "D", "D" ],
+    "IX" : [ "DS", "Dd" ],
+    "X" : [ "D", "D", "D" ]
+  },
+  "specialScores" : {
+    "DV1" : 0,
+    "DV2" : 0,
+    "INCOM1" : 0,
+    "INCOM2" : 0,
+    "DR1" : 0,
+    "DR2" : 0,
+    "FABCOM1" : 0,
+    "FABCOM2" : 0,
+    "ALOG" : 0,
+    "CONTAM" : 0,
+    "AB" : 0,
+    "AG" : 0,
+    "COP" : 0,
+    "CP" : 0,
+    "GHR" : 2,
+    "PHR" : 2,
+    "MOR" : 2,
+    "PER" : 0,
+    "PSV" : 0
+  },
+  "core" : {
+    "R" : 22,
+    "L" : 0.57,
+    "EB" : {
+      "right" : "1.5",
+      "left" : "2"
+    },
+    "EA" : "3.5",
+    "EBPer" : "N/A",
+    "eb" : {
+      "right" : 10,
+      "left" : 6
+    },
+    "es" : 16,
+    "D" : "-4",
+    "Adj es" : 12,
+    "Adj D" : "-3",
+    "FM" : 4,
+    "m" : 2,
+    "SumC'" : 4,
+    "SumT" : 1,
+    "SumV" : 1,
+    "SumY" : 4
+  },
+  "ideation" : {
+    "2AB+Art+Ay" : 0,
+    "M-" : 0,
+    "MOR" : 2,
+    "Ma:Mp" : {
+      "right" : 2,
+      "left" : 0
+    },
+    "WSum6" : 0,
+    "Mnone" : 0,
+    "a:p" : {
+      "right" : 7,
+      "left" : 1
+    },
+    "Lv2" : 0,
+    "Sum6" : 0
+  },
+  "affect" : {
+    "FC:CF+C" : {
+      "right" : 1,
+      "left" : 1
+    },
+    "Pure C" : 0,
+    "SumC':WSumC" : {
+      "right" : "1.5",
+      "left" : 4
+    },
+    "S" : 2,
+    "Afr" : 0.57,
+    "CP" : 0,
+    "Blends:R" : {
+      "right" : 22,
+      "left" : 6
+    }
+  },
+  "mediation" : {
+    "P" : 5,
+    "X-%" : 0.18,
+    "X+%" : 0.45,
+    "WDA%" : 0.85,
+    "Xu%" : 0.36,
+    "S-" : 1,
+    "XA%" : 0.82
+  },
+  "processing" : {
+    "PSV" : 0,
+    "DQv" : 0,
+    "Zd" : "-5.5",
+    "W:M" : {
+      "right" : 2,
+      "left" : 6
+    },
+    "Zf" : 8,
+    "W:D:Dd" : "6:14:2",
+    "DQ+" : 3
+  },
+  "interpersonal" : {
+    "COP" : 0,
+    "AG" : 0,
+    "a:p" : {
+      "right" : 7,
+      "left" : 1
+    },
+    "Human Cont" : 4,
+    "Iso Index" : 0.45,
+    "GHR:PHR" : {
+      "right" : 2,
+      "left" : 2
+    },
+    "Pure H" : 1,
+    "PER" : 0,
+    "SumT" : 1,
+    "Food" : 1
+  },
+  "selfPerception" : {
+    "An+Xy" : 0,
+    "3r+(2)/R" : 0.27,
+    "H:(H)+Hd+(Hd)" : {
+      "right" : 3,
+      "left" : 1
+    },
+    "SumV" : 1,
+    "Fr+rF" : 0,
+    "FD" : 0
+  },
+  "specialIndices" : {
+    "OBS" : {
+      "positive" : false,
+      "met" : [ ]
+    },
+    "PTI" : {
+      "met" : [ ],
+      "positive" : false,
+      "score" : 0
+    },
+    "DEPI" : {
+      "met" : [ "SumV>0 | FD>2", "3r+(2)/R>.44 & Fr+rF=0 | 3r+(2)/R<.33", "SumShading>FM+m | SumC'>2", "COP<2 | Isolate/R>.24" ],
+      "positive" : false,
+      "score" : 4
+    },
+    "CDI" : {
+      "met" : [ "EA<6 | AdjD<0", "COP<2 & AG<2", "WSumC<2.5 | Afr<.46", "p>a+1 | PureH<2", "SumT>1 | Isolate/R>.24 | Fd>0" ],
+      "positive" : true,
+      "score" : 5
+    },
+    "HVI" : {
+      "positive" : false,
+      "met" : [ "H+A:Hd+Ad<4:1" ]
+    },
+    "S-CON" : {
+      "met" : [ "3r+(2)/R<.31 | >.44", "Zd>±3.5", "es>EA", "X+%<.70", "PureH<2" ],
+      "positive" : false,
+      "score" : 5
+    }
+  }
+}

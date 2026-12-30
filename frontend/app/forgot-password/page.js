@@ -5,7 +5,7 @@ import { useState } from "react";
 import AuthCard, { AuthField, authStyles as s } from "@/components/AuthCard";
 import { api } from "@/lib/api";
 
-// 비밀번호 찾기: 가입한 이메일로 임시 비밀번호를 보낸다.
+// 비밀번호 찾기: 가입한 이메일로 비밀번호 재설정 링크를 보낸다.
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState("");
@@ -29,7 +29,7 @@ export default function ForgotPasswordPage() {
   return (
     <AuthCard
       title="비밀번호 찾기"
-      subtitle="가입한 이메일을 입력하면 임시 비밀번호를 보내 드립니다. 임시 비밀번호로 로그인한 뒤 새 비밀번호를 정해 주세요."
+      subtitle="가입한 이메일을 입력하면 비밀번호를 다시 정하는 링크를 보내 드립니다. 링크는 30분 동안 한 번만 쓸 수 있습니다."
       footer={
         <>
           비밀번호가 생각났나요?
@@ -60,7 +60,7 @@ export default function ForgotPasswordPage() {
           />
         </AuthField>
         <button className={s.submit} disabled={busy || !email.trim()}>
-          {busy ? "보내는 중…" : sent ? "다시 보내기" : "임시 비밀번호 보내기"}
+          {busy ? "보내는 중…" : sent ? "다시 보내기" : "재설정 링크 보내기"}
         </button>
         {sent && (
           <Link href="/login" className={s.submit} style={{ display: "grid", placeItems: "center" }}>

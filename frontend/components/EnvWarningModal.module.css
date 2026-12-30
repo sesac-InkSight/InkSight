@@ -1,0 +1,7 @@
+.modal {
+  width: 100%; max-width: 440px; background: var(--card); border-radius: 12px;
+  padding: 24px; display: grid; gap: 14px;
+}
+.modal h2 { margin: 0; font-size: 16px; }
+.modal p { margin: 0; line-height: 1.7; font-size: 13px; }
+.buttons { display: flex; justify-content: flex-end; }

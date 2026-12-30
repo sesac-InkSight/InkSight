@@ -1,0 +1,7 @@
+.link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.modal { width: 100%; max-width: 760px; max-height: 85vh; display: flex; flex-direction: column; background: var(--card); border-radius: 12px; text-align: left; color: var(--text); }
+.modal header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+.modal h2 { margin: 0; font-size: 17px; }
+.body { overflow-y: auto; padding: 4px 20px 20px; font-size: 14px; line-height: 1.75; }
+.body h2 { margin: 24px 0 8px; font-size: 15px; }
+.draft { padding: 10px 12px; border: 1px solid var(--red); border-radius: 8px; color: var(--red); }

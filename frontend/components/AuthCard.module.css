@@ -1,5 +1,5 @@
 .page {
-  min-height: 100vh;
+  min-height: calc(100vh - 56px); /* 푸터 높이만큼 뺀다 */
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -7,14 +7,14 @@
   padding: 48px 16px;
   background:
     radial-gradient(circle at 15% 10%, var(--accent-bg) 0, transparent 40%),
-    radial-gradient(circle at 85% 90%, #f1eafe 0, transparent 40%),
+    radial-gradient(circle at 85% 90%, var(--ai-bg) 0, transparent 40%),
     var(--bg);
 }
 
 .card {
   width: 100%;
   max-width: 400px;
-  background: #fff;
+  background: var(--card);
   border: 1px solid var(--line);
   border-radius: 16px;
   padding: 36px 32px 32px;
@@ -66,14 +66,15 @@
   width: 100%;
   height: 44px;
   padding: 0 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--input-line);
   border-radius: 10px;
-  background: #fff;
-  outline: none;
+  background: var(--card);
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
 .input:focus {
+  /* 평소에는 안 보인다. 고대비 모드는 그림자를 없애지만 이 테두리는 보여 준다 */
+  outline: 2px solid transparent;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-bg);
 }
@@ -157,4 +158,11 @@
   color: var(--accent);
   font-weight: 600;
   margin-left: 6px;
+}
+
+.remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
 }

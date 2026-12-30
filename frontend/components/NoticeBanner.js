@@ -19,7 +19,7 @@ export default function NoticeBanner() {
   if (!notice) return null;
   const p = priorityOf(notice.priority);
   return (
-    <div className={`${styles.band} ${styles[`p${notice.priority}`] || ""}`} role="status">
+    <div className={`${styles.band} tone-${notice.priority}`} role="status">
       <Link href={`/notices#notice-${notice.id}`} className={styles.inner}>
         <span className={styles.badge}>{p.label}</span>
         <span className={styles.title}>{notice.title}</span>

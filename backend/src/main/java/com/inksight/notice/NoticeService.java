@@ -1,5 +1,6 @@
 package com.inksight.notice;
 
+import com.inksight.admin.CurrentUser;
 import com.inksight.common.ApiException;
 import com.inksight.exam.ExamDtos.PageResult;
 import jakarta.validation.constraints.Max;
@@ -25,14 +26,16 @@ public class NoticeService {
     public record NoticeItem(Long id, String title, String text, int priority, String createdAt, String updatedAt) {}
 
     private final NoticeRepository notices;
+    private final CurrentUser currentUser;
 
-    public NoticeService(NoticeRepository notices) {
+    public NoticeService(NoticeRepository notices, CurrentUser currentUser) {
         this.notices = notices;
+        this.currentUser = currentUser;
     }
 
     public PageResult<NoticeItem> list(int page, int size) {
         Page<Notice> p = notices.findAllByOrderByPriorityAscCreatedAtDesc(
-                PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), 50)));
+                PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 50)));
         return new PageResult<>(p.getContent().stream().map(NoticeService::toItem).toList(), p.getNumber(),
                 p.getSize(), p.getTotalElements(), p.getTotalPages());
     }
@@ -49,6 +52,7 @@ public class NoticeService {
     @Transactional
     public NoticeItem create(NoticeRequest body) {
         Notice n = new Notice();
+        n.setUserId(currentUser.id());
         apply(n, body);
         return toItem(notices.save(n));
     }
