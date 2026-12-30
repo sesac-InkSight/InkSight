@@ -440,6 +440,47 @@ def _level(text):
     return 2 if HEDGE.search(text) else 4
 
 
+# 상실의 유무만 묻는 말. 나쁜 말을 골라내지 않고, 물음 전체가 아래 틀로 다 읽힐 때만 '가족'을 허용한다.
+# 틀에 없는 말('누구, 언제, 애도, 극복, 냉담한')이 끼면 읽히지 않아 그대로 막힌다
+_KIN = r"(?:(?:가까운|소중한|친밀한|친한|다른) (?:사람|이|분|지인|가족|관계)|친척|친구|연인|지인)(?:들)?"
+_AND = r"(?:이나|나|과|와|,| 또는| 혹은| 및)\s?"
+_WHEN = r"(?:(?:최근|근래|얼마 전|지난 [가-힣]{1,3})(?:에)?|실제로|혹시)\s"
+_LOSS = r"(?:이별|사별|상실|죽음|사망|헤어짐|결별|(?:관계(?:의)? )?단절)"
+_LOST = r"(?:(?:사별|이별)(?:한|하는|했던)|헤어(?:진|지는|졌던)|잃(?:은|는|었던)|떠나보(?:낸|내는|냈던)|여읜|떨어(?:지게|져 지내게) 된)"
+_DID = r"(?:(?:사별|이별)(?:했|하였)|헤어졌|잃었|떠나보냈|여의었|떨어(?:지게|져 지내게) 되었)"
+_IS = r"(?:(?:있|없)(?:었)?는지(?: 없(?:었)?는지)?|겪었는지|(?:경험|발생)(?:했|하였)는지|일어났는지|(?:있었다|겪었다)고 (?:단정할|볼|말할|판단할) (?:근거|수|자료)(?:는|가)? 없[가-힣]{0,4})"
+_WITH = r"(?:과의|와의|의|과|와|을|를)"
+_EVENT = rf"{_LOSS}(?:{_AND}(?:{_KIN}{_WITH} )?{_LOSS})*(?:(?:과)? 같은 (?:일|사건|경험)| 등의 (?:일|사건|경험)| (?:경험|사건))?"
+LOSS_ASKED = re.compile(
+    rf"(?<![가-힣])(?:(?:{_KIN}|(?:최근의 )?{_LOSS}){_AND})?(?:(?:가까운|소중한|친밀한) )?가족(?: ?구성원)?(?: (?:중|가운데) (?:누군가|한 사람))?(?:(?:,| 등| 같은| 또는| 혹은| 및|이나|과|와|을 포함한|을 포함해|을 포함하여|을 비롯한)\s?(?:등 )?{_KIN})*(?: 관계(?:에|의) 변화(?:가|를) (?:{_WHEN})*{_IS}|"
+    rf"(?:{_WITH})?\s(?:{_WHEN})*(?:{_EVENT}(?:이|가|을|를|은|는|의)?(?: (?:{_WHEN})*{_IS}| ?(?:여부|유무))|(?:(?:{_DID}|(?:사별|이별)하|헤어지|잃|떠나보내)거나 (?:{_KIN}{_WITH} )?)?{_LOST} (?:일|적|경험|사건)(?:이|가|을|를|은|는|의)?(?: (?:{_WHEN})*{_IS}| ?(?:여부|유무))|{_DID}는지))")
+# 가족을 꾸민 말('냉담한 가족'). 꾸미면 유무가 아니라 가족의 됨됨이를 말한 것이다
+_MODIFIED = re.compile(r"(?<!혹은)(?<=[한운던된인진난린픈른은]) $|(?:없|있|하|되|주|받)는 $")
+# 물음 밖의 나머지도 확인 절차를 말하는 낱말과 그 사례의 해석 계획에 나오는 낱말로만 되어 있어야 한다. 모르는 낱말이 있으면 근거 없는 말이 붙은 것으로 본다
+_KNOWN = re.compile(
+    r"(?:확인|살펴|살피|살필|물어|물을|묻|알아|알기|알려|검토|탐색|파악|다루|다뤄|짚어|점검|질문|들어|미확인|권하|권한|권장|필요|바람직|도움|좋다|좋겠다|좋을|요구된|요청|추가|함께|먼저|우선|직접|조심|자세|구체|충분|아직|현재|지금|최근|근래|특히|만약|혹시|별도|"
+    r"면담|생활사|개인력|자료|결과|검사|정보|내용|보고|시기|시점|언제|내담자|당사자|본인|배경|관련|대하|대해|대한|관하|관해|관한|따라|통하|통해|만으|과정|단계|영역|항목|부분|사항|"
+    r"해석|판단|단정|결론|근거|방향|의미|뜻하|달라|달리|분명|보완|이해|설명|평가|통제|조절|능력|평소|대다수|대부분|사람|비슷|스트레스|내성|정서|박탈감|불편|부정적|자기|인식|나타|보이|보인|보여|가능|"
+    r"사건|경험|사별|이별|상실|어렵|어려|상태|여부|유무|실제|원인|정하|안전|남겨|따로|별도|만일|수검자|사실|별개|추정|미루|미룬|보류|유보|밝혀|알려|남아|어려움|시사|이후|구조화|미치|읽을)[가-힣]{0,7}"
+    r"|(?:있|없|않)[가-힣]{0,6}|(?:못|못한|못하는|알|몇|달|사이|해|이|그|이런|그런|이러한|그러한|이를|이는|그것|일|일이|일은|것|것이|것은|것을|것도|것이다|것으로|여지가|수|수도|수는|때|때는|때에는|등|및|더|한|할|해|해야|하여|하는|하며|하고|하되|한다|하겠|하겠으나|하기|한번|해야만|된다|되며|되므로|될|되면|된다면|된|되지|되어야|볼|본|봐야|보는|보아야|보다|본다|두|둘|두어야|또한|편이|전에는|잘|낮은|낮다|이와|본|다만|따라서|그리고|우리|전|앞서|위해|위하여|는|은|를|을|가|에|에는|에서|부터|까지|에 대해서는|이다|이며)")
+_EVENT_WORD = re.compile(r"사별|이별|상실|(?:그|이|이런|그런|이러한|그러한|해당) (?:일|경험|사건)")
+_OPEN = re.compile(r"[다으하되]면|경우|여부|유무|[는은인]지|근거|단정|뜻하지|의미하지|관련|확인|미확인|알 수 없")
+
+
+def _loss_asked(text, plan):
+    """상실의 유무만 묻는 문장이면 그 물음의 '가족'을 '가까운 이'로 바꾼 글. 아니면 그대로."""
+    asks = [m for m in LOSS_ASKED.finditer(text) if not _MODIFIED.search(text[:m.start()])]
+    if not asks:
+        return text
+    rest = LOSS_ASKED.sub(" ", text)
+    planned = {w[:2] for item in plan["items"] for w in re.findall(r"[가-힣]{2,}", item["meaning"])}
+    if any(w[:2] not in planned and not _KNOWN.fullmatch(w) for w in re.findall(r"[가-힣]+", rest)):
+        return text
+    if any(_EVENT_WORD.search(c) and not _OPEN.search(c) for c in clauses(rest)):
+        return text                                                   # 물음 밖에서 상실을 있었던 일로 말했다
+    return LOSS_ASKED.sub(lambda m: m.group().replace("가족", "가까운 이", 1), text)
+
+
 def _revision_issue(text, comparison):
     """통제력 추정끼리 비교한다. 위험·요구의 감소는 통제력 하향이 아니다."""
     if not all(v["higher"] for v in comparison["scenarios"].values()):
@@ -462,6 +503,34 @@ def _revision_issue(text, comparison):
         if re.match(r".{0,12}(?:않|없|아니|못한다|어렵)", clause[m.end():]):
             continue
         return "재평가한 평소 통제력이 초기 추정보다 낮아지는지 비교 기준과 방향을 확인한다."
+
+
+# 스스로에게 기댄다는 말. 계획에 없는 내용이므로 가능성으로 조심스럽게 말하고, 그 말을 뒤집거나 남에게 기댄다는 쪽으로 돌리지 않을 때만 허용한다
+SELF_RELIANT = re.compile(r"(?:(?<![가-힣])자기 의존적|(?:자신|스스로)에게 의존(?=적|성|하))")
+_TENTATIVE = re.compile(r"수(?:도|는)?\s?있|가능성|지(?:도)?\s?모[르른]|[는은인할을]지(?:는|를|도)?[^.]{0,24}(?:확인|살펴|살피|살필|물어|알아|검토|탐색|파악)")
+_UNDONE = re.compile(NEG.pattern + r"|보다|(?:찾|보|기대하|의존하)기(?:는|가|를|에는|조차)?\s?(?:어(?:렵|려)|힘|버거|꺼|주저)|부족|드물|드문|서툴|(?<![가-힣])적(?:다|은|을)|약하|약할|낮|실패|포기")
+_FOLLOW_UP = re.compile(r"확인|살펴|살피|면담|검토|탐색|판단해야|다른 자료")
+_AS_FACT = re.compile(r"지나치|지나친|과도|매우|몹시|아주|극단|전적|항상|언제나|(?<![가-힣])늘 |[아어]서(?=[ ,])|므로|때문|탓|까닭|인해|만큼|[으]?니까")
+_FACADE = re.compile(r"겉|실제로는|실제로도|실은|사실은|사실상|오히려|도리어|정작|(?:보이|비치|여겨지|느껴지)[가-힣]{0,2}(?:지만|나[ ,]|는데|더라도|면서)")
+_OTHERS = re.compile(r"(?:타인|(?<![가-힣])남(?:들)?|(?:다른|주변|주위|가까운) 사람(?:들)?|주변|주위|상대(?:방)?|누군가|친구|가족|부모|사람(?:들)?)(?=에|의|을|를|이|과|와|보다|\s)")
+_NOT_OTHERS = re.compile(r"^[^.,]{0,14}?(?:(?:알리|말하|청하|구하|드러내|내색하|기대|의지하|의존하|요청하|나누)(?:지(?:는)?\s?않|기보다|기\s?전|기에 앞서|는 대신)|보다)")
+
+
+def _self_reliance(text):
+    """탐색적으로 말한 자기 의존이면 그 말을 뺀 글. 부정, 겉모습과의 대조, 단정, 남에게 기댄다는 말이 있으면 그대로."""
+    def allowed(m):
+        parts, at = clauses(text), 0
+        for clause in parts:                                          # 그 말이 든 절
+            start = text.index(clause, at)
+            at = start + len(clause)
+            if m.start() < at:
+                break
+        rest = text[m.end():at]
+        maybe = _TENTATIVE.search(rest)
+        return (maybe and not _UNDONE.search(re.sub(r"것(?:은|이) 아닌(?:지|가)", "", rest)) and not _AS_FACT.search(text[start:m.end() + maybe.end()]) and not STRONG.search(text) and not _FACADE.search(text)
+                and all(_NOT_OTHERS.search(text[o.end():]) for o in _OTHERS.finditer(text))
+                and all(HEDGE.search(c) or _FOLLOW_UP.search(c) or NEG.search(c) and DISCLAIM.search(c) for c in clauses(text[at:])))
+    return SELF_RELIANT.sub(lambda m: "스스로 해결" if allowed(m) else m.group(), text)
 
 
 CAUSE_OPEN = re.compile(r"원인(?:은|을|이라고|으로)?\s*(?:확정|단정|특정)(?:할|하기|짓기)[^.]{0,8}(?:없|어(?:렵|려))")
@@ -561,7 +630,7 @@ def check(content, plan):
             if name == "IMPULSIVE" and "CONTROL:LOW" in said and "충동" not in s.text:
                 continue
             add(blocks, "UNPLANNED_FINDING", f"계획에 없는 소견이다: {NEW_FINDINGS[name]}", i)
-        if (word := OUTSIDE.search(s.text)):
+        if (word := OUTSIDE.search(_self_reliance((_loss_asked(s.text, plan) if "HISTORY" in withhold and "LOSS" in said else s.text)))):
             add(blocks, "OUTSIDE", f"근거 없이 진단, 개인력, 위험을 말했다: {word.group()}", i)
 
         # 3-1. 계획의 어느 항목과도 이어지지 않는 내담자 서술
