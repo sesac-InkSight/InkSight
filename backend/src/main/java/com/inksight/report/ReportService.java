@@ -20,6 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ReportService {
@@ -179,6 +180,7 @@ public class ReportService {
         }
     }
 
+    @Transactional
     public ExamDocument saveText(long examId, String text) {
         return saveText(examId, text, null);
     }
@@ -186,10 +188,10 @@ public class ReportService {
     /**
      * 보고서 글 수동 저장. 부호와 점수는 이 단계에서 바꾸지 않는다.
      * baseText는 화면이 고치기 시작한 글이다. 그사이 다른 탭에서 바뀌었으면 덮지 않는다(null이면 확인하지 않음).
-     * 확인과 저장 사이에 다른 저장이 끼지 않게 한 번에 하나씩 처리한다(서버 1대 기준).
      */
-    public synchronized ExamDocument saveText(long examId, String text, String baseText) {
-        ExamDocument doc = exams.get(examId);
+    @Transactional
+    public ExamDocument saveText(long examId, String text, String baseText) {
+        ExamDocument doc = exams.getForReportUpdate(examId);
         if (doc.getState() != ExamState.REPORT || doc.getReport() == null) {
             throw ApiException.conflict("보고서 작성 단계가 아닙니다.");
         }
@@ -211,8 +213,9 @@ public class ReportService {
     }
 
     /** [보고서 확정]: 작성 완료. 이후 내려받을 수 있다. */
+    @Transactional
     public ExamDocument confirm(long examId) {
-        ExamDocument doc = exams.get(examId);
+        ExamDocument doc = exams.getForReportUpdate(examId);
         if (doc.getState() != ExamState.REPORT || doc.getReport() == null) {
             throw ApiException.conflict("보고서 작성 단계가 아닙니다.");
         }
