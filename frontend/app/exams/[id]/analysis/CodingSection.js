@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import AiLimitNote, { MAX_AI_RESPONSES } from "@/components/AiLimitNote";
 import AiProgress from "@/components/AiProgress";
 import CodingRow from "./CodingRow";
 import { useToast } from "@/components/Toast";
@@ -71,7 +72,7 @@ export default function CodingSection({ doc, setDoc, busy, run, onLeaveWarning }
     };
   }, []);
   const startAnalysis = async (start) => {
-    setProgress({ total: doc.responses.length, done: 0, since: Date.now() });
+    setProgress({ total: Math.min(doc.responses.length, MAX_AI_RESPONSES), done: 0, since: Date.now() });
     try {
       if (await pollAnalysis(start)) notify("AI 부호 제안이 끝났습니다", "화면에서 반응마다 확인해 주세요.");
     } catch (e) {
@@ -222,6 +223,9 @@ export default function CodingSection({ doc, setDoc, busy, run, onLeaveWarning }
                 AI 분석 시작
               </button>
             </div>
+            <div style={{ marginTop: 10 }}>
+              <AiLimitNote feature="coding" doc={doc} />
+            </div>
           </div>
         </div>
       )}
@@ -280,6 +284,8 @@ export default function CodingSection({ doc, setDoc, busy, run, onLeaveWarning }
               <>
                 <span className={styles.note}>
                   반응이나 카드 그림을 누르면 검사 기록 때 표시한 위치를 크게 볼 수 있습니다. 모든 부호를 확정하면 아래 구조적 요약으로 이동합니다.
+                  <br />
+                  <AiLimitNote feature="coding" doc={doc} />
                 </span>
                 <button className="btn sm" disabled={busy} onClick={() => analyze(false)}>
                   다시 분석

@@ -14,10 +14,12 @@ from .symbols import OUTPUT_SCHEMA
 class RetryableLLMError(Exception):
     """429, 5xx, 시간 초과, 연결 오류. 기다렸다가 다시 요청한다."""
 
-    def __init__(self, message: str, rate_limited: bool = False, retry_after: float = 0.0):
+    def __init__(self, message: str, rate_limited: bool = False, retry_after: float = 0.0,
+                 usage: dict | None = None):
         super().__init__(message)
         self.rate_limited = rate_limited  # 429. 분당 한도라 다른 오류보다 오래 기다린다
         self.retry_after = retry_after  # 회사가 알려 준 대기 시간(초). 없으면 0
+        self.usage = usage or {}  # 답이 중간에 끊겨도 돈은 나간다
 
 
 class FatalLLMError(Exception):
@@ -163,13 +165,17 @@ class OpenAIClient(LLMClient):
             for c in getattr(item, "content", None) or []:
                 if getattr(c, "type", "") == "refusal":
                     raise FatalLLMError("답변 거절")
-        if r.status == "incomplete":
-            raise RetryableLLMError("출력이 중간에 끊김")
         u = r.usage
-        cached = getattr(getattr(u, "input_tokens_details", None), "cached_tokens", 0) or 0
-        return LLMResult(r.output_text, {
-            "input": u.input_tokens - cached, "output": u.output_tokens, "cache_read": cached, "cache_write": 0,
-        })
+        details = getattr(u, "input_tokens_details", None)
+        cached = getattr(details, "cached_tokens", 0) or 0
+        written = getattr(details, "cache_write_tokens", 0) or 0
+        usage = {
+            "input": u.input_tokens - cached - written, "output": u.output_tokens,
+            "cache_read": cached, "cache_write": written,
+        } if u else {}
+        if r.status == "incomplete":
+            raise RetryableLLMError("출력이 중간에 끊김", usage=usage)
+        return LLMResult(r.output_text, usage)
 
 
 class FakeClient(LLMClient):

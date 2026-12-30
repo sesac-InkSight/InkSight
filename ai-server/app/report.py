@@ -925,6 +925,7 @@ def _log_usage(
             input_tokens=input_tokens,
             output_tokens=output_tokens,
             cached_tokens=cached_tokens,
+            cache_write_tokens=usage.get("cache_write", 0),
         )
 
     log.info(

@@ -279,8 +279,6 @@ def build_judge_usage(
             "estimated_cost_usd": None,
         }
 
-    uncached_input_tokens = usage["input"]
-
     output_tokens = usage["output"]
 
     cached_tokens = usage.get(
@@ -293,13 +291,8 @@ def build_judge_usage(
         0,
     )
 
-    # 현재 OpenAI 공통 클라이언트는
-    # cache_write를 항상 0으로 반환한다.
-    if cache_write_tokens != 0:
-        raise JudgeExecutionError(
-            "INVALID_USAGE",
-            "지원하지 않는 캐시 사용량입니다.",
-        )
+    # 캐시에 저장한 토큰도 캐시에서 읽지 않은 입력이다
+    uncached_input_tokens = usage["input"] + cache_write_tokens
 
     input_tokens = (
         uncached_input_tokens
@@ -316,6 +309,7 @@ def build_judge_usage(
         input_tokens=input_tokens,
         output_tokens=output_tokens,
         cached_tokens=cached_tokens,
+        cache_write_tokens=cache_write_tokens,
     )
 
     return {
