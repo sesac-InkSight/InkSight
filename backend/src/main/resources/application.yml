@@ -36,10 +36,15 @@ server:
   # framework는 보낸 곳을 따지지 않고 믿으므로 IP를 속여 잠금을 피할 수 있다. 쓰지 않는다.
   # 기본은 none(프록시 없이 개발). 서버(mysql 프로필)는 native다. 프록시가 사설망(10.x, 172.16~31.x, 192.168.x)이나
   # 같은 PC(127.0.0.1)에 있으면 그대로 되고, 공인 IP에 있으면 SERVER_INTERNAL_PROXIES에 그 주소(정규식)를 넣는다.
-  forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:none}
+  # forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:none}
+  request:
+    header:
+      forwarded:
+        strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:none}
   tomcat:
     remoteip:
       internal-proxies: ${SERVER_INTERNAL_PROXIES:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|169\.254\.\d{1,3}\.\d{1,3}|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}|0:0:0:0:0:0:0:1|::1}
+
 
 inksight:
   # 내담자 검사 기록(JSON)을 저장하는 폴더
@@ -156,12 +161,17 @@ spring:
     ignore-migration-patterns: "*:missing,*:future"
 server:
   # 서버는 프록시(nginx 등) 뒤에서 돌린다고 보고 실제 접속 IP를 읽는다(위 설명 참고). 프록시 없이 직접 열면 SERVER_FORWARD_HEADERS_STRATEGY=none
-  forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:native}
+  # forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:native}
+  request:
+    header:
+      forwarded:
+        strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:native}
   servlet:
     session:
       cookie:
         # 서버는 HTTPS로 서비스하므로 쿠키를 HTTPS로만 보낸다(HTTP로 테스트해야 하면 SESSION_COOKIE_SECURE=false)
         secure: ${SESSION_COOKIE_SECURE:true}
+
 
 ---
 # 자동 시험용: 메모리 H2에 Flyway SQL을 적용해 시험한다(build.gradle에서 켬). 개발용 H2 파일 DB는 건드리지 않는다.
