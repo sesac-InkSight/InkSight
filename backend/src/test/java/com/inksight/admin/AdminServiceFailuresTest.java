@@ -2,6 +2,7 @@ package com.inksight.admin;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -24,8 +25,31 @@ class AdminServiceFailuresTest {
     private static final String LOCKED = "여러 번 실패";
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(4); // 시험이 느려지지 않게 빠른 해시
     private final AdminUserRepository repo = mock(AdminUserRepository.class);
-    private final AdminService s = new AdminService(repo, encoder, mock(ExamFileRepository.class));
+    private final AdminService s = service("", false);
     private final ExecutorService pool = Executors.newFixedThreadPool(32);
+
+    private AdminService service(String signupKey, boolean keyRequired) {
+        return new AdminService(repo, encoder, mock(ExamFileRepository.class), signupKey, keyRequired);
+    }
+
+    private void assertSignupRejected(AdminService service, String key, String message) {
+        assertThatThrownBy(() -> service.signupFirst("first", "test1234", key, "1.1.1.1"))
+                .isInstanceOf(ApiException.class).hasMessageContaining(message);
+    }
+
+    @Test
+    void firstAdminNeedsTheSignupKey() {
+        when(repo.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        assertSignupRejected(service("", true), "", "설정되어 있지 않아"); // 서버에 키가 없으면 아무도 못 만든다
+        AdminService withKey = service("right-key", false);
+        assertSignupRejected(withKey, null, "맞지 않습니다");
+        assertThat(withKey.signupFirst("first", "test1234", "right-key", "1.1.1.1").getEmail()).isEqualTo("first");
+        for (int i = 0; i < 3; i++) {
+            assertSignupRejected(withKey, "wrong", "맞지 않습니다");
+        }
+        assertSignupRejected(withKey, "right-key", "여러 번 시도");
+    }
 
     private void userKim() {
         AdminUser u = new AdminUser();

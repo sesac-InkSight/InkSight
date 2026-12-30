@@ -29,7 +29,7 @@ class AdminSignupRaceTest {
             results.add(pool.submit(() -> {
                 go.await();
                 try {
-                    admins.signupFirst(id, "test1234");
+                    admins.signupFirst(id, "test1234", null, "127.0.0.1");
                     return true;
                 } catch (RuntimeException e) {
                     return false;
