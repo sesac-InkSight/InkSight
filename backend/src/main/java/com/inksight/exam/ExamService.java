@@ -11,6 +11,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -129,6 +130,12 @@ public class ExamService {
         // 글자로 시작하는 것이 먼저, 그다음 가나다·알파벳 순(정렬은 안정적이라 코드가 이름보다 앞에 온다)
         all.sort((a, c) -> Boolean.compare(!a.text().toLowerCase().startsWith(lower), !c.text().toLowerCase().startsWith(lower)));
         return all.stream().limit(max).toList();
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public ExamDocument getForReportUpdate(long id) {
+        locked(id);
+        return get(id);
     }
 
     @Transactional(readOnly = true)
