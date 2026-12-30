@@ -1,5 +1,6 @@
 package com.inksight.admin;
 
+import com.inksight.account.LoginGuard;
 import com.inksight.account.SessionRevoker;
 import com.inksight.common.ApiException;
 import com.inksight.common.RateLimiter;
@@ -55,12 +56,15 @@ public class AdminService {
     private final boolean signupKeyRequired;
     /** 유저의 로그인 세션 상태를 체크하기 위함 */
     private final SessionRevoker sessions;
+    /** 유저 로그인 일시 차단 */
+    private final LoginGuard loginGuard;
 
     public AdminService(AdminUserRepository users, PasswordEncoder encoder, ExamFileRepository exams,
                         @Value("${inksight.admin-key:}") String signupKey,
-                        @Value("${inksight.admin-key-required:true}") boolean signupKeyRequired, SessionRevoker sessions) {
+                        @Value("${inksight.admin-key-required:true}") boolean signupKeyRequired, SessionRevoker sessions, LoginGuard loginGuard) {
         this.signupKey = signupKey;
         this.sessions = sessions;
+        this.loginGuard = loginGuard;
         // 개발용(h2, local)도 키를 정해 두면 확인한다
         this.signupKeyRequired = signupKeyRequired || !signupKey.isBlank();
         this.users = users;
@@ -226,8 +230,29 @@ public class AdminService {
     public List<AdminDtos.AdminItem> list(String role) {
 
         return users.findAllByRoleOrderByIdAsc(role.equals(AdminUser.ROLE_ADMIN) ? AdminUser.ROLE_ADMIN : AdminUser.ROLE_USER).stream()
-                .map(u -> new AdminDtos.AdminItem(u.getId(), u.getEmail(), u.getRole(), FMT.format(u.getEnrollAt()), sessions.isLoggedIn(u.getEmail())))
+                .map(u -> new AdminDtos.AdminItem(u.getId(), u.getEmail(), u.getRole(), FMT.format(u.getEnrollAt())
+                    , sessions.isLoggedIn(u.getEmail()), loginGuard.isGuarded(u.getEmail())))
                 .toList();
+    }
+
+    /** 임상심리사의 새 로그인을 정한 시간 동안 막는다. 이미 로그인한 세션은 유지된다 */
+    public AdminDtos.GuardResult guardLogin(String actorId, String loginId, int minutes) {
+        AdminUser u = findClinician(loginId);
+        Instant until = loginGuard.guard(u.getEmail(), Duration.ofMinutes(minutes));
+        log.info("로그인을 제한했습니다. by={} user_id={} minutes={}", actorId, u.getId(), minutes);
+        return new AdminDtos.GuardResult(u.getEmail(), until);
+    }
+
+    /** 로그인 제한을 바로 푼다 */
+    public void releaseLogin(String actorId, String loginId) {
+        AdminUser u = findClinician(loginId);
+        loginGuard.release(u.getEmail());
+        log.info("로그인 제한을 풀었습니다. by={} user_id={}", actorId, u.getId());
+    }
+
+    private AdminUser findClinician(String loginId) {
+        return users.findByEmail(loginId).filter(x -> AdminUser.ROLE_USER.equals(x.getRole()))
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "임상심리사 계정을 찾을 수 없습니다."));
     }
 
     int trackedFailures() {

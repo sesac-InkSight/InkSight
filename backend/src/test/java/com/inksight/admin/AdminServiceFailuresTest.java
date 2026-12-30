@@ -1,25 +1,27 @@
 package com.inksight.admin;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
-
+import com.inksight.account.LoginGuard;
 import com.inksight.account.SessionRevoker;
 import com.inksight.common.ApiException;
 import com.inksight.exam.ExamFileRepository;
-import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(OutputCaptureExtension.class)
 class AdminServiceFailuresTest {
@@ -30,7 +32,7 @@ class AdminServiceFailuresTest {
     private final ExecutorService pool = Executors.newFixedThreadPool(32);
 
     private AdminService service(String signupKey, boolean keyRequired) {
-        return new AdminService(repo, encoder, mock(ExamFileRepository.class), signupKey, keyRequired, mock(SessionRevoker.class));
+        return new AdminService(repo, encoder, mock(ExamFileRepository.class), signupKey, keyRequired, mock(SessionRevoker.class), mock(LoginGuard.class));
     }
 
     private void assertSignupRejected(AdminService service, String key, String message) {

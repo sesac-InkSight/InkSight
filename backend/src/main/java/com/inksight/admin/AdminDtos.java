@@ -5,6 +5,9 @@ import static com.inksight.account.AccountDtos.PASSWORD_RULE;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import java.time.Instant;
 
 public final class AdminDtos {
     private AdminDtos() {}
@@ -23,5 +26,10 @@ public final class AdminDtos {
 
     public record Me(boolean loggedIn, String loginId) {}
 
-    public record AdminItem(Long id, String loginId, String role, String enrollAt, boolean loggedIn) {}
+    public record AdminItem(Long id, String loginId, String role, String enrollAt, boolean loggedIn, boolean guarded) {}
+
+    /** 로그인을 막을 시간(분). 최대 48시간 */
+    public record GuardRequest(@Min(1) @Max(2880) int minutes) {}
+
+    public record GuardResult(String loginId, Instant guardedUntil) {}
 }

@@ -71,12 +71,28 @@ public class AdminUserController {
     public ResponseEntity<Void> forceLogout(HttpSession session, Authentication auth) {
         sessions.revokeAllUser();
         sessions.markLogin(session, auth.getName());
+        log.info("사용자를 전부 강제 로그아웃 했습니다. by={}", auth.getName());
         return ResponseEntity.ok().build();
     }
 
     @PostMapping("/logout/{loginId}/force")
-    public ResponseEntity<Void> forceLogout(@PathVariable String loginId) {
+    public ResponseEntity<Void> forceLogout(@PathVariable String loginId, Authentication auth) {
         sessions.revokeAll(loginId);
+        log.info("사용자를 강제 로그아웃 했습니다. by={} loginId={}", auth.getName(), loginId);
+        return ResponseEntity.ok().build();
+    }
+
+    /** 정한 시간 동안 새 로그인을 막는다. 강제 로그아웃과는 별개다 */
+    @PostMapping("/guard/{loginId}")
+    public AdminDtos.GuardResult guard(@PathVariable String loginId,
+                                       @Valid @RequestBody AdminDtos.GuardRequest body, Authentication auth) {
+        return admins.guardLogin(auth.getName(), loginId, body.minutes());
+    }
+
+    /** 로그인 제한을 바로 푼다 */
+    @DeleteMapping("/guard/{loginId}")
+    public ResponseEntity<Void> release(@PathVariable String loginId, Authentication auth) {
+        admins.releaseLogin(auth.getName(), loginId);
         return ResponseEntity.ok().build();
     }
 }
