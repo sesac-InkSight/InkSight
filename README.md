@@ -226,6 +226,7 @@ cd backend
 | POST       | `/api/exams/{id}/record/reopen`                                  | 검사 기록으로 돌아가기(부호·요약표·보고서를 지운다) |
 | GET        | `/api/exams/{id}/analysis/status`                                | AI 부호 제안 진행 상황 |
 | POST       | `/api/exams/{id}/analysis?force=`                                | AI 부호 제안 받기                                                                                                 |
+| POST       | `/api/exams/{id}/analysis/manual`                                | AI 없이 부호 직접 입력 시작                                                                                   |
 | PUT / POST | `/api/exams/{id}/responses/{rid}/code`, `/accept`, `/unconfirm`  | 부호 고치기·확정·확정 취소                                                                                        |
 | POST       | `/api/exams/{id}/coding/confirm`, `/coding/reopen`               | 부호 확정(요약 계산) / 다시 고치기                                                                                |
 | PUT / POST | `/api/exams/{id}/summary`, `/summary/confirm`, `/summary/reopen` | 요약 값 고치기 / 점수 확정(보고서 초안) / 다시 고치기                                                             |

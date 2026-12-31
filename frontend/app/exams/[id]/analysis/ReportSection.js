@@ -428,7 +428,7 @@ function ReportEditor({ doc, setDoc, busy, run, onLeaveWarning }) {
         <span className={styles.num}>3</span>
         <h2>보고서 작성</h2>
         <span className="pill p-ai">
-          AI 초안 · 임상심리사 검토 필요
+          {reached && !report.aiDraft ? "직접 작성 · AI 사용 안 함" : "AI 초안 · 임상심리사 검토 필요"}
         </span>
         <span className="sp" />
         {editing && (
@@ -445,7 +445,7 @@ function ReportEditor({ doc, setDoc, busy, run, onLeaveWarning }) {
       {!reached && (
         <div className={styles.secB}>
           <div className={styles.locked}>
-            구조적 요약점수를 확정하면 AI가 여기에 보고서 초안을 작성합니다.
+            구조적 요약점수를 확정하면 AI가 여기에 보고서 초안을 작성합니다. [보고서 직접 작성]을 누르면 AI 없이 쓸 수 있습니다.
           </div>
         </div>
       )}
@@ -463,7 +463,7 @@ function ReportEditor({ doc, setDoc, busy, run, onLeaveWarning }) {
               </a>
             </div>
           )}
-          <div className={styles.repGrid}>
+          <div className={styles.repGrid} style={report.aiDraft ? undefined : { gridTemplateColumns: "1fr" }}>
             <div>
               {editing ? (
                 <textarea
@@ -478,7 +478,7 @@ function ReportEditor({ doc, setDoc, busy, run, onLeaveWarning }) {
                 <div className={styles.docRead}>{report.text}</div>
               )}
             </div>
-            <aside className={styles.side}>
+            {report.aiDraft && <aside className={styles.side}>
               <h5>초안이 근거로 쓴 점수</h5>
               <table>
                 <tbody>
@@ -493,7 +493,7 @@ function ReportEditor({ doc, setDoc, busy, run, onLeaveWarning }) {
               {report.aiModel && (
                 <p className="ex">초안 작성: {report.aiModel}</p>
               )}
-            </aside>
+            </aside>}
           </div>
         </div>
       )}
@@ -508,7 +508,7 @@ function ReportEditor({ doc, setDoc, busy, run, onLeaveWarning }) {
                   : "[임시 저장]을 누르거나 보고서를 확정하면 저장됩니다. 확정한 보고서만 내려받을 수 있습니다."}
               </span>
 
-              {text !== report.aiDraft && (
+              {report.aiDraft && text !== report.aiDraft && (
                 <button
                   className="btn sm"
                   disabled={blocked || confirmUncertain}
