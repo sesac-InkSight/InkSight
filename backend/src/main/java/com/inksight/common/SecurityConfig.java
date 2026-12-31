@@ -7,6 +7,7 @@ import com.inksight.account.RememberMeFilter;
 import com.inksight.account.RevokedSessionFilter;
 import com.inksight.account.SessionLogin;
 import com.inksight.account.SessionRevoker;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
@@ -97,6 +98,8 @@ public class SecurityConfig {
 //                        "/api/hospitals/**", "/api/reference/**", "/h2-console/**")
                 )
                 .authorizeHttpRequests(a -> a
+                        // 이미 확인을 통과한 연결을 서버가 정리하는 단계다. 밖에서 부를 수 없고, 로그아웃한 뒤라면 다시 확인할 로그인이 없어 오류만 남는다
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         // 검사 기록·분석·결과지·참고 자료는 로그인한 임상심리사나 관리자만 쓴다.
                         // 공지, 문의, 병원 이름 추천, 로그인·가입·비밀번호 찾기 API는 로그인 전에도 열려 있다
