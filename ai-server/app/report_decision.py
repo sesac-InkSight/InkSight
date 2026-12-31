@@ -49,10 +49,24 @@ def decide(summary):
     es = to_number(get_indicator_value(summary, "core.es"))
     refs = load_control_knowledge_v2()["normative_reference"]
     observed = dict(context["observed_evidence"])
-    missing = [k for k in ("SumT", "SumV", "CDI", "Egocentricity") if n(k) is None]
+    def unseen():
+        """값이 없거나 올바르지 않아 판단하지 못한 지표. 이 요약표의 해석에 실제로 쓰이는 것만 고른다."""
+        names = ["SumT", "SumV", "CDI", "Egocentricity"]
+        if not context["stopped"]:
+            names += ["FM", "SumC'"]
+            if "any_recent" in facts:
+                names += ["m", "SumY"]
+            if "030" in facts and d is not None and d < 0:
+                names += ["Pure C", "M-", "Mnone"]
+        if n("L") is not None and n("L") >= 1:
+            names.append("R")
+        absent = [k for k in names if n(k) is None]
+        if not context["stopped"] and not {"core.eb.left", "core.eb.right"} <= observed.keys():
+            absent.append("eb")
+        return absent
     def result(scores=None, outcome=None):
         return dict(status=status, stopped=context["stopped"], facts=sorted(facts),
-                    observed=observed, missing=missing, revisions=scores or {}, outcome=outcome)
+                    observed=observed, missing=unseen(), revisions=scores or {}, outcome=outcome)
     if n("SumV") is not None and n("SumV") > 0:
         facts.add("SumV>0")
     for name in ("S-CON", "DEPI"):
@@ -103,6 +117,20 @@ def decide(summary):
         raise rel.SummaryInputError("현재 G 규칙으로 이 요약표의 타당성 또는 중단 조건을 판정할 수 없습니다.")
     if status not in ("supported", "reassess"):
         raise rel.PlanError("지원하지 않는 G 해석 상태")
+    parts = [n(k) for k in ("FM", "m", "SumC'", "SumT", "SumV", "SumY")]
+    if None not in parts:
+        fm, m, cp, t, v, y = parts
+        left, right = fm + m, cp + t + v + y
+        total = left + right
+        checks = (
+            ("eb 왼쪽", to_number(observed.get("core.eb.left")), left),
+            ("eb 오른쪽", to_number(observed.get("core.eb.right")), right),
+            ("es", es, total),
+            ("Adj es", aes, total - max(m - 1, 0) - max(y - 1, 0)),
+        )
+        for name, value, expected in checks:
+            if value is not None and value != expected:
+                raise rel.SummaryInputError(f"{name} 값이 구성 지표(FM, m, SumC', SumT, SumV, SumY)로 계산한 값과 일치하지 않습니다.")
     strong = status == "supported" and context["active_hypothesis"] is not None
     hypothesis = context["active_hypothesis"] or context["qualified_hypothesis"]
     if hypothesis:

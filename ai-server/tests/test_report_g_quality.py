@@ -163,6 +163,68 @@ def test_zero_is_not_missing():
     assert plan["decision"]["missing"] == []
 
 
+@pytest.mark.parametrize("m", [0, 1, 2])
+@pytest.mark.parametrize("y", [0, 1, 2])
+def test_adjusted_demand_boundaries_with_half_point_resources(m, y):
+    s = summary(m=m, Y=y)
+    plan = report_g.prepare(s)[1]
+    assert not plan["decision"]["stopped"]
+    assert float(s["core"]["EA"]) == 9.5
+    assert float(s["core"]["EB"]["right"]) == 3.5
+
+
+@pytest.mark.parametrize("path,label", [
+    (("eb", "left"), "eb 왼쪽"), (("eb", "right"), "eb 오른쪽"),
+    (("es",), "es"), (("Adj es",), "Adj es"),
+])
+def test_single_inconsistent_total(path, label):
+    s = summary()
+    core = s["core"]
+    target = core["eb"] if len(path) == 2 else core
+    target[path[-1]] += 0.5 if path == ("eb", "right") else 1
+    with pytest.raises(rel.SummaryInputError, match=f"^{label} 값"):
+        report_g.prepare(s)
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_partial_eb_is_reported_without_reconstructing_it(side):
+    s = summary()
+    del s["core"]["eb"][side]
+    plan = report_g.prepare(s)[1]
+    assert "eb" in plan["decision"]["missing"]
+    assert f"core.eb.{side}" not in plan["decision"]["observed"]
+
+
+@pytest.mark.parametrize("name", ["m", "SumY", "Mnone", "R"])
+@pytest.mark.parametrize("active", [True, False])
+def test_deleted_conditional_score(name, active):
+    s = json.loads(json.dumps(RECENT)) if active else summary()
+    if name == "R":
+        s["core"]["L"] = 1 if active else 0.5
+    del s["ideation" if name == "Mnone" else "core"][name]
+    plan = report_g.prepare(s)[1]
+    assert (name in plan["decision"]["missing"]) == active
+
+
+@pytest.mark.parametrize("part", ["FM", "m", "SumC'", "SumT", "SumV", "SumY"])
+def test_incomplete_components_skip_new_checks(part):
+    s = summary()
+    s["core"][part] = None
+    s["core"]["eb"]["right"] += 0.5
+    assert not report_g.prepare(s)[1]["decision"]["stopped"]
+
+
+def test_stopped_report_ignores_new_totals_but_keeps_required_validation():
+    s = summary(M=1, C=2, L=1)
+    user, plan = report_g.prepare(s)
+    assert plan["decision"]["stopped"]
+    s["core"]["eb"]["right"] += 0.5
+    assert report_g.prepare(s)[0] == user
+    del s["core"]["EA"]
+    with pytest.raises(rel.SummaryInputError):
+        report_g.prepare(s)
+
+
 @pytest.mark.parametrize("name", ["FM", "m", "SumC'", "SumY"])
 def test_wrong_part_is_rejected_before_the_llm(name):
     s = summary()

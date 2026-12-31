@@ -29,6 +29,12 @@ CLAUSES = {
     "GUILT_NOW": [(1, "연령별 기준 적용과 최근 죄책감·V의 관련성이 모두 지지될 때 현재 부담과의 연관")],
     "ASK_HISTORY": [(4, "생활사에서 사건과 해당 반응의 관련성을 확인한 범위 내에서만 구분")],
 }
+UNSEEN = {
+    "FM": "욕구 경험과 사고의 분산", "SumC'": "감정의 내면화",
+    "m": "스트레스가 사고에 미치는 영향", "SumY": "스트레스가 정서에 미치는 영향",
+    "eb": "정서적 불편감", "Pure C": "정서 표현의 충동성",
+    "M-": "생각의 조절", "Mnone": "생각의 조절", "R": "평소 양식과 방어의 구별",
+}
 LEVEL = {1: "가능성", 2: "시사", 3: "매우 높은 가능성", 4: "명시"}
 STATES = {"unknown": "미확인", "supported": "관련성 지지", "unlikely": "검토 후 관련성 낮음"}
 MODIFIERS = {"loss": "상실과 T", "guilt": "죄책감과 V", "either": "상실과 T 또는 죄책감과 V 중 하나 이상",
@@ -152,7 +158,8 @@ def build_plan(summary, history=None):
         roles = groups["평소 기능"]
         groups["평소 기능"] = {k: roles[k] for k in ("가설", "수정 조건", "신뢰성·제한", "근거와 기능", "예외", "생활사") if k in roles}
     if decision["missing"]:
-        reviews.append({"title": "미확인 지표", "text": ", ".join(decision["missing"]) + " — 실제 0과 구분"})
+        names = [f"{k}({UNSEEN[k]})" if k in UNSEEN else k for k in decision["missing"]]
+        reviews.append({"title": "미확인 지표", "text": ", ".join(names) + " — 값이 없거나 올바르지 않아 판단하지 않음. 실제 0과 구분"})
     if "low_ea_recent" in facts:
         reviews.append({"title": "현재 위험", "text": "평소 추정의 한계와 D의 절대 위험 강도 별도 검토(54, 87쪽)"})
     if "L:AGE" in facts or "guilt_recent" in facts:
