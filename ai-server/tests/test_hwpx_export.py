@@ -1,11 +1,12 @@
 import base64
 import io
 import re
+import struct
 import zipfile
+import zlib
 
 from fastapi.testclient import TestClient
 from hwpx import HwpxDocument
-from PIL import Image
 
 from app.main import create_app
 
@@ -20,6 +21,17 @@ PAYLOAD = {
     ],
     "report": "첫 줄\n둘째 줄",
 }
+
+
+def _png(w, h):
+    """검은색 PNG 그림을 base64로."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    raw = (b"\x00" + b"\x00\x00\x00" * w) * h
+    png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+           + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+    return base64.b64encode(png).decode()
 
 
 def _client():
@@ -43,15 +55,23 @@ def test_hwpx_has_every_part():
 
 
 def test_bad_image_falls_back_and_empty_report_has_placeholder():
-    buf = io.BytesIO()
-    Image.new("RGB", (20, 10)).save(buf, "PNG")
-    good = base64.b64encode(buf.getvalue()).decode()
+    not_png = base64.b64encode(b"\xff\xd8\xff\xe0" + b"0" * 40).decode()
+    bad = ["!!", not_png, _png(0, 10), _png(20, 10)[:24]]
     body = {**PAYLOAD, "report": "",
-            "responses": [{"no": 1, "card": "I", "image_b64": good}, {"no": 2, "card": "II", "image_b64": "!!"}]}
+            "responses": [{"no": 1, "card": "I", "image_b64": _png(20, 10)}]
+            + [{"no": n, "card": "II", "image_b64": b} for n, b in enumerate(bad, 2)]}
     r = _client().post("/report/hwpx", json=body)
     assert r.status_code == 200
     texts = _texts(r.content)
-    assert "(그림 없음)" in texts and "아직 작성되지 않음" in texts
+    assert texts.count("(그림 없음)") == len(bad) and "아직 작성되지 않음" in texts
+
+
+def test_picture_keeps_its_shape():
+    body = {**PAYLOAD, "responses": [{"no": 1, "card": "I", "image_b64": _png(20, 10)}]}
+    r = _client().post("/report/hwpx", json=body)
+    pic = HwpxDocument.open(io.BytesIO(r.content)).tables[0].element.find(".//{*}pic")
+    size = pic.find("{*}sz")
+    assert abs(int(size.get("width")) / int(size.get("height")) - 2) < 0.01
 
 
 def test_response_table_can_run_onto_next_page():
@@ -65,9 +85,7 @@ def test_response_table_can_run_onto_next_page():
 
 
 def test_ends_with_logo_and_inksight_note():
-    buf = io.BytesIO()
-    Image.new("RGB", (20, 20)).save(buf, "PNG")
-    body = {**PAYLOAD, "logo_b64": base64.b64encode(buf.getvalue()).decode()}
+    body = {**PAYLOAD, "logo_b64": _png(20, 20)}
     r = _client().post("/report/hwpx", json=body)
     logo, name, note = HwpxDocument.open(io.BytesIO(r.content)).paragraphs[-3:]
     assert logo.element.find(".//{*}pic") is not None

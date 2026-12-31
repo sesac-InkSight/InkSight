@@ -28,6 +28,9 @@ export const metadata = {
   description: "로르샤흐 검사 기록, 부호화 검토, 구조적 요약, 보고서 초안 작성",
 };
 
+// 화면을 열 때마다 만들어야 스크립트에 그때의 번호(nonce)가 붙는다(middleware.js). 미리 만들어 두면 번호가 없어 스크립트가 막힌다
+export const dynamic = "force-dynamic";
+
 export default function RootLayout({ children }) {
   return (
     <html lang="ko" className={`${pretendard.variable} ${sfMono.variable}`}>

@@ -5,11 +5,11 @@ Spring 이 요약 값 풀이(summaryText 등)를 끝낸 문자열 표를 보내�
 import base64
 import io
 import logging
+import struct
 import threading
 
 from hwpx import HwpxDocument
 from hwpx._document.media import add_image
-from PIL import Image
 from pydantic import BaseModel, Field
 
 log = logging.getLogger("inksight")
@@ -187,11 +187,21 @@ def _pairs(rows, table, cell):
         cell(t, i // per, i % per * 2 + 1, v)
 
 
+def _png_size(data):
+    """PNG 앞부분에 적힌 가로·세로(픽셀). PNG가 아니거나 크기가 0이면 ValueError."""
+    if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
+        raise ValueError("PNG가 아닙니다")
+    w, h = struct.unpack(">II", data[16:24])
+    if not w or not h:
+        raise ValueError("그림 크기가 0입니다")
+    return w, h
+
+
 def _picture(doc, t, r, c, b64):
     # shortcut: add_image 는 python-hwpx 의 내부 함수다(칸 안 그림의 공개 방법이 없다). 버전을 올릴 때 다시 확인한다
     try:
         data = base64.b64decode(b64, validate=True)
-        w, h = Image.open(io.BytesIO(data)).size
+        w, h = _png_size(data)
         width = round(36 * MM)
         item = add_image(doc, data, "png")
         t.cell(r, c).paragraphs[0].add_picture(str(item), width=width, height=round(width * h / w))

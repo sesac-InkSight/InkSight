@@ -17,7 +17,6 @@ export const STATUS_PAGES = {
   503: { title: "서비스를 잠시 이용할 수 없습니다", message: "서버 점검 중이거나 이용자가 몰려 일시적으로 요청을 처리하지 못하고 있습니다. 잠시 후 다시 시도해 주세요.", action: "retry" },
 };
 
-export const STATUS_CODES = Object.keys(STATUS_PAGES).map(Number);
 
 // 목록에 없는 코드가 와도 화면이 깨지지 않도록 하는 기본 안내. 500번대는 서버 문제, 그 밖에는 일반 오류로 본다.
 const FALLBACKS = {
