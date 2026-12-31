@@ -106,15 +106,26 @@ export default function RecordPage() {
       .catch((e) => setError(e.message));
   }, [id, applyDoc]);
 
-  // 결과지 분석을 시작한 뒤 기록을 고치려면 경고하고, 동의하면 분석 결과를 지우고 다시 고칠 수 있게 연다
+  // 검사를 완료한 뒤 기록을 고치려면 먼저 묻는다. 분석 전이면 지울 것이 없고, 분석한 뒤면 분석 결과가 지워진다고 경고한다.
+  // 이 화면을 열어 둔 사이 분석이 끝났을 수 있어, 누를 때 서버에서 단계를 다시 확인한다
   const reopen = async () => {
-    const msg =
-      "이미 AI 분석이 된 검사입니다.\n\n검사 기록을 고치면 AI 부호 제안, 확정한 부호, 구조적 요약, 보고서가 모두 지워집니다. " +
-      "기록을 고친 뒤 [결과지 분석]에서 AI 분석을 다시 해야 합니다.\n\n계속할까요?";
+    let state;
+    try {
+      state = (await api.getRecord(id)).state;
+    } catch (e) {
+      toast(e.message, "error");
+      return;
+    }
+    const analyzed = state !== "EXAMINATION";
+    const msg = !analyzed
+      ? "검사 기록을 다시 고칠까요?\n\n적은 내용은 그대로 있습니다. 다 고친 뒤 [검사 완료]를 다시 눌러야 결과지 분석을 할 수 있습니다.\n\n" +
+        "AI 분석이 진행 중이었다면 그 결과는 쓰지 않습니다."
+      : "이미 AI 분석이 된 검사입니다.\n\n검사 기록을 고치면 AI 부호 제안, 확정한 부호, 구조적 요약, 보고서가 모두 지워집니다. " +
+        "기록을 고친 뒤 [결과지 분석]에서 AI 분석을 다시 해야 합니다.\n\n계속할까요?";
     if (!window.confirm(msg)) return;
     try {
       applyDoc(await api.reopenRecord(id), true);
-      toast("검사 기록을 고칠 수 있게 열었습니다. 이전 분석 결과는 지웠습니다.");
+      toast(`검사 기록을 고칠 수 있게 열었습니다.${analyzed ? " 이전 분석 결과는 지웠습니다." : ""}`);
     } catch (e) {
       toast(e.message, "error");
     }
@@ -255,7 +266,7 @@ export default function RecordPage() {
       return;
     }
     const msg =
-      `반응 ${filled.length}개로 검사를 완료할까요? 완료하면 기록이 Word 파일로 저장됩니다. 완료 후에도 결과지 분석 전까지는 기록을 고칠 수 있습니다.`;
+      `반응 ${filled.length}개로 검사를 완료할까요? 완료하면 기록이 Word 파일로 저장됩니다. 완료한 뒤에 고치려면 [기록 고치기]를 눌러 주세요.`;
     if (!window.confirm(msg)) return;
     latest.current = ordered(filled);
     setResponses(latest.current);
@@ -377,7 +388,9 @@ export default function RecordPage() {
 
         {!editable && (
           <div className={styles.notice}>
-            결과지 분석이 시작되어 검사 기록은 읽기만 할 수 있습니다.
+            {doc.state === "EXAMINATION"
+              ? "검사를 완료해 기록이 잠겨 있습니다. 고치려면 [기록 고치기]를 눌러 주세요."
+              : "결과지 분석이 시작되어 검사 기록은 읽기만 할 수 있습니다."}
             <span className="sp" />
             <button className="btn sm" onClick={reopen}>
               기록 고치기
