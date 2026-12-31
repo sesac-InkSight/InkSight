@@ -436,13 +436,13 @@ public class ExamService {
 
     /**
      * 결과지 분석을 시작한 뒤 검사 기록으로 돌아가 고칠 때 쓴다.
-     * 기록이 바뀌면 AI 분석이 맞지 않으므로 부호·구조적 요약·보고서를 지우고 '검사 완료' 단계로 되돌린다.
+     * 기록이 바뀌면 AI 분석이 맞지 않으므로 부호·구조적 요약·보고서를 지우고 '기록 중' 단계로 되돌린다.
      */
     @Transactional
     public ExamDocument reopenRecord(long id) {
         locked(id);
         ExamDocument doc = get(id);
-        if (!doc.getState().atLeast(ExamState.ENCODING)) {
+        if (!doc.getState().atLeast(ExamState.EXAMINATION)) {
             return doc;
         }
         // 돌고 있는 재분석이 끝나면서 분석 단계로 되돌리지 못하게 기록 번호를 올린다
@@ -451,7 +451,7 @@ public class ExamService {
         doc.getResponses().forEach(r -> r.setCoding(null));
         doc.setSummary(null);
         doc.setReport(null);
-        doc.setState(ExamState.EXAMINATION);
+        doc.setState(ExamState.WRITING);
         save(doc);
         return doc;
     }

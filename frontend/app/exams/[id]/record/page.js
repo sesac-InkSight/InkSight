@@ -120,7 +120,7 @@ export default function RecordPage() {
     }
   };
 
-  const editable = doc && (doc.state === "WRITING" || doc.state === "EXAMINATION");
+  const editable = doc && (doc.state === "WRITING");
 
   // 5초마다 한 번, 그때까지 바뀐 반응 전체를 보내 서버의 기록을 덮어쓴다(계속 쓰는 중에도 미뤄지지 않는다)
   const update = (next) => {
