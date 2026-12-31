@@ -27,6 +27,8 @@ export const metadata = {
   // 화면마다 title을 주면 "화면 이름 · InkSight"가 된다. 처음 화면은 default를 쓴다
   title: { default: "InkSight · 로르샤흐 검사 결과지 작성", template: "%s · InkSight" },
   description: "로르샤흐 검사 기록, 부호화 검토, 구조적 요약, 보고서 초안 작성",
+  // 포털 검색에 나오지 않게 한다. 서버(nginx)도 X-Robots-Tag 헤더를 붙이지만, 네이버는 이 메타 태그로 안내한다
+  robots: { index: false, follow: false },
 };
 
 // 화면을 열 때마다 만들어야 스크립트에 그때의 번호(nonce)가 붙는다(middleware.js). 미리 만들어 두면 번호가 없어 스크립트가 막힌다
