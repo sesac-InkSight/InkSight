@@ -1,4 +1,5 @@
 import localFont from "next/font/local";
+import Link from "next/link";
 import "./globals.css";
 import LegalLink from "@/components/LegalLink";
 import { ToastProvider } from "@/components/Toast";
@@ -28,6 +29,9 @@ export const metadata = {
   description: "로르샤흐 검사 기록, 부호화 검토, 구조적 요약, 보고서 초안 작성",
 };
 
+// 화면을 열 때마다 만들어야 스크립트에 그때의 번호(nonce)가 붙는다(middleware.js). 미리 만들어 두면 번호가 없어 스크립트가 막힌다
+export const dynamic = "force-dynamic";
+
 export default function RootLayout({ children }) {
   return (
     <html lang="ko" className={`${pretendard.variable} ${sfMono.variable}`}>
@@ -38,11 +42,14 @@ export default function RootLayout({ children }) {
         <ToastProvider>
           <AuthGate>{children}</AuthGate>
           <InquiryWidget />
-          <footer style={{ textAlign: "center", padding: "16px 0", fontSize: 12 }}>
+          <footer className="site-footer">
             <LegalLink doc="terms">이용약관</LegalLink> ·{" "}
             <LegalLink doc="privacy">
               <strong>개인정보 처리방침</strong>
-            </LegalLink>
+            </LegalLink>{" "}
+            · <Link href="/notices">공지사항</Link>
+            <div>비영리 파일럿 서비스(2027년 1월 14일까지) · AI 결과는 참고 자료이며 진단이 아닙니다.</div>
+            <div>© 2026 InkSight 프로젝트 팀</div>
           </footer>
           <EnvWarning />
         </ToastProvider>
