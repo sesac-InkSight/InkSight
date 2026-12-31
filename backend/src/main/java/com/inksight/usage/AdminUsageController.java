@@ -22,7 +22,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 public class AdminUsageController {
     private static final String AMOUNT = "금액은 0 이상, 소수점 아래 두 자리까지 입력해 주세요.";
 
-    /** availableUsd: 지금 쓸 수 있는 금액(달러) */
+    /** availableUsd: 쓸 수 있는 총금액(달러, 이미 쓴 금액 포함) */
     public record BudgetRequest(
             @NotNull(message = AMOUNT) @DecimalMin(value = "0", message = AMOUNT)
             @Digits(integer = 8, fraction = 2, message = AMOUNT) BigDecimal availableUsd) {}

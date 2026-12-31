@@ -83,31 +83,31 @@ function Budget({ data, onSaved }) {
   return (
     <section className={css.budget}>
       <div className={css.budgetHead}>
-        <h2>쓸 수 있는 금액</h2>
+        <h2>쓸 수 있는 총금액</h2>
         <span className="ex">
-          {none ? "아직 정하지 않았습니다." : `${time(data.budgetChangedAt)} 기준${data.budgetChangedBy ? ` · ${data.budgetChangedBy}` : ""}`}
+          {none ? "아직 정하지 않았습니다." : `${time(data.budgetChangedAt)} 입력${data.budgetChangedBy ? ` · ${data.budgetChangedBy}` : ""}`}
         </span>
         <span className="sp" />
         {amount == null && (
-          <button type="button" className="btn sm" onClick={() => setAmount(none ? "" : String(Math.max(0, data.remainingUsd).toFixed(2)))}>
+          <button type="button" className="btn sm" onClick={() => setAmount(none ? "" : data.availableUsd.toFixed(2))}>
             금액 고치기
           </button>
         )}
       </div>
       {!none && (
         <>
-          <div className={css.bar} role="img" aria-label={`쓸 수 있는 금액의 ${Math.round(ratio * 100)}% 사용`}>
+          <div className={css.bar} role="img" aria-label={`쓸 수 있는 총금액의 ${Math.round(ratio * 100)}% 사용`}>
             <span className={ratio >= 1 ? css.full : ""} style={{ width: `${Math.min(ratio, 1) * 100}%` }} />
           </div>
           <span className="ex">
-            {usd(data.availableUsd)}에서 그 뒤로 ${data.usedUsd.toFixed(4)} 사용 ({Math.round(ratio * 100)}%)
+            {usd(data.availableUsd)}에서 지금까지 ${data.usedUsd.toFixed(4)} 사용 ({Math.round(ratio * 100)}%)
           </span>
         </>
       )}
       {amount != null && (
         <form className={css.form} onSubmit={save}>
           <label>
-            지금 쓸 수 있는 금액 (달러)
+            쓸 수 있는 총금액 (달러, 이미 쓴 금액 포함)
             <input
               type="number"
               min="0"
@@ -125,7 +125,7 @@ function Budget({ data, onSaved }) {
           <button type="button" className="btn sm" disabled={busy} onClick={() => setAmount(null)}>
             취소
           </button>
-          <span className="ex">저장한 때부터 쓴 금액을 빼서 남은 금액을 보여 줍니다.</span>
+          <span className="ex">지금까지 쓴 금액을 모두 빼서 남은 금액을 보여 줍니다.</span>
         </form>
       )}
     </section>
@@ -203,7 +203,7 @@ export default function AdminUsagePage() {
             <div className={`${css.main} ${data.remainingUsd < 0 ? css.over : ""}`}>
               <span>남은 금액</span>
               <b>{data.remainingUsd == null ? "-" : usd(data.remainingUsd)}</b>
-              <small>{data.remainingUsd == null ? "쓸 수 있는 금액을 입력해 주세요" : data.remainingUsd < 0 ? "금액을 넘었습니다" : `${usd(data.availableUsd)} 중`}</small>
+              <small>{data.remainingUsd == null ? "쓸 수 있는 총금액을 입력해 주세요" : data.remainingUsd < 0 ? "금액을 넘었습니다" : `${usd(data.availableUsd)} 중`}</small>
             </div>
             <div>
               <span>검사 1건 평균</span>
