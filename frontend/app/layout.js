@@ -1,4 +1,5 @@
 import localFont from "next/font/local";
+import Link from "next/link";
 import "./globals.css";
 import LegalLink from "@/components/LegalLink";
 import { ToastProvider } from "@/components/Toast";
@@ -41,11 +42,14 @@ export default function RootLayout({ children }) {
         <ToastProvider>
           <AuthGate>{children}</AuthGate>
           <InquiryWidget />
-          <footer style={{ textAlign: "center", padding: "16px 0", fontSize: 12 }}>
+          <footer className="site-footer">
             <LegalLink doc="terms">이용약관</LegalLink> ·{" "}
             <LegalLink doc="privacy">
               <strong>개인정보 처리방침</strong>
-            </LegalLink>
+            </LegalLink>{" "}
+            · <Link href="/notices">공지사항</Link>
+            <div>비영리 파일럿 서비스(2027년 1월 14일까지) · AI 결과는 참고 자료이며 진단이 아닙니다.</div>
+            <div>© 2026 InkSight 프로젝트 팀</div>
           </footer>
           <EnvWarning />
         </ToastProvider>

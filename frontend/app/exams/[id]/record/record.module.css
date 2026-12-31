@@ -148,6 +148,14 @@ html:has(.footer) {
   scroll-padding: var(--topbar-h) 0 80px;
 }
 
+/* 화면 맨 아래 안내(약관 등)가 이 막대에 가리지 않게 막대 높이만큼 비워 둔다 */
+html:has(.footer) body {
+  padding-bottom: calc(var(--footer-h) + 65px);
+}
+html:has(.footer) :global(.site-footer) {
+  bottom: 65px;
+}
+
 .finish {
   min-width: 320px;
   justify-content: center;
