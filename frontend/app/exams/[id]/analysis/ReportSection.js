@@ -445,7 +445,7 @@ function ReportEditor({ doc, setDoc, busy, run, onLeaveWarning }) {
       {!reached && (
         <div className={styles.secB}>
           <div className={styles.locked}>
-            구조적 요약점수를 확정하면 AI가 여기에 보고서 초안을 작성합니다. [보고서 직접 작성]을 누르면 AI 없이 쓸 수 있습니다.
+            구조적 요약점수를 확정하면 AI가 여기에 보고서 초안을 작성합니다. [점수 확정 (보고서 직접 작성)]을 누르면 AI 없이 쓸 수 있습니다.
           </div>
         </div>
       )}
