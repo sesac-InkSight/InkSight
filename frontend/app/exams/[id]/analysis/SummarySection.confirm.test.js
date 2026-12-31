@@ -30,7 +30,7 @@ async function pressConfirm() {
   const setDoc = vi.fn();
   const run = (task) => task().catch((e) => errors.push(e.message));
   await act(async () => root.render(createElement(SummarySection, { doc: doc("SUMMARY"), setDoc, busy: false, run })));
-  await act(async () => [...host.querySelectorAll("button")].find((b) => b.textContent === "점수 확정").click());
+  await act(async () => [...host.querySelectorAll("button")].find((b) => b.textContent === "점수 확정 (보고서 AI 작성)").click());
   act(() => root.unmount());
   return { errors, setDoc };
 }

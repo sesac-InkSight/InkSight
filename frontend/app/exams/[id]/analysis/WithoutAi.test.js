@@ -43,7 +43,7 @@ it("[AI 없이 직접 입력]은 AI 분석을 부르지 않고 부호 검토를 
 it("[보고서 직접 작성]은 AI 초안을 부르지 않는다", async () => {
   api.confirmSummaryManual.mockResolvedValue("보고서");
   await render(SummarySection, { id: 1, state: "SUMMARY", recordVersion: 7, summary: { core: { R: 14 } } });
-  await click("보고서 직접 작성");
+  await click("점수 확정 (보고서 직접 작성)");
   expect(api.confirmSummaryManual).toHaveBeenCalledWith(1, 7);
   expect(setDoc).toHaveBeenCalledWith("보고서");
   expect(api.confirmSummary).not.toHaveBeenCalled();

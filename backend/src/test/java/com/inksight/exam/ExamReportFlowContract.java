@@ -170,7 +170,7 @@ abstract class ExamReportFlowContract extends ExamReportTestSupport {
 
     @ParameterizedTest
     @CsvSource({"REPORT,/summary/reopen,SUMMARY", "COMPLETE,/summary/reopen,SUMMARY",
-            "REPORT,/record/reopen,EXAMINATION", "COMPLETE,/record/reopen,EXAMINATION"})
+            "REPORT,/record/reopen,WRITING", "COMPLETE,/record/reopen,WRITING"})
     void goingBackDeletesOnlyThisReport(ExamState from, String path, ExamState to) throws Exception {
         long other = reportExam();
         long id = from == ExamState.COMPLETE ? completeExam("수정한 본문") : reportExam();
@@ -179,7 +179,7 @@ abstract class ExamReportFlowContract extends ExamReportTestSupport {
         assertThat(count(id)).isZero();
         assertThat(state(id)).isEqualTo(to);
         assertThat(analysis(id).get("report").isNull()).isTrue();
-        assertThat(fileJson(id).get("summary").isNull()).isEqualTo(to == ExamState.EXAMINATION);
+        assertThat(fileJson(id).get("summary").isNull()).isEqualTo(to == ExamState.WRITING);
         assertThat(count(other)).isEqualTo(1);
     }
 
