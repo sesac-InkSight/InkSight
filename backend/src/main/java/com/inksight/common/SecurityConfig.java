@@ -91,11 +91,7 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults())
                 .csrf(c -> {
                         c.csrfTokenRepository(csrfTokens);
-                        // TODO : 개발에서만 예외 되도록 프로퍼티에 @Value("${spring.h2.console.enabled:false}") 같은 걸 추가해서 boolean 으로 받아 확인
-                        c.ignoringRequestMatchers("/h2-console/**");
                     }
-//                    c.ignoringRequestMatchers("/api/exams/**", "/api/record/**", "/api/notices/**", "/api/inquiries/**",
-//                        "/api/hospitals/**", "/api/reference/**", "/h2-console/**")
                 )
                 .authorizeHttpRequests(a -> a
                         // 이미 확인을 통과한 연결을 서버가 정리하는 단계다. 밖에서 부를 수 없고, 로그아웃한 뒤라면 다시 확인할 로그인이 없어 오류만 남는다
