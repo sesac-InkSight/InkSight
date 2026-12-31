@@ -340,7 +340,7 @@ cd ai-server; pip install -r requirements-report-test.txt; python -m pytest -q  
 | DELETE              | `/api/admin/users/{id}`                    | 관리자     | 다른 관리자 삭제(자기 계정과 검사가 있는 계정은 안 됨)                                                                                                                              |
 | POST                | `/api/admin/users/logout/{loginId}/force`, `/logout/force/all` | 관리자 | 사용자 강제 로그아웃(한 명 / 자신을 뺀 전부) |
 | POST / DELETE       | `/api/admin/users/guard/{loginId}`, `/guard` | 관리자 | 정한 시간 동안 새 로그인 막기 / 풀기(한 명 / 임상심리사 전부). 이미 로그인한 상태는 유지된다 |
-| GET / POST          | `/api/reference/status`, `/api/admin/reference/reload` | 누구나 / 관리자 | 기준 자료가 있는지 보기 / 자료 다시 읽기 |
+| GET / POST          | `/api/reference/status`, `/api/admin/reference/reload` | 로그인 / 관리자 | 기준 자료가 있는지 보기 / 자료 다시 읽기 |
 | GET                 | `/api/admin/audit?from=&to=&actor=&examId=&action=&page=` | 관리자 | 감사 기록 조회(화면: `/admin/audit`). 기간을 비우면 최근 7일 |
 
 - 관리자 화면은 `http://localhost:3000/admin`. 관리자가 한 명도 없으면 로그인 화면에 [첫 관리자 만들기]가 보인다. `INKSIGHT_ADMIN_KEY`를 정했거나 실제 서버(`mysql`)이면 가입 키를 입력해야 한다. 그 뒤로는 로그인한 관리자만 다른 관리자를 추가한다.
