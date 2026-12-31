@@ -27,6 +27,12 @@ public class CodingController {
         return ResponseEntity.accepted().body(service.start(id, force));
     }
 
+    /** [AI 없이 직접 입력]: AI를 부르지 않고 부호 검토로 넘어간다 */
+    @PostMapping("/analysis/manual")
+    public ExamDocument startManual(@PathVariable long id) {
+        return service.startManual(id);
+    }
+
     /** 분석 진행 상태: RUNNING | DONE | FAILED(error에 이유) | NONE. DONE이면 GET /api/analysis로 결과를 가져온다. */
     @GetMapping("/analysis/status")
     public CodingService.AnalysisStatus analysisStatus(@PathVariable long id) {

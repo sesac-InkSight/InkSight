@@ -75,7 +75,8 @@ public class AiUsageService {
         if (dailyLimit > 0 && me != null && left(feature, me) <= 0) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "파일럿 운영 중이라 "
                     + (AiUsage.CODING.equals(feature) ? "AI 부호화 분석은" : "AI 보고서 초안은")
-                    + " 하루 " + dailyLimit + "번까지 할 수 있습니다. 내일 다시 해 주세요.");
+                    + " 하루 " + dailyLimit + "번까지 할 수 있습니다. 내일 다시 하거나, AI 없이 "
+                    + (AiUsage.CODING.equals(feature) ? "부호를 직접 입력해 주세요." : "보고서를 직접 작성해 주세요."));
         }
         running.merge(feature + ":" + me, 1, Integer::sum);
         return me;

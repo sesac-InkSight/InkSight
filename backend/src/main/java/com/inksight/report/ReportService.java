@@ -115,6 +115,11 @@ public class ReportService {
 
     /** [점수 확정]: 구조적 요약을 확정하고 AI 보고서 초안을 만든다. seen은 화면이 본 점수의 번호(검사의 recordVersion)다. */
     public ExamDocument confirmSummary(long examId, Long seen) {
+        return confirmSummary(examId, seen, true);
+    }
+
+    /** useAi가 false면 [보고서 직접 작성]: AI를 부르지 않고 빈 보고서로 넘어간다. AI 비용이나 하루 횟수를 다 썼을 때도 쓸 수 있다. */
+    public ExamDocument confirmSummary(long examId, Long seen, boolean useAi) {
         // 중복 생성 여부를 확인하기 전에 검사 조회를 수행한다.
         exams.get(examId);
 
@@ -136,9 +141,11 @@ public class ReportService {
             ExamSummaryDto latestSummary = loadLatestSummary(doc);
             Map<String, Object> summary = new LinkedHashMap<>(latestSummary.sections());
 
-            ReportAi.Draft draft;
+            ReportAi.Draft draft = null;
             try {
-                draft = ai.draft(examId, summary);
+                if (useAi) {
+                    draft = ai.draft(examId, summary);
+                }
             } catch (ApiException e) {
                 throw e;
             } catch (RuntimeException e) {
@@ -160,16 +167,20 @@ public class ReportService {
                 throw ApiException.conflict("보고서를 만드는 동안 검사가 바뀌어 초안을 버렸습니다. 새로 고친 뒤 점수를 다시 확정해 주세요.");
             }
 
-            // AI 생성 성공 후 사용한 최종 요약표를 검사 문서에 보존한다.
+            // 보고서가 근거로 쓰는 최종 요약표를 검사 문서에 보존한다.
             latestSummary.setConfirmed(true);
             doc.setSummary(latestSummary);
 
             Report report = new Report();
-            report.setAiDraft(draft.text());
-            report.setText(draft.text());
-            report.setBasis(draft.basis());
-            report.setAiModel(draft.model());
-            report.setPromptVersion(draft.promptVersion());
+            if (draft == null) {
+                report.setText("");
+            } else {
+                report.setAiDraft(draft.text());
+                report.setText(draft.text());
+                report.setBasis(draft.basis());
+                report.setAiModel(draft.model());
+                report.setPromptVersion(draft.promptVersion());
+            }
 
             doc.setReport(report);
             doc.setState(ExamState.REPORT);
