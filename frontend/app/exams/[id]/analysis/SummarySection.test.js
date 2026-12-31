@@ -40,7 +40,7 @@ describe("화면이 본 점수의 번호", () => {
     api.confirmSummary.mockResolvedValue({ ...doc, state: "REPORT" });
     await render(vi.fn());
 
-    await click("점수 확정");
+    await click("점수 확정 (보고서 AI 작성)");
 
     expect(api.confirmSummary).toHaveBeenCalledWith(1, 7);
   });
@@ -53,7 +53,7 @@ describe("화면이 본 점수의 번호", () => {
     await render(setDoc);
     await typeR("15");
 
-    await click("점수 확정");
+    await click("점수 확정 (보고서 AI 작성)");
 
     expect(api.saveSummary).toHaveBeenCalledWith(1, { core: { R: 15 } }, 7);
     expect(api.confirmSummary).toHaveBeenCalledWith(1, 8);
@@ -129,7 +129,7 @@ describe("저장과 확정", () => {
     await render(setDoc);
     await typeR("15");
 
-    await click("점수 확정");
+    await click("점수 확정 (보고서 AI 작성)");
 
     expect(typed()).toBe("15");
     expect(api.confirmSummary).not.toHaveBeenCalled();
@@ -142,7 +142,7 @@ describe("저장과 확정", () => {
     const setDoc = vi.fn();
     await render(setDoc);
 
-    await click("점수 확정");
+    await click("점수 확정 (보고서 AI 작성)");
 
     expect(api.saveSummary).not.toHaveBeenCalled();
     expect(setDoc).toHaveBeenCalledWith(updated);
@@ -161,7 +161,7 @@ describe("저장과 확정", () => {
     await click("전체 표 펼치기");
 
     expect(host.querySelector("input")).toBeNull();
-    expect(button("점수 확정")).toBeUndefined();
+    expect(button("점수 확정 (보고서 AI 작성)")).toBeUndefined();
   });
 
   it.each([

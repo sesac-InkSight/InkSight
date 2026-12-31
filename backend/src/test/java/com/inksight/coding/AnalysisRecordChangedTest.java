@@ -148,7 +148,7 @@ class AnalysisRecordChangedTest {
 
         assertThat(finishedStatus(id, here)).contains("검사 기록이 바뀌어");
         ExamDocument after = exams.get(id);
-        assertThat(after.getState()).isEqualTo(ExamState.EXAMINATION);
+        assertThat(after.getState()).isEqualTo(ExamState.WRITING);
         assertThat(after.getResponses().getFirst().getCoding()).isNull();
     }
 

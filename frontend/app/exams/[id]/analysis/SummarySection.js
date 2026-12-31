@@ -271,10 +271,10 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
                 </button>
               )}
               <button className="btn" disabled={busy} onClick={writeMyself} title="점수를 확정하고 AI 초안 없이 빈 보고서를 엽니다">
-                보고서 직접 작성
+                점수 확정 (보고서 직접 작성)
               </button>
               <button className="btn pri" disabled={busy} onClick={confirm}>
-                점수 확정
+                점수 확정 (보고서 AI 작성)
               </button>
             </>
           ) : (
