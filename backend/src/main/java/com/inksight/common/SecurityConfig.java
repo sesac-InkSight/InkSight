@@ -1,6 +1,7 @@
 package com.inksight.common;
 
 import com.inksight.account.AccountService;
+import com.inksight.account.LoginGuard;
 import com.inksight.account.RememberMe;
 import com.inksight.account.RememberMeFilter;
 import com.inksight.account.RevokedSessionFilter;
@@ -84,7 +85,7 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http, CsrfTokenRepository csrfTokens
-        , RememberMe rememberMe, AccountService accounts, SessionLogin sessionLogin) {
+        , RememberMe rememberMe, AccountService accounts, SessionLogin sessionLogin, LoginGuard loginGuard) {
         http
                 .cors(Customizer.withDefaults())
                 .csrf(c -> {
@@ -107,7 +108,7 @@ public class SecurityConfig {
                         .anyRequest().hasAnyRole("ADMIN", "USER"))
                 .securityContext(s -> s.securityContextRepository(securityContextRepository()))
                 .addFilterAfter(new RevokedSessionFilter(sessionRevoker), SecurityContextHolderFilter.class)
-                .addFilterBefore(new RememberMeFilter(rememberMe, accounts, sessionLogin), AnonymousAuthenticationFilter.class)
+                .addFilterBefore(new RememberMeFilter(rememberMe, accounts, sessionLogin, loginGuard), AnonymousAuthenticationFilter.class)
                 .headers(h -> h.frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin))
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)

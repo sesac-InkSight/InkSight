@@ -39,14 +39,16 @@ public class AccountController {
     // 한 곳에서 여러 계정으로 재설정 메일을 보내 메일 발송 한도를 써 버리지 못하게 한다
     private final RateLimiter resetsPerIp = new RateLimiter(10, Duration.ofHours(1));
     private final RememberMe rememberMe;
+    private final LoginGuard loginGuard;
 
     public AccountController(AccountService accounts, SessionLogin sessionLogin, SessionRevoker sessions,
-                             @Value("${inksight.signup-limit-per-ip:10}") int signupLimit, RememberMe rememberMe) {
+                             @Value("${inksight.signup-limit-per-ip:10}") int signupLimit, RememberMe rememberMe, LoginGuard loginGuard) {
         this.signupsPerIp = new RateLimiter(signupLimit, Duration.ofHours(1));
         this.accounts = accounts;
         this.sessions = sessions;
         this.sessionLogin = sessionLogin;
         this.rememberMe = rememberMe;
+        this.loginGuard = loginGuard;
     }
 
     /** 처음 csrf 통과를 위한 쿠키 발급 */
@@ -82,6 +84,7 @@ public class AccountController {
     public AccountDtos.Me login(@Valid @RequestBody AccountDtos.LoginRequest body, HttpServletRequest req,
                                 HttpServletResponse res) {
         AdminUser u = accounts.login(body.email(), body.password(), req.getRemoteAddr());
+        loginGuard.requireNotGuarded(u.getEmail());
         accounts.requireVerified(u, body.verifyToken());
         AccountDtos.Me me = logIn(u, req, res);
         if (Boolean.TRUE.equals(body.rememberMe())) {
@@ -119,7 +122,7 @@ public class AccountController {
     public AccountDtos.Me changePassword(@Valid @RequestBody AccountDtos.ChangePasswordRequest body,
                                          Authentication auth, HttpServletRequest req) {
         AdminUser u = accounts.changePassword(requireUser(auth), body.currentPassword(), body.newPassword());
-        sessions.markLogin(req.getSession(true)); // 비밀번호를 바꾼 이 기기의 로그인은 이어 간다
+        sessions.markLogin(req.getSession(true), u.getEmail()); // 비밀번호를 바꾼 이 기기의 로그인은 이어 간다
         req.changeSessionId(); // 세션 번호를 도난당했어도 비밀번호를 바꾸면 그 번호는 더 쓸 수 없다
         return toMe(u);
     }
