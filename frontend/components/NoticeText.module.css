@@ -1,0 +1,2 @@
+.image { display: block; margin: 12px 0 28px; }
+.image img { display: block; max-width: 100%; max-height: 560px; height: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }

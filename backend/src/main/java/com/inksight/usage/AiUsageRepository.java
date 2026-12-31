@@ -56,9 +56,11 @@ public interface AiUsageRepository extends JpaRepository<AiUsage, Long> {
     @Query("select count(distinct u.examId) from AiUsage u")
     long exams();
 
-    /** from 뒤에 쓴 금액. 없으면 0 */
-    @Query("select coalesce(sum(u.costUsd), 0) from AiUsage u where u.createdAt >= :from")
-    BigDecimal costSince(@Param("from") LocalDateTime from);
+    /** 지금까지 실제로 쓴 금액. 없으면 0. 시연용 더미데이터는 쓴 돈이 아니므로 뺀다 */
+    @Query("""
+            select coalesce(sum(u.costUsd), 0) from AiUsage u
+            where u.aiModel is null or u.aiModel not like '%(시연용)'""")
+    BigDecimal spent();
 
     /** from 뒤에 이 이용자가 AI를 쓴 횟수. AI가 답하지 못해 토큰을 쓰지 않은 요청은 세지 않는다 */
     @Query("""

@@ -105,6 +105,19 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
     });
   };
 
+  // AI 초안 없이 빈 보고서를 연다. 고친 값이 있으면 먼저 저장한다
+  const writeMyself = () =>
+    run(async () => {
+      let seen = doc.recordVersion;
+      if (dirty) {
+        const saved = await api.saveSummary(doc.id, payload(), seen);
+        setDoc(saved);
+        seen = saved.recordVersion;
+      }
+      setDoc(await api.confirmSummaryManual(doc.id, seen));
+      toast("점수를 확정했습니다. 보고서를 직접 작성해 주세요.");
+    });
+
   const overriddenCells = summary?.overridden || [];
   const reset = () => {
     if (!window.confirm("직접 고친 값을 모두 버리고 부호로 다시 계산합니다. 계속할까요?")) return;
@@ -257,6 +270,9 @@ export default function SummarySection({ doc, setDoc, busy, run }) {
                   고친 값 저장
                 </button>
               )}
+              <button className="btn" disabled={busy} onClick={writeMyself} title="점수를 확정하고 AI 초안 없이 빈 보고서를 엽니다">
+                보고서 직접 작성
+              </button>
               <button className="btn pri" disabled={busy} onClick={confirm}>
                 점수 확정
               </button>

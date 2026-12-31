@@ -34,10 +34,11 @@ public class ReportController {
         this.hwpx = hwpx;
     }
 
-    /** [점수 확정] → 보고서 초안 */
+    /** [점수 확정] → 보고서 초안. ai=false면 [보고서 직접 작성]으로 빈 보고서를 연다 */
     @PostMapping("/summary/confirm")
-    public ExamDocument confirmSummary(@PathVariable long id, @RequestParam(required = false) Long recordVersion) {
-        return reports.confirmSummary(id, recordVersion);
+    public ExamDocument confirmSummary(@PathVariable long id, @RequestParam(required = false) Long recordVersion,
+                                       @RequestParam(defaultValue = "true") boolean ai) {
+        return reports.confirmSummary(id, recordVersion, ai);
     }
 
     @PostMapping("/summary/reopen")

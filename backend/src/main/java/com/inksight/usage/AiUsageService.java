@@ -75,7 +75,8 @@ public class AiUsageService {
         if (dailyLimit > 0 && me != null && left(feature, me) <= 0) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "파일럿 운영 중이라 "
                     + (AiUsage.CODING.equals(feature) ? "AI 부호화 분석은" : "AI 보고서 초안은")
-                    + " 하루 " + dailyLimit + "번까지 할 수 있습니다. 내일 다시 해 주세요.");
+                    + " 하루 " + dailyLimit + "번까지 할 수 있습니다. 내일 다시 하거나, AI 없이 "
+                    + (AiUsage.CODING.equals(feature) ? "부호를 직접 입력해 주세요." : "보고서를 직접 작성해 주세요."));
         }
         running.merge(feature + ":" + me, 1, Integer::sum);
         return me;
@@ -102,8 +103,8 @@ public class AiUsageService {
     public record Day(LocalDate date, List<Total> byFeature) {}
 
     /**
-     * @param availableUsd 관리자가 입력한 때에 쓸 수 있던 금액. 없으면 null
-     * @param usedUsd      그 뒤에 쓴 추정 금액
+     * @param availableUsd 관리자가 입력한 총금액(이미 쓴 금액 포함). 없으면 null
+     * @param usedUsd      지금까지 쓴 추정 금액(금액을 고치기 전에 쓴 것도 포함)
      * @param remainingUsd availableUsd - usedUsd
      * @param exams        AI를 쓴 검사 수
      */
@@ -144,7 +145,7 @@ public class AiUsageService {
         Map<Long, String> emails = emails(sums.stream().map(AiUsageRepository.Sum::getUserId).toList(),
                 budget == null ? null : budget.getUserId());
         Total total = total("전체", sums);
-        BigDecimal used = budget == null ? BigDecimal.ZERO : usages.costSince(budget.getCreatedAt());
+        BigDecimal used = usages.spent();
         return new Summary(budget == null ? null : budget.getAvailableUsd(), used,
                 budget == null ? null : budget.getAvailableUsd().subtract(used),
                 budget == null ? null : budget.getCreatedAt(),

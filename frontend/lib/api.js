@@ -155,6 +155,7 @@ export const api = {
 
   // 분석은 뒤에서 돈다. analyze가 시작을 알리면 analysisStatus로 끝났는지 확인한다
   analyze: (id, force = false) => request("POST", `/api/exams/${id}/analysis${force ? "?force=true" : ""}`),
+  startManual: (id) => request("POST", `/api/exams/${id}/analysis/manual`), // AI 없이 부호를 직접 입력한다
   aiLimit: () => request("GET", "/api/ai-limit"),
   analysisStatus: (id) => request("GET", `/api/exams/${id}/analysis/status`),
   updateCode: (id, rid, code, reviewedWarnings) =>
@@ -168,6 +169,9 @@ export const api = {
     request("PUT", `/api/exams/${id}/summary?${qs({ recordVersion })}`, overrides),
   resetSummary: (id, recordVersion) => request("POST", `/api/exams/${id}/summary/reset?${qs({ recordVersion })}`),
   confirmSummary: (id, recordVersion) => request("POST", `/api/exams/${id}/summary/confirm?${qs({ recordVersion })}`),
+  // AI 초안 없이 빈 보고서를 연다
+  confirmSummaryManual: (id, recordVersion) =>
+    request("POST", `/api/exams/${id}/summary/confirm?${qs({ recordVersion, ai: false })}`),
   reopenSummary: (id) => request("POST", `/api/exams/${id}/summary/reopen`),
   saveReport: (id, text, baseText) => request("PUT", `/api/exams/${id}/report`, { text, baseText }),
   confirmReport: (id) => request("POST", `/api/exams/${id}/report/confirm`),
@@ -243,6 +247,10 @@ export const api = {
   addAdmin: (body) => request("POST", "/api/admin/users", body),
   forceLogout: (loginId) => request("POST", "/api/admin/users/logout/" + encodeURIComponent(loginId) + "/force"),
   forceLogoutAll: () => request("POST", "/api/admin/users/logout/force/all"),
+  guardUser: (loginId, minutes) => request("POST", `/api/admin/users/guard/${encodeURIComponent(loginId)}`, { minutes }),
+  releaseUser: (loginId) => request("DELETE", `/api/admin/users/guard/${encodeURIComponent(loginId)}`),
+  guardAllUsers: (minutes) => request("POST", "/api/admin/users/guard", { minutes }),
+  releaseAllUsers: () => request("DELETE", "/api/admin/users/guard"),
   deleteAdmin: (id) => request("DELETE", `/api/admin/users/${id}`),
   // AI 정확도: 수락률·항목별/카드별 수정률·확신도별·버전별
   aiAccuracy: ({ from, to, model, promptVersion } = {}) =>

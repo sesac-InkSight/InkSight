@@ -112,6 +112,13 @@ export default function CodingSection({ doc, setDoc, busy, run, onLeaveWarning }
     });
   };
 
+  // AI 비용이나 하루 횟수를 다 썼을 때도 검사를 끝까지 할 수 있게 한다. 나중에 [다시 분석]으로 AI 제안을 받을 수 있다
+  const startManual = () =>
+    run(async () => {
+      setDoc(await api.startManual(id));
+      toast("AI 없이 시작했습니다. 반응마다 부호를 직접 입력해 주세요.");
+    });
+
   // 새로 고쳤거나 다른 탭에서 시작한 분석이 돌고 있으면 이어서 기다린다. 새로 시작하지는 않는다
   const checked = useRef(false);
   useEffect(() => {
@@ -221,6 +228,9 @@ export default function CodingSection({ doc, setDoc, busy, run, onLeaveWarning }
             <div style={{ marginTop: 12 }}>
               <button className="btn pri" disabled={busy} onClick={() => analyze(false)}>
                 AI 분석 시작
+              </button>{" "}
+              <button className="btn" disabled={busy} onClick={startManual}>
+                AI 없이 직접 입력
               </button>
             </div>
             <div style={{ marginTop: 10 }}>
@@ -245,9 +255,11 @@ export default function CodingSection({ doc, setDoc, busy, run, onLeaveWarning }
 
       {analyzed && (editing || !folded) && (
         <>
-          <p className="ex" style={{ margin: "0 0 8px", padding: "0 20px" }}>
-            AI가 자주 틀리는 칸: <b>{OFTEN_WRONG}</b>. 확정하기 전에 이 칸과 &quot;확인 필요&quot;로 표시된 칸을 먼저 보세요.
-          </p>
+          {doc.responses.some((r) => r.coding?.aiCode) && (
+            <p className="ex" style={{ margin: "0 0 8px", padding: "0 20px" }}>
+              AI가 자주 틀리는 칸: <b>{OFTEN_WRONG}</b>. 확정하기 전에 이 칸과 &quot;확인 필요&quot;로 표시된 칸을 먼저 보세요.
+            </p>
+          )}
           <div className={styles.tableWrap}>
             <table className={styles.ctable}>
               <thead>
