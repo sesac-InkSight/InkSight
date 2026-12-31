@@ -129,6 +129,9 @@ export default function AdminNoticesPage() {
               value={form.text}
               onChange={(e) => setForm({ ...form, text: e.target.value })}
             />
+            <span className="ex">
+              **굵은 글씨**처럼 적으면 굵게 보입니다. 사이트에 넣어 둔 그림은 한 줄에 ![설명](/guide/파일이름.png)처럼 적습니다.
+            </span>
           </label>
           <div className={styles.buttons}>
             <button type="button" className="btn" onClick={close}>
