@@ -136,3 +136,58 @@
   line-height: 1.7;
   font-size: 14px;
 }
+
+/* 로그인 상태 배지 */
+.loginBadge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.loggedIn {
+  background: #d4f5b0;
+  color: #2f6410;
+}
+
+.loggedOut {
+  background: #e5e7eb;
+  color: #4b5563;
+}
+
+/* 로그인 차단 모달 */
+.guardDialog {
+  width: min(360px, calc(100vw - 32px));
+  margin: auto;
+  padding: 24px;
+  border: none;
+  border-radius: 12px;
+  background: #fff;
+  color: #1f2937;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+}
+
+.guardDialog::backdrop {
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.guardInput {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 8px;
+}
+
+.guardInput input {
+  width: 100px;
+  padding: 8px;
+  text-align: right;
+}
+
+.guardHint {
+  margin-bottom: 16px;
+  font-size: 13px;
+  color: #6b7280;
+}

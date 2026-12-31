@@ -18,7 +18,7 @@ export default function AiLimitNote({ feature, doc }) {
   return (
     <span>
       파일럿 운영 중이라 {coding ? "AI 부호화 분석은" : "AI 보고서 초안은"} 하루 {limit.limit}번까지 할 수 있습니다.{" "}
-      <b>{left > 0 ? `오늘 ${left}번 남았습니다.` : "오늘은 모두 썼습니다. 내일 다시 할 수 있습니다."}</b>
+      <b>{left > 0 ? `오늘 ${left}번 남았습니다.` : `오늘은 모두 썼습니다. 내일 다시 하거나 AI 없이 직접 ${coding ? "입력" : "작성"}할 수 있습니다.`}</b>
       {coding && ` 검사 하나에 앞의 반응 ${MAX_AI_RESPONSES}개까지 AI가 분석합니다.`}
     </span>
   );

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import TopBar from "@/components/TopBar";
+import NoticeText from "@/components/NoticeText";
 import Pager from "@/components/Pager";
 import { useToast } from "@/components/Toast";
 import { useLatest } from "@/lib/useLatest";
@@ -26,7 +27,7 @@ function NoticeRow({ n, open, onToggle }) {
       <div className={styles.panel} aria-hidden={!open}>
         <div className={styles.panelInner}>
           <div className={styles.body}>
-            <p>{n.text}</p>
+            <NoticeText text={n.text} />
             <div className={styles.meta}>
               작성 {n.createdAt}
               {edited && ` · 수정 ${n.updatedAt}`}

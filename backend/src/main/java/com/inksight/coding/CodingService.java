@@ -41,7 +41,7 @@ import org.springframework.stereotype.Service;
 public class CodingService {
     private static final Logger log = LoggerFactory.getLogger(CodingService.class);
     static final String AI_DOWN = "분석하지 못했습니다. 잠시 후 다시 시도해 주세요.";
-    static final String AI_QUOTA = "AI 사용 한도를 넘어 분석하지 못했습니다. 관리자에게 알려 주세요.";
+    static final String AI_QUOTA = "AI 사용 한도를 넘어 분석하지 못했습니다. AI 없이 부호를 직접 입력할 수 있습니다.";
 
     // 반응별 상태 코드. 화면에 보이는 한국어는 프론트(CodingSection.js의 STATUS_LABEL)가 붙인다.
     public static final String READY = "PENDING"; // 확정 대기
@@ -179,6 +179,28 @@ public class CodingService {
             }
         }
         return AnalysisStatus.RUNNING;
+    }
+
+    /**
+     * [AI 없이 직접 입력]: AI를 부르지 않고 부호 검토 단계로 넘긴다. 프로그램이 정하는 반응영역만 채우고 하루 횟수도 쓰지 않는다.
+     * AI 비용이나 하루 횟수를 다 썼을 때도 검사를 끝까지 할 수 있게 한다. 나중에 [다시 분석]으로 AI 제안을 받을 수 있다.
+     */
+    public ExamDocument startManual(long examId) {
+        return exclusive(examId, () -> {
+            ExamDocument doc = exams.get(examId);
+            if (doc.getState() != ExamState.EXAMINATION) {
+                throw ApiException.conflict("검사 완료 단계에서만 직접 입력을 시작할 수 있습니다. 화면을 새로 고쳐 주세요.");
+            }
+            if (!exams.claimRecordVersion(examId, doc.getRecordVersion())) {
+                throw ApiException.conflict("그사이 검사 기록이 바뀌었습니다. 새로 고친 뒤 다시 시도해 주세요.");
+            }
+            doc.setRecordVersion(doc.getRecordVersion() + 1);
+            doc.getResponses().forEach(r -> r.setCoding(withoutAi(r, MANUAL_ISSUE)));
+            doc.setSummary(null);
+            doc.setReport(null);
+            doc.setState(ExamState.ENCODING);
+            return save(doc);
+        });
     }
 
     public AnalysisStatus status(long examId) {
@@ -348,6 +370,7 @@ public class CodingService {
     static final String KEPT_OLD_CODE = "다시 분석: AI 제안을 받지 못해 이전 부호를 남겼습니다.";
     static final String SKIPPED_ISSUE = "AI 분석 안 함: 파일럿 운영 중이라 검사 하나에 앞의 반응 " + MAX_AI_RESPONSES
             + "개까지만 AI가 분석합니다. 부호를 직접 입력해 주세요.";
+    static final String MANUAL_ISSUE = "AI 분석 안 함: 부호를 직접 입력해 주세요.";
     static final String CODE_ONE_FAILED = "프로그램 오류로 AI 제안을 정리하지 못했습니다. 부호를 직접 입력해 주세요.";
 
     /**
@@ -373,20 +396,31 @@ public class CodingService {
         }
     }
 
-    private Coding suggestAndCheck(ExamDocument doc, Response r, UsageMeter meter, boolean useAi) {
+    /** AI를 부르지 않는 반응: 프로그램이 정하는 반응영역만 채우고 이유를 남긴다 */
+    private Coding withoutAi(Response r, String reason) {
         Coding c = new Coding();
-        LocationJudge.Result loc = judge.judge(r.getCard(), r.isWholeW(), r.getMarks());
+        List<String> issues = applyLocation(c, judge.judge(r.getCard(), r.isWholeW(), r.getMarks()));
+        issues.add(reason);
+        c.setStatus(AI_SKIPPED);
+        c.setRuleIssues(issues);
+        return c;
+    }
+
+    private static List<String> applyLocation(Coding c, LocationJudge.Result loc) {
         c.setLocation(loc.location());
         c.setAreaCodes(loc.areaCodes());
         c.setSpaceCandidate(loc.spaceCandidate());
         c.setLocationUncertain(loc.uncertain());
-        List<String> issues = new ArrayList<>(loc.notes().stream().map(n -> "반응영역: " + n).toList());
+        return new ArrayList<>(loc.notes().stream().map(n -> "반응영역: " + n).toList());
+    }
+
+    private Coding suggestAndCheck(ExamDocument doc, Response r, UsageMeter meter, boolean useAi) {
         if (!useAi) {
-            issues.add(SKIPPED_ISSUE);
-            c.setStatus(AI_SKIPPED);
-            c.setRuleIssues(issues);
-            return c;
+            return withoutAi(r, SKIPPED_ISSUE);
         }
+        Coding c = new Coding();
+        LocationJudge.Result loc = judge.judge(r.getCard(), r.isWholeW(), r.getMarks());
+        List<String> issues = applyLocation(c, loc);
         c.setAiModel(ai.modelName());
         c.setPromptVersion(ai.promptVersion());
 

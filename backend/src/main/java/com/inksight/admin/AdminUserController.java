@@ -4,7 +4,6 @@ import com.inksight.account.SessionRevoker;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
-import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -19,6 +18,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /** 관리자 계정 목록·추가·삭제(로그인한 관리자만) */
 @RestController
@@ -39,7 +40,7 @@ public class AdminUserController {
                                        HttpServletRequest req) {
         admins.changePassword(auth.getName(), body.currentPassword(), body.newPassword());
         sessions.revokeAll(auth.getName());
-        sessions.markLogin(req.getSession(true));
+        sessions.markLogin(req.getSession(true), auth.getName());
         req.changeSessionId(); // 세션 번호를 도난당했어도 비밀번호를 바꾸면 그 번호는 더 쓸 수 없다
         return new AdminDtos.Me(true, auth.getName());
     }
@@ -67,15 +68,44 @@ public class AdminUserController {
 
     /** API 호출자를 제외한 사용자 전부 강제 로그아웃 */
     @PostMapping("/logout/force/all")
-    public ResponseEntity<Void> forceLogout(HttpSession session) {
+    public ResponseEntity<Void> forceLogout(HttpSession session, Authentication auth) {
         sessions.revokeAllUser();
-        sessions.markLogin(session);
+        sessions.markLogin(session, auth.getName());
+        log.info("사용자를 전부 강제 로그아웃 했습니다. by={}", auth.getName());
         return ResponseEntity.ok().build();
     }
 
     @PostMapping("/logout/{loginId}/force")
-    public ResponseEntity<Void> forceLogout(@PathVariable String loginId) {
+    public ResponseEntity<Void> forceLogout(@PathVariable String loginId, Authentication auth) {
         sessions.revokeAll(loginId);
+        log.info("사용자를 강제 로그아웃 했습니다. by={} loginId={}", auth.getName(), loginId);
+        return ResponseEntity.ok().build();
+    }
+
+    /** 정한 시간 동안 새 로그인을 막는다. 강제 로그아웃과는 별개다 */
+    @PostMapping("/guard/{loginId}")
+    public AdminDtos.GuardResult guard(@PathVariable String loginId,
+                                       @Valid @RequestBody AdminDtos.GuardRequest body, Authentication auth) {
+        return admins.guardLogin(auth.getName(), loginId, body.minutes());
+    }
+
+    /** 로그인 제한을 바로 푼다 */
+    @DeleteMapping("/guard/{loginId}")
+    public ResponseEntity<Void> release(@PathVariable String loginId, Authentication auth) {
+        admins.releaseLogin(auth.getName(), loginId);
+        return ResponseEntity.ok().build();
+    }
+
+    /** 모든 임상심리사의 새 로그인을 막는다. 이미 로그인한 세션은 유지된다 */
+    @PostMapping("/guard")
+    public AdminDtos.GuardAllResult guardAll(@Valid @RequestBody AdminDtos.GuardRequest body, Authentication auth) {
+        return admins.guardAllLogins(auth.getName(), body.minutes());
+    }
+
+    /** 모든 로그인 제한을 푼다 */
+    @DeleteMapping("/guard")
+    public ResponseEntity<Void> releaseAll(Authentication auth) {
+        admins.releaseAllLogins(auth.getName());
         return ResponseEntity.ok().build();
     }
 }

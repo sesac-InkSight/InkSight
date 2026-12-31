@@ -15,11 +15,13 @@ public class RememberMeFilter extends OncePerRequestFilter {
     private final RememberMe rememberMe;
     private final AccountService accounts;
     private final SessionLogin sessionLogin;
+    private final LoginGuard loginGuard;
 
-    public RememberMeFilter(RememberMe rememberMe, AccountService accounts, SessionLogin sessionLogin) {
+    public RememberMeFilter(RememberMe rememberMe, AccountService accounts, SessionLogin sessionLogin, LoginGuard loginGuard) {
         this.rememberMe = rememberMe;
         this.accounts = accounts;
         this.sessionLogin = sessionLogin;
+        this.loginGuard = loginGuard;
     }
 
     @Override
@@ -34,7 +36,8 @@ public class RememberMeFilter extends OncePerRequestFilter {
     private void restore(String loginId, HttpServletRequest req, HttpServletResponse res) {
         try {
             AdminUser u = accounts.find(loginId);
-            if (AdminUser.ROLE_USER.equals(u.getRole())) { // 관리자는 자동 로그인하지 않는다
+            // 관리자는 자동 로그인하지 않는다. 로그인이 제한된 동안에도 하지 않되, 쿠키는 남겨 제한이 풀리면 다시 쓴다
+            if (AdminUser.ROLE_USER.equals(u.getRole()) && !loginGuard.isGuarded(u.getEmail())) {
                 sessionLogin.startSession(u, req, res);
             }
         } catch (ApiException e) {
